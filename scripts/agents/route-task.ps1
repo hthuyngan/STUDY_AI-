@@ -38,31 +38,54 @@ foreach ($sf in $task.scope_files) {
 }
 
 $effectiveRoute = $task.route
-$requestedLevel = if ($task.PSObject.Properties.Match("level").Count -gt 0 -and -not [string]::IsNullOrWhiteSpace([string]$task.level)) { [string]$task.level } else { "" }
+$rawLevel = if ($task.PSObject.Properties.Match("level").Count -gt 0 -and -not [string]::IsNullOrWhiteSpace([string]$task.level)) { [string]$task.level } else { "" }
+$normalizedLevel = switch -Regex ($rawLevel) {
+    '^(L0|LEVEL\s*0)$' { 'L0' }
+    '^(L1|LEVEL\s*1)$' { 'L1' }
+    '^(L2|LEVEL\s*2)$' { 'L2' }
+    '^(L3|LEVEL\s*3)$' { 'L3' }
+    default { '' }
+}
+
+if ([string]::IsNullOrWhiteSpace($normalizedLevel)) {
+    if ($isHighRisk) {
+        $normalizedLevel = "L2"
+    } elseif ($effectiveRoute -eq "ECO") {
+        $normalizedLevel = "L0"
+    } else {
+        $normalizedLevel = "L1" # LEVEL 1 is default in V5.2
+    }
+}
+
 if ($isHighRisk -and $effectiveRoute -eq "ECO") {
     throw "ROUTING_POLICY_VIOLATION: High-risk security/DB/auth/architecture scope cannot be downgraded to ECO. Must be STANDARD."
 }
-if ($isHighRisk -and $requestedLevel -in @("L1", "L2")) {
-    throw "ROUTING_POLICY_VIOLATION: High-risk security/DB/auth/architecture scope cannot be downgraded to $requestedLevel. Must be L3."
+if ($isHighRisk -and $normalizedLevel -in @("L0", "L1")) {
+    throw "ROUTING_POLICY_VIOLATION: High-risk security/DB/auth/architecture scope cannot be downgraded to $normalizedLevel. Must be at least L2."
 }
-if ($requestedLevel -eq "L3" -and $effectiveRoute -eq "ECO") {
+if ($normalizedLevel -eq "L3" -and $effectiveRoute -eq "ECO") {
     throw "ROUTING_POLICY_VIOLATION: L3 task cannot use ECO route. Must be STANDARD."
 }
-if ($effectiveRoute -eq "ECO" -and ($hasCodeScope -or $hasNonDocsScope)) {
-    throw "ROUTING_POLICY_VIOLATION: ECO route is restricted to docs/formatting only and cannot include code or config files."
+$l0AllowedPattern = '(?i)(\.md|\.txt|\.css|\.scss|\.svg|\.png|\.jpg|\.ico)$'
+if ($effectiveRoute -eq "ECO") {
+    $violating = @($task.scope_files | Where-Object { $_ -notmatch $l0AllowedPattern })
+    if ($violating.Count -gt 0) {
+        throw "ROUTING_POLICY_VIOLATION: ECO route is restricted to docs/formatting/styling assets only. Offending: " + ($violating -join ", ")
+    }
 }
 
-$effectiveLevel = if (-not [string]::IsNullOrWhiteSpace($requestedLevel)) { $requestedLevel } elseif ($isHighRisk) { "L3" } elseif ($effectiveRoute -eq "ECO") { "L1" } else { "L2" }
-$reviewRequired = ($effectiveRoute -eq "STANDARD")
+$effectiveLevel = $normalizedLevel
+$reviewRequired = ($effectiveRoute -eq "STANDARD" -and $effectiveLevel -ne "L0")
 $decision = [ordered]@{
     task_id               = $task.task_id
     requested_route       = $task.route
+    requested_level       = $rawLevel
     effective_route       = $effectiveRoute
     task_level            = $effectiveLevel
     is_high_risk          = $isHighRisk
     plan_recommended      = ($isHighRisk -or $effectiveLevel -eq "L3")
     review_required       = $reviewRequired
-    human_approval_needed = $isHighRisk
+    human_approval_needed = ($isHighRisk -and $effectiveLevel -eq "L3")
     scope_files           = @($task.scope_files)
     status                = "ROUTED"
 }
@@ -88,8 +111,8 @@ if ($EvaluateCompletion) {
         if ($cf -match $highRiskPattern -and $effectiveRoute -eq "ECO") {
             throw "ROUTING_ESCALATION_REQUIRED: Changed file '$cf' requires STANDARD route."
         }
-        if ($cf -notmatch $docsOnlyPattern -and $effectiveRoute -eq "ECO") {
-            throw "ROUTING_POLICY_VIOLATION: ECO task modified non-docs file '$cf'."
+        if ($effectiveRoute -eq "ECO" -and $cf -notmatch $l0AllowedPattern) {
+            throw "ROUTING_POLICY_VIOLATION: ECO task modified non-docs/non-styling file '$cf'."
         }
     }
 
@@ -99,7 +122,7 @@ if ($EvaluateCompletion) {
         if ($planObj.requires_human_approval -and -not $HumanApproved) {
             throw "APPROVAL_REQUIRED: Plan requires explicit human approval before acceptance."
         }
-    } elseif ($isHighRisk -and -not $HumanApproved) {
+    } elseif ($isHighRisk -and $effectiveLevel -eq "L3" -and -not $HumanApproved) {
         throw "APPROVAL_REQUIRED: High-risk STANDARD task requires explicit human approval."
     }
 

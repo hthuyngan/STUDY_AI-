@@ -150,7 +150,7 @@ export const ContentReviewPage: React.FC = () => {
     { id: 'pending', label: 'Chờ duyệt', value: pendingCount, color: '#d97706' },
     { id: 'approved', label: 'Đã duyệt', value: approvedCount, color: '#047857' },
     { id: 'rejected', label: 'Cần sửa / Từ chối', value: rejectedCount, color: '#dc2626' },
-    { id: 'published', label: 'Đã xuất bản', value: publishedCount, color: 'var(--navy-primary, #102a43)' },
+    { id: 'published', label: 'Đã xuất bản', value: publishedCount, color: '#52634B' },
   ]
 
   return (

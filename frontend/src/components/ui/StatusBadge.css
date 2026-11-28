@@ -5,7 +5,7 @@
   font-size: 0.75rem;
   font-weight: 600;
   padding: 2px 8px;
-  border-radius: var(--radius-full, 9999px);
+  border-radius: var(--radius-sm, 6px);
   border: 1px solid transparent;
   white-space: nowrap;
 }
@@ -15,31 +15,31 @@
 }
 
 .status-variant-success {
-  background: rgba(4, 120, 87, 0.08);
-  color: #047857;
-  border-color: rgba(4, 120, 87, 0.2);
+  background: var(--sage-soft, #DCE5D6);
+  color: var(--sage-success, #397554);
+  border-color: rgba(57, 117, 84, 0.25);
 }
 
 .status-variant-info {
-  background: rgba(3, 105, 161, 0.08);
-  color: #0369a1;
-  border-color: rgba(3, 105, 161, 0.2);
+  background: var(--sage-light, #EEF2EA);
+  color: var(--sage-primary, #52634B);
+  border-color: rgba(82, 99, 75, 0.25);
 }
 
 .status-variant-warning {
-  background: rgba(180, 83, 9, 0.08);
-  color: #b45309;
-  border-color: rgba(180, 83, 9, 0.2);
+  background: #FDF8EE;
+  color: var(--sage-warning, #B58A40);
+  border-color: rgba(181, 138, 64, 0.25);
 }
 
 .status-variant-danger {
-  background: rgba(220, 38, 38, 0.08);
-  color: #dc2626;
-  border-color: rgba(220, 38, 38, 0.2);
+  background: #FDF2F2;
+  color: var(--sage-danger, #B44949);
+  border-color: rgba(180, 73, 73, 0.25);
 }
 
 .status-variant-neutral {
-  background: rgba(98, 125, 152, 0.08);
-  color: #486581;
-  border-color: rgba(98, 125, 152, 0.2);
+  background: var(--sage-light, #EEF2EA);
+  color: var(--sage-text-muted, #697166);
+  border-color: var(--sage-border, #DDE1D8);
 }

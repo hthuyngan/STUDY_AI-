@@ -40,7 +40,7 @@ public class PracticeIntegrationTests : IClassFixture<StudyAIApiFixture>
         string skill2 = "Kỹ năng B")
     {
         var token = Guid.NewGuid().ToString("N")[..10];
-        var subjectId = $"sub_prac_{token}";
+        var subjectId = "sub_math12";
         var chapterId = $"chp_prac_{token}";
         var lessonId = $"les_prac_{token}_1";
         var altLessonId = $"les_prac_{token}_2";
@@ -50,16 +50,19 @@ public class PracticeIntegrationTests : IClassFixture<StudyAIApiFixture>
         var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
         var author = await db.Users.FirstAsync();
 
-        db.ContentSubjects.Add(new ContentSubject
+        if (!await db.ContentSubjects.AnyAsync(s => s.Id == subjectId))
         {
-            Id = subjectId,
-            Name = $"Môn Practice {token}",
-            Code = $"PRAC_{token}".ToUpperInvariant(),
-            Grade = "12",
-            Description = "Isolated integration test subject",
-            IsActive = true,
-            CreatedAt = DateTimeOffset.UtcNow
-        });
+            db.ContentSubjects.Add(new ContentSubject
+            {
+                Id = subjectId,
+                Name = "Toán 12",
+                Code = "MATH12",
+                Grade = "12",
+                Description = "Toán học lớp 12 GDPT 2018",
+                IsActive = true,
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+        }
 
         db.ContentChapters.Add(new ContentChapter
         {
@@ -163,6 +166,7 @@ public class PracticeIntegrationTests : IClassFixture<StudyAIApiFixture>
         var createReq = new CreatePracticeSessionRequest
         {
             SubjectId = fix.SubjectId,
+            ChapterId = fix.ChapterId,
             QuestionCount = 3,
             Mode = "practice"
         };
@@ -284,6 +288,7 @@ public class PracticeIntegrationTests : IClassFixture<StudyAIApiFixture>
         var createReq = new CreatePracticeSessionRequest
         {
             SubjectId = fix.SubjectId,
+            ChapterId = fix.ChapterId,
             QuestionCount = 2,
             Mode = "exam"
         };
@@ -339,8 +344,8 @@ public class PracticeIntegrationTests : IClassFixture<StudyAIApiFixture>
         var fix = await SeedIsolatedPracticeFixtureAsync(mcQuestionCount: 2);
         var token = await GetLearnerTokenAsync();
 
-        // 1. Query Question Count for isolated subject
-        var msg10 = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/practice/question-count?subjectId={fix.SubjectId}");
+        // 1. Query Question Count for isolated chapter
+        var msg10 = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/practice/question-count?subjectId={fix.SubjectId}&chapterId={fix.ChapterId}");
         msg10.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var resp10 = await _client.SendAsync(msg10);
         Assert.Equal(HttpStatusCode.OK, resp10.StatusCode);
@@ -513,8 +518,8 @@ public class PracticeIntegrationTests : IClassFixture<StudyAIApiFixture>
         var createResp = await _client.SendAsync(createMsg);
         Assert.Equal(HttpStatusCode.NotFound, createResp.StatusCode);
 
-        // 4. QuestionType filter: multiple_choice on isolated subject -> 2 questions
-        var countMsg3 = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/practice/question-count?subjectId={fix.SubjectId}&questionType=multiple_choice");
+        // 4. QuestionType filter: multiple_choice on isolated chapter -> 2 questions
+        var countMsg3 = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/practice/question-count?subjectId={fix.SubjectId}&chapterId={fix.ChapterId}&questionType=multiple_choice");
         countMsg3.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var resp3 = await _client.SendAsync(countMsg3);
         Assert.Equal(HttpStatusCode.OK, resp3.StatusCode);
@@ -522,8 +527,8 @@ public class PracticeIntegrationTests : IClassFixture<StudyAIApiFixture>
         using var doc3 = JsonDocument.Parse(body3);
         Assert.Equal(2, doc3.RootElement.GetProperty("count").GetInt32());
 
-        // 5. QuestionType filter: short_answer on isolated subject -> 0 questions
-        var countMsg4 = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/practice/question-count?subjectId={fix.SubjectId}&questionType=short_answer");
+        // 5. QuestionType filter: short_answer on isolated chapter -> 0 questions
+        var countMsg4 = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/practice/question-count?subjectId={fix.SubjectId}&chapterId={fix.ChapterId}&questionType=short_answer");
         countMsg4.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         var resp4 = await _client.SendAsync(countMsg4);
         Assert.Equal(HttpStatusCode.OK, resp4.StatusCode);
@@ -699,6 +704,7 @@ public class PracticeIntegrationTests : IClassFixture<StudyAIApiFixture>
         var createReq = new CreatePracticeSessionRequest
         {
             SubjectId = fix.SubjectId,
+            ChapterId = fix.ChapterId,
             QuestionCount = 2,
             Mode = "practice"
         };
@@ -876,6 +882,7 @@ public class PracticeIntegrationTests : IClassFixture<StudyAIApiFixture>
         var createReq = new CreatePracticeSessionRequest
         {
             SubjectId = fix.SubjectId,
+            ChapterId = fix.ChapterId,
             QuestionCount = 2,
             Mode = "practice"
         };

@@ -110,10 +110,10 @@ export const ContentPublicationsPage: React.FC = () => {
   const assessmentCount = useMemo(() => publications.filter((p) => p.contentType === 'assessment').length, [publications])
 
   const publicationKPIs = [
-    { id: 'total', label: 'Tổng bản ghi', value: publications.length, color: 'var(--navy-primary, #102a43)' },
-    { id: 'active', label: 'Đang kích hoạt', value: activeCount, color: '#047857' },
-    { id: 'lessons', label: 'Bài học phát hành', value: lessonCount, color: '#0284c7' },
-    { id: 'assessments', label: 'Bài thu hoạch', value: assessmentCount, color: '#d97706' },
+    { id: 'total', label: 'Tổng bản ghi', value: publications.length, color: '#52634B' },
+    { id: 'active', label: 'Đang kích hoạt', value: activeCount, color: '#397554' },
+    { id: 'lessons', label: 'Bài học phát hành', value: lessonCount, color: '#829478' },
+    { id: 'assessments', label: 'Bài thu hoạch', value: assessmentCount, color: '#B58A40' },
   ]
 
   return (

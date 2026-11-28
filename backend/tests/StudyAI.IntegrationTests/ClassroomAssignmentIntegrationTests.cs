@@ -782,14 +782,14 @@ public class ClassroomAssignmentIntegrationTests : IClassFixture<StudyAIApiFixtu
         var (teacherToken, _, _) = await CreateAndLoginUserAsync("teacher", "Thầy Giáo Toán 10");
         var (learnerToken, learnerId, learnerEmail) = await CreateAndLoginUserAsync("learner", "Học sinh Lớp 10");
 
-        // 1. Create a Grade 10 Math classroom
+        // 1. Create a Grade 12 Math classroom
         var classReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/classrooms")
         {
             Content = new StringContent(JsonSerializer.Serialize(new CreateClassroomRequestDto
             {
-                Name = "Lớp 10A1 Chuyên Toán",
-                Grade = "10",
-                Subject = "Toán học"
+                Name = "Lớp 12A1 Chuyên Toán",
+                Grade = "12",
+                Subject = "Toán 12"
             }), Encoding.UTF8, "application/json")
         };
         classReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
@@ -843,7 +843,7 @@ public class ClassroomAssignmentIntegrationTests : IClassFixture<StudyAIApiFixtu
         var gradeResp = await _client.SendAsync(gradeReq);
         Assert.Equal(HttpStatusCode.OK, gradeResp.StatusCode);
 
-        // 5. Verify mastery record in database: MUST be attributed to sub_math10, NOT sub_math12!
+        // 5. Verify mastery record in database: MUST be attributed to canonical sub_math12!
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
@@ -851,8 +851,7 @@ public class ClassroomAssignmentIntegrationTests : IClassFixture<StudyAIApiFixtu
                 .FirstOrDefaultAsync(m => m.UserId == learnerId && m.TopicName.Contains("Hàm số bậc hai"));
 
             Assert.NotNull(mastery);
-            Assert.Equal("sub_math10", mastery.SubjectId);
-            Assert.NotEqual("sub_math12", mastery.SubjectId);
+            Assert.Equal("sub_math12", mastery.SubjectId);
             Assert.Equal(90.0, mastery.MasteryScore);
             Assert.True(mastery.Status == "proficient" || mastery.Status == "mastered");
         }

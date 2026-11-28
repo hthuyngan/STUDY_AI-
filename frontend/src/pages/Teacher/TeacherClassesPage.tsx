@@ -258,10 +258,10 @@ export const TeacherClassesPage: React.FC = () => {
   }
 
   const classKPIs = useMemo(() => [
-    { id: 'totalClasses', label: 'Tổng số lớp học', value: totalClasses, color: 'var(--navy-primary, #102a43)' },
-    { id: 'totalStudents', label: 'Tổng học viên', value: totalStudents, color: '#0284c7' },
-    { id: 'avgClassSize', label: 'Sĩ số trung bình', value: avgClassSize, color: '#16a34a' },
-    { id: 'attentionClasses', label: 'Lớp cần chú ý', value: attentionClasses, color: '#dc2626' },
+    { id: 'totalClasses', label: 'Tổng số lớp học', value: totalClasses, color: '#52634B' },
+    { id: 'totalStudents', label: 'Tổng học viên', value: totalStudents, color: '#829478' },
+    { id: 'avgClassSize', label: 'Sĩ số trung bình', value: avgClassSize, color: '#397554' },
+    { id: 'attentionClasses', label: 'Lớp cần chú ý', value: attentionClasses, color: '#B44949' },
   ], [totalClasses, totalStudents, avgClassSize, attentionClasses])
 
   return (

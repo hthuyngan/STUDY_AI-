@@ -28,26 +28,26 @@
 .filter-search-icon {
   position: absolute;
   left: 10px;
-  color: var(--text-muted, #627d98);
+  color: var(--text-secondary, #697166);
   pointer-events: none;
 }
 
 .filter-search-input {
   width: 100%;
-  height: 36px;
+  height: 38px;
   padding: 0 30px 0 32px;
   font-size: 0.88rem;
-  background: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-subtle, #e2e8f0);
-  border-radius: var(--radius-md, 6px);
-  color: var(--text-main, #102a43);
+  background: var(--surface-card, #ffffff);
+  border: 1px solid var(--border-default, #DDE1D8);
+  border-radius: var(--radius-md, 8px);
+  color: var(--text-primary, #252D25);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .filter-search-input:focus {
   outline: none;
-  border-color: var(--primary, #102a43);
-  box-shadow: 0 0 0 2px rgba(16, 42, 67, 0.12);
+  border-color: var(--ui-color-primary, #52634B);
+  box-shadow: 0 0 0 3px rgba(82, 99, 75, 0.22);
 }
 
 .filter-search-clear {
@@ -55,7 +55,7 @@
   right: 8px;
   background: transparent;
   border: none;
-  color: var(--text-muted, #627d98);
+  color: var(--text-secondary, #697166);
   cursor: pointer;
   padding: 2px;
   display: flex;
@@ -70,17 +70,17 @@
   height: 36px;
   padding: 0 28px 0 10px;
   font-size: 0.85rem;
-  background: var(--bg-card, #ffffff);
-  border: 1px solid var(--border-subtle, #e2e8f0);
+  background: var(--surface-card, #ffffff);
+  border: 1px solid var(--border-default, #DDE1D8);
   border-radius: var(--radius-md, 6px);
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   cursor: pointer;
   outline: none;
   transition: border-color 0.15s ease;
 }
 
 .filter-select:focus {
-  border-color: var(--primary, #102a43);
+  border-color: var(--ui-color-primary, #52634B);
 }
 
 .filter-bar-actions {

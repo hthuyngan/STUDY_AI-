@@ -1,5 +1,20 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, BookOpen, CheckCircle2, Clock, Search } from 'lucide-react'
+import {
+  ArrowRight,
+  BookOpen,
+  Calculator,
+  CheckCircle2,
+  Clock,
+  Compass,
+  Dna,
+  FlaskConical,
+  Globe,
+  Landmark,
+  Library,
+  Scale,
+  Search,
+  Zap,
+} from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -11,6 +26,41 @@ import { useSubjects } from '@/hooks/useSubjects'
 import { isMath12Subject } from '@/config/math12Scope'
 import { curriculumService, type LearnerEditionSummary } from '@/services/curriculum.service'
 import './SubjectsPage.css'
+
+const renderSubjectIcon = (icon: string) => {
+  switch (icon) {
+    case 'calculator':
+    case '📐':
+      return <Calculator size={22} />
+    case 'zap':
+    case '⚡':
+      return <Zap size={22} />
+    case 'flask-conical':
+    case '🧪':
+      return <FlaskConical size={22} />
+    case 'dna':
+    case '🧬':
+      return <Dna size={22} />
+    case 'book-open':
+    case '📖':
+    case '📚':
+      return <BookOpen size={22} />
+    case 'globe':
+    case '🌐':
+      return <Globe size={22} />
+    case 'landmark':
+    case '🏛️':
+      return <Landmark size={22} />
+    case 'compass':
+    case '🧭':
+      return <Compass size={22} />
+    case 'scale':
+    case '⚖️':
+      return <Scale size={22} />
+    default:
+      return <Library size={22} />
+  }
+}
 
 export function SubjectsPage() {
   const { subjects, isLoading, error, reload } = useSubjects()
@@ -181,7 +231,7 @@ export function SubjectsPage() {
                     style={{ backgroundColor: sub.bgColor, color: sub.color }}
                     aria-hidden
                   >
-                    {sub.icon}
+                    {renderSubjectIcon(sub.icon)}
                   </div>
                   <div className="subject-card-meta">
                     <div className="subject-badge-row">

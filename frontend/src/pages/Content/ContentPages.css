@@ -26,7 +26,7 @@
 .staff-page-title-row h1 {
   font-size: 1.35rem;
   font-weight: 700;
-  color: var(--staff-text-main, #102a43);
+  color: var(--text-primary, #252D25);
   margin: 0 0 3px 0;
   letter-spacing: -0.01em;
 }
@@ -67,9 +67,9 @@
 
 .staff-btn-primary,
 .admin-btn-primary {
-  background-color: var(--staff-navy-primary, #102a43);
+  background-color: var(--ui-color-primary, #52634B);
   color: #ffffff;
-  border: 1px solid var(--staff-navy-primary, #102a43);
+  border: 1px solid var(--ui-color-primary, #52634B);
 }
 
 .staff-btn-primary:hover,
@@ -89,7 +89,7 @@
   font-weight: 600;
   border-radius: var(--staff-radius-md, 6px);
   background-color: var(--staff-surface, #ffffff);
-  color: var(--staff-text-main, #102a43);
+  color: var(--text-primary, #252D25);
   border: 1px solid var(--staff-border, #e2e8f0);
   cursor: pointer;
   transition: all 0.12s ease;
@@ -120,7 +120,7 @@
 }
 
 .admin-toolbar-summary strong {
-  color: var(--staff-text-main, #102a43);
+  color: var(--text-primary, #252D25);
 }
 
 .admin-filter-group {
@@ -195,7 +195,7 @@
 .staff-table tbody td {
   padding: 8px 12px;
   border-bottom: 1px solid var(--staff-border-subtle, #f1f5f9);
-  color: var(--staff-text-main, #102a43);
+  color: var(--text-primary, #252D25);
   vertical-align: middle;
 }
 
@@ -257,7 +257,7 @@
 
 .chapter-title-text {
   font-weight: 600;
-  color: var(--staff-text-main, #102a43);
+  color: var(--text-primary, #252D25);
   line-height: 1.35;
   word-break: break-word;
   display: -webkit-box;
@@ -296,7 +296,7 @@
 
 .admin-order-btn:hover:not(:disabled) {
   background-color: var(--staff-surface-hover, #f1f5f9);
-  color: var(--staff-navy-primary, #102a43);
+  color: var(--ui-color-primary, #52634B);
   border-color: var(--staff-border-strong, #cbd5e1);
 }
 
@@ -332,7 +332,7 @@
 .staff-card-title {
   font-size: 15px;
   font-weight: 700;
-  color: var(--staff-text-main, #102a43);
+  color: var(--text-primary, #252D25);
   margin: 0;
 }
 
@@ -361,11 +361,11 @@
 }
 
 .curriculum-chapter-item:hover {
-  border-color: var(--staff-navy-primary, #102a43);
+  border-color: var(--ui-color-primary, #52634B);
 }
 
 .curriculum-chapter-item.active {
-  border-color: var(--staff-navy-primary, #102a43);
+  border-color: var(--ui-color-primary, #52634B);
   background: var(--staff-navy-light, rgba(16, 42, 67, 0.04));
 }
 
@@ -418,7 +418,7 @@
 .editor-form-section label {
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--staff-text-main, #102a43);
+  color: var(--text-primary, #252D25);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -432,14 +432,14 @@
   border: 1px solid var(--staff-border, #e2e8f0);
   border-radius: var(--staff-radius-md, 8px);
   background: var(--staff-surface, #ffffff);
-  color: var(--staff-text-main, #102a43);
+  color: var(--text-primary, #252D25);
   outline: none;
   transition: border-color 0.15s ease;
 }
 
 .editor-form-section textarea:focus,
 .editor-form-section input:focus {
-  border-color: var(--staff-navy-primary, #102a43);
+  border-color: var(--ui-color-primary, #52634B);
 }
 
 .editor-form-section .hint {

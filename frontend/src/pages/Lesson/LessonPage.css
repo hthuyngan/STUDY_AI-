@@ -40,8 +40,8 @@
 .lesson-chapter-tag {
   font-size: var(--text-xs, 0.75rem);
   font-weight: var(--font-semibold, 600);
-  color: var(--color-primary, #102a43);
-  background: var(--color-primary-light, #f0f4f8);
+  color: var(--color-primary, #52634B);
+  background: var(--color-primary-light, #EEF2EA);
   padding: 3px 10px;
   border-radius: var(--radius-md, 6px);
 }

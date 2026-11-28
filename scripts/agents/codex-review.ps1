@@ -87,7 +87,8 @@ try {
     $preSnapshotHash = ""
 
     $diffPathSpecs = if ($PacketPaths.Count -gt 0) { @($PacketPaths) } else { @('.') }
-    $diffExcludes = @('--') + $diffPathSpecs + @(':(exclude)node_modules', ':(exclude)*/bin/*', ':(exclude)*/obj/*', ':(exclude)*/dist/*', ':(exclude)*lock*')
+    $cfgExcludes = if ($config.tokenOptimization.excludeDiffPaths) { @($config.tokenOptimization.excludeDiffPaths | ForEach-Object { ":(exclude)$_" }) } else { @() }
+    $diffExcludes = @('--') + $diffPathSpecs + @(':(exclude)node_modules', ':(exclude)*/bin/*', ':(exclude)*/obj/*', ':(exclude)*/dist/*', ':(exclude)*lock*') + $cfgExcludes
     $diffBase = if (-not [string]::IsNullOrWhiteSpace($resolvedPrevSha)) { $resolvedPrevSha } else { $resolvedBase }
     $maxDiff = [int]$config.tokenOptimization.maxDiffChars
     $prevEap = $ErrorActionPreference; $ErrorActionPreference = "Continue"

@@ -1,5 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { BookOpen, Play, Search, SlidersHorizontal } from 'lucide-react'
+import {
+  BookOpen,
+  Calculator,
+  Compass,
+  Dna,
+  FlaskConical,
+  Globe,
+  Landmark,
+  Library,
+  Play,
+  Scale,
+  Search,
+  SlidersHorizontal,
+  Zap,
+} from 'lucide-react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { CurriculumChapterNav, type ChapterWithStats } from '@/components/subjects/CurriculumChapterNav'
 import { CurriculumLessonsPanel } from '@/components/subjects/CurriculumLessonsPanel'
@@ -14,6 +28,41 @@ import { useSubjectDetail } from '@/hooks/useSubjects'
 import { curriculumService } from '@/services/curriculum.service'
 import type { LessonFilter, SubjectDetail } from '@/types/subject'
 import './SubjectDetailPage.css'
+
+const renderSubjectIcon = (icon: string) => {
+  switch (icon) {
+    case 'calculator':
+    case '📐':
+      return <Calculator size={28} />
+    case 'zap':
+    case '⚡':
+      return <Zap size={28} />
+    case 'flask-conical':
+    case '🧪':
+      return <FlaskConical size={28} />
+    case 'dna':
+    case '🧬':
+      return <Dna size={28} />
+    case 'book-open':
+    case '📖':
+    case '📚':
+      return <BookOpen size={28} />
+    case 'globe':
+    case '🌐':
+      return <Globe size={28} />
+    case 'landmark':
+    case '🏛️':
+      return <Landmark size={28} />
+    case 'compass':
+    case '🧭':
+      return <Compass size={28} />
+    case 'scale':
+    case '⚖️':
+      return <Scale size={28} />
+    default:
+      return <Library size={28} />
+  }
+}
 
 export function SubjectDetailPage() {
   const { subjectId, editionId } = useParams<{ subjectId?: string; editionId?: string }>()
@@ -291,7 +340,7 @@ export function SubjectDetailPage() {
             style={{ backgroundColor: subject.bgColor, color: subject.color }}
             aria-hidden
           >
-            {subject.icon}
+            {renderSubjectIcon(subject.icon)}
           </div>
 
           <div className="subject-header-text">

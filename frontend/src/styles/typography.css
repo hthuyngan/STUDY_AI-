@@ -3,13 +3,11 @@
    STUDY_AI Design System Foundation — Inter Typography
    ============================================================ */
 
-/* ── Self-Hosted Fonts via @fontsource (Offline-First, Zero Latency) ── */
+/* ── Self-Hosted & Google Fonts (Be Vietnam Pro Primary) ── */
+@import url('https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400;1,600&family=JetBrains+Mono:wght@400;500;600&display=swap');
 @import '@fontsource/inter/index.css';
 @import '@fontsource/inter/vietnamese.css';
 @import '@fontsource/jetbrains-mono/index.css';
-
-/* Fallback Google Fonts for legacy or CDN contexts */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 /* ── Base Headings (Vietnamese Accent Safe) ────────────────── */
 h1, h2, h3, h4, h5, h6 {

@@ -1,6 +1,6 @@
 /* ============================================================
    ADMIN WORKSPACE V2 COMPONENTS STYLES
-   Evondev Principles: Navy (#102A43), Warm Gold (#F4B942), Paper (#FFF9EA),
+   Evondev Principles: Navy (#52634B), Warm Gold (#F4B942), Paper (#FFF9EA),
    Clean cards, 1px border, subtle shadow, compact tables (48-52px),
    Accessible tabs, form dialogs, bulk actions.
    ============================================================ */
@@ -57,12 +57,12 @@
 }
 
 .admin-time-pill:hover {
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
 }
 
 .admin-time-pill.active {
   background: var(--bg-card, #ffffff);
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   font-weight: 600;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
@@ -91,11 +91,11 @@
 }
 
 .indicator-line.lessons {
-  background-color: #102a43;
+  background-color: #52634B;
 }
 
 .indicator-line.users {
-  background-color: #2563eb;
+  background-color: #52634B;
 }
 
 .indicator-line.assessments {
@@ -116,7 +116,7 @@
 
 .admin-chart-tooltip-title {
   font-weight: 600;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   margin-bottom: 6px;
   border-bottom: 1px solid var(--border-subtle, #e2e8f0);
   padding-bottom: 4px;
@@ -146,7 +146,7 @@
 
 .admin-chart-tooltip-val {
   font-weight: 600;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   margin-left: auto;
 }
 
@@ -174,7 +174,7 @@
 
 .admin-dist-btn.active {
   background: var(--bg-card, #ffffff);
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   font-weight: 600;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
@@ -214,7 +214,7 @@
 }
 
 .admin-dist-name {
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   font-weight: 500;
 }
 
@@ -226,7 +226,7 @@
 
 .admin-dist-count {
   font-weight: 600;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
 }
 
 .admin-dist-percent {
@@ -277,7 +277,7 @@
 }
 
 .admin-quick-action-card:hover {
-  border-color: var(--navy-primary, #102a43);
+  border-color: var(--ui-color-primary, #52634B);
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgba(16, 42, 67, 0.08);
 }
@@ -294,7 +294,7 @@
   height: 38px;
   border-radius: 8px;
   background: rgba(16, 42, 67, 0.06);
-  color: var(--navy-primary, #102a43);
+  color: var(--ui-color-primary, #52634B);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -306,13 +306,13 @@
   padding: 2px 8px;
   border-radius: 9999px;
   background: rgba(16, 42, 67, 0.06);
-  color: var(--navy-primary, #102a43);
+  color: var(--ui-color-primary, #52634B);
 }
 
 .admin-quick-action-title {
   font-size: 0.95rem;
   font-weight: 600;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   margin: 0 0 6px 0;
 }
 
@@ -331,7 +331,7 @@
   gap: 6px;
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--navy-primary, #102a43);
+  color: var(--ui-color-primary, #52634B);
 }
 
 /* ── Table Toolbar ────────────────────────────────────────── */
@@ -373,13 +373,13 @@
   border: 1px solid var(--border-subtle, #e2e8f0);
   border-radius: var(--radius-sm, 6px);
   font-size: 0.88rem;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   outline: none;
   transition: border-color 0.15s ease;
 }
 
 .admin-search-input:focus {
-  border-color: var(--navy-primary, #102a43);
+  border-color: var(--ui-color-primary, #52634B);
   box-shadow: 0 0 0 2px rgba(16, 42, 67, 0.1);
 }
 
@@ -408,13 +408,13 @@
   border: 1px solid var(--border-subtle, #e2e8f0);
   border-radius: var(--radius-sm, 6px);
   font-size: 0.85rem;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   cursor: pointer;
   outline: none;
 }
 
 .admin-select:focus {
-  border-color: var(--navy-primary, #102a43);
+  border-color: var(--ui-color-primary, #52634B);
 }
 
 .admin-page-size-label {
@@ -432,7 +432,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #102a43;
+  background: #52634B;
   color: #ffffff;
   padding: 10px 16px;
   border-radius: var(--radius-md, 8px);
@@ -535,7 +535,7 @@
   top: calc(100% + 4px);
   left: 0;
   background: #ffffff;
-  color: #102a43;
+  color: #52634B;
   border: 1px solid #e2e8f0;
   border-radius: 6px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
@@ -553,7 +553,7 @@
   background: transparent;
   border: none;
   cursor: pointer;
-  color: #102a43;
+  color: #52634B;
 }
 
 .admin-bulk-role-menu button:hover {
@@ -587,7 +587,7 @@
   border-radius: 4px;
   border: 1px solid var(--border-subtle, #e2e8f0);
   background: var(--bg-card, #ffffff);
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   font-size: 0.82rem;
   font-weight: 500;
   cursor: pointer;
@@ -599,13 +599,13 @@
 
 .admin-page-btn:hover:not(:disabled) {
   background: rgba(16, 42, 67, 0.05);
-  border-color: var(--navy-primary, #102a43);
+  border-color: var(--ui-color-primary, #52634B);
 }
 
 .admin-page-btn.active {
-  background: var(--navy-primary, #102a43);
+  background: var(--ui-color-primary, #52634B);
   color: #ffffff;
-  border-color: var(--navy-primary, #102a43);
+  border-color: var(--ui-color-primary, #52634B);
   font-weight: 600;
 }
 
@@ -625,7 +625,7 @@
   height: 28px;
   border-radius: 50%;
   background: rgba(16, 42, 67, 0.08);
-  color: var(--navy-primary, #102a43);
+  color: var(--ui-color-primary, #52634B);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -647,7 +647,7 @@
 .admin-form-label {
   font-size: 0.82rem;
   font-weight: 600;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
 }
 
 .required-star {
@@ -663,13 +663,13 @@
   border: 1px solid var(--border-subtle, #e2e8f0);
   border-radius: var(--radius-sm, 6px);
   font-size: 0.88rem;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   outline: none;
 }
 
 .admin-form-input:focus,
 .admin-form-select:focus {
-  border-color: var(--navy-primary, #102a43);
+  border-color: var(--ui-color-primary, #52634B);
   box-shadow: 0 0 0 2px rgba(16, 42, 67, 0.1);
 }
 
@@ -684,7 +684,7 @@
   background: rgba(16, 42, 67, 0.03);
   padding: 8px 10px;
   border-radius: 4px;
-  border-left: 3px solid var(--navy-primary, #102a43);
+  border-left: 3px solid var(--ui-color-primary, #52634B);
 }
 
 .admin-form-error-banner {
@@ -731,12 +731,12 @@
 }
 
 .admin-tab-btn:hover {
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
 }
 
 .admin-tab-btn.active {
-  color: var(--navy-primary, #102a43);
-  border-bottom-color: var(--navy-primary, #102a43);
+  color: var(--ui-color-primary, #52634B);
+  border-bottom-color: var(--ui-color-primary, #52634B);
   font-weight: 600;
 }
 
@@ -744,7 +744,7 @@
   font-size: 0.72rem;
   font-weight: 700;
   background: rgba(16, 42, 67, 0.08);
-  color: var(--navy-primary, #102a43);
+  color: var(--ui-color-primary, #52634B);
   padding: 1px 6px;
   border-radius: 9999px;
 }
@@ -784,7 +784,7 @@
 .admin-meta-value {
   font-size: 0.9rem;
   font-weight: 600;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
 }
 
 .admin-meta-value.code {
@@ -811,7 +811,7 @@
 }
 
 .sec-icon-info {
-  color: #2563eb;
+  color: #52634B;
   margin-top: 2px;
   flex-shrink: 0;
 }
@@ -819,7 +819,7 @@
 .admin-sec-title {
   font-size: 0.88rem;
   font-weight: 600;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
 }
 
 .admin-sec-desc {
@@ -858,7 +858,7 @@
 .admin-stat-box-val {
   font-size: 1.5rem;
   font-weight: 700;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   margin-top: 4px;
 }
 
@@ -890,7 +890,7 @@
   justify-content: space-between;
   font-size: 0.85rem;
   font-weight: 600;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
 }
 
 .admin-progress-bar-track {
@@ -903,7 +903,7 @@
 
 .admin-progress-bar-fill {
   height: 100%;
-  background: #102a43;
+  background: #52634B;
   border-radius: 9999px;
   transition: width 0.3s ease;
 }
@@ -926,7 +926,7 @@
 .admin-empty-tab-state h4 {
   font-size: 0.95rem;
   font-weight: 600;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   margin: 10px 0 4px 0;
 }
 
@@ -960,7 +960,7 @@
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--navy-primary, #102a43);
+  background: var(--ui-color-primary, #52634B);
   margin-top: 5px;
   flex-shrink: 0;
 }
@@ -972,7 +972,7 @@
 .admin-user-act-action {
   font-size: 0.85rem;
   font-weight: 600;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
 }
 
 .admin-user-act-meta {

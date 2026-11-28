@@ -98,20 +98,20 @@ export const AdminDashboardPage: React.FC = () => {
       {/* Row 1: Modern Admin Page Header */}
       <div className="admin-header-row">
         <div className="staff-page-header admin-dashboard-heading">
-          <div className="admin-prototype-badge">
+          <div className="admin-prototype-badge" style={{ background: 'var(--sage-soft, #DCE5D6)', color: 'var(--sage-primary-hover, #3F5038)' }}>
             <span
               className="prototype-dot"
-              style={{ backgroundColor: metrics?.isPrototypeMode ? '#f59e0b' : '#10b981' }}
+              style={{ backgroundColor: 'var(--sage-success, #397554)' }}
             />
             <span>
               {metrics?.isPrototypeMode
-                ? 'FE Prototype Standalone'
-                : 'ASP.NET Core 10 + SQL Server'}
+                ? 'Đang đồng bộ dữ liệu'
+                : 'ASP.NET Core 10 + SQL Server (StudyAIDb)'}
             </span>
           </div>
           <h1 className="staff-page-title">Tổng quan hệ thống</h1>
           <p className="staff-page-desc">
-            Theo dõi người dùng, hoạt động học tập, lưu lượng AI và trạng thái vận hành (Múi giờ: {metrics?.timezone || 'Asia/Bangkok'}).
+            Theo dõi người dùng, hoạt động học tập môn Toán 12, lưu lượng AI và trạng thái vận hành thời gian thực.
           </p>
         </div>
 

@@ -10,7 +10,7 @@
 }
 
 .practice-hub-hero {
-  background: linear-gradient(135deg, #102a43 0%, #243b53 100%);
+  background: linear-gradient(135deg, #52634B 0%, #3F5038 100%);
   border-radius: 14px;
   padding: 28px 32px;
   color: #ffffff;
@@ -119,12 +119,12 @@
 }
 
 .hub-tab-btn:hover {
-  color: #102a43;
+  color: #52634B;
 }
 
 .hub-tab-btn.active {
-  color: #102a43;
-  border-bottom-color: #102a43;
+  color: #52634B;
+  border-bottom-color: #52634B;
   font-weight: 700;
 }
 
@@ -188,7 +188,7 @@
 .history-title {
   font-size: 16px;
   font-weight: 700;
-  color: #102a43;
+  color: #52634B;
   margin: 0 0 8px;
 }
 
@@ -221,7 +221,7 @@
 .history-score-val {
   font-size: 18px;
   font-weight: 800;
-  color: #102a43;
+  color: #52634B;
 }
 
 .history-score-val small {

@@ -281,7 +281,7 @@
 }
 
 .admin-dashboard-page :is(a, button, select):focus-visible {
-  outline: 2px solid var(--navy-primary, #102a43);
+  outline: 2px solid var(--ui-color-primary, #52634B);
   outline-offset: 2px;
 }
 
@@ -424,7 +424,7 @@
   font-family: var(--font-mono, monospace);
   font-size: 0.95rem;
   font-weight: 700;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
 }
 
 .admin-strip-lbl {
@@ -462,7 +462,7 @@
 }
 
 .admin-mobile-card:hover {
-  border-color: var(--navy-primary, #102a43);
+  border-color: var(--ui-color-primary, #52634B);
 }
 
 .admin-mobile-header {
@@ -489,7 +489,7 @@
 .admin-mobile-name-link {
   font-weight: 600;
   font-size: 0.88rem;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   text-decoration: none;
 }
 
@@ -524,7 +524,7 @@
   border: 1px solid var(--border-subtle, #e2e8f0);
   border-radius: 4px;
   padding: 1px 6px;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
 }
 
 .admin-mobile-stats-row {
@@ -627,7 +627,7 @@
 .admin-audience-chip {
   font-size: 0.72rem;
   font-weight: 500;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   background: rgba(16, 42, 67, 0.05);
   border: 1px solid var(--border-subtle, #e2e8f0);
   border-radius: 4px;
@@ -765,7 +765,7 @@
   font-family: var(--font-mono, monospace);
   font-size: 1rem;
   font-weight: 700;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   line-height: 1.2;
 }
 

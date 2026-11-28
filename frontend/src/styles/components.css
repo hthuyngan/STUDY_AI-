@@ -46,14 +46,14 @@
 
 /* Button Variants */
 .btn-primary {
-  background: var(--navy-primary, #102A43);
+  background: var(--ui-color-primary, #52634B);
   color: #ffffff;
-  border-color: var(--navy-primary, #102A43);
+  border-color: var(--ui-color-primary, #52634B);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: var(--navy-primary-hover, #173F5F);
-  border-color: var(--navy-primary-hover, #173F5F);
+  background: var(--ui-color-primary-hover, #3F5038);
+  border-color: var(--ui-color-primary-hover, #3F5038);
 }
 
 .btn-secondary {
@@ -196,7 +196,7 @@
 
 .card-header-icon {
   margin-top: 2px;
-  color: var(--navy-primary, #102A43);
+  color: var(--ui-color-primary, #52634B);
 }
 
 .card-title-group {
@@ -247,7 +247,7 @@
   gap: 4px;
   font-size: var(--text-xs, 12px);
   font-weight: 500;
-  color: var(--navy-primary, #102A43);
+  color: var(--ui-color-primary, #52634B);
   text-decoration: none;
   transition: opacity var(--duration-fast);
 }
@@ -291,8 +291,8 @@
 }
 
 .input:focus {
-  border-color: var(--navy-primary, #102A43);
-  box-shadow: 0 0 0 2px rgba(16, 42, 67, 0.1);
+  border-color: var(--ui-color-primary, #52634B);
+  box-shadow: 0 0 0 3px rgba(82, 99, 75, 0.22);
 }
 
 .input:disabled {
@@ -330,7 +330,7 @@
 .progress-bar-fill {
   height: 100%;
   border-radius: var(--radius-full);
-  background: var(--navy-primary, #102A43);
+  background: var(--ui-color-primary, #52634B);
   transition: width var(--duration-slow) var(--ease-out);
 }
 

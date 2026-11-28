@@ -163,7 +163,7 @@
 }
 
 .planned-topic-item .bullet {
-  color: var(--color-primary, #102A43);
+  color: var(--color-primary, #52634B);
   font-weight: bold;
 }
 
@@ -320,9 +320,9 @@
 }
 
 .subject-grade-pill.active {
-  background: var(--color-primary, #102A43);
+  background: var(--color-primary, #52634B);
   color: #ffffff;
-  border-color: var(--color-primary, #102A43);
+  border-color: var(--color-primary, #52634B);
   font-weight: var(--font-semibold);
 }
 

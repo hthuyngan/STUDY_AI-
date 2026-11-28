@@ -61,14 +61,14 @@
 }
 
 .catalog-tab:focus-visible {
-  outline: 2px solid var(--ui-focus-ring, #1d4ed8);
+  outline: 2px solid var(--ui-focus-ring, rgba(82, 99, 75, 0.22));
   outline-offset: -2px;
   border-radius: 4px;
 }
 
 .catalog-tab.is-active {
-  color: var(--accent-primary, #1d4ed8);
-  border-bottom-color: var(--accent-primary, #1d4ed8);
+  color: var(--ui-color-primary, #52634B);
+  border-bottom-color: var(--ui-color-primary, #52634B);
   font-weight: 600;
 }
 

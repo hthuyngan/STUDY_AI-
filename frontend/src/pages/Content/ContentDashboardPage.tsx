@@ -44,10 +44,10 @@ export function ContentDashboardPage() {
   }
 
   const contentKPIs = [
-    { id: 'draft', label: 'Bài học bản nháp', value: data.draftCount, color: '#64748b' },
-    { id: 'review', label: 'Chờ duyệt chất lượng', value: data.needsReviewCount, color: '#d97706' },
-    { id: 'published', label: 'Xuất bản tuần này', value: data.publishedThisWeek, color: '#16a34a' },
-    { id: 'coverage', label: 'Độ phủ bài thu hoạch', value: `${data.assessmentCoveragePercent}%`, color: '#0284c7' },
+    { id: 'draft', label: 'Bài học bản nháp', value: data.draftCount, color: '#697166' },
+    { id: 'review', label: 'Chờ duyệt chất lượng', value: data.needsReviewCount, color: '#B58A40' },
+    { id: 'published', label: 'Xuất bản tuần này', value: data.publishedThisWeek, color: '#397554' },
+    { id: 'coverage', label: 'Độ phủ bài thu hoạch', value: `${data.assessmentCoveragePercent}%`, color: '#52634B' },
   ]
 
   return (
@@ -81,7 +81,7 @@ export function ContentDashboardPage() {
                   <XAxis dataKey="chapterCode" tick={{ fontSize: 12 }} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 12 }} />
                   <Tooltip />
-                  <Bar dataKey="questionCount" name="Số câu hỏi" fill="#102a43" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="questionCount" name="Số câu hỏi" fill="#52634B" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

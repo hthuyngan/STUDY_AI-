@@ -1,7 +1,7 @@
 /* ============================================================
    ADMIN WORKSPACE V2 PAGES STYLES
    Navy Notebook Design System:
-   Navy #102A43, Warm Gold #F4B942, Paper #FFF9EA,
+   Navy #52634B, Warm Gold #F4B942, Paper #FFF9EA,
    Clean cards, 1px border, subtle shadows, compact tables (48-52px),
    Section gap 24-28px, page padding 28-32px.
    ============================================================ */
@@ -23,7 +23,7 @@
 .staff-page-title {
   font-size: 1.25rem;
   font-weight: 700;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   margin: 0 0 4px 0;
   letter-spacing: -0.01em;
 }
@@ -79,13 +79,13 @@
   border-radius: var(--radius-sm, 6px);
   font-size: 0.8rem;
   font-weight: 500;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   outline: none;
   cursor: pointer;
 }
 
 .admin-time-select:focus {
-  border-color: var(--navy-primary, #102a43);
+  border-color: var(--ui-color-primary, #52634B);
 }
 
 .admin-badge-count {
@@ -172,7 +172,7 @@
 .staff-card-title {
   font-size: 0.92rem;
   font-weight: 600;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   margin: 0;
 }
 
@@ -211,7 +211,7 @@
 .staff-table td {
   padding: 7px 12px;
   border-bottom: 1px solid var(--border-subtle, #e2e8f0);
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   height: auto;
   min-height: 40px;
   vertical-align: middle;
@@ -232,7 +232,7 @@
 .admin-checkbox {
   width: 16px;
   height: 16px;
-  accent-color: var(--navy-primary, #102a43);
+  accent-color: var(--ui-color-primary, #52634B);
   cursor: pointer;
 }
 
@@ -247,7 +247,7 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: var(--navy-primary, #102a43);
+  background: var(--ui-color-primary, #52634B);
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -259,7 +259,7 @@
 
 .staff-user-name {
   font-weight: 600;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
 }
 
 .staff-user-email {
@@ -271,7 +271,7 @@
 .staff-action-link {
   font-size: 0.82rem;
   font-weight: 600;
-  color: var(--navy-primary, #102a43);
+  color: var(--ui-color-primary, #52634B);
   text-decoration: none;
   padding: 4px 8px;
   border-radius: 4px;
@@ -285,7 +285,7 @@
 
 .staff-action-link:hover {
   background: rgba(16, 42, 67, 0.05);
-  border-color: var(--navy-primary, #102a43);
+  border-color: var(--ui-color-primary, #52634B);
 }
 
 /* Attention List */
@@ -309,7 +309,7 @@
 }
 
 .staff-attention-item:hover {
-  border-color: var(--navy-primary, #102a43);
+  border-color: var(--ui-color-primary, #52634B);
 }
 
 .staff-attention-item.severity-high {
@@ -329,7 +329,7 @@
 .staff-attention-title {
   font-size: 0.88rem;
   font-weight: 600;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
 }
 
 .staff-attention-desc {
@@ -362,7 +362,7 @@
 
 .staff-activity-actor {
   font-weight: 600;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
 }
 
 .staff-activity-action {
@@ -371,7 +371,7 @@
 
 .staff-activity-target {
   font-weight: 500;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
 }
 
 .staff-activity-time {
@@ -406,7 +406,7 @@
 }
 
 .admin-back-link:hover {
-  color: var(--navy-primary, #102a43);
+  color: var(--ui-color-primary, #52634B);
 }
 
 .staff-profile-card {
@@ -424,7 +424,7 @@
   width: 68px;
   height: 68px;
   border-radius: 50%;
-  background: var(--navy-primary, #102a43);
+  background: var(--ui-color-primary, #52634B);
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -437,7 +437,7 @@
 .staff-profile-name {
   font-size: 1.2rem;
   font-weight: 700;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   margin: 0 0 4px 0;
 }
 
@@ -470,7 +470,7 @@
 
 .staff-profile-meta-val {
   font-weight: 600;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
 }
 
 .staff-profile-actions {
@@ -570,7 +570,7 @@
 
 .role-sim-toggle-btn.disabled:hover {
   background: rgba(98, 125, 152, 0.15);
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
 }
 
 /* Roles explanation cards */
@@ -602,7 +602,7 @@
   height: 40px;
   border-radius: 8px;
   background: rgba(16, 42, 67, 0.06);
-  color: var(--navy-primary, #102a43);
+  color: var(--ui-color-primary, #52634B);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -612,7 +612,7 @@
 .admin-role-card-title {
   font-size: 1rem;
   font-weight: 700;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   margin: 0;
 }
 
@@ -649,7 +649,7 @@
 
 .admin-role-routes-box code {
   font-size: 0.8rem;
-  color: var(--navy-primary, #102a43);
+  color: var(--ui-color-primary, #52634B);
 }
 
 /* ── System Page Elements ─────────────────────────────────── */
@@ -670,7 +670,7 @@
 .prototype-status-pill {
   font-size: 0.75rem;
   font-weight: 700;
-  color: #102a43;
+  color: #52634B;
   background: #f4b942;
   padding: 2px 8px;
   border-radius: 4px;
@@ -708,14 +708,14 @@
 }
 
 .sys-icon {
-  color: var(--navy-primary, #102a43);
+  color: var(--ui-color-primary, #52634B);
 }
 
 .mock-label-pill {
   font-size: 0.72rem;
   font-weight: 600;
   background: rgba(16, 42, 67, 0.06);
-  color: var(--navy-primary, #102a43);
+  color: var(--ui-color-primary, #52634B);
   padding: 2px 6px;
   border-radius: 4px;
 }
@@ -728,7 +728,7 @@
 .sys-stat-val {
   font-size: 1.35rem;
   font-weight: 700;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
 }
 
 .sys-stat-sub {
@@ -757,7 +757,7 @@
 }
 
 .sys-meta-item strong {
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
 }
 
 .admin-mod-tags {
@@ -769,7 +769,7 @@
 .admin-mod-tag {
   font-size: 0.75rem;
   background: rgba(16, 42, 67, 0.04);
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   padding: 2px 6px;
   border-radius: 4px;
   border: 1px solid var(--border-subtle, #e2e8f0);
@@ -803,7 +803,7 @@
 
 .admin-report-stat .val {
   font-weight: 600;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
 }
 
 .admin-report-stat .val.text-success {
@@ -872,7 +872,7 @@
 }
 
 .admin-subject-card:hover {
-  border-color: var(--navy-primary, #102a43);
+  border-color: var(--ui-color-primary, #52634B);
   box-shadow: 0 4px 12px rgba(16, 42, 67, 0.08);
 }
 
@@ -888,7 +888,7 @@
   height: 44px;
   border-radius: var(--radius-md, 8px);
   background: rgba(16, 42, 67, 0.06);
-  color: var(--navy-primary, #102a43);
+  color: var(--ui-color-primary, #52634B);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -900,7 +900,7 @@
 .admin-subject-title {
   font-size: 1.05rem;
   font-weight: 700;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   margin: 0 0 4px 0;
 }
 
@@ -936,7 +936,7 @@
 .admin-subject-metric-val {
   font-size: 1.05rem;
   font-weight: 700;
-  color: var(--navy-primary, #102a43);
+  color: var(--ui-color-primary, #52634B);
 }
 
 .admin-subject-metric-label {
@@ -974,8 +974,8 @@
 }
 
 .admin-order-btn:hover:not(:disabled) {
-  border-color: var(--navy-primary, #102a43);
-  color: var(--navy-primary, #102a43);
+  border-color: var(--ui-color-primary, #52634B);
+  color: var(--ui-color-primary, #52634B);
   background: rgba(16, 42, 67, 0.05);
 }
 
@@ -994,7 +994,7 @@
 
 .admin-question-prompt {
   font-weight: 600;
-  color: var(--text-main, #102a43);
+  color: var(--text-primary, #252D25);
   font-size: 0.9rem;
   margin-bottom: 10px;
 }
@@ -1027,7 +1027,7 @@
 .admin-question-explanation {
   font-size: 0.8rem;
   color: var(--text-muted, #627d98);
-  border-left: 2px solid var(--navy-primary, #102a43);
+  border-left: 2px solid var(--ui-color-primary, #52634B);
   padding-left: 10px;
   margin-top: 8px;
   font-style: italic;
@@ -1042,7 +1042,7 @@
   padding: 2px 8px;
   border-radius: 4px;
   background: rgba(16, 42, 67, 0.06);
-  color: var(--navy-primary, #102a43);
+  color: var(--ui-color-primary, #52634B);
 }
 
 .admin-report-filter-bar {

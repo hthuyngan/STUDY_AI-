@@ -478,12 +478,12 @@ export const ContentQuestionBankPage: React.FC = () => {
   const kpiItems = useMemo(() => {
     if (!stats) return []
     return [
-      { id: 'total', label: 'Tổng số câu hỏi', value: stats.totalQuestions, color: '#102a43' },
-      { id: 'published', label: 'Đã xuất bản', value: stats.publishedCount, color: '#16a34a' },
-      { id: 'approved', label: 'Đã phê duyệt', value: stats.approvedCount, color: '#0284c7' },
-      { id: 'inReview', label: 'Chờ duyệt', value: stats.inReviewCount, color: '#d97706' },
-      { id: 'draft', label: 'Bản nháp', value: stats.draftCount, color: '#64748b' },
-      { id: 'deleted', label: 'Thùng rác', value: stats.deletedCount, color: '#dc2626' },
+      { id: 'total', label: 'Tổng số câu hỏi', value: stats.totalQuestions, color: '#52634B' },
+      { id: 'published', label: 'Đã xuất bản', value: stats.publishedCount, color: '#397554' },
+      { id: 'approved', label: 'Đã phê duyệt', value: stats.approvedCount, color: '#829478' },
+      { id: 'inReview', label: 'Chờ duyệt', value: stats.inReviewCount, color: '#B58A40' },
+      { id: 'draft', label: 'Bản nháp', value: stats.draftCount, color: '#697166' },
+      { id: 'deleted', label: 'Thùng rác', value: stats.deletedCount, color: '#B44949' },
     ]
   }, [stats])
 
@@ -497,7 +497,7 @@ export const ContentQuestionBankPage: React.FC = () => {
             top: '20px',
             right: '20px',
             zIndex: 9999,
-            backgroundColor: '#102a43',
+            backgroundColor: '#52634B',
             color: '#ffffff',
             padding: '10px 18px',
             borderRadius: '6px',

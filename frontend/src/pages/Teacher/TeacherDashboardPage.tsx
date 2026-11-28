@@ -57,10 +57,10 @@ export const TeacherDashboardPage: React.FC = () => {
   const activeAssignments = assignments.filter((a) => a.status === 'active')
 
   const dashboardKPIs = useMemo(() => [
-    { id: 'classes', label: 'Lớp học phụ trách', value: classes.length, color: 'var(--navy-primary, #102a43)' },
-    { id: 'students', label: 'Tổng số học sinh', value: totalStudents, color: '#0284c7' },
-    { id: 'assignments', label: 'Bài tập đang mở', value: activeAssignments.length, color: '#16a34a' },
-    { id: 'alerts', label: 'Cần can thiệp hỗ trợ', value: activeAlerts.length, color: '#dc2626' },
+    { id: 'classes', label: 'Lớp học phụ trách', value: classes.length, color: '#52634B' },
+    { id: 'students', label: 'Tổng số học sinh', value: totalStudents, color: '#829478' },
+    { id: 'assignments', label: 'Bài tập đang mở', value: activeAssignments.length, color: '#397554' },
+    { id: 'alerts', label: 'Cần can thiệp hỗ trợ', value: activeAlerts.length, color: '#B44949' },
   ], [classes.length, totalStudents, activeAssignments.length, activeAlerts.length])
 
   return (

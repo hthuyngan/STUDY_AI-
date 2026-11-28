@@ -748,10 +748,15 @@ function Test-TaskPacketValid {
     try { $obj = $JsonText | ConvertFrom-Json -ErrorAction Stop } catch { throw "INVALID_TASK_PACKET: Not valid JSON." }
     Assert-ObjectMatchesSchema -Obj $obj -SchemaName "task-schema" `
         -RequiredProps @("task_id", "route", "objective", "base_sha", "scope_files", "constraints", "acceptance_criteria") `
-        -AllowedProps @("task_id", "route", "objective", "base_sha", "plan_ref", "scope_files", "constraints", "acceptance_criteria")
+        -AllowedProps @("task_id", "route", "level", "objective", "base_sha", "plan_ref", "scope_files", "constraints", "acceptance_criteria")
     if ([string]::IsNullOrWhiteSpace([string]$obj.task_id)) { throw "INVALID_TASK_PACKET: task_id is empty." }
     Assert-DualAgentModeOnly -RequestedRoute ([string]$obj.route)
     if ($obj.route -notin @("ECO", "STANDARD")) { throw "INVALID_TASK_PACKET: Invalid route '$($obj.route)'. Only ECO and STANDARD are supported." }
+    if ($obj.PSObject.Properties.Match("level").Count -gt 0 -and -not [string]::IsNullOrWhiteSpace([string]$obj.level)) {
+        if ($obj.level -notin @("LEVEL 0", "LEVEL 1", "LEVEL 2", "LEVEL 3", "L0", "L1", "L2", "L3")) {
+            throw "INVALID_TASK_PACKET: Invalid level '$($obj.level)'. Supported levels: LEVEL 0, LEVEL 1, LEVEL 2, LEVEL 3 (or L0, L1, L2, L3)."
+        }
+    }
     if ([string]::IsNullOrWhiteSpace([string]$obj.objective)) { throw "INVALID_TASK_PACKET: objective is empty." }
     if ([string]$obj.base_sha -notmatch '^[0-9a-fA-F]{40}$') { throw "INVALID_TASK_PACKET: base_sha must be a full 40-char hex SHA." }
     if ($obj.scope_files.Count -eq 0 -or $obj.constraints.Count -eq 0 -or $obj.acceptance_criteria.Count -eq 0) {

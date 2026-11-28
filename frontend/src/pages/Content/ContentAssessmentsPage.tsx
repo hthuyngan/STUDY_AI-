@@ -407,8 +407,8 @@ export const ContentAssessmentsPage: React.FC = () => {
   const inReviewAssessments = assessments.filter((a) => a.status === 'in-review').length
 
   const assessmentKPIs = [
-    { id: 'total', label: 'Tổng bài thu hoạch', value: assessments.length, color: 'var(--navy-primary, #102a43)' },
-    { id: 'questions', label: 'Tổng số câu hỏi', value: `${totalQuestions} câu`, color: '#0284c7' },
+    { id: 'total', label: 'Tổng bài thu hoạch', value: assessments.length, color: '#52634B' },
+    { id: 'questions', label: 'Tổng số câu hỏi', value: `${totalQuestions} câu`, color: '#829478' },
     { id: 'published', label: 'Đã xuất bản', value: publishedAssessments, color: '#16a34a' },
     { id: 'review', label: 'Chờ duyệt', value: inReviewAssessments, color: '#d97706' },
   ]

@@ -10,7 +10,7 @@
 }
 
 .result-hero-card {
-  background: linear-gradient(135deg, #102a43 0%, #243b53 100%);
+  background: linear-gradient(135deg, #52634B 0%, #3F5038 100%);
   border-radius: 14px;
   padding: 32px;
   color: #ffffff;
@@ -181,7 +181,7 @@
 .section-heading {
   font-size: 18px;
   font-weight: 800;
-  color: #102a43;
+  color: #52634B;
   margin: 0 0 6px;
 }
 
@@ -227,7 +227,7 @@
 .skill-name-text {
   font-weight: 600;
   margin-top: 2px;
-  color: #102a43;
+  color: #52634B;
 }
 
 .skill-progress-wrap {
@@ -253,7 +253,7 @@
 
 .skill-percent-text {
   font-weight: 700;
-  color: #102a43;
+  color: #52634B;
   font-size: 12px;
   min-width: 40px;
 }
@@ -288,7 +288,7 @@
 .result-q-number {
   font-weight: 700;
   font-size: 14px;
-  color: #102a43;
+  color: #52634B;
 }
 
 .result-q-status-pill {
@@ -360,7 +360,7 @@
 .result-q-stem {
   font-size: 15px;
   line-height: 1.6;
-  color: #102a43;
+  color: #52634B;
   margin-bottom: 16px;
 }
 
@@ -489,7 +489,7 @@
 }
 
 .ai-sparkle-icon {
-  color: #2563eb;
+  color: #52634B;
   margin-top: 2px;
   flex-shrink: 0;
 }
@@ -497,7 +497,7 @@
 .ai-analysis-title {
   font-size: 18px;
   font-weight: 700;
-  color: #1e3a8a;
+  color: #3F5038;
   margin: 0;
 }
 
@@ -530,7 +530,7 @@
 
 .ai-analysis-loading .spinner {
   animation: spin 1s linear infinite;
-  color: #2563eb;
+  color: #52634B;
 }
 
 .ai-analysis-error {
@@ -541,7 +541,7 @@
 .ai-subheading {
   font-size: 14px;
   font-weight: 700;
-  color: #1e3a8a;
+  color: #3F5038;
   margin: 0 0 10px;
 }
 

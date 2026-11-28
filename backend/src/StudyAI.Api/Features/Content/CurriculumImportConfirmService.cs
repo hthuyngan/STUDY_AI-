@@ -147,7 +147,7 @@ public class CurriculumImportConfirmService : ICurriculumImportConfirmService
 
                         if (existingSub != null)
                         {
-                            if (isCurriculumTreeOnly)
+                            if (isCurriculumTreeOnly && sub.Chapters.Count == 0)
                             {
                                 await transaction.RollbackAsync(cancellationToken);
                                 return CurriculumImportConfirmResult.Fail(

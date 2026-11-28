@@ -44,7 +44,7 @@ public class AdaptiveLearningIntegrationTests : IClassFixture<StudyAIApiFixture>
     private async Task<string> SeedIsolatedSubjectWithQuestionsAsync(int count = 2)
     {
         var token = Guid.NewGuid().ToString("N")[..10];
-        var subjectId = $"sub_adp_{token}";
+        var subjectId = "sub_math12";
         var chapterId = $"chp_adp_{token}";
         var lessonId = $"les_adp_{token}";
 
@@ -52,15 +52,18 @@ public class AdaptiveLearningIntegrationTests : IClassFixture<StudyAIApiFixture>
         var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
         var author = await db.Users.FirstAsync();
 
-        db.ContentSubjects.Add(new ContentSubject
+        if (!await db.ContentSubjects.AnyAsync(s => s.Id == subjectId))
         {
-            Id = subjectId,
-            Name = $"Môn Adaptive {token}",
-            Code = $"ADP_{token}".ToUpperInvariant(),
-            Grade = "12",
-            IsActive = true,
-            CreatedAt = DateTimeOffset.UtcNow
-        });
+            db.ContentSubjects.Add(new ContentSubject
+            {
+                Id = subjectId,
+                Name = "Toán 12",
+                Code = "MATH12",
+                Grade = "12",
+                IsActive = true,
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+        }
 
         db.ContentChapters.Add(new ContentChapter
         {

@@ -143,10 +143,10 @@ export const TeacherGradesPage: React.FC = () => {
   }
 
   const gradeKPIs = useMemo(() => [
-    { id: 'avg', label: 'Điểm TB toàn khóa', value: avgScore, color: 'var(--navy-primary, #102a43)' },
-    { id: 'pass', label: 'Tỷ lệ đạt chuẩn (>= 5.0)', value: `${passRate}%`, color: '#16a34a' },
-    { id: 'excellent', label: 'Tỷ lệ xuất sắc (>= 8.0)', value: `${excellentRate}%`, color: '#0284c7' },
-    { id: 'total', label: 'Tổng lượt đánh giá', value: totalRecords, color: '#d97706' },
+    { id: 'avg', label: 'Điểm TB toàn khóa', value: avgScore, color: '#52634B' },
+    { id: 'pass', label: 'Tỷ lệ đạt chuẩn (>= 5.0)', value: `${passRate}%`, color: '#397554' },
+    { id: 'excellent', label: 'Tỷ lệ xuất sắc (>= 8.0)', value: `${excellentRate}%`, color: '#829478' },
+    { id: 'total', label: 'Tổng lượt đánh giá', value: totalRecords, color: '#B58A40' },
   ], [avgScore, passRate, excellentRate, totalRecords])
 
   return (
@@ -187,34 +187,34 @@ export const TeacherGradesPage: React.FC = () => {
 
       {/* Phổ điểm phân bố */}
       <div className="admin-card" style={{ padding: 16, marginBottom: 16 }}>
-        <h3 style={{ fontSize: '0.95rem', fontWeight: 600, color: '#102a43', margin: '0 0 16px 0' }}>
+        <h3 style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-primary, #252D25)', margin: '0 0 16px 0' }}>
           Phổ điểm phân bố các lớp
         </h3>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
           <div style={{ background: '#f8fafc', padding: 12, borderRadius: 6, border: '1px solid #e2e8f0' }}>
             <span style={{ fontSize: '0.8rem', color: '#627d98' }}>Dưới 5.0 (Chưa đạt)</span>
-            <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#dc2626', marginTop: 4 }}>
+            <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#B44949', marginTop: 4 }}>
               {scoreDist.under5} <span style={{ fontSize: '0.8rem', fontWeight: 400, color: '#627d98' }}>lượt</span>
             </div>
           </div>
 
           <div style={{ background: '#f8fafc', padding: 12, borderRadius: 6, border: '1px solid #e2e8f0' }}>
             <span style={{ fontSize: '0.8rem', color: '#627d98' }}>5.0 – 6.4 (Trung bình)</span>
-            <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#d97706', marginTop: 4 }}>
+            <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#B58A40', marginTop: 4 }}>
               {scoreDist.from5to65} <span style={{ fontSize: '0.8rem', fontWeight: 400, color: '#627d98' }}>lượt</span>
             </div>
           </div>
 
           <div style={{ background: '#f8fafc', padding: 12, borderRadius: 6, border: '1px solid #e2e8f0' }}>
             <span style={{ fontSize: '0.8rem', color: '#627d98' }}>6.5 – 7.9 (Khá)</span>
-            <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#0284c7', marginTop: 4 }}>
+            <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#829478', marginTop: 4 }}>
               {scoreDist.from65to8} <span style={{ fontSize: '0.8rem', fontWeight: 400, color: '#627d98' }}>lượt</span>
             </div>
           </div>
 
           <div style={{ background: '#f8fafc', padding: 12, borderRadius: 6, border: '1px solid #e2e8f0' }}>
             <span style={{ fontSize: '0.8rem', color: '#627d98' }}>8.0 – 10.0 (Giỏi)</span>
-            <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#047857', marginTop: 4 }}>
+            <div style={{ fontSize: '1.25rem', fontWeight: 700, color: '#397554', marginTop: 4 }}>
               {scoreDist.from8to10} <span style={{ fontSize: '0.8rem', fontWeight: 400, color: '#627d98' }}>lượt</span>
             </div>
           </div>

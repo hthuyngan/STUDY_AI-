@@ -386,7 +386,7 @@ export const ContentLessonsPage: React.FC = () => {
   }
 
   const lessonKPIs = [
-    { id: 'total', label: 'Tổng bài học', value: lessons.length, color: 'var(--navy-primary, #102a43)' },
+    { id: 'total', label: 'Tổng bài học', value: lessons.length, color: '#52634B' },
     { id: 'published', label: 'Đã xuất bản', value: lessons.filter((l) => l.status === 'published').length, color: '#16a34a' },
     { id: 'review', label: 'Chờ duyệt', value: lessons.filter((l) => l.status === 'in-review').length, color: '#d97706' },
     { id: 'draft', label: 'Bản nháp', value: lessons.filter((l) => l.status === 'draft').length, color: '#64748b' },

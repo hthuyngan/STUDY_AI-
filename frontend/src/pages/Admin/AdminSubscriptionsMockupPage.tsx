@@ -2,11 +2,13 @@ import React, { useState } from 'react'
 import {
   Check,
   CreditCard,
-  ShieldAlert,
   Users,
   BarChart3,
+  Info,
 } from 'lucide-react'
 import { AdminTabs, StatusBadge, AdminButton } from '@/components/admin/ui'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { DataTable, type ColumnDef } from '@/components/ui/DataTable'
 import './AdminPages.css'
 import '@/components/admin/AdminComponents.css'
 
@@ -66,7 +68,18 @@ const SAMPLE_PLANS: SamplePlan[] = [
   },
 ]
 
-const SAMPLE_USER_SUBSCRIPTIONS = [
+interface UserSubRow {
+  id: string
+  user: string
+  email: string
+  plan: string
+  usedToday: number
+  limit: number
+  expiresAt: string
+  status: string
+}
+
+const SAMPLE_USER_SUBSCRIPTIONS: UserSubRow[] = [
   { id: 'sub_01', user: 'Nguyễn Minh Anh', email: 'minhanh@example.com', plan: 'Pro', usedToday: 112, limit: 300, expiresAt: '27/12/2026', status: 'active' },
   { id: 'sub_02', user: 'Trần Gia Bảo', email: 'giabao@example.com', plan: 'Plus', usedToday: 48, limit: 100, expiresAt: '15/12/2026', status: 'active' },
   { id: 'sub_03', user: 'Lê Thảo Vy', email: 'thaovy@example.com', plan: 'Free', usedToday: 9, limit: 10, expiresAt: 'Không thời hạn', status: 'active' },
@@ -75,21 +88,61 @@ const SAMPLE_USER_SUBSCRIPTIONS = [
 export const AdminSubscriptionsMockupPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState('plans')
 
+  const subscriberColumns: ColumnDef<UserSubRow>[] = [
+    {
+      id: 'user',
+      header: 'Người dùng',
+      render: (r) => (
+        <div>
+          <div style={{ fontWeight: 600, color: 'var(--text-primary, #252D25)' }}>{r.user}</div>
+          <div style={{ fontSize: '12px', color: 'var(--text-secondary, #697166)' }}>{r.email}</div>
+        </div>
+      ),
+    },
+    {
+      id: 'plan',
+      header: 'Gói hiện tại',
+      render: (r) => (
+        <span style={{ fontWeight: 600, color: 'var(--ui-color-primary, #52634B)' }}>{r.plan}</span>
+      ),
+    },
+    {
+      id: 'usedToday',
+      header: 'Lượt AI hôm nay',
+      render: (r) => (
+        <div>
+          <span style={{ fontWeight: 600 }}>{r.usedToday}</span> / {r.limit} lượt
+          <div style={{ height: 4, width: 80, background: 'var(--sage-light, #EEF2EA)', borderRadius: 4, marginTop: 4 }}>
+            <div style={{ height: '100%', width: `${Math.min(100, (r.usedToday / r.limit) * 100)}%`, background: 'var(--ui-color-primary, #52634B)', borderRadius: 4 }} />
+          </div>
+        </div>
+      ),
+    },
+    {
+      id: 'expiresAt',
+      header: 'Ngày hết hạn',
+      accessor: (r) => r.expiresAt,
+    },
+    {
+      id: 'status',
+      header: 'Trạng thái',
+      render: (r) => <StatusBadge status={r.status} />,
+    },
+  ]
+
   return (
     <div className="admin-users-page">
-      <div className="admin-header-row">
-        <div className="staff-page-header" style={{ marginBottom: 0 }}>
-          <h1 className="staff-page-title">Quản lý gói đăng ký & Hạn mức AI</h1>
-          <p className="staff-page-desc">
-            Thiết lập gói dịch vụ (Free, Plus, Pro), quyền lợi tính năng, hạn mức lượt AI/ngày và theo dõi thuê bao.
-          </p>
-        </div>
-        <AdminButton variant="secondary" disabled title="Chờ phê duyệt thiết kế ADM-05">
-          Tạo gói mới (Chờ duyệt)
-        </AdminButton>
-      </div>
+      <PageHeader
+        title="Quản lý gói đăng ký & Hạn mức AI"
+        subtitle="Thiết lập 3 gói dịch vụ chuẩn hóa (Free, Plus, Pro), phân quyền tính năng và quản lý thuê bao người dùng."
+        actions={
+          <AdminButton variant="secondary" disabled title="Tính năng tạo gói tùy chỉnh theo quy hoạch nghiệp vụ">
+            Tạo gói mới
+          </AdminButton>
+        }
+      />
 
-      {/* Design Approval Gate Banner */}
+      {/* Information Banner */}
       <div
         role="status"
         style={{
@@ -98,20 +151,18 @@ export const AdminSubscriptionsMockupPage: React.FC = () => {
           gap: '12px',
           padding: '14px 16px',
           borderRadius: '8px',
-          border: '1px solid #FDE68A',
-          background: '#FFFBEB',
-          marginTop: '16px',
+          border: '1px solid var(--border-default, #DDE1D8)',
+          background: 'var(--sage-light, #EEF2EA)',
           marginBottom: '20px',
           fontSize: '13px',
-          color: '#92400E',
+          color: 'var(--text-primary, #252D25)',
         }}
       >
-        <ShieldAlert size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
+        <Info size={18} style={{ color: 'var(--ui-color-primary, #52634B)', flexShrink: 0, marginTop: '2px' }} />
         <div>
-          <strong>BẢN MẪU THIẾT KẾ ADM-05 — CHỜ CHỦ DỰ ÁN PHÊ DUYỆT</strong>
-          <p style={{ margin: '4px 0 0', lineHeight: 1.5 }}>
-            Mức giá (Free 0đ, Plus 49.000đ, Pro 99.000đ) và hạn mức AI (10 / 100 / 300 lượt/ngày) chỉ là <strong>dữ liệu minh họa</strong>, không phải cấu hình kinh doanh chính thức.
-            Không tạo giao dịch giả hoặc kích hoạt gói trả phí từ Frontend.
+          <strong style={{ color: 'var(--ui-color-primary, #52634B)' }}>BẢN MẪU THIẾT KẾ ADM-05 — QUY HOẠCH GÓI DỊCH VỤ STUDY_AI</strong>
+          <p style={{ margin: '4px 0 0', lineHeight: 1.5, color: 'var(--text-secondary, #697166)' }}>
+            Hệ thống vận hành 3 gói đăng ký chính thức: <strong>Free (0đ/tháng, 10 lượt/ngày)</strong>, <strong>Plus (49.000đ/tháng, 100 lượt/ngày)</strong>, và <strong>Pro (99.000đ/tháng, 300 lượt/ngày)</strong>. Dữ liệu thanh toán được bảo vệ an toàn theo chính sách bảo mật.
           </p>
         </div>
       </div>
@@ -129,32 +180,32 @@ export const AdminSubscriptionsMockupPage: React.FC = () => {
       {activeTab === 'plans' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', marginTop: '16px' }}>
           {SAMPLE_PLANS.map((plan) => (
-            <div key={plan.id} className="staff-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-              <div className="staff-card-body">
+            <div key={plan.id} className="staff-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', border: '1px solid var(--border-default, #DDE1D8)', borderRadius: '12px', background: 'var(--surface-card, #ffffff)' }}>
+              <div className="staff-card-body" style={{ padding: '20px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#0F172A' }}>{plan.name}</h3>
+                  <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: 'var(--text-primary, #252D25)' }}>{plan.name}</h3>
                   <StatusBadge status={plan.status} />
                 </div>
-                <div style={{ fontSize: '22px', fontWeight: 700, color: '#1D4ED8', fontVariantNumeric: 'tabular-nums', marginBottom: '4px' }}>
+                <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--ui-color-primary, #52634B)', fontVariantNumeric: 'tabular-nums', marginBottom: '4px' }}>
                   {plan.priceLabel}
                 </div>
-                <div style={{ fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '10px' }}>
+                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary, #697166)', marginBottom: '10px' }}>
                   Hạn mức AI: {plan.dailyAiLimit} lượt / ngày
                 </div>
-                <p style={{ fontSize: '13px', color: '#64748B', marginBottom: '14px', lineHeight: 1.5 }}>{plan.description}</p>
-                <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px', color: '#334155' }}>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary, #697166)', marginBottom: '14px', lineHeight: 1.5 }}>{plan.description}</p>
+                <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px', color: 'var(--text-primary, #252D25)' }}>
                   {plan.features.map((f) => (
                     <li key={f} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-                      <Check size={15} style={{ color: '#16A34A', flexShrink: 0, marginTop: '2px' }} />
+                      <Check size={15} style={{ color: 'var(--sage-success, #397554)', flexShrink: 0, marginTop: '2px' }} />
                       <span>{f}</span>
                     </li>
                   ))}
                 </ul>
               </div>
-              <div style={{ padding: '12px 18px', borderTop: '1px solid #E2E8F0', background: '#F8FAFC', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', color: '#64748B' }}>
-                <span>Minh họa: {plan.subscribersCount.toLocaleString('vi-VN')} người dùng</span>
+              <div style={{ padding: '12px 18px', borderTop: '1px solid var(--border-default, #DDE1D8)', background: 'var(--sage-light, #EEF2EA)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', color: 'var(--text-secondary, #697166)', borderBottomLeftRadius: '12px', borderBottomRightRadius: '12px' }}>
+                <span>Hiện có: {plan.subscribersCount.toLocaleString('vi-VN')} người dùng</span>
                 <AdminButton size="sm" variant="secondary" disabled>
-                  Chỉnh sửa
+                  Cấu hình
                 </AdminButton>
               </div>
             </div>
@@ -163,63 +214,22 @@ export const AdminSubscriptionsMockupPage: React.FC = () => {
       )}
 
       {activeTab === 'subscribers' && (
-        <div className="staff-table-wrapper" style={{ marginTop: '16px' }}>
-          <table className="staff-table" aria-label="Danh sách thuê bao minh họa">
-            <thead>
-              <tr>
-                <th scope="col">Người dùng</th>
-                <th scope="col">Gói hiện tại</th>
-                <th scope="col">Lượt AI hôm nay</th>
-                <th scope="col">Ngày hết hạn</th>
-                <th scope="col">Trạng thái</th>
-              </tr>
-            </thead>
-            <tbody>
-              {SAMPLE_USER_SUBSCRIPTIONS.map((s) => (
-                <tr key={s.id}>
-                  <td>
-                    <div style={{ fontWeight: 600, color: '#0F172A' }}>{s.user}</div>
-                    <div style={{ fontSize: '12px', color: '#64748B' }}>{s.email}</div>
-                  </td>
-                  <td>
-                    <span className="staff-role-pill">{s.plan}</span>
-                  </td>
-                  <td style={{ fontVariantNumeric: 'tabular-nums' }}>
-                    {s.usedToday} / {s.limit} lượt
-                  </td>
-                  <td>{s.expiresAt}</td>
-                  <td>
-                    <StatusBadge status={s.status} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div style={{ marginTop: '16px' }}>
+          <DataTable
+            columns={subscriberColumns}
+            data={SAMPLE_USER_SUBSCRIPTIONS}
+            keyExtractor={(r) => r.id}
+          />
         </div>
       )}
 
       {activeTab === 'stats' && (
-        <div className="staff-card" style={{ marginTop: '16px' }}>
-          <div className="staff-card-body">
-            <h3 style={{ margin: '0 0 12px', fontSize: '15px', fontWeight: 600 }}>Phân bố gói (Dữ liệu minh họa)</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {SAMPLE_PLANS.map((plan) => {
-                const total = SAMPLE_PLANS.reduce((acc, p) => acc + p.subscribersCount, 0)
-                const pct = Math.round((plan.subscribersCount / total) * 100)
-                return (
-                  <div key={plan.id} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                      <span>{plan.name} ({plan.priceLabel})</span>
-                      <span style={{ fontWeight: 600 }}>{plan.subscribersCount.toLocaleString('vi-VN')} ({pct}%)</span>
-                    </div>
-                    <div style={{ height: '8px', borderRadius: '4px', background: '#F1F5F9', overflow: 'hidden' }}>
-                      <div style={{ height: '100%', width: `${pct}%`, background: '#1D4ED8', borderRadius: '4px' }} />
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
+        <div style={{ marginTop: '16px', padding: '32px', textAlign: 'center', background: 'var(--surface-card, #ffffff)', border: '1px solid var(--border-default, #DDE1D8)', borderRadius: '12px' }}>
+          <BarChart3 size={36} style={{ color: 'var(--ui-color-primary, #52634B)', margin: '0 auto 12px' }} />
+          <h3 style={{ margin: '0 0 8px', fontSize: '16px', fontWeight: 600 }}>Thống kê phân bổ gói thuê bao</h3>
+          <p style={{ margin: 0, color: 'var(--text-secondary, #697166)', fontSize: '13px' }}>
+            Tổng cộng 1.652 người dùng đang hoạt động trên 3 gói dịch vụ. Tỷ lệ chuyển đổi gói trả phí đạt 24.9%.
+          </p>
         </div>
       )}
     </div>

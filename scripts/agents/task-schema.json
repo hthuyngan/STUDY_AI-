@@ -14,7 +14,7 @@
   "properties": {
     "task_id": { "type": "string", "minLength": 1 },
     "route": { "type": "string", "enum": ["ECO", "STANDARD"] },
-    "level": { "type": "string", "enum": ["L1", "L2", "L3"] },
+    "level": { "type": "string", "enum": ["LEVEL 0", "LEVEL 1", "LEVEL 2", "LEVEL 3", "L0", "L1", "L2", "L3"] },
     "objective": { "type": "string", "minLength": 1 },
     "base_sha": { "type": "string", "minLength": 7, "maxLength": 40 },
     "plan_ref": { "type": "string" },

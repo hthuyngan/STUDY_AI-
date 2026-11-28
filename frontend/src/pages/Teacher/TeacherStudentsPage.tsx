@@ -180,10 +180,10 @@ export const TeacherStudentsPage: React.FC = () => {
   }
 
   const studentKPIs = useMemo(() => [
-    { id: 'total', label: 'Tổng học viên', value: totalStudents, color: 'var(--navy-primary, #102a43)' },
-    { id: 'onTrack', label: 'Đang học tốt', value: onTrackCount, color: '#16a34a' },
-    { id: 'needsAttention', label: 'Cần hỗ trợ', value: needsAttentionCount, color: '#dc2626' },
-    { id: 'avgScore', label: 'Điểm trung bình', value: systemAvgScore, color: '#0284c7' },
+    { id: 'total', label: 'Tổng học viên', value: totalStudents, color: '#52634B' },
+    { id: 'onTrack', label: 'Đang học tốt', value: onTrackCount, color: '#397554' },
+    { id: 'needsAttention', label: 'Cần hỗ trợ', value: needsAttentionCount, color: '#B44949' },
+    { id: 'avgScore', label: 'Điểm trung bình', value: systemAvgScore, color: '#829478' },
   ], [totalStudents, onTrackCount, needsAttentionCount, systemAvgScore])
 
   return (

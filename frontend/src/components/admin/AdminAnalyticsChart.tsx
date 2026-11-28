@@ -154,15 +154,15 @@ export const AdminAnalyticsChart: React.FC<AdminAnalyticsChartProps> = ({
               <div style={{ width: '100%', height: 280 }}>
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={trends} margin={{ top: 10, right: 12, left: -16, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#DDE1D8" vertical={false} />
                     <XAxis
                       dataKey="date"
-                      tick={{ fontSize: 11, fill: '#64748B' }}
-                      axisLine={{ stroke: '#E2E8F0' }}
+                      tick={{ fontSize: 11, fill: '#697166' }}
+                      axisLine={{ stroke: '#DDE1D8' }}
                       tickLine={false}
                     />
                     <YAxis
-                      tick={{ fontSize: 11, fill: '#64748B' }}
+                      tick={{ fontSize: 11, fill: '#697166' }}
                       axisLine={false}
                       tickLine={false}
                       allowDecimals={false}
@@ -170,43 +170,43 @@ export const AdminAnalyticsChart: React.FC<AdminAnalyticsChartProps> = ({
                     <Tooltip content={<CustomChartTooltip />} />
                     {chartMode === 'learning' ? (
                       <>
-                        <Bar dataKey="completedLessons" name="completedLessons" fill="#1D4ED8" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="practiceSessions" name="practiceSessions" fill="#0284C7" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="assessments" name="assessments" fill="#16A34A" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="completedLessons" name="completedLessons" fill="#52634B" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="practiceSessions" name="practiceSessions" fill="#829478" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="assessments" name="assessments" fill="#397554" radius={[4, 4, 0, 0]} />
                       </>
                     ) : (
                       <>
-                        <Bar dataKey="aiRequests" name="aiRequests" fill="#1D4ED8" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="aiErrors" name="aiErrors" fill="#DC2626" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="aiRequests" name="aiRequests" fill="#52634B" radius={[4, 4, 0, 0]} />
+                        <Bar dataKey="aiErrors" name="aiErrors" fill="#B44949" radius={[4, 4, 0, 0]} />
                       </>
                     )}
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <div className="admin-chart-legend" style={{ marginTop: '12px', display: 'flex', gap: '16px', flexWrap: 'wrap', fontSize: '12px', color: '#475569' }}>
+              <div className="admin-chart-legend" style={{ marginTop: '12px', display: 'flex', gap: '16px', flexWrap: 'wrap', fontSize: '12px', color: '#697166' }}>
                 {chartMode === 'learning' ? (
                   <>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ width: 10, height: 10, borderRadius: 2, background: '#1D4ED8', display: 'inline-block' }} />
+                      <span style={{ width: 10, height: 10, borderRadius: 2, background: '#52634B', display: 'inline-block' }} />
                       Bài học hoàn thành
                     </span>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ width: 10, height: 10, borderRadius: 2, background: '#0284C7', display: 'inline-block' }} />
+                      <span style={{ width: 10, height: 10, borderRadius: 2, background: '#829478', display: 'inline-block' }} />
                       Lượt luyện tập
                     </span>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ width: 10, height: 10, borderRadius: 2, background: '#16A34A', display: 'inline-block' }} />
+                      <span style={{ width: 10, height: 10, borderRadius: 2, background: '#397554', display: 'inline-block' }} />
                       Lượt kiểm tra
                     </span>
                   </>
                 ) : (
                   <>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ width: 10, height: 10, borderRadius: 2, background: '#1D4ED8', display: 'inline-block' }} />
+                      <span style={{ width: 10, height: 10, borderRadius: 2, background: '#52634B', display: 'inline-block' }} />
                       Lượt gọi AI
                     </span>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                      <span style={{ width: 10, height: 10, borderRadius: 2, background: '#DC2626', display: 'inline-block' }} />
+                      <span style={{ width: 10, height: 10, borderRadius: 2, background: '#B44949', display: 'inline-block' }} />
                       Lỗi AI
                     </span>
                   </>

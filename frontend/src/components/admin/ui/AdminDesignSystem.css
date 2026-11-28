@@ -4,46 +4,46 @@
    ============================================================ */
 
 :root {
-  /* Admin Brand Palette — Connected to Design Tokens */
-  --admin-primary: var(--ui-color-primary, #1D4ED8);
-  --admin-primary-dark: var(--brand-900, #1E3A8A);
-  --admin-primary-light: var(--ui-color-primary-subtle, #EFF6FF);
-  --admin-primary-hover: var(--ui-color-primary-hover, #1E40AF);
+  /* Admin Brand Palette — Connected to Sage Green Design Tokens */
+  --admin-primary: var(--ui-color-primary, #52634B);
+  --admin-primary-dark: var(--sage-primary-hover, #3F5038);
+  --admin-primary-light: var(--ui-color-primary-subtle, #EEF2EA);
+  --admin-primary-hover: var(--ui-color-primary-hover, #3F5038);
   
   /* Admin Surfaces & Backgrounds */
-  --admin-bg-page: var(--ui-color-canvas, #F8FAFC);
+  --admin-bg-page: var(--ui-color-canvas, #F4F5F0);
   --admin-bg-surface: var(--ui-color-surface, #FFFFFF);
-  --admin-bg-subtle: #F1F5F9;
-  --admin-bg-sunken: #E2E8F0;
+  --admin-bg-subtle: #EEF2EA;
+  --admin-bg-sunken: #DDE1D8;
   
   /* Admin Typography & Text */
-  --admin-text-main: var(--ui-color-text, #0F172A);
-  --admin-text-muted: var(--ui-color-text-muted, #64748B);
-  --admin-text-subtle: #94A3B8;
+  --admin-text-main: var(--ui-color-text, #252D25);
+  --admin-text-muted: var(--ui-color-text-muted, #697166);
+  --admin-text-subtle: #878F83;
   --admin-text-inverse: #FFFFFF;
   
   /* Admin Borders & Dividers */
-  --admin-border-subtle: #F1F5F9;
-  --admin-border-default: var(--ui-color-border, #E2E8F0);
-  --admin-border-strong: #CBD5E1;
-  --admin-border-focus: var(--ui-color-primary, #1D4ED8);
+  --admin-border-subtle: #EBEFE8;
+  --admin-border-default: var(--ui-color-border, #DDE1D8);
+  --admin-border-strong: #CAD1C4;
+  --admin-border-focus: var(--ui-color-primary, #52634B);
   
   /* Admin Semantics */
-  --admin-success: var(--ui-color-success, #16A34A);
-  --admin-success-light: #F0FDF4;
-  --admin-success-border: #BBF7D0;
+  --admin-success: var(--ui-color-success, #397554);
+  --admin-success-light: #EDF7F1;
+  --admin-success-border: #DCE5D6;
   
-  --admin-warning: var(--ui-color-warning, #D97706);
-  --admin-warning-light: #FFFBEB;
-  --admin-warning-border: #FDE68A;
+  --admin-warning: var(--ui-color-warning, #B58A40);
+  --admin-warning-light: #FDF8EE;
+  --admin-warning-border: #F8ECD5;
   
-  --admin-danger: var(--ui-color-danger, #DC2626);
-  --admin-danger-light: #FEF2F2;
-  --admin-danger-border: #FECACA;
+  --admin-danger: var(--ui-color-danger, #B44949);
+  --admin-danger-light: #FDF2F2;
+  --admin-danger-border: #FCDCDC;
   
-  --admin-info: #0284C7;
-  --admin-info-light: #F0F9FF;
-  --admin-info-border: #BAE6FD;
+  --admin-info: var(--sage-secondary, #829478);
+  --admin-info-light: var(--sage-light, #EEF2EA);
+  --admin-info-border: var(--sage-soft, #DCE5D6);
   
   /* Shadows */
   --admin-shadow-sm: var(--ui-shadow-sm, 0 1px 2px 0 rgba(15, 23, 42, 0.05));

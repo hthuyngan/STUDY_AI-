@@ -192,10 +192,10 @@ export const TeacherAssignmentsPage: React.FC = () => {
   }
 
   const assignmentKPIs = useMemo(() => [
-    { id: 'total', label: 'Tổng số bài tập', value: totalAssignments, color: 'var(--navy-primary, #102a43)' },
-    { id: 'active', label: 'Đang mở nộp', value: activeCount, color: '#16a34a' },
-    { id: 'closed', label: 'Đã đóng', value: closedCount, color: '#64748b' },
-    { id: 'rate', label: 'Tỷ lệ nộp trung bình', value: `${avgSubmissionRate}%`, color: '#0284c7' },
+    { id: 'total', label: 'Tổng số bài tập', value: totalAssignments, color: '#52634B' },
+    { id: 'active', label: 'Đang mở nộp', value: activeCount, color: '#397554' },
+    { id: 'closed', label: 'Đã đóng', value: closedCount, color: '#697166' },
+    { id: 'rate', label: 'Tỷ lệ nộp trung bình', value: `${avgSubmissionRate}%`, color: '#829478' },
   ], [totalAssignments, activeCount, closedCount, avgSubmissionRate])
 
   return (

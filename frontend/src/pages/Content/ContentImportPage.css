@@ -32,7 +32,7 @@
 .import-card-title {
   font-size: 1.05rem;
   font-weight: 700;
-  color: var(--text-primary, var(--staff-text-main, #102a43));
+  color: var(--text-primary, #252D25);
   margin: 0;
   display: flex;
   align-items: center;
@@ -56,7 +56,7 @@
 
 .import-dropzone:hover,
 .import-dropzone.drag-active {
-  border-color: var(--color-primary, var(--staff-navy-primary, #2563eb));
+  border-color: var(--ui-color-primary, #52634B);
   background-color: var(--color-primary-light, var(--brand-50, #eff6ff));
 }
 
@@ -65,7 +65,7 @@
   height: 44px;
   border-radius: 50%;
   background-color: var(--color-primary-bg, var(--brand-100, #dbeafe));
-  color: var(--color-primary, var(--staff-navy-primary, #2563eb));
+  color: var(--ui-color-primary, #52634B);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -74,7 +74,7 @@
 .import-dropzone-title {
   font-size: 0.95rem;
   font-weight: 600;
-  color: var(--text-primary, var(--staff-text-main, #102a43));
+  color: var(--text-primary, #252D25);
   margin: 0;
 }
 
@@ -106,7 +106,7 @@
 .import-file-name {
   font-size: 0.9rem;
   font-weight: 600;
-  color: var(--text-primary, var(--staff-text-main, #102a43));
+  color: var(--text-primary, #252D25);
 }
 
 .import-file-size {
@@ -144,7 +144,7 @@
 
 .import-kpi-icon.subject {
   background-color: #eff6ff;
-  color: #2563eb;
+  color: #52634B;
 }
 
 .import-kpi-icon.chapter {
@@ -166,7 +166,7 @@
   font-size: 1.45rem;
   font-weight: 750;
   line-height: 1.1;
-  color: var(--text-primary, var(--staff-text-main, #102a43));
+  color: var(--text-primary, #252D25);
 }
 
 .import-kpi-label {
@@ -275,7 +275,7 @@
 .import-audit-label {
   font-size: 0.85rem;
   font-weight: 600;
-  color: var(--text-primary, var(--staff-text-main, #102a43));
+  color: var(--text-primary, #252D25);
 }
 
 .import-audit-textarea {
@@ -294,7 +294,7 @@
 
 .import-audit-textarea:focus {
   outline: none;
-  border-color: var(--color-primary, #2563eb);
+  border-color: var(--ui-color-primary, #52634B);
   box-shadow: 0 0 0 2px var(--color-primary-bg, rgba(37, 99, 235, 0.15));
 }
 
@@ -335,7 +335,7 @@
 .import-success-title {
   font-size: 1.25rem;
   font-weight: 750;
-  color: var(--text-primary, var(--staff-text-main, #102a43));
+  color: var(--text-primary, #252D25);
   margin: 0;
 }
 
@@ -376,12 +376,12 @@
 
 [data-theme="dark"] .import-dropzone:hover,
 [data-theme="dark"] .import-dropzone.drag-active {
-  background-color: #1e3a8a;
+  background-color: var(--ui-color-primary-hover, #3F5038);
   border-color: #3b82f6;
 }
 
 [data-theme="dark"] .import-kpi-icon.subject {
-  background-color: #1e3a8a;
+  background-color: var(--ui-color-primary-hover, #3F5038);
   color: #93c5fd;
 }
 

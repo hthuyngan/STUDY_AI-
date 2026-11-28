@@ -2,22 +2,23 @@
 
 This repository implements an education system for Vietnamese high-school students. Before coding or reviewing, read `docs/plans/AI_TUTOR_MATH10_12_IMPLEMENTATION_PLAN.md`, `docs/prompts/ANTIGRAVITY_MATH10_12_MASTER_PROMPT.md`, and the workspace master rule `.agents/rules/ai-tutor-master-agent.md`.
 
-## Persistent progress & Adaptive Dual-Agent V5.1 workflow (Trusted Local Developer Workflow)
+## Persistent progress & Adaptive Dual-Agent V5.2 workflow (Trusted Local Developer Workflow — Token Saving Mode)
 
-When the user enters a feature/fix prompt in Antigravity, restore context and route the task automatically. The workflow operates under the Trusted Local Developer model (Local First + Token Saving Mode):
-- **Antigravity**: Master Agent, Orchestrator, and Single-Writer Implementer (`singleWriterOnly = true`, Gemini 4 Hydrogen Medium). Antigravity is the ONLY agent permitted to edit source code, run builds/tests/E2E/browser verification, manage local Git/checkpoints, and decide acceptance.
-- **Codex Local CLI**: Technical Planner (for L3) & Independent Read-Only Reviewer using model `gpt-5.6-sol` with `medium` reasoning (via custom provider `teamsoclo` with `TEAMSOCLO_API_KEY` injected safely at runtime) inside a strict read-only sandbox (`-s read-only`, `--ignore-user-config`, `--disable plugins`, `--ephemeral`). Never grant `workspace-write` or database write access to Codex.
+When the user enters a feature/fix prompt in Antigravity, restore context and route the task automatically under V5.2 Token Saving Mode:
+- **Antigravity**: Master Agent, Orchestrator, and Single-Writer Implementer (`singleWriterOnly = true`, Gemini Hydrogen Medium / Gemini 3.8 Flash). Antigravity is the ONLY agent permitted to edit source code, run builds/tests/E2E/browser verification, manage local Git/checkpoints, and decide acceptance.
+- **Codex Local CLI**: Technical Planner (for LEVEL 3) & Independent Read-Only Reviewer using model `gpt-5.6-sol` with `medium` reasoning (via custom provider `teamsoclo` with `TEAMSOCLO_API_KEY` injected safely at runtime) inside a strict read-only sandbox (`-s read-only`, `--ignore-user-config`, `--disable plugins`, `--ephemeral`). Never grant `workspace-write` or database write access to Codex.
 
-Run read-only `scripts/agents/Test-DualAgentReadiness.ps1` to inspect readiness. Follow these adaptive workflow steps:
-1. **Receive & Restore Context**: Read `AGENTS.md`, `.agents/rules/ai-tutor-master-agent.md`, `PROGRESS.md`, active `TASK.json`/`PLAN.json`/unresolved findings, and verify local Git `HEAD`/worktree. Never re-read the full repository or chat history (Token Saving Mode).
-2. **Adaptive Task Routing (`L1` / `L2` / `L3` mapped to `ECO` / `STANDARD`)**: Validate `TASK.json` via `scripts/agents/invoke-dual-agent.ps1`:
-   - `L1` (Simple: CSS, icon, button, layout, responsive, small UI/code fix): Antigravity plans briefly -> codes -> targeted tests -> Codex short Git diff review. No Codex planner.
-   - `L2` (Medium: CRUD, API, dashboard, form, search/filter/pagination, FE-BE sync): Antigravity plans -> codes -> unit/integration tests -> Codex logic & Git diff review.
-   - `L3` (Complex: Architecture, DB design/consolidation, EF Core migrations, auth/RBAC, AI Core, cross-module): Antigravity gathers context -> calls `scripts/agents/codex-plan.ps1` -> implements -> deep tests -> Codex deep review. Never downgrade L3 to L1/L2. `ADVANCED`, `invoke_subagent`, and parallel workers remain disabled.
+Follow these V5.2 adaptive workflow steps:
+1. **Receive & Restore Context (Token Saving Mode)**: Read `AGENTS.md`, `.agents/rules/ai-tutor-master-agent.md`, `PROGRESS.md`, active `TASK.json`/unresolved findings, and verify local Git `HEAD`/worktree via `git diff --stat`. Never re-read the full repository, past chat history, or redundant report files.
+2. **Task Classification (LEVEL 1 Default)**:
+   - `LEVEL 0` (Simple: CSS, layout, colors, icons, buttons, copy text, UI rearrangement, Markdown docs): Antigravity implements directly. No unit/integration tests, no Codex review.
+   - `LEVEL 1` (Standard — **DEFAULT**: React components, forms, tables, filters, normal CRUD APIs, simple business services): Antigravity implements -> runs targeted/related tests if any -> builds changed layer only -> Codex review batched at the end of feature group. No full test suite execution.
+   - `LEVEL 2` (Important Business & Security: Auth, RBAC, DB migrations, AI Tutor & RAG, scoring, personalized roadmap, subscription, API keys, data import/delete): Antigravity implements -> runs scoped business & security tests -> single-round Codex review on Git diff -> remediates only if severe findings.
+   - `LEVEL 3` (Release & Milestone: Major role completion, major PR merge, packaging, graduation defense, full suite explicitly requested): Antigravity gathers scoped context -> calls `scripts/agents/codex-plan.ps1` -> implements -> deep DB/Security/Integration/E2E tests -> deep Codex review.
 3. **Implement (Single Writer)**: Antigravity directly edits scoped files under cooperative `Enter-WorkerLock` (`invoke-dual-agent.ps1`). Never spawn implementation subagents.
-4. **Adaptive Test**: Run targeted tests for L1, module/integration tests for L2, and deep DB/Security/Integration/E2E tests for L3; filter output via `scripts/agents/summarize-logs.ps1` -> `TEST-SUMMARY.json`.
-5. **Review & Remediate (Max 2 Fix/Re-review Rounds; 3 Total)**: Run `scripts/agents/codex-review.ps1` with configured model `gpt-5.6-sol` and reasoning effort `medium` (Git Diff First, passing `-AllowDirty` when preserving user dirty files like `docs/implementation/PHASE-P00.md` and `.playwright-mcp/`). Do not downgrade or substitute another model on failure; if quota is exhausted (`CODEX_QUOTA_EXCEEDED`), halt and record BLOCKED checkpoint. Preserve explicit human approval gates.
-6. **Checkpoint & Local-First Delivery**: Update `PROGRESS.md` concisely (< 150 lines, no secrets) and commit locally at `D:\TN`. Auto-fetch/pull/push/merge/PR are paused unless explicitly requested by the user. Never write `StudyAIDb` from tests/automation.
+4. **Targeted Verification**: Run only tests covering affected files; filter logs to summary (PASS/FAIL counts, exit code, error traces). Never dump multi-thousand-line test logs into context.
+5. **Codex Review (Git Diff First, Medium Reasoning)**: Pass `-AllowDirty` when preserving user dirty files (`docs/implementation/PHASE-P00.md` and `.playwright-mcp/`). Review focuses strictly on security, logic bugs, data integrity, and regressions. No review calls for simple level-0 changes.
+6. **Checkpoint & Local-First Delivery**: Update `PROGRESS.md` concisely (< 150 lines, no secrets) and commit locally at `D:\TN`. Auto-fetch/pull/push/merge/PR remain paused unless explicitly requested. Never write `StudyAIDb` from tests/automation.
 
 ## Stack and baseline
 
