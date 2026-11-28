@@ -71,6 +71,7 @@ builder.Services.AddScoped<IHealthService, HealthService>();
 
 // Admin Services
 builder.Services.AddScoped<IAdminDashboardService, AdminDashboardService>();
+builder.Services.AddScoped<StudyAI.Features.Support.ISupportService, StudyAI.Features.Support.SupportService>();
 builder.Services.AddScoped<IAdminUsersService, AdminUsersService>();
 builder.Services.AddScoped<IAdminTeachersService, AdminTeachersService>();
 builder.Services.AddScoped<IAdminAuditService, AdminAuditService>();
@@ -98,6 +99,10 @@ builder.Services.AddScoped<IContentAssessmentsService, ContentAssessmentsService
 builder.Services.AddScoped<IContentReviewService, ContentReviewService>();
 builder.Services.AddScoped<IContentImportService, ContentImportService>();
 builder.Services.AddScoped<IContentGovernanceService, ContentGovernanceService>();
+builder.Services.AddScoped<IContentWorkspaceService, ContentWorkspaceService>();
+builder.Services.AddScoped<Math12DatasetImportService>();
+builder.Services.AddScoped<ITeacherWorkspaceService, TeacherWorkspaceService>();
+builder.Services.AddScoped<IStudentWorkspaceService, StudentWorkspaceService>();
 builder.Services.AddScoped<ICurriculumImportParser, CurriculumImportParser>();
 builder.Services.AddScoped<ICurriculumImportValidator, CurriculumImportValidator>();
 builder.Services.AddScoped<ICurriculumImportConfirmService, CurriculumImportConfirmService>();
@@ -325,7 +330,7 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("DefaultCorsPolicy", policy =>
     {
-        if (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"))
+        if (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing") || builder.Environment.IsEnvironment("Demo"))
         {
             policy.SetIsOriginAllowed(origin =>
             {
@@ -619,7 +624,7 @@ using (var scope = app.Services.CreateScope())
 }
 
 // HTTP request pipeline
-if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
+if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing") || app.Environment.IsEnvironment("Demo"))
 {
     app.MapOpenApi();
     app.UseSwaggerUI(options =>

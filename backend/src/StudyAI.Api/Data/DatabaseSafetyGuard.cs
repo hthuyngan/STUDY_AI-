@@ -22,6 +22,7 @@ public sealed record SafeDatabaseMetadata(string DatabaseName, string DataSource
 public static class DatabaseSafetyGuard
 {
     public const string ProductionDatabaseName = "StudyAIDb";
+    public const string DemoDatabaseName = "StudyAIDb_Demo";
 
     private static bool _forcedTestExecution = false;
     private const string CleanPrefix = "StudyAIDb_Clean_";
@@ -175,13 +176,14 @@ public static class DatabaseSafetyGuard
         bool isDevelopment = string.Equals(environmentName, "Development", StringComparison.OrdinalIgnoreCase);
         bool isProduction = string.Equals(environmentName, "Production", StringComparison.OrdinalIgnoreCase);
         bool isTesting = string.Equals(environmentName, "Testing", StringComparison.OrdinalIgnoreCase);
+        bool isDemo = string.Equals(environmentName, "Demo", StringComparison.OrdinalIgnoreCase);
 
-        if (!isDevelopment && !isProduction && !isTesting)
+        if (!isDevelopment && !isProduction && !isTesting && !isDemo)
         {
             throw new InvalidOperationException(
                 $"CRITICAL DATABASE SAFETY GUARD TRIGGERED [{callerContext}]: " +
                 $"Unrecognized or unconfigured environment '{environmentName}'. " +
-                "Only 'Development', 'Production' (targeting StudyAIDb), and 'Testing' (targeting StudyAIDb_Clean_{GUID}) are permitted.");
+                "Only 'Development', 'Production' (targeting StudyAIDb), 'Demo' (targeting StudyAIDb_Demo), and 'Testing' (targeting StudyAIDb_Clean_{GUID}) are permitted.");
         }
 
         bool isAutoMutationContext =
@@ -200,6 +202,26 @@ public static class DatabaseSafetyGuard
                     $"Testing environment resolved to '{normalizedDb}', which is NOT an authorized disposable test database. " +
                     "Testing is strictly forbidden from targeting 'StudyAIDb', 'StudyAIDb_Dev', or 'StudyAIDb_E2E', " +
                     "and must strictly target 'StudyAIDb_Clean_{GUID}' (Guid:N or Guid:D).");
+            }
+
+            return normalizedDb;
+        }
+
+        if (isDemo)
+        {
+            if (!string.Equals(normalizedDb, DemoDatabaseName, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    $"CRITICAL DATABASE SAFETY GUARD TRIGGERED [{callerContext}]: " +
+                    $"Demo environment resolved to '{normalizedDb}', which is NOT authorized. " +
+                    "Demo must strictly target 'StudyAIDb_Demo' and is forbidden from connecting to 'StudyAIDb', 'StudyAIDb_E2E', or any other database.");
+            }
+
+            if (isAutoMutationContext)
+            {
+                throw new InvalidOperationException(
+                    $"CRITICAL DATABASE SAFETY GUARD TRIGGERED [{callerContext}]: " +
+                    $"Automatic startup mutation is blocked on '{normalizedDb}'. Use controlled EF Core CLI or approved demo consolidation scripts.");
             }
 
             return normalizedDb;
