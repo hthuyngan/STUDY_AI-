@@ -167,10 +167,7 @@ export const QuestionFilters: React.FC<QuestionFiltersProps> = ({
             outline: 'none',
           }}
         >
-          <option value="all">Tất cả khối lớp</option>
-          <option value="12">Lớp 12</option>
-          <option value="11">Lớp 11</option>
-          <option value="10">Lớp 10</option>
+          <option value="12">Lớp 12 (GDPT 2018)</option>
         </select>
 
         {/* Difficulty */}

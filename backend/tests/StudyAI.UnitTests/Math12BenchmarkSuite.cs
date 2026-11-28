@@ -70,6 +70,7 @@ public class Math12BenchmarkSuite
         var config = new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build();
         var fakeLlm = new FakeLlmProvider();
         var usageService = new AiUsageService(db, fakeLlm, config, NullLogger<AiUsageService>.Instance);
+        usageService.SetFeatureToggle("hints", true);
         var router = new AiModelRouter(config);
         var hintService = new AiHintService(db, usageService, fakeLlm, router, NullLogger<AiHintService>.Instance);
 

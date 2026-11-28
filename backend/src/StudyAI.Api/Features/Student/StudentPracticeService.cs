@@ -239,6 +239,8 @@ public class StudentPracticeService : ILearnerPracticeService
             throw new ValidationException("Mã môn học (SubjectId) là bắt buộc.");
         }
 
+        ProductScope.EnforceScope(request.SubjectId, request.Grade);
+
         var baseQuery = _db.ContentQuestions.AsNoTracking()
             .Where(q => !q.IsDeleted && q.Status == "published" && !string.IsNullOrWhiteSpace(q.CorrectAnswer));
 

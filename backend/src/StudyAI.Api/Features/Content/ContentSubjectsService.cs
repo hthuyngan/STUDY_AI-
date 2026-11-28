@@ -25,7 +25,13 @@ public class ContentSubjectsService : IContentSubjectsService
         bool? isActive = null,
         CancellationToken ct = default)
     {
+        if (!ProductScope.IsSupportedGrade(grade))
+        {
+            return new ContentSubjectListResponseDto { Items = new List<ContentSubjectItemDto>(), Total = 0 };
+        }
+
         var query = _db.ContentSubjects
+            .Where(s => s.Grade == ProductScope.Grade && (s.Code == "MATH12" || s.Id == "sub_math12"))
             .Include(s => s.Chapters)
                 .ThenInclude(c => c.Lessons)
             .AsQueryable();
@@ -135,6 +141,8 @@ public class ContentSubjectsService : IContentSubjectsService
     {
         if (string.IsNullOrWhiteSpace(req.Name) || string.IsNullOrWhiteSpace(req.Code))
             throw new ValidationException("Name/Code", "Tên môn học và mã môn học không được để trống.");
+
+        ProductScope.EnforceScope(req.Code, req.Grade);
 
         var normalizedCode = req.Code.Trim().ToUpperInvariant();
         var existing = await _db.ContentSubjects.AnyAsync(s => s.Code == normalizedCode, ct);

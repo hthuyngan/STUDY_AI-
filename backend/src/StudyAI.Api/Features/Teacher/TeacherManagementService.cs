@@ -292,15 +292,11 @@ public class TeacherManagementService : ITeacherManagementService
                 cancellationToken: cancellationToken);
             resolvedSubject = res.Success && !string.IsNullOrEmpty(res.SubjectId)
                 ? res.SubjectId
-                : "sub_math10";
+                : ProductScope.SubjectId;
         }
         else
         {
-            resolvedSubject = !string.IsNullOrWhiteSpace(classroom?.Grade)
-                ? (classroom.Grade.Contains("10") ? "sub_math10" : classroom.Grade.Contains("11") ? "sub_math11" : "sub_math12")
-                : (!string.IsNullOrWhiteSpace(student?.Grade)
-                    ? (student.Grade.Contains("10") ? "sub_math10" : student.Grade.Contains("11") ? "sub_math11" : "sub_math12")
-                    : "sub_math10");
+            resolvedSubject = ProductScope.SubjectId;
         }
 
         var mastery = await _context.StudentTopicMasteries.AsNoTracking()

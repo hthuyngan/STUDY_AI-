@@ -1,5 +1,7 @@
 # STUDY_AI — Kế hoạch triển khai AI Tutor cá nhân hóa môn Toán 10–12
 
+> **CẬP NHẬT PHẠM VI CHÍNH THỨC (2026-11-28 / PR #40)**: Phạm vi sản phẩm được chốt và áp dụng bắt buộc: **Toán lớp 12 GDPT 2018 DUY NHẤT** (6 chương chính quy). Loại bỏ toàn bộ phạm vi Toán 10/11, Vật lý, Hóa học, Tiếng Anh và các môn khác trên toàn bộ UI/API/AI/ngân hàng câu hỏi/đề thi/báo cáo. Loại bỏ bộ chọn khối/môn không cần thiết, không hiển thị "coming soon", chặn fail-closed tại API/backend; giữ nguyên dữ liệu CSDL cũ, không xóa dữ liệu hay migration mạo hiểm.
+
 Ngày lập: 2026-11-20  
 Phạm vi: Học sinh THPT, môn Toán lớp 10/11/12; dữ liệu thật; CRUD/Admin; adaptive learning; tài liệu; lỗi sai; lộ trình tự động; UI Evondev; kiểm thử theo từng chức năng.  
 **Baseline bắt buộc**: `feature/ai-core-v1` @ `9b610795a5c2f32a52c20f79f10ec63e43ac6c6d`. KHÔNG coi `main` là mã mới nhất. Kiểm tra lại HEAD trước triển khai.  

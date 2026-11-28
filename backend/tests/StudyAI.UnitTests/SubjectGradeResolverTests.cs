@@ -1,7 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using StudyAI.Models;
 using StudyAI.Data;
-
+using StudyAI.Common.Utilities;
+using StudyAI.Common.Exceptions;
 using Xunit;
 
 namespace StudyAI.UnitTests;
@@ -56,28 +57,28 @@ public class SubjectGradeResolverTests
             }
         );
 
-        // Seed chapter and lesson for Grade 10
-        var chp10 = new ContentChapter
+        // Seed chapter and lesson for Grade 12 (Supported scope)
+        var chp12 = new ContentChapter
         {
-            Id = "chp_m10_c1",
-            SubjectId = "sub_math10",
-            Title = "Chương 1: Mệnh đề và tập hợp",
+            Id = "chp_m12_c1",
+            SubjectId = "sub_math12",
+            Title = "Chương 1: Khảo sát hàm số",
             OrderIndex = 1,
             IsActive = true
         };
-        context.ContentChapters.Add(chp10);
+        context.ContentChapters.Add(chp12);
 
-        var les10 = new ContentLesson
+        var les12 = new ContentLesson
         {
-            Id = "les_m10_c1_b1",
-            ChapterId = "chp_m10_c1",
-            Title = "Bài 1: Mệnh đề",
-            Slug = "menh-de",
+            Id = "les_m12_c1_b1",
+            ChapterId = "chp_m12_c1",
+            Title = "Bài 1: Tính đơn điệu của hàm số",
+            Slug = "tinh-don-dieu",
             OrderIndex = 1,
             Status = "published",
             AuthorId = "usr_author1"
         };
-        context.ContentLessons.Add(les10);
+        context.ContentLessons.Add(les12);
 
         context.SaveChanges();
         return context;
@@ -106,31 +107,29 @@ public class SubjectGradeResolverTests
     }
 
     [Fact]
-    public async Task ResolveSubjectAsync_WithValidGrade10_ResolvesMath10()
+    public async Task ResolveSubjectAsync_WithGrade10_FailsClosedOutOfScope()
     {
         var context = CreateInMemoryDbContext();
         var resolver = new SubjectGradeResolver(context);
 
         var result = await resolver.ResolveSubjectAsync(userGrade: "10");
 
-        Assert.True(result.Success);
-        Assert.Equal("sub_math10", result.SubjectId);
-        Assert.Equal("10", result.Grade);
-        Assert.Equal("Toán 10", result.SubjectName);
+        Assert.False(result.Success);
+        Assert.Null(result.SubjectId);
+        Assert.Contains("phạm vi hỗ trợ", result.ErrorMessage);
     }
 
     [Fact]
-    public async Task ResolveSubjectAsync_WithValidGrade11_ResolvesMath11()
+    public async Task ResolveSubjectAsync_WithGrade11_FailsClosedOutOfScope()
     {
         var context = CreateInMemoryDbContext();
         var resolver = new SubjectGradeResolver(context);
 
         var result = await resolver.ResolveSubjectAsync(userGrade: "11");
 
-        Assert.True(result.Success);
-        Assert.Equal("sub_math11", result.SubjectId);
-        Assert.Equal("11", result.Grade);
-        Assert.Equal("Toán 11", result.SubjectName);
+        Assert.False(result.Success);
+        Assert.Null(result.SubjectId);
+        Assert.Contains("phạm vi hỗ trợ", result.ErrorMessage);
     }
 
     [Fact]
@@ -148,19 +147,33 @@ public class SubjectGradeResolverTests
     }
 
     [Fact]
-    public async Task ResolveSubjectAsync_WithExplicitSubjectId_TakesPriorityOverUserGrade()
+    public async Task ResolveSubjectAsync_WithExplicitMath10_FailsClosedOutOfScope()
     {
         var context = CreateInMemoryDbContext();
         var resolver = new SubjectGradeResolver(context);
 
-        // User is grade 12, but requests sub_math10
         var result = await resolver.ResolveSubjectAsync(
             requestedSubjectId: "sub_math10",
             userGrade: "12");
 
+        Assert.False(result.Success);
+        Assert.Null(result.SubjectId);
+        Assert.Contains("phạm vi hỗ trợ", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ResolveSubjectAsync_WithExplicitMath12_Succeeds()
+    {
+        var context = CreateInMemoryDbContext();
+        var resolver = new SubjectGradeResolver(context);
+
+        var result = await resolver.ResolveSubjectAsync(
+            requestedSubjectId: "sub_math12",
+            userGrade: "12");
+
         Assert.True(result.Success);
-        Assert.Equal("sub_math10", result.SubjectId);
-        Assert.Equal("10", result.Grade);
+        Assert.Equal("sub_math12", result.SubjectId);
+        Assert.Equal("12", result.Grade);
     }
 
     [Fact]
@@ -175,7 +188,7 @@ public class SubjectGradeResolverTests
 
         Assert.False(result.Success);
         Assert.Null(result.SubjectId);
-        Assert.Contains("non_existent_subject", result.ErrorMessage);
+        Assert.Contains("phạm vi hỗ trợ", result.ErrorMessage);
     }
 
     [Fact]
@@ -188,7 +201,7 @@ public class SubjectGradeResolverTests
 
         Assert.False(result.Success);
         Assert.Null(result.SubjectId);
-        Assert.Contains("tạm khóa", result.ErrorMessage);
+        Assert.Contains("phạm vi hỗ trợ", result.ErrorMessage);
     }
 
     [Fact]
@@ -197,10 +210,10 @@ public class SubjectGradeResolverTests
         var context = CreateInMemoryDbContext();
         var resolver = new SubjectGradeResolver(context);
 
-        var result = await resolver.ResolveSubjectAsync(lessonId: "les_m10_c1_b1");
+        var result = await resolver.ResolveSubjectAsync(lessonId: "les_m12_c1_b1");
 
         Assert.True(result.Success);
-        Assert.Equal("sub_math10", result.SubjectId);
+        Assert.Equal("sub_math12", result.SubjectId);
     }
 
     [Fact]
@@ -209,10 +222,10 @@ public class SubjectGradeResolverTests
         var context = CreateInMemoryDbContext();
         var resolver = new SubjectGradeResolver(context);
 
-        var result = await resolver.ResolveSubjectAsync(chapterId: "chp_m10_c1");
+        var result = await resolver.ResolveSubjectAsync(chapterId: "chp_m12_c1");
 
         Assert.True(result.Success);
-        Assert.Equal("sub_math10", result.SubjectId);
+        Assert.Equal("sub_math12", result.SubjectId);
     }
 
     [Fact]
@@ -242,26 +255,45 @@ public class SubjectGradeResolverTests
     }
 
     [Fact]
-    public async Task ResolveSubjectAsync_TwoUsersWithDifferentGrades_RemainCompletelyIsolated()
+    public async Task ResolveSubjectAsync_Grade12SucceedsAndGrade10FailsClosed()
     {
         var context = CreateInMemoryDbContext();
         var resolver = new SubjectGradeResolver(context);
 
-        // User A is Grade 10
+        // User A is Grade 10 -> rejected
         var userAResult = await resolver.ResolveSubjectAsync(userGrade: "10");
-        Assert.True(userAResult.Success);
-        Assert.Equal("sub_math10", userAResult.SubjectId);
-        Assert.Equal("10", userAResult.Grade);
+        Assert.False(userAResult.Success);
+        Assert.Null(userAResult.SubjectId);
 
-        // User B is Grade 11
-        var userBResult = await resolver.ResolveSubjectAsync(userGrade: "11");
+        // User B is Grade 12 -> accepted
+        var userBResult = await resolver.ResolveSubjectAsync(userGrade: "12");
         Assert.True(userBResult.Success);
-        Assert.Equal("sub_math11", userBResult.SubjectId);
-        Assert.Equal("11", userBResult.Grade);
+        Assert.Equal("sub_math12", userBResult.SubjectId);
+        Assert.Equal("12", userBResult.Grade);
+    }
 
-        // Ensure user A does not leak or fallback to user B or grade 12
-        Assert.NotEqual(userAResult.SubjectId, userBResult.SubjectId);
-        Assert.NotEqual("sub_math12", userAResult.SubjectId);
-        Assert.NotEqual("sub_math12", userBResult.SubjectId);
+    [Fact]
+    public void ProductScope_EnforcesMath12ScopeStrictly()
+    {
+        Assert.True(ProductScope.IsSupportedGrade("12"));
+        Assert.True(ProductScope.IsSupportedGrade("Lớp 12"));
+        Assert.True(ProductScope.IsSupportedGrade(null));
+        Assert.False(ProductScope.IsSupportedGrade("10"));
+        Assert.False(ProductScope.IsSupportedGrade("11"));
+
+        Assert.True(ProductScope.IsSupportedSubjectId("sub_math12"));
+        Assert.True(ProductScope.IsSupportedSubjectId("MATH12"));
+        Assert.False(ProductScope.IsSupportedSubjectId("sub_math10"));
+        Assert.False(ProductScope.IsSupportedSubjectId("sub_math11"));
+        Assert.False(ProductScope.IsSupportedSubjectId("sub_phys12"));
+        Assert.False(ProductScope.IsSupportedSubjectId("sub_chem12"));
+
+        Assert.Throws<ValidationException>(() => ProductScope.EnforceScope("sub_phys12", "12"));
+        Assert.Throws<ValidationException>(() => ProductScope.EnforceScope("sub_math10", "10"));
+        Assert.Throws<ValidationException>(() => ProductScope.EnforceScope("sub_math12", "10"));
+
+        // Should not throw:
+        ProductScope.EnforceScope("sub_math12", "12");
+        ProductScope.EnforceScope(null, null);
     }
 }

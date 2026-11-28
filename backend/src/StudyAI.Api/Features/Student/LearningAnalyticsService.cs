@@ -49,14 +49,11 @@ public class LearningAnalyticsService : ILearningAnalyticsService
             }
             else
             {
-                var g = user?.Grade?.Trim();
-                if (g == "10" || g?.Contains("10") == true) return "sub_math10";
-                if (g == "11" || g?.Contains("11") == true) return "sub_math11";
-                if (g == "12" || g?.Contains("12") == true) return "sub_math12";
+                return ProductScope.SubjectId;
             }
 
             var latestAttemptSub = await _context.AssessmentAttempts.AsNoTracking()
-                .Where(a => a.UserId == userId && !string.IsNullOrEmpty(a.SubjectId))
+                .Where(a => a.UserId == userId && a.SubjectId == ProductScope.SubjectId)
                 .OrderByDescending(a => a.StartedAt)
                 .Select(a => a.SubjectId)
                 .FirstOrDefaultAsync(cancellationToken);
@@ -65,11 +62,11 @@ public class LearningAnalyticsService : ILearningAnalyticsService
         }
 
         var activeSub = await _context.ContentSubjects.AsNoTracking()
-            .Where(s => s.IsActive)
+            .Where(s => s.IsActive && (s.Id == ProductScope.SubjectId || s.Code == ProductScope.SubjectCode))
             .OrderBy(s => s.OrderIndex)
             .Select(s => s.Id)
             .FirstOrDefaultAsync(cancellationToken);
-        return activeSub ?? "sub_math10";
+        return activeSub ?? ProductScope.SubjectId;
     }
 
     public async Task<LearningAnalyticsOverviewDto> GetAnalyticsOverviewAsync(
@@ -84,7 +81,7 @@ public class LearningAnalyticsService : ILearningAnalyticsService
         {
             UserId = userId,
             SubjectId = effectiveSubjectId,
-            SubjectName = effectiveSubjectId == "sub_math10" ? "Toán 10" : effectiveSubjectId == "sub_math11" ? "Toán 11" : effectiveSubjectId == "sub_math12" ? "Toán 12" : effectiveSubjectId,
+            SubjectName = "Toán 12",
             Timeframe = timeframe
         };
 

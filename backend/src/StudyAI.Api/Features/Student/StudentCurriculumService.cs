@@ -47,17 +47,17 @@ public class StudentCurriculumService : ILearnerCurriculumService
 
     public async Task<List<LearnerSubjectDto>> GetSubjectsAsync(string? grade = null, string? search = null, CancellationToken ct = default)
     {
+        if (!ProductScope.IsSupportedGrade(grade))
+        {
+            return new List<LearnerSubjectDto>();
+        }
+
         var query = _db.ContentSubjects
-            .Where(s => s.IsActive)
+            .Where(s => s.IsActive && s.Grade == ProductScope.Grade && (s.Code == "MATH12" || s.Id == "sub_math12"))
             .Include(s => s.Chapters)
                 .ThenInclude(c => c.Lessons)
             .AsNoTracking()
             .AsQueryable();
-
-        if (!string.IsNullOrWhiteSpace(grade) && grade != "all")
-        {
-            query = query.Where(s => s.Grade == grade);
-        }
 
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -93,6 +93,9 @@ public class StudentCurriculumService : ILearnerCurriculumService
 
     public async Task<LearnerSubjectWithChaptersDto> GetSubjectDetailAsync(string subjectId, CancellationToken ct = default)
     {
+        if (!ProductScope.IsSupportedSubjectId(subjectId))
+            throw new NotFoundException($"Môn học '{subjectId}' nằm ngoài phạm vi hỗ trợ (hệ thống chỉ hỗ trợ môn Toán lớp 12 GDPT 2018).");
+
         var subject = await _db.ContentSubjects
             .Include(s => s.Chapters)
                 .ThenInclude(c => c.Topics)
@@ -184,6 +187,9 @@ public class StudentCurriculumService : ILearnerCurriculumService
 
     public async Task<List<LearnerChapterDto>> GetSubjectChaptersAsync(string subjectId, CancellationToken ct = default)
     {
+        if (!ProductScope.IsSupportedSubjectId(subjectId))
+            throw new NotFoundException($"Môn học '{subjectId}' nằm ngoài phạm vi hỗ trợ (hệ thống chỉ hỗ trợ môn Toán lớp 12 GDPT 2018).");
+
         var subject = await _db.ContentSubjects
             .AsNoTracking()
             .FirstOrDefaultAsync(s => (s.Id == subjectId || s.Code == subjectId || s.Code.ToLower() == subjectId.ToLower()) && s.IsActive, ct);

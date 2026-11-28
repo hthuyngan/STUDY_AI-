@@ -71,10 +71,10 @@ Remove-Item Env:\ADMIN_BOOTSTRAP_PASSWORD
 dotnet run --project src/StudyAI.Api
 ```
 
-- API Endpoint mặc định: `http://localhost:5000` (hoặc cổng được cấu hình trong `launchSettings.json`).
-- OpenAPI Spec: `http://localhost:5000/openapi/v1.json`
-- Health check: `http://localhost:5000/api/v1/health`
-- Health DB: `http://localhost:5000/api/v1/health/db`
+- API Endpoint mặc định: `http://localhost:8000` (hoặc cổng được cấu hình trong `launchSettings.json`).
+- OpenAPI Spec: `http://localhost:8000/openapi/v1.json`
+- Health check: `http://localhost:8000/api/v1/health`
+- Health DB: `http://localhost:8000/api/v1/health/db`
 
 ---
 

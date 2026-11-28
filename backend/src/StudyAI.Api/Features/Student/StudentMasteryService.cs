@@ -119,11 +119,11 @@ public class StudentMasteryService : IStudentMasteryService
             }
             if (string.IsNullOrWhiteSpace(effectiveSubjectId))
             {
-                effectiveSubjectId = "sub_math10";
+                effectiveSubjectId = ProductScope.SubjectId;
             }
         }
 
-        var dynamicSubjectName = effectiveSubjectId == "sub_math10" ? "Toán học 10" : effectiveSubjectId == "sub_math11" ? "Toán học 11" : effectiveSubjectId == "sub_math12" ? "Toán học 12" : effectiveSubjectId;
+        var dynamicSubjectName = "Toán 12";
 
         if (string.IsNullOrWhiteSpace(userId))
         {

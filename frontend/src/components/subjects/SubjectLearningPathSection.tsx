@@ -19,10 +19,7 @@ export interface SubjectLearningPathSectionProps {
 }
 
 const SUBJECT_OPTIONS = [
-  { id: 'math', label: 'Toán học', icon: '∑' },
-  { id: 'physics', label: 'Vật lý', icon: '⚛' },
-  { id: 'chemistry', label: 'Hóa học', icon: '⚗' },
-  { id: 'english', label: 'Tiếng Anh', icon: 'A' },
+  { id: 'math', label: 'Toán lớp 12', icon: '∑' },
 ]
 
 export function SubjectLearningPathSection({

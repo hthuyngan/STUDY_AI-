@@ -228,10 +228,10 @@ describe('Moodle-Style Workspace & Sidebar Redesign Suite', () => {
       )
 
       expect(screen.getByText(/Trung tâm Luyện thi & Ôn luyện Đề GDPT 2018/i)).toBeInTheDocument()
-      expect(screen.getByText('Toán học 12')).toBeInTheDocument()
-      expect(screen.getByText('Vật lý 12')).toBeInTheDocument()
-      expect(screen.getByText('Hóa học 12')).toBeInTheDocument()
-      expect(screen.getByText('Tiếng Anh 12')).toBeInTheDocument()
+      expect(screen.getAllByText(/Toán lớp 12/i).length).toBeGreaterThanOrEqual(1)
+      expect(screen.queryByText('Vật lý 12')).toBeNull()
+      expect(screen.queryByText('Hóa học 12')).toBeNull()
+      expect(screen.queryByText('Tiếng Anh 12')).toBeNull()
     })
 
     it('renders SchedulePage with upcoming deadlines and filter tabs', async () => {

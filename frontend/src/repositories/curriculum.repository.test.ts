@@ -1,30 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { curriculumRepository } from '@/test/fixtures/curriculum.mock'
 
-describe('CurriculumRepository (GDPT 2018 Foundation)', () => {
-  it('loads all 9 GDPT 2018 standard subjects', async () => {
+describe('CurriculumRepository (GDPT 2018 Foundation - Math 12 Only)', () => {
+  it('loads GDPT 2018 Math 12 curriculum and enforces Math 12 only scope', async () => {
     const subjects = await curriculumRepository.getAllSubjects()
-    expect(subjects).toHaveLength(9)
-
-    const subjectIds = subjects.map((s) => s.id)
-    expect(subjectIds).toContain('math')
-    expect(subjectIds).toContain('literature')
-    expect(subjectIds).toContain('english')
-    expect(subjectIds).toContain('physics')
-    expect(subjectIds).toContain('chemistry')
-    expect(subjectIds).toContain('biology')
-    expect(subjectIds).toContain('history')
-    expect(subjectIds).toContain('geography')
-    expect(subjectIds).toContain('economic-law')
+    expect(subjects).toHaveLength(1)
+    expect(subjects[0].id).toBe('math')
+    expect(subjects[0].grades.map((g) => g.grade)).toEqual(['12'])
   })
 
-  it('correctly filters available vs coming_soon subjects', async () => {
+  it('correctly filters available subjects and never exposes coming_soon subjects', async () => {
     const available = await curriculumRepository.getSubjects({ availability: 'available' })
     expect(available).toHaveLength(1)
     expect(available[0].id).toBe('math')
 
     const comingSoon = await curriculumRepository.getSubjects({ availability: 'coming_soon' })
-    expect(comingSoon).toHaveLength(8)
+    expect(comingSoon).toHaveLength(0)
   })
 
   it('filters subjects by search query keyword', async () => {
@@ -32,7 +23,7 @@ describe('CurriculumRepository (GDPT 2018 Foundation)', () => {
     expect(resultMath.some((s) => s.id === 'math')).toBe(true)
 
     const resultHistory = await curriculumRepository.getSubjects({ searchQuery: 'Lịch sử' })
-    expect(resultHistory.some((s) => s.id === 'history')).toBe(true)
+    expect(resultHistory).toHaveLength(0)
 
     const resultKeyword = await curriculumRepository.getSubjects({ searchQuery: 'đạo hàm' })
     expect(resultKeyword.some((s) => s.id === 'math')).toBe(true)
@@ -98,12 +89,12 @@ describe('CurriculumRepository (GDPT 2018 Foundation)', () => {
     expect(graphSketch?.name).toBe('Khảo sát và vẽ đồ thị hàm số')
   })
 
-  it('finds geography with both spelling variations "Địa lý" and "Địa lí"', async () => {
+  it('rejects non-math subjects in search queries under Math 12 only scope', async () => {
     const resultLy = await curriculumRepository.getSubjects({ searchQuery: 'Địa lý' })
-    expect(resultLy.some((s) => s.id === 'geography')).toBe(true)
+    expect(resultLy).toHaveLength(0)
 
-    const resultLi = await curriculumRepository.getSubjects({ searchQuery: 'Địa lí' })
-    expect(resultLi.some((s) => s.id === 'geography')).toBe(true)
+    const resultPhys = await curriculumRepository.getSubjects({ searchQuery: 'Vật lý' })
+    expect(resultPhys).toHaveLength(0)
   })
 
   it('retrieves Math 12 lessons with full pedagogy: objectives, skills, formulas, examples', async () => {

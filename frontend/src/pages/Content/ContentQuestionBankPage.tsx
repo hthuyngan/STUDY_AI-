@@ -598,10 +598,7 @@ export const ContentQuestionBankPage: React.FC = () => {
             }}
             style={{ height: '34px', padding: '0 10px', fontSize: '13px', border: '1px solid #cbd5e1', borderRadius: '6px' }}
           >
-            <option value="all">Tất cả khối lớp</option>
-            <option value="12">Lớp 12</option>
-            <option value="11">Lớp 11</option>
-            <option value="10">Lớp 10</option>
+            <option value="12">Lớp 12 (GDPT 2018)</option>
           </select>
 
           {/* Difficulty Filter */}
@@ -1103,9 +1100,7 @@ export const ContentQuestionBankPage: React.FC = () => {
                   <div>
                     <label className="staff-form-label">Khối lớp</label>
                     <select className="staff-input" value={formGrade} onChange={(e) => setFormGrade(e.target.value)}>
-                      <option value="12">Lớp 12</option>
-                      <option value="11">Lớp 11</option>
-                      <option value="10">Lớp 10</option>
+                      <option value="12">Lớp 12 (GDPT 2018)</option>
                     </select>
                   </div>
 

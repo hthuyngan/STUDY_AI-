@@ -37,6 +37,13 @@ public class SubjectGradeResolver : ISubjectGradeResolver
         if (!string.IsNullOrWhiteSpace(requestedSubjectId))
         {
             var cleanId = requestedSubjectId.Trim();
+            if (!ProductScope.IsSupportedSubjectId(cleanId))
+            {
+                return new SubjectResolutionResult(
+                    false, null, null, null,
+                    $"Môn học '{cleanId}' nằm ngoài phạm vi hỗ trợ (hệ thống chỉ hỗ trợ môn Toán lớp 12 GDPT 2018).");
+            }
+
             var subject = await _db.ContentSubjects
                 .AsNoTracking()
                 .FirstOrDefaultAsync(s => s.Id == cleanId || s.Code == cleanId, cancellationToken);
@@ -48,6 +55,13 @@ public class SubjectGradeResolver : ISubjectGradeResolver
                     return new SubjectResolutionResult(
                         false, null, subject.Grade, subject.Name,
                         $"Môn học '{cleanId}' hiện đang bị tạm khóa.");
+                }
+
+                if (subject.Grade != ProductScope.Grade)
+                {
+                    return new SubjectResolutionResult(
+                        false, null, subject.Grade, subject.Name,
+                        $"Môn học '{cleanId}' nằm ngoài phạm vi hỗ trợ (hệ thống chỉ hỗ trợ môn Toán lớp 12 GDPT 2018).");
                 }
 
                 return new SubjectResolutionResult(
@@ -214,6 +228,13 @@ public class SubjectGradeResolver : ISubjectGradeResolver
             var normalized = NormalizeGrade(userGrade);
             if (normalized != null)
             {
+                if (normalized != ProductScope.Grade)
+                {
+                    return new SubjectResolutionResult(
+                        false, null, normalized, null,
+                        $"Khối lớp '{userGrade}' nằm ngoài phạm vi hỗ trợ (hệ thống chỉ hỗ trợ môn Toán lớp 12 GDPT 2018).");
+                }
+
                 var subj = await _db.ContentSubjects
                     .AsNoTracking()
                     .Where(s => s.IsActive && (s.Grade == normalized || s.Id == $"sub_math{normalized}" || s.Code == $"MATH{normalized}"))
@@ -232,7 +253,7 @@ public class SubjectGradeResolver : ISubjectGradeResolver
 
             return new SubjectResolutionResult(
                 false, null, null, null,
-                $"Khối lớp '{userGrade}' không hợp lệ (hệ thống hỗ trợ lớp 10, 11, 12).");
+                $"Khối lớp '{userGrade}' không hợp lệ (hệ thống chỉ hỗ trợ môn Toán lớp 12 GDPT 2018).");
         }
 
         // Fallback: Never silently default to Grade 12 or sub_math12!

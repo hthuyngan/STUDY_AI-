@@ -316,6 +316,8 @@ public class ContentQuestionsService : IContentQuestionsService
         if (string.IsNullOrWhiteSpace(req.Prompt))
             throw new ValidationException("Prompt", "Nội dung câu hỏi không được để trống.");
 
+        ProductScope.EnforceScope(req.SubjectId, req.Grade);
+
         var qType = string.IsNullOrWhiteSpace(req.Type) ? "multiple-choice" : req.Type.ToLowerInvariant();
 
         if (qType == "multiple-choice" || qType == "single-choice")
@@ -1185,21 +1187,14 @@ public class ContentQuestionsService : IContentQuestionsService
                 ? item.Code.Trim()
                 : $"Q-IMP-{DateTime.UtcNow:yyMMdd}-{Guid.NewGuid():N}"[..18].ToUpperInvariant();
 
-            var resolvedSubjectId = item.SubjectId;
-            if (string.IsNullOrWhiteSpace(resolvedSubjectId))
+            if (!ProductScope.IsSupportedGrade(item.Grade) || (!string.IsNullOrWhiteSpace(item.SubjectId) && !ProductScope.IsSupportedSubjectId(item.SubjectId)))
             {
-                var combined = $"{item.Topic} {item.Code} {item.Grade}".ToLowerInvariant();
-                string g = !string.IsNullOrWhiteSpace(item.Grade) ? item.Grade : (combined.Contains("10") ? "10" : combined.Contains("11") ? "11" : "12");
-                if (combined.Contains("math") || combined.Contains("toan")) resolvedSubjectId = $"sub_math{g}";
-                else if (combined.Contains("phys") || combined.Contains("vatly")) resolvedSubjectId = $"sub_phys{g}";
-                else if (combined.Contains("chem") || combined.Contains("hoahoc")) resolvedSubjectId = $"sub_chem{g}";
-                else if (combined.Contains("bio") || combined.Contains("sinhhoc")) resolvedSubjectId = $"sub_bio{g}";
-                else if (combined.Contains("lit") || combined.Contains("nguvan") || combined.Contains("văn")) resolvedSubjectId = $"sub_lit{g}";
-                else if (combined.Contains("eng") || combined.Contains("tienganh")) resolvedSubjectId = $"sub_eng{g}";
-                else if (combined.Contains("hist") || combined.Contains("lichsu")) resolvedSubjectId = $"sub_hist{g}";
-                else if (combined.Contains("geo") || combined.Contains("dialy")) resolvedSubjectId = $"sub_geo{g}";
-                else if (combined.Contains("civic") || combined.Contains("gdcd")) resolvedSubjectId = $"sub_civic{g}";
+                result.ErrorItems++;
+                result.Errors.Add($"Bản ghi #{i + 1}: Câu hỏi nằm ngoài phạm vi Toán lớp 12 GDPT 2018.");
+                continue;
             }
+
+            var resolvedSubjectId = ProductScope.SubjectId;
 
             var now = _clock.UtcNow;
             var question = new ContentQuestion

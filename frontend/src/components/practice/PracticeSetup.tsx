@@ -162,9 +162,7 @@ export const PracticeSetup: React.FC<PracticeSetupProps> = ({
               setLessonId('')
             }}
           >
-            <option value="10">Toán lớp 10</option>
-            <option value="11">Toán lớp 11</option>
-            <option value="12">Toán lớp 12</option>
+            <option value="12">Toán lớp 12 (GDPT 2018)</option>
           </select>
         </div>
 

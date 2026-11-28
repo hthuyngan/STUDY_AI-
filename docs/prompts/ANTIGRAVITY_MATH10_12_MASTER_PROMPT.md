@@ -1,3 +1,5 @@
+> **CẬP NHẬT PHẠM VI CHÍNH THỨC (2026-11-28 / PR #40)**: Phạm vi sản phẩm toàn hệ thống là **Toán lớp 12 GDPT 2018 DUY NHẤT**. Không còn Toán 10/11, Lý, Hóa, Tiếng Anh trên bất kỳ giao diện, API, AI Tutor, hay ngân hàng câu hỏi nào. Loại bỏ bộ chọn môn/khối thừa, không hiển thị "coming soon", chặn fail-closed tại API/backend, bảo vệ tuyệt đối database `StudyAIDb`.
+>
 > **CẬP NHẬT CHỈ ĐẠO 20/11/2026 (L02):** Chủ dự án đã yêu cầu **một BIG PHASE** hoàn thành liên tục các module P02–P10 trên một branch/Draft PR thay vì nhiều đợt sửa lẻ tẻ. Khi làm việc trên `feature/math10-12-integrated-learner-ai-fullstack`, hãy **ưu tiên prompt mới** tại [`ANTIGRAVITY_L02_BIG_PHASE_EXECUTION_PROMPT.md`](./ANTIGRAVITY_L02_BIG_PHASE_EXECUTION_PROMPT.md) và [kế hoạch L02](../plans/PHASE-L02-MATH10_12-INTEGRATED-DELIVERY.md). Tất cả nguyên tắc an toàn database/zero mock/B.E. review vẫn áp dụng. **HEAD P01 có Live Browser E2E thất bại; phải sửa đầu tiên.**
 
 # MASTER PROMPT CHO ANTIGRAVITY / ANTI CODE — STUDY_AI Math 10–12

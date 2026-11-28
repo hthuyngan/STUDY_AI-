@@ -152,9 +152,7 @@ export const AiLessonAuthoringTool: React.FC = () => {
                   onChange={(e) => setTargetGrade(e.target.value)}
                   style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
                 >
-                  <option value="12">Lớp 12</option>
-                  <option value="11">Lớp 11</option>
-                  <option value="10">Lớp 10</option>
+                  <option value="12">Lớp 12 (Toán GDPT 2018)</option>
                 </select>
               </div>
             </div>

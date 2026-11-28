@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback } from 'react'
 import {
   Calendar,
   Clock,
-  Compass,
   FileQuestion,
   History,
   Sparkles,
@@ -19,22 +18,11 @@ import { examPrepService } from '@/services/examPrep.service'
 import type { PracticeResult } from '@/types/practice'
 import './ExamPreparationPage.css'
 
-const SUBJECT_OPTIONS = [
-  { id: 'sub_math10', label: 'Toán học 10' },
-  { id: 'sub_math11', label: 'Toán học 11' },
-  { id: 'sub_math12', label: 'Toán học 12' },
-  { id: 'sub_physics12', label: 'Vật lý 12' },
-  { id: 'sub_chemistry12', label: 'Hóa học 12' },
-  { id: 'sub_english12', label: 'Tiếng Anh 12' },
-]
-
 export const ExamPreparationPage: React.FC = () => {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const [selectedSubject, setSelectedSubject] = useState<string>(
-    searchParams.get('subject') || 'sub_math12'
-  )
+  const selectedSubject = 'sub_math12'
   const [activeTab, setActiveTab] = useState<'hub' | 'history'>(
     searchParams.get('tab') === 'history' ? 'history' : 'hub'
   )
@@ -115,37 +103,22 @@ export const ExamPreparationPage: React.FC = () => {
 
       {/* Header */}
       <div className="exam-prep-header">
-        <h1 className="exam-prep-title flex items-center gap-2">
-          <Trophy className="text-amber-500 w-7 h-7" />
-          Trung tâm Luyện thi & Ôn luyện Đề GDPT 2018
-        </h1>
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <h1 className="exam-prep-title flex items-center gap-2">
+            <Trophy className="text-amber-500 w-7 h-7" />
+            Trung tâm Luyện thi & Ôn luyện Đề GDPT 2018
+          </h1>
+          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+            Toán lớp 12 · GDPT 2018
+          </span>
+        </div>
         <p className="exam-prep-subtitle">
-          Cấu trúc đề chuẩn Bộ GD&ĐT môn Toán 10–12, phân tích nhận thức, ôn tập ngắt quãng và lộ trình bứt phá điểm số.
+          Cấu trúc đề chuẩn Bộ GD&ĐT môn Toán lớp 12 GDPT 2018, phân tích nhận thức, ôn tập ngắt quãng và lộ trình bứt phá điểm số.
         </p>
       </div>
 
-      {/* Subject Filter Bar */}
+      {/* Tabs Bar */}
       <div className="exam-prep-filter-bar">
-        <div className="exam-prep-subject-pills">
-          {SUBJECT_OPTIONS.map((sub) => (
-            <button
-              key={sub.id}
-              type="button"
-              className={`exam-prep-subject-pill ${selectedSubject === sub.id ? 'is-active' : ''}`}
-              onClick={() => {
-                setSelectedSubject(sub.id)
-                setSearchParams((prev) => {
-                  prev.set('subject', sub.id)
-                  return prev
-                })
-              }}
-            >
-              <Compass size={14} />
-              {sub.label}
-            </button>
-          ))}
-        </div>
-
         {/* Top-level Tabs */}
         <div className="flex items-center gap-2">
           <button
@@ -228,7 +201,7 @@ export const ExamPreparationPage: React.FC = () => {
                         <span>{item.totalQuestions} câu hỏi</span>
                       </div>
                       <h3 className="exam-history-title">
-                        Đề thi thử GDPT 2018 · {SUBJECT_OPTIONS.find((s) => s.id === selectedSubject)?.label || 'Toán học 12'}
+                        Đề thi thử GDPT 2018 · Toán lớp 12
                       </h3>
                       <div className="flex items-center gap-3 text-xs text-slate-500 mt-1">
                         <span className="text-emerald-600 font-medium">

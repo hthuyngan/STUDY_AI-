@@ -460,7 +460,7 @@ public class AiTutorService : IAiTutorService
                         .Where(m => m.UserId == userId && !string.IsNullOrEmpty(m.SubjectId))
                         .Select(m => m.SubjectId)
                         .FirstOrDefaultAsync(cancellationToken);
-                    effectiveSubject = !string.IsNullOrEmpty(studentSubject) ? studentSubject : "sub_math10";
+                    effectiveSubject = !string.IsNullOrEmpty(studentSubject) && ProductScope.IsSupportedSubjectId(studentSubject) ? studentSubject : ProductScope.SubjectId;
                 }
 
                 profile = await _masteryService.GetStudentKnowledgeProfileAsync(userId, effectiveSubject, cancellationToken);

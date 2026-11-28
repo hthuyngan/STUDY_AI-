@@ -383,9 +383,7 @@ export const AdminSubjectsPage: React.FC = () => {
                       className="admin-select"
                       style={{ width: '100%' }}
                     >
-                      <option value="Lớp 12">Lớp 12</option>
-                      <option value="Lớp 11">Lớp 11</option>
-                      <option value="Lớp 10">Lớp 10</option>
+                      <option value="Lớp 12">Lớp 12 (GDPT 2018)</option>
                     </select>
                   </div>
                 </div>

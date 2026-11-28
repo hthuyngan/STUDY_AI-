@@ -308,10 +308,7 @@ export const AdminStudentsPage: React.FC = () => {
           onChange={(e) => setGradeFilter(e.target.value)}
           aria-label="Lọc theo khối lớp"
         >
-          <option value="all">Tất cả khối lớp</option>
-          <option value="Lớp 10">Lớp 10</option>
-          <option value="Lớp 11">Lớp 11</option>
-          <option value="Lớp 12">Lớp 12</option>
+          <option value="Lớp 12">Lớp 12 (GDPT 2018)</option>
         </select>
 
         <select

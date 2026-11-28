@@ -139,10 +139,7 @@ export const RegisterPage: React.FC = () => {
               onChange={(e) => setGrade(e.target.value)}
               disabled={isSubmitting}
             >
-              <option value="Lớp 12">Lớp 12</option>
-              <option value="Lớp 11">Lớp 11</option>
-              <option value="Lớp 10">Lớp 10</option>
-              <option value="Đại học">Đại học / Tự học</option>
+              <option value="Lớp 12">Lớp 12 (Toán GDPT 2018)</option>
             </select>
           </div>
 

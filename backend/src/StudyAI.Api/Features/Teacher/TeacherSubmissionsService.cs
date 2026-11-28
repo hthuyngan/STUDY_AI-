@@ -281,57 +281,7 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
         var rawTopic = assignment.Title.Replace("[Can thiệp bổ trợ]", "").Trim();
         if (!string.IsNullOrWhiteSpace(rawTopic))
         {
-            string resolvedSubjectId = "sub_math10";
-            var classroom = assignment.Classroom;
-            if (classroom != null)
-            {
-                var rawGrade = (classroom.Grade ?? string.Empty).Trim();
-                var rawSubject = (classroom.Subject ?? string.Empty).Trim().ToLowerInvariant();
-
-                if (rawSubject.StartsWith("sub_"))
-                {
-                    resolvedSubjectId = rawSubject;
-                }
-                else
-                {
-                    string gradeNum = "10";
-                    if (rawGrade.Contains("10") || rawSubject.Contains("10") || assignment.Title.Contains("10")) gradeNum = "10";
-                    else if (rawGrade.Contains("11") || rawSubject.Contains("11") || assignment.Title.Contains("11")) gradeNum = "11";
-                    else if (rawGrade.Contains("12") || rawSubject.Contains("12") || assignment.Title.Contains("12")) gradeNum = "12";
-                    else
-                    {
-                        var student = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == submission.StudentId, cancellationToken);
-                        if (student?.Grade?.Contains("11") == true) gradeNum = "11";
-                        else if (student?.Grade?.Contains("12") == true) gradeNum = "12";
-                        else gradeNum = "10";
-                    }
-
-                    if (rawSubject.Contains("toán") || rawSubject.Contains("math") || assignment.Title.ToLowerInvariant().Contains("toán"))
-                    {
-                        resolvedSubjectId = $"sub_math{gradeNum}";
-                    }
-                    else if (rawSubject.Contains("vật") || rawSubject.Contains("lí") || rawSubject.Contains("phys"))
-                    {
-                        resolvedSubjectId = $"sub_phys{gradeNum}";
-                    }
-                    else if (rawSubject.Contains("hóa") || rawSubject.Contains("chem"))
-                    {
-                        resolvedSubjectId = $"sub_chem{gradeNum}";
-                    }
-                    else if (rawSubject.Contains("sinh") || rawSubject.Contains("bio"))
-                    {
-                        resolvedSubjectId = $"sub_bio{gradeNum}";
-                    }
-                    else if (rawSubject.Contains("anh") || rawSubject.Contains("eng"))
-                    {
-                        resolvedSubjectId = $"sub_eng{gradeNum}";
-                    }
-                    else
-                    {
-                        resolvedSubjectId = $"sub_math{gradeNum}";
-                    }
-                }
-            }
+            string resolvedSubjectId = ProductScope.SubjectId;
 
             var subjectExists = await _db.ContentSubjects.AnyAsync(s => s.Id == resolvedSubjectId, cancellationToken);
             if (!subjectExists && resolvedSubjectId.StartsWith("sub_math"))

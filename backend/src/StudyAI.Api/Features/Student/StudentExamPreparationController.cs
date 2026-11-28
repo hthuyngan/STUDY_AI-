@@ -52,6 +52,11 @@ public class ExamPreparationController : ControllerBase
         [FromQuery] string? subjectId = null,
         CancellationToken cancellationToken = default)
     {
+        if (!string.IsNullOrWhiteSpace(subjectId) && !ProductScope.IsSupportedSubjectId(subjectId))
+        {
+            return BadRequest(new { message = "Hệ thống chỉ hỗ trợ ôn thi môn Toán lớp 12 GDPT 2018." });
+        }
+
         var resolvedSubjectId = subjectId;
         if (string.IsNullOrWhiteSpace(resolvedSubjectId))
         {
@@ -61,6 +66,10 @@ public class ExamPreparationController : ControllerBase
             if (res.Success)
             {
                 resolvedSubjectId = res.SubjectId;
+            }
+            else
+            {
+                resolvedSubjectId = ProductScope.SubjectId;
             }
         }
 

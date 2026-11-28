@@ -28,7 +28,7 @@ export const PracticeHubPage: React.FC = () => {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const { user } = useAuth()
-  const userGradeLabel = user?.grade ? `Toán ${user.grade}` : 'Toán 10–12'
+  const userGradeLabel = 'Toán 12'
   const initialTab = searchParams.get('tab') === 'mistakes'
     ? 'mistakes'
     : searchParams.get('tab') === 'history'

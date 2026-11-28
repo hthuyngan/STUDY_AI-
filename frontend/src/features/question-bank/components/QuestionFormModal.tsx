@@ -334,9 +334,7 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
                     onChange={(e) => setGrade(Number(e.target.value))}
                     className={styles.formSelect}
                   >
-                    <option value={12}>Lớp 12</option>
-                    <option value={11}>Lớp 11</option>
-                    <option value={10}>Lớp 10</option>
+                    <option value={12}>Lớp 12 (GDPT 2018)</option>
                   </select>
                 </div>
 

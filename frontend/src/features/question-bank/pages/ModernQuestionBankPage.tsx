@@ -19,16 +19,7 @@ import { MathView } from '../../../components/common/MathView';
 import styles from '../QuestionBank.module.css';
 
 const SUBJECT_OPTIONS = [
-  { id: 'all', name: 'Tất cả môn học' },
-  { id: 'math', name: 'Toán học' },
-  { id: 'physics', name: 'Vật lý' },
-  { id: 'chemistry', name: 'Hóa học' },
-  { id: 'english', name: 'Tiếng Anh' },
-  { id: 'history', name: 'Lịch sử' },
-  { id: 'geography', name: 'Địa lý' },
-  { id: 'biology', name: 'Sinh học' },
-  { id: 'civic', name: 'Giáo dục công dân' },
-  { id: 'literature', name: 'Ngữ văn' },
+  { id: 'sub_math12', name: 'Toán lớp 12 (GDPT 2018)' },
 ];
 
 export const ModernQuestionBankPage: React.FC = () => {
