@@ -1,21 +1,18 @@
 import React from 'react'
 import { ArrowRight, BookOpen, Play } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { useAuth } from '@/auth/useAuth'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { usePersonalization } from '@/hooks/usePersonalization'
-import { resolveSubjectId } from '@/lib/subjectResolver'
 
 export const AdaptiveLearningWidget: React.FC = () => {
   const navigate = useNavigate()
-  const { user } = useAuth()
   const { data: personalizationData } = usePersonalization()
 
   const path = personalizationData?.learningPath
   const nextStep = path?.steps?.find((s) => !s.isCompleted) || path?.steps?.[0]
-  const userGradeLabel = user?.grade ? `Toán ${user.grade}` : 'Toán học'
-  const defaultSubjectId = resolveSubjectId({ grade: user?.grade }) || 'sub_math10'
+  const userGradeLabel = 'Toán 12'
+  const defaultSubjectId = 'sub_math12'
 
   const handleStartNextLesson = () => {
     if (nextStep) {

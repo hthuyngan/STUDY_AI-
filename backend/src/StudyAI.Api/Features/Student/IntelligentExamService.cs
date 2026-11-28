@@ -2,6 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using StudyAI.Common.Exceptions;
+using StudyAI.Common.Utilities;
 
 namespace StudyAI.Features.Student;
 
@@ -29,28 +31,53 @@ public class IntelligentExamService : IIntelligentExamService
         ExamMatrixRequestDto request,
         CancellationToken cancellationToken = default)
     {
-        string effectiveSubjectId = request.SubjectId;
-        if (string.IsNullOrWhiteSpace(effectiveSubjectId))
+        // Enforce ProductScope on explicitly requested SubjectId (fail-closed)
+        if (!string.IsNullOrWhiteSpace(request.SubjectId) && !ProductScope.IsSupportedSubjectId(request.SubjectId))
         {
-            var user = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
-            if (_subjectResolver != null)
+            throw new ValidationException(
+                "SubjectId",
+                "Hệ thống chỉ hỗ trợ phạm vi môn Toán lớp 12 (sub_math12) theo chương trình GDPT 2018.");
+        }
+
+        var user = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        if (user != null && !ProductScope.IsSupportedGrade(user.Grade))
+        {
+            throw new ValidationException(
+                "Grade",
+                "Hệ thống chỉ hỗ trợ phạm vi môn Toán lớp 12 theo chương trình GDPT 2018.");
+        }
+
+        string effectiveSubjectId = ProductScope.SubjectId;
+        if (_subjectResolver != null && !string.IsNullOrWhiteSpace(request.SubjectId))
+        {
+            var resolved = await _subjectResolver.ResolveSubjectAsync(
+                requestedSubjectId: request.SubjectId,
+                userGrade: user?.Grade,
+                cancellationToken: cancellationToken);
+            if (!resolved.Success || string.IsNullOrEmpty(resolved.SubjectId))
             {
-                var resolved = await _subjectResolver.ResolveSubjectAsync(
-                    requestedSubjectId: request.SubjectId,
-                    userGrade: user?.Grade,
-                    cancellationToken: cancellationToken);
-                effectiveSubjectId = resolved.Success && !string.IsNullOrEmpty(resolved.SubjectId)
-                    ? resolved.SubjectId
-                    : "sub_math10";
+                throw new ValidationException("SubjectId", resolved.ErrorMessage ?? "Môn học không hợp lệ.");
+            }
+            effectiveSubjectId = resolved.SubjectId;
+        }
+        else if (_subjectResolver != null && string.IsNullOrWhiteSpace(request.SubjectId) && !string.IsNullOrWhiteSpace(user?.Grade))
+        {
+            var resolved = await _subjectResolver.ResolveSubjectAsync(
+                requestedSubjectId: null,
+                userGrade: user?.Grade,
+                cancellationToken: cancellationToken);
+            if (resolved.Success && !string.IsNullOrEmpty(resolved.SubjectId))
+            {
+                effectiveSubjectId = resolved.SubjectId;
             }
             else
             {
-                var g = user?.Grade?.Trim();
-                if (g == "10" || g?.Contains("10") == true) effectiveSubjectId = "sub_math10";
-                else if (g == "11" || g?.Contains("11") == true) effectiveSubjectId = "sub_math11";
-                else if (g == "12" || g?.Contains("12") == true) effectiveSubjectId = "sub_math12";
-                else effectiveSubjectId = "sub_math10";
+                effectiveSubjectId = ProductScope.SubjectId;
             }
+        }
+        else
+        {
+            effectiveSubjectId = ProductScope.SubjectId;
         }
 
         // Resolve blueprint

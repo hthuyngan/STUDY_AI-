@@ -127,8 +127,8 @@ export function ChatComposer({
           <button
             type="button"
             className="composer-attach-btn"
-            aria-label="Đính kèm tài liệu tham khảo (sắp ra mắt)"
-            title="Đính kèm tài liệu tham khảo (sắp ra mắt)"
+            aria-label="Đính kèm tài liệu tham khảo"
+            title="Đính kèm tài liệu tham khảo"
             onClick={() => {
               /* Affordance only */
             }}

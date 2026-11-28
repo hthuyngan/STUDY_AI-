@@ -1,9 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { AlertCircle, BookOpen, CheckCircle, Filter, Play, Target } from 'lucide-react'
-import { useAuth } from '@/auth/useAuth'
 import { curriculumService, type LearnerChapter } from '@/services/curriculum.service'
 import { practiceService } from '@/services/practice.service'
-import { resolveSubjectId } from '@/lib/subjectResolver'
 import type { PracticeSetupConfig } from '@/types/practice'
 import type { QuestionDifficulty, QuestionType } from '@/types/questionBank'
 import './PracticeSetup.css'
@@ -28,16 +26,7 @@ export const PracticeSetup: React.FC<PracticeSetupProps> = ({
   onStartSession,
   onCancel,
 }) => {
-  const { user } = useAuth()
-  const defaultGrade = user?.grade === '10' ? '10' : user?.grade === '11' ? '11' : '12'
-  const [selectedGrade, setSelectedGrade] = useState<string>(defaultGrade)
-
-  // Sync selected grade once learner profile finishes hydrating
-  useEffect(() => {
-    if (user?.grade === '10' || user?.grade === '11' || user?.grade === '12') {
-      setSelectedGrade(user.grade)
-    }
-  }, [user?.grade])
+  const selectedGrade = '12'
   const [chapters, setChapters] = useState<LearnerChapter[]>([])
   const [selectedChapterId, setSelectedChapterId] = useState<string>('')
   const [lessonId, setLessonId] = useState<string>('')
@@ -50,8 +39,7 @@ export const PracticeSetup: React.FC<PracticeSetupProps> = ({
   const [loadingCount, setLoadingCount] = useState<boolean>(true)
   const [countError, setCountError] = useState<string | null>(null)
 
-  const selectedSubjectId =
-    resolveSubjectId({ grade: selectedGrade }) || 'sub_math10'
+  const selectedSubjectId = 'sub_math12'
 
   // Fetch real curriculum chapters whenever selected grade/subject changes
   useEffect(() => {
@@ -156,11 +144,7 @@ export const PracticeSetup: React.FC<PracticeSetupProps> = ({
             className="setup-select"
             data-testid="grade-select"
             value={selectedGrade}
-            onChange={(e) => {
-              setSelectedGrade(e.target.value)
-              setSelectedChapterId('')
-              setLessonId('')
-            }}
+            disabled
           >
             <option value="12">Toán lớp 12 (GDPT 2018)</option>
           </select>

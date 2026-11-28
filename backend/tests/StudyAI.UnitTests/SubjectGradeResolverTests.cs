@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using StudyAI.Models;
 using StudyAI.Data;
 using StudyAI.Common.Utilities;
 using StudyAI.Common.Exceptions;
+using StudyAI.Features.Student;
 using Xunit;
 
 namespace StudyAI.UnitTests;
@@ -295,5 +297,81 @@ public class SubjectGradeResolverTests
         // Should not throw:
         ProductScope.EnforceScope("sub_math12", "12");
         ProductScope.EnforceScope(null, null);
+    }
+
+    [Fact]
+    public void ProductScope_ResolveGrade_ExplicitAndOmittedPolicy()
+    {
+        // Omitted / blank scope defaults to Grade 12
+        Assert.Equal("12", ProductScope.ResolveGrade(null));
+        Assert.Equal("12", ProductScope.ResolveGrade(""));
+        Assert.Equal("12", ProductScope.ResolveGrade("   "));
+
+        // Valid Grade 12 values resolve to "12"
+        Assert.Equal("12", ProductScope.ResolveGrade("12"));
+        Assert.Equal("12", ProductScope.ResolveGrade("Lớp 12"));
+        Assert.Equal("12", ProductScope.ResolveGrade("grade 12"));
+
+        // Explicit non-12 grades must fail-closed with ValidationException
+        var ex10 = Assert.Throws<ValidationException>(() => ProductScope.ResolveGrade("10"));
+        Assert.True(ex10.Errors.ContainsKey("Grade"));
+
+        var ex11 = Assert.Throws<ValidationException>(() => ProductScope.ResolveGrade("11"));
+        Assert.True(ex11.Errors.ContainsKey("Grade"));
+    }
+
+    [Fact]
+    public void ProductScope_ResolveSubjectId_ExplicitAndOmittedPolicy()
+    {
+        // Omitted / blank scope defaults to canonical Math 12
+        Assert.Equal("sub_math12", ProductScope.ResolveSubjectId(null));
+        Assert.Equal("sub_math12", ProductScope.ResolveSubjectId(""));
+        Assert.Equal("sub_math12", ProductScope.ResolveSubjectId("   "));
+
+        // Valid Math 12 identifiers resolve to "sub_math12"
+        Assert.Equal("sub_math12", ProductScope.ResolveSubjectId("sub_math12"));
+        Assert.Equal("sub_math12", ProductScope.ResolveSubjectId("MATH12"));
+        Assert.Equal("sub_math12", ProductScope.ResolveSubjectId("toan12"));
+
+        // Explicit non-Math12 subjects must fail-closed with ValidationException
+        var ex10 = Assert.Throws<ValidationException>(() => ProductScope.ResolveSubjectId("sub_math10"));
+        Assert.True(ex10.Errors.ContainsKey("SubjectId"));
+
+        var ex11 = Assert.Throws<ValidationException>(() => ProductScope.ResolveSubjectId("sub_math11"));
+        Assert.True(ex11.Errors.ContainsKey("SubjectId"));
+
+        var exPhys = Assert.Throws<ValidationException>(() => ProductScope.ResolveSubjectId("sub_phys12"));
+        Assert.True(exPhys.Errors.ContainsKey("SubjectId"));
+    }
+
+    [Fact]
+    public async Task IntelligentExamService_StrictMath12Scope_RejectsNon12SubjectAndGrade()
+    {
+        var options = new DbContextOptionsBuilder<StudyAIDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString())
+            .Options;
+
+        using var db = new StudyAIDbContext(options);
+        db.Users.Add(new User
+        {
+            Id = "user_non12_student",
+            DisplayName = "Student 10",
+            Grade = "10"
+        });
+        await db.SaveChangesAsync();
+
+        var service = new IntelligentExamService(db, NullLogger<IntelligentExamService>.Instance);
+
+        // 1. Explicit non-12 subject must fail closed
+        var reqNon12Subj = new ExamMatrixRequestDto { SubjectId = "sub_math10" };
+        var exSubj = await Assert.ThrowsAsync<ValidationException>(() =>
+            service.GenerateMatrixExamAsync("user_normal", reqNon12Subj));
+        Assert.True(exSubj.Errors.ContainsKey("SubjectId"));
+
+        // 2. User with non-12 grade must fail closed
+        var reqOmitted = new ExamMatrixRequestDto { SubjectId = "" };
+        var exGrade = await Assert.ThrowsAsync<ValidationException>(() =>
+            service.GenerateMatrixExamAsync("user_non12_student", reqOmitted));
+        Assert.True(exGrade.Errors.ContainsKey("Grade"));
     }
 }

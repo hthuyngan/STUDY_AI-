@@ -1,3 +1,4 @@
+import { isMath12Subject } from '@/config/math12Scope'
 import { curriculumService, type LearnerSubject, type LearnerSubjectWithChapters } from '@/services/curriculum.service'
 import { buildLearningStateSnapshot } from '@/services/learningState.service'
 import type { LessonStatus, SubjectChapter, SubjectDetail, SubjectLessonItem, SubjectSummary } from '@/types/subject'
@@ -150,15 +151,8 @@ export async function getSubjects(): Promise<SubjectSummary[]> {
   const data = await curriculumService.getSubjects()
   const snapshot = buildLearningStateSnapshot()
   const summaries = data.map((sub) => mapLearnerSubjectToSummary(sub, snapshot))
-  // Focus on Math 10-12 on student view, preserving all DB records
-  return summaries.filter(
-    (s) =>
-      s.id === 'sub_math10' ||
-      s.id === 'sub_math11' ||
-      s.id === 'sub_math12' ||
-      s.id === 'math' ||
-      (s.name.toLowerCase().includes('toán') && !s.id.startsWith('sub_vid_') && !s.name.toLowerCase().includes('kiểm thử'))
-  )
+  // Strict Math 12 GDPT 2018 scope for learner view
+  return summaries.filter((s) => isMath12Subject(s))
 }
 
 /**

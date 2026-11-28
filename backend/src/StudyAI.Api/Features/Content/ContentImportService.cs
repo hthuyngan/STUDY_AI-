@@ -2,6 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using StudyAI.Common.Exceptions;
+using StudyAI.Common.Utilities;
 
 namespace StudyAI.Features.Content;
 
@@ -60,7 +62,7 @@ public class ContentImportService : IContentImportService
         var root = doc.RootElement;
 
         var subjects = root.GetProperty("subjects");
-        int subjectCount = subjects.GetArrayLength();
+        int subjectCount = 0;
         int chapterCount = 0;
         int topicCount = 0;
         int lessonCount = 0;
@@ -70,6 +72,17 @@ public class ContentImportService : IContentImportService
 
         foreach (var sub in subjects.EnumerateArray())
         {
+            var sId = sub.TryGetProperty("id", out var sidProp) ? sidProp.GetString() : null;
+            var sCode = sub.TryGetProperty("code", out var scodeProp) ? scodeProp.GetString() : null;
+            var sGrade = sub.TryGetProperty("grade", out var sgradeProp) ? sgradeProp.GetString() : null;
+
+            // Strict Math 12 GDPT 2018 filter: do not inspect or count out-of-scope subjects
+            if (!ProductScope.IsSupportedGrade(sGrade) || !ProductScope.IsSupportedSubjectId(sId) || !ProductScope.IsSupportedSubjectId(sCode))
+            {
+                continue;
+            }
+
+            subjectCount++;
             if (sub.TryGetProperty("chapters", out var chaps))
             {
                 chapterCount += chaps.GetArrayLength();
@@ -118,7 +131,7 @@ public class ContentImportService : IContentImportService
                 videos = videoCount,
                 preservedLessonsWithUserData = preservedLessonIds
             },
-            message = $"Bản dùng thử (Dry-Run) hoàn tất: Nhận diện {subjectCount} môn học, {chapterCount} chương, {topicCount} chủ đề, {lessonCount} bài học và {videoCount} video bài giảng kiểm chứng. Không có dữ liệu nào bị ghi đè hay thay đổi."
+            message = $"Bản dùng thử (Dry-Run) hoàn tất: Nhận diện {subjectCount} môn học, {chapterCount} chương, {topicCount} chủ đề, {lessonCount} bài học và {videoCount} video bài giảng kiểm chứng (phạm vi Toán 12 GDPT 2018). Không có dữ liệu nào bị ghi đè hay thay đổi."
         };
     }
 
@@ -150,6 +163,13 @@ public class ContentImportService : IContentImportService
             var sGrade = subElem.GetProperty("grade").GetString()!;
             var sDesc = subElem.TryGetProperty("description", out var sd) ? sd.GetString() : null;
             var sOrder = subElem.TryGetProperty("orderIndex", out var so) ? so.GetInt32() : 0;
+
+            // Strict Math 12 GDPT 2018 filter: ensure import cannot silently create out-of-scope content
+            if (!ProductScope.IsSupportedGrade(sGrade) || !ProductScope.IsSupportedSubjectId(sId) || !ProductScope.IsSupportedSubjectId(sCode))
+            {
+                _logger?.LogInformation("Bỏ qua môn học ngoài phạm vi hỗ trợ Math 12 GDPT 2018: {SubjectId} ({SubjectCode}, Lớp {Grade})", sId, sCode, sGrade);
+                continue;
+            }
 
             var existingSub = await _db.ContentSubjects.FirstOrDefaultAsync(s => s.Id == sId || s.Code == sCode, ct);
             if (existingSub == null)
@@ -423,13 +443,20 @@ public class ContentImportService : IContentImportService
             }),
             ct);
 
+        if (upsertedSubjects == 0)
+        {
+            throw new ValidationException(
+                "subjects",
+                "Không tìm thấy môn học Toán 12 hợp lệ nào trong tệp danh mục để áp dụng.");
+        }
+
         await _db.SaveChangesAsync(ct);
 
         return new
         {
             success = true,
             mode = "applied",
-            message = "Đã áp dụng toàn bộ danh mục Toán 10, 11, 12 và video bài học kiểm chứng thành công vào cơ sở dữ liệu.",
+            message = "Đã áp dụng toàn bộ danh mục Toán 12 và video bài học kiểm chứng thành công vào cơ sở dữ liệu.",
             counts = new
             {
                 subjects = upsertedSubjects,

@@ -91,8 +91,6 @@ export async function fetchDashboardData(
       },
       continueLessons: [],
       subjects: [
-        { id: 'sub_math10', name: 'Toán 10', icon: '📐', color: '#3b82f6', bgColor: '#eff6ff', progress: 0, completedLessons: 0, totalLessons: 0 },
-        { id: 'sub_math11', name: 'Toán 11', icon: '📐', color: '#3b82f6', bgColor: '#eff6ff', progress: 0, completedLessons: 0, totalLessons: 0 },
         { id: 'sub_math12', name: 'Toán 12', icon: '📐', color: '#3b82f6', bgColor: '#eff6ff', progress: 0, completedLessons: 0, totalLessons: 0 },
       ],
       recentActivities: [],
@@ -144,9 +142,9 @@ export async function fetchDashboardData(
         userAvatar: user.avatar,
         userName: user.name,
         action: a.mode === 'Thi thử' ? 'tham gia thi thử' : 'hoàn thành luyện tập',
-        targetName: a.subjectId === 'sub_math10' ? 'Toán 10' : a.subjectId === 'sub_math11' ? 'Toán 11' : 'Toán 12',
-        targetUrl: `/practice/hub?subjectId=${a.subjectId}`,
-        subjectOrModule: a.subjectId === 'sub_math10' ? 'Toán 10' : a.subjectId === 'sub_math11' ? 'Toán 11' : 'Toán 12',
+        targetName: 'Toán 12',
+        targetUrl: '/practice/hub?subjectId=sub_math12',
+        subjectOrModule: 'Toán 12',
         timeAgo: a.completedAt ? new Date(a.completedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : 'Vừa xong',
       }))
     : []

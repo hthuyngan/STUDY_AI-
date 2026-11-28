@@ -93,7 +93,7 @@ export const personalizationService = {
           evidence: r.reason,
           actionType: r.priority === 'high' ? 'review_lesson' : 'continue_learning',
           targetLessonId: r.lessonId,
-          targetSubjectId: r.subjectId || resolveSubjectId({ grade: authUser.grade }) || 'sub_math10',
+          targetSubjectId: r.subjectId || 'sub_math12',
           priority: r.priority === 'high' ? 'high' : 'medium',
           createdAt: new Date().toISOString(),
         }))
@@ -215,8 +215,7 @@ export const personalizationService = {
    * Gracefully falls back to locally computed profile if offline.
    */
   async getKnowledgeProfile(subjectId?: string): Promise<import('@/types/personalization').StudentKnowledgeProfile> {
-    const authUser = getAuthUser()
-    const targetSubject = resolveSubjectId({ subjectId, grade: authUser?.grade }) || 'sub_math10'
+    const targetSubject = (subjectId && resolveSubjectId({ subjectId })) || 'sub_math12'
     try {
       const { apiClient } = await import('@/lib/apiClient')
       const profile = await apiClient.get<import('@/types/personalization').StudentKnowledgeProfile>(

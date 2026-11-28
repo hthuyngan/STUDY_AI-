@@ -12,7 +12,6 @@ import {
   Target,
 } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useAuth } from '@/auth/useAuth'
 import { PracticeSetup } from '@/components/practice/PracticeSetup'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { Button } from '@/components/ui/Button'
@@ -20,14 +19,12 @@ import { EmptyState } from '@/components/ui/EmptyState'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { practiceService } from '@/services/practice.service'
 import { useSmartReview } from '@/hooks/useSmartReview'
-import { resolveSubjectId } from '@/lib/subjectResolver'
 import type { PracticeResult, PracticeSession, PracticeSetupConfig } from '@/types/practice'
 import './PracticeHubPage.css'
 
 export const PracticeHubPage: React.FC = () => {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const { user } = useAuth()
   const userGradeLabel = 'Toán 12'
   const initialTab = searchParams.get('tab') === 'mistakes'
     ? 'mistakes'
@@ -247,7 +244,7 @@ export const PracticeHubPage: React.FC = () => {
                   icon={Play}
                   onClick={() =>
                     handleStartSession({
-                      subjectId: resolveSubjectId({ grade: user?.grade }) || 'sub_math10',
+                      subjectId: 'sub_math12',
                       mode: 'adaptive',
                       limit: 10,
                     })

@@ -66,7 +66,8 @@ export function isMath12Subject(subject: { id?: string; code?: string; name?: st
   const isMath = id.includes('math') || code.includes('math') || code.includes('toan') || name.includes('toán')
   if (!isMath) return false
 
-  if (grade && grade !== '12') return false
+  const normalizedGrade = grade.replace(/^(lớp|grade)\s*/i, '').trim()
+  if (normalizedGrade && normalizedGrade !== '12') return false
   if (/(^|\D)(10|11)(\D|$)/.test(id) || /(^|\D)(10|11)(\D|$)/.test(name)) return false
 
   return true
