@@ -536,7 +536,9 @@ public class ContentAssessmentsService : IContentAssessmentsService
         if (q.Status != "published" && q.Status != "approved")
             throw new ValidationException("Items", $"Câu hỏi '{questionId}' chưa được phê duyệt/xuất bản (trạng thái hiện tại: {q.Status}).");
 
-        if (!string.IsNullOrWhiteSpace(assessment.LessonId) && !string.Equals(q.LessonId, assessment.LessonId, StringComparison.Ordinal))
+        if (!string.IsNullOrWhiteSpace(assessment.LessonId) &&
+            !string.Equals(q.LessonId, assessment.LessonId, StringComparison.Ordinal) &&
+            !string.Equals(q.AssessmentId, assessment.Id, StringComparison.Ordinal))
             throw new ValidationException("Items", $"Câu hỏi '{questionId}' không thuộc bài học của bài đánh giá này.");
 
         var assessmentSubjectId = assessment.Lesson?.Chapter?.SubjectId;

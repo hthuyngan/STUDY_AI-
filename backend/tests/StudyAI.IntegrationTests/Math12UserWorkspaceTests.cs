@@ -231,6 +231,7 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
         string authQId;
         string authLesId;
         string authAsmId;
+        string authSubjId;
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
@@ -241,6 +242,7 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
                 anyLesson.Chapter.IsActive = true;
             }
             authLesId = anyLesson.Id;
+            authSubjId = anyLesson.Chapter?.SubjectId ?? "sub_math12";
             authAsmId = $"asm-r07-{Guid.NewGuid():N}";
             authQId = $"q-r07-{Guid.NewGuid():N}";
             db.ContentAssessments.Add(new ContentAssessment { Id = authAsmId, LessonId = authLesId, Title = "Đề R07", PassScore = 80, Status = "published" });
@@ -249,7 +251,7 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
                 Id = authQId,
                 AssessmentId = authAsmId,
                 LessonId = authLesId,
-                SubjectId = "math-12",
+                SubjectId = authSubjId,
                 ChapterId = anyLesson.ChapterId,
                 Prompt = "Đạo hàm của x^2 là gì?",
                 OptionsJson = "[\"2x\", \"x\", \"2\", \"x^2\"]",
@@ -273,7 +275,7 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
         {
             assessmentId = authAsmId,
             lessonId = authLesId,
-            subjectId = "math-12",
+            subjectId = authSubjId,
             completionStatus = "completed",
             successStatus = "passed",
             scoreRaw = 100.0,
@@ -312,7 +314,7 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
                 Id = authQ2Id,
                 AssessmentId = authAsmId,
                 LessonId = authLesId,
-                SubjectId = "math-12",
+                SubjectId = authSubjId,
                 ChapterId = anyLesson.ChapterId,
                 Prompt = "Nguyên hàm của 2x là gì?",
                 OptionsJson = "[\"x^2\", \"2\", \"x\"]",
@@ -336,7 +338,7 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
         {
             assessmentId = authAsmId,
             lessonId = authLesId,
-            subjectId = "math-12"
+            subjectId = authSubjId
         };
         var partialResp = await _client.PostAsync("/api/v1/me/assessment-attempts", new StringContent(JsonSerializer.Serialize(partialPayload), Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.Created, partialResp.StatusCode);
