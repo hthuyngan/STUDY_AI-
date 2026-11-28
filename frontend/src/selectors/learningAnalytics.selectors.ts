@@ -21,9 +21,24 @@ import type {
   TopicCompetencyItem,
 } from '@/types/analytics'
 
-// Helper to normalize subject ID (supports both 'math' and 'toan-hoc', etc.)
+// Helper to check if a subject ID represents Math 12 GDPT 2018
+export function isMath12SubjectId(id?: string | null): boolean {
+  if (!id) return false
+  const lower = id.trim().toLowerCase()
+  return (
+    lower === 'sub_math12' ||
+    lower === 'math12' ||
+    lower === 'toan12' ||
+    lower === 'toan_12' ||
+    lower === 'sub_math' ||
+    lower === 'math' ||
+    lower === 'toan-hoc'
+  )
+}
+
+// Helper to normalize subject ID (supports both 'math' and 'toan-hoc' -> canonical 'sub_math12')
 export function normalizeSubjectId(id: string): string {
-  if (id === 'toan-hoc' || id === 'math') return 'math'
+  if (isMath12SubjectId(id)) return 'sub_math12'
   if (id === 'vat-ly' || id === 'physics') return 'physics'
   if (id === 'hoa-hoc' || id === 'chemistry') return 'chemistry'
   if (id === 'tieng-anh' || id === 'english') return 'english'
@@ -31,8 +46,8 @@ export function normalizeSubjectId(id: string): string {
 }
 
 const SUBJECT_DISPLAY_NAMES: Record<string, string> = {
-  math: 'Toán học',
   sub_math12: 'Toán học 12',
+  math: 'Toán học 12',
   physics: 'Vật lý',
   chemistry: 'Hóa học',
   biology: 'Sinh học',
@@ -44,7 +59,7 @@ const SUBJECT_DISPLAY_NAMES: Record<string, string> = {
 
 export function getSubjectDisplayName(id: string): string {
   const norm = normalizeSubjectId(id)
-  return SUBJECT_DISPLAY_NAMES[norm] || SUBJECT_DISPLAY_NAMES[id] || id
+  return SUBJECT_DISPLAY_NAMES[norm] || SUBJECT_DISPLAY_NAMES[id] || (isMath12SubjectId(id) ? 'Toán học 12' : id)
 }
 
 /**
@@ -295,81 +310,82 @@ export function selectCompetencyProfile(
 }
 
 /**
- * 4. Subject Analytics Selector
+ * 4. Subject Analytics Selector (Strict Math 12 GDPT 2018 scope)
+ * Production analytics exposes strictly canonical sub_math12 / Math 12, filtering out
+ * all non-Math12 records and returning a single Math 12 item with empty/insufficient data when no records exist.
  */
 export function selectSubjectAnalytics(
   progressMap: Record<string, LessonProgressState>,
   attempts: LearningAttempt[],
   gaps: KnowledgeGap[]
 ): SubjectAnalyticsItem[] {
-  const subjects = ['math', 'physics', 'chemistry', 'english']
+  const subjId = 'sub_math12'
+  const subjName = 'Toán học 12'
+  const totalLessons = 32
 
-  return subjects.map((subjId) => {
-    const subjName = getSubjectDisplayName(subjId)
-    const totalLessons = 32
+  // Progress for Math 12 only (filter out non-Math12)
+  const subjectProgresses = Object.values(progressMap || {}).filter(
+    (p) => isMath12SubjectId(p.subjectId)
+  )
+  const completedLessons = subjectProgresses.filter(
+    (p) => p.overallProgress >= 100 || p.assessmentStatus === 'completed'
+  ).length
 
-    // Progress for this subject
-    const subjectProgresses = Object.values(progressMap || {}).filter(
-      (p) => normalizeSubjectId(p.subjectId) === subjId
-    )
-    const completedLessons = subjectProgresses.filter(
-      (p) => p.overallProgress >= 100 || p.assessmentStatus === 'completed'
-    ).length
+  const completionPercent =
+    totalLessons > 0 ? Math.min(100, Math.round((completedLessons / totalLessons) * 100)) : 0
 
-    const completionPercent =
-      totalLessons > 0 ? Math.min(100, Math.round((completedLessons / totalLessons) * 100)) : 0
+  // Attempts for Math 12 only (filter out non-Math12)
+  const subjectAttempts = (attempts || []).filter(
+    (a) => isMath12SubjectId(a.subjectId) && a.status === 'completed'
+  )
+  let assessmentAverageScore: number | null = null
+  if (subjectAttempts.length > 0) {
+    const sum = subjectAttempts.reduce((acc, a) => {
+      const pct =
+        typeof a.scoreScaled === 'number'
+          ? a.scoreScaled * 100
+          : a.scoreMax > 0
+            ? (a.scoreRaw / a.scoreMax) * 100
+            : 0
+      return acc + pct
+    }, 0)
+    assessmentAverageScore = Math.round(sum / subjectAttempts.length)
+  }
 
-    // Attempts for this subject
-    const subjectAttempts = (attempts || []).filter(
-      (a) => normalizeSubjectId(a.subjectId) === subjId && a.status === 'completed'
-    )
-    let assessmentAverageScore: number | null = null
-    if (subjectAttempts.length > 0) {
-      const sum = subjectAttempts.reduce((acc, a) => {
-        const pct =
-          typeof a.scoreScaled === 'number'
-            ? a.scoreScaled * 100
-            : a.scoreMax > 0
-              ? (a.scoreRaw / a.scoreMax) * 100
-              : 0
-        return acc + pct
-      }, 0)
-      assessmentAverageScore = Math.round(sum / subjectAttempts.length)
-    }
+  // Gaps for Math 12 only (filter out non-Math12)
+  const subjectGaps = (gaps || []).filter(
+    (g) => isMath12SubjectId(g.subjectId)
+  )
+  const activeGapsCount = subjectGaps.filter((g) => g.status !== 'mastered').length
+  const masteredCount = subjectGaps.filter((g) => g.status === 'mastered').length
 
-    // Gaps for this subject
-    const subjectGaps = (gaps || []).filter(
-      (g) => normalizeSubjectId(g.subjectId) === subjId
-    )
-    const activeGapsCount = subjectGaps.filter((g) => g.status !== 'mastered').length
-    const masteredCount = subjectGaps.filter((g) => g.status === 'mastered').length
+  // Qualitative assessment & competency level
+  let competencyLevel: CompetencyLevel = 'insufficient-data'
+  let qualitativeAssessment = 'Chưa có đủ bài tập thu hoạch để đánh giá năng lực môn này.'
+  let recommendedAction = 'Bắt đầu học các bài mở đầu và làm bài tập thu hoạch.'
 
-    // Qualitative assessment & competency level
-    let competencyLevel: CompetencyLevel = 'insufficient-data'
-    let qualitativeAssessment = 'Chưa có đủ bài tập thu hoạch để đánh giá năng lực môn này.'
-    let recommendedAction = 'Bắt đầu học các bài mở đầu và làm bài tập thu hoạch.'
-
-    if (subjectAttempts.length > 0) {
-      if (activeGapsCount > 0) {
-        competencyLevel = 'needs-review'
-        qualitativeAssessment = `Có ${activeGapsCount} điểm kiến thức cần củng cố lại.`
-        recommendedAction = 'Mở Sổ tay kiến thức yếu và làm bài ôn tập ngắt quãng.'
-      } else if (assessmentAverageScore !== null && assessmentAverageScore >= 80) {
-        competencyLevel = 'mastered'
-        qualitativeAssessment = 'Nắm vững kiến thức trọng tâm, kết quả thu hoạch đạt xuất sắc.'
-        recommendedAction = 'Tiếp tục duy trì nhịp độ và học các chuyên đề nâng cao.'
-      } else {
-        competencyLevel = 'reinforcing'
-        qualitativeAssessment = 'Đang tiến bộ ổn định, cần luyện tập thêm để thuần thục.'
-        recommendedAction = 'Luyện thêm các bài tập ứng dụng trong chương hiện tại.'
-      }
-    } else if (completedLessons > 0) {
+  if (subjectAttempts.length > 0) {
+    if (activeGapsCount > 0) {
+      competencyLevel = 'needs-review'
+      qualitativeAssessment = `Có ${activeGapsCount} điểm kiến thức cần củng cố lại.`
+      recommendedAction = 'Mở Sổ tay kiến thức yếu và làm bài ôn tập ngắt quãng.'
+    } else if (assessmentAverageScore !== null && assessmentAverageScore >= 80) {
+      competencyLevel = 'mastered'
+      qualitativeAssessment = 'Nắm vững kiến thức trọng tâm, kết quả thu hoạch đạt xuất sắc.'
+      recommendedAction = 'Tiếp tục duy trì nhịp độ và học các chuyên đề nâng cao.'
+    } else {
       competencyLevel = 'reinforcing'
-      qualitativeAssessment = 'Đã hoàn thành lý thuyết, cần làm bài kiểm tra để xác nhận năng lực.'
-      recommendedAction = 'Làm bài thu hoạch để hoàn thành 100% tiến độ bài học.'
+      qualitativeAssessment = 'Đang tiến bộ ổn định, cần luyện tập thêm để thuần thục.'
+      recommendedAction = 'Luyện thêm các bài tập ứng dụng trong chương hiện tại.'
     }
+  } else if (completedLessons > 0) {
+    competencyLevel = 'reinforcing'
+    qualitativeAssessment = 'Đã hoàn thành lý thuyết, cần làm bài kiểm tra để xác nhận năng lực.'
+    recommendedAction = 'Làm bài thu hoạch để hoàn thành 100% tiến độ bài học.'
+  }
 
-    return {
+  return [
+    {
       subjectId: subjId,
       subjectName: subjName,
       completedLessons,
@@ -382,8 +398,8 @@ export function selectSubjectAnalytics(
       competencyLevel,
       qualitativeAssessment,
       recommendedAction,
-    }
-  })
+    },
+  ]
 }
 
 /**

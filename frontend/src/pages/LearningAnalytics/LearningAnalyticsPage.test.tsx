@@ -72,7 +72,7 @@ describe('LearningAnalyticsPage Component Suite', () => {
     expect(screen.getAllByText(/Cần ôn/i).length).toBeGreaterThan(0)
   })
 
-  it('switches to Subject Analytics tab and displays 4 subjects', () => {
+  it('switches to Subject Analytics tab and displays canonical Math 12 only', () => {
     render(
       <MemoryRouter>
         <LearningAnalyticsPage />
@@ -82,10 +82,10 @@ describe('LearningAnalyticsPage Component Suite', () => {
     // Click Subjects Tab
     fireEvent.click(screen.getByRole('tab', { name: /Phân tích theo môn/i }))
 
-    expect(screen.getByText('Toán học')).toBeInTheDocument()
-    expect(screen.getByText('Vật lý')).toBeInTheDocument()
-    expect(screen.getByText('Hóa học')).toBeInTheDocument()
-    expect(screen.getByText('Tiếng Anh')).toBeInTheDocument()
+    expect(screen.getByText('Toán học 12')).toBeInTheDocument()
+    expect(screen.queryByText('Vật lý')).not.toBeInTheDocument()
+    expect(screen.queryByText('Hóa học')).not.toBeInTheDocument()
+    expect(screen.queryByText('Tiếng Anh')).not.toBeInTheDocument()
   })
 
   it('switches to Learning History tab and displays timeline controls', () => {

@@ -32,8 +32,10 @@ describe('learningAnalytics.selectors & service', () => {
   })
 
   it('normalizes subject IDs correctly', () => {
-    expect(normalizeSubjectId('toan-hoc')).toBe('math')
-    expect(normalizeSubjectId('math')).toBe('math')
+    expect(normalizeSubjectId('toan-hoc')).toBe('sub_math12')
+    expect(normalizeSubjectId('math')).toBe('sub_math12')
+    expect(normalizeSubjectId('sub_math12')).toBe('sub_math12')
+    expect(normalizeSubjectId('MATH12')).toBe('sub_math12')
     expect(normalizeSubjectId('vat-ly')).toBe('physics')
     expect(normalizeSubjectId('physics')).toBe('physics')
     expect(normalizeSubjectId('hoa-hoc')).toBe('chemistry')
@@ -240,15 +242,93 @@ describe('learningAnalytics.selectors & service', () => {
     expect(chemPending?.evidence).toContain('chưa thực hiện bài tập thu hoạch')
   })
 
-  it('aggregates subject analytics across all 4 subjects accurately', () => {
+  it('aggregates subject analytics strictly for canonical sub_math12 with empty/insufficient data when no records exist', () => {
     const subjects = selectSubjectAnalytics({}, [], [])
-    expect(subjects.length).toBe(4)
-    expect(subjects.map((s) => s.subjectId)).toEqual(['math', 'physics', 'chemistry', 'english'])
-    // All start with insufficient data
-    subjects.forEach((s) => {
-      expect(s.competencyLevel).toBe('insufficient-data')
-      expect(s.assessmentAverageScore).toBeNull()
-    })
+    expect(subjects.length).toBe(1)
+    expect(subjects[0].subjectId).toBe('sub_math12')
+    expect(subjects[0].subjectName).toBe('Toán học 12')
+    expect(subjects[0].competencyLevel).toBe('insufficient-data')
+    expect(subjects[0].assessmentAverageScore).toBeNull()
+  })
+
+  it('filters out non-Math12 records in subject analytics and aggregates Math 12 records accurately', () => {
+    const progressMap: Record<string, LessonProgressState> = {
+      'lesson-math-01': {
+        lessonId: 'lesson-math-01',
+        subjectId: 'sub_math12',
+        completedSectionIds: ['sec-1'],
+        contentProgress: 100,
+        assessmentStatus: 'completed',
+        overallProgress: 100,
+        updatedAt: '2026-11-01T10:00:00Z',
+      },
+      'lesson-phys-01': {
+        lessonId: 'lesson-phys-01',
+        subjectId: 'physics',
+        completedSectionIds: ['sec-1'],
+        contentProgress: 100,
+        assessmentStatus: 'completed',
+        overallProgress: 100,
+        updatedAt: '2026-11-01T10:00:00Z',
+      },
+    }
+
+    const attempts: LearningAttempt[] = [
+      {
+        id: 'att-1',
+        learnerId: 'std-1',
+        subjectId: 'sub_math12',
+        chapterId: 'chap-1',
+        lessonId: 'lesson-math-01',
+        assessmentId: 'ass-1',
+        attemptNumber: 1,
+        startedAt: '2026-11-01T10:10:00Z',
+        lastActivityAt: '2026-11-01T10:20:00Z',
+        status: 'completed',
+        progressMeasure: 1,
+        completionStatus: 'completed',
+        successStatus: 'passed',
+        scoreRaw: 5,
+        scoreMin: 0,
+        scoreMax: 5,
+        scoreScaled: 1.0,
+        sessionTimeMs: 600000,
+        currentQuestionId: 'q-5',
+        responses: {},
+        events: [],
+      },
+      {
+        id: 'att-phys',
+        learnerId: 'std-1',
+        subjectId: 'physics',
+        chapterId: 'chap-phys',
+        lessonId: 'lesson-phys-01',
+        assessmentId: 'ass-phys',
+        attemptNumber: 1,
+        startedAt: '2026-11-01T10:10:00Z',
+        lastActivityAt: '2026-11-01T10:20:00Z',
+        status: 'completed',
+        progressMeasure: 1,
+        completionStatus: 'completed',
+        successStatus: 'passed',
+        scoreRaw: 1,
+        scoreMin: 0,
+        scoreMax: 5,
+        scoreScaled: 0.2,
+        sessionTimeMs: 600000,
+        currentQuestionId: 'q-1',
+        responses: {},
+        events: [],
+      },
+    ]
+
+    const subjects = selectSubjectAnalytics(progressMap, attempts, [])
+    expect(subjects.length).toBe(1)
+    expect(subjects[0].subjectId).toBe('sub_math12')
+    expect(subjects[0].completedLessons).toBe(1)
+    expect(subjects[0].attemptCount).toBe(1)
+    expect(subjects[0].assessmentAverageScore).toBe(100)
+    expect(subjects[0].competencyLevel).toBe('mastered')
   })
 
   it('selects and sorts learning history timeline chronologically descending', () => {

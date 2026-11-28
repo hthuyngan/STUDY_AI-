@@ -69,10 +69,7 @@ export const LearningHistoryTab: React.FC<LearningHistoryTabProps> = ({
         <div className="history-subj-chips">
           {[
             { id: 'all', label: 'Tất cả môn' },
-            { id: 'math', label: 'Toán' },
-            { id: 'physics', label: 'Lý' },
-            { id: 'chemistry', label: 'Hóa' },
-            { id: 'english', label: 'Anh' },
+            { id: 'sub_math12', label: 'Toán 12' },
           ].map((s) => (
             <button
               key={s.id}

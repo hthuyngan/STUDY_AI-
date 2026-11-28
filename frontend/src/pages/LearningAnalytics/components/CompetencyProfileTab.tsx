@@ -117,25 +117,19 @@ export const CompetencyProfileTab: React.FC<CompetencyProfileTabProps> = ({
         {/* Subject filter chips */}
         <div className="subject-chips-group">
           <span className="chips-label">Môn học:</span>
-          {['all', 'math', 'physics', 'chemistry', 'english'].map((subj) => {
-            const labels: Record<string, string> = {
-              all: 'Tất cả môn',
-              math: 'Toán học',
-              physics: 'Vật lý',
-              chemistry: 'Hóa học',
-              english: 'Tiếng Anh',
-            }
-            return (
-              <button
-                key={subj}
-                type="button"
-                className={`subject-chip ${selectedSubject === subj ? 'active' : ''}`}
-                onClick={() => onSelectSubject(subj)}
-              >
-                {labels[subj]}
-              </button>
-            )
-          })}
+          {[
+            { id: 'all', label: 'Tất cả' },
+            { id: 'sub_math12', label: 'Toán 12' },
+          ].map((subj) => (
+            <button
+              key={subj.id}
+              type="button"
+              className={`subject-chip ${selectedSubject === subj.id ? 'active' : ''}`}
+              onClick={() => onSelectSubject(subj.id)}
+            >
+              {subj.label}
+            </button>
+          ))}
         </div>
       </div>
 

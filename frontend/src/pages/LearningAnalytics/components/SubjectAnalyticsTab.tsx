@@ -11,9 +11,9 @@ export const SubjectAnalyticsTab: React.FC<SubjectAnalyticsTabProps> = ({ subjec
   return (
     <div className="analytics-tab-subjects">
       <div className="subjects-analytics-header">
-        <h3 className="section-title">Phân tích chuyên sâu 4 môn học THPT</h3>
+        <h3 className="section-title">Phân tích chuyên sâu môn Toán 12</h3>
         <p className="section-desc">
-          Theo dõi mức độ hoàn thành giáo trình, điểm bài thu hoạch và các vùng kiến thức cần bổ trợ theo từng môn.
+          Theo dõi mức độ hoàn thành giáo trình, điểm bài thu hoạch và các vùng kiến thức cần bổ trợ môn Toán lớp 12 GDPT 2018.
         </p>
       </div>
 
