@@ -28,13 +28,22 @@ export function LegacyCoursesRedirect() {
   if (!courseId) {
     return <Navigate to="/subjects" replace />
   }
-  const subjectId = resolveSubjectId({ subjectId: courseId }) || 'sub_math12'
+  const subjectId = resolveSubjectId({ subjectId: courseId })
+  if (!subjectId) {
+    return <Navigate to="/subjects" replace />
+  }
   return <Navigate to={`/subjects/${subjectId}`} replace />
 }
 
 export function LegacyLearnRedirect() {
   const { courseId, lessonId } = useParams<{ courseId: string; lessonId: string }>()
-  const subjectId = (courseId && resolveSubjectId({ subjectId: courseId })) || 'sub_math12'
+  if (!courseId) {
+    return <Navigate to="/subjects" replace />
+  }
+  const subjectId = resolveSubjectId({ subjectId: courseId })
+  if (!subjectId) {
+    return <Navigate to="/subjects" replace />
+  }
   return <Navigate to={`/subjects/${subjectId}/lessons/${lessonId}`} replace />
 }
 

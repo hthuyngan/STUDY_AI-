@@ -41,28 +41,33 @@ import './LessonPage.css'
 export function LessonPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { subjectId: paramSubjectId, courseId: paramCourseId, lessonId } = useParams<{
+  const {
+    subjectId: paramSubjectId,
+    courseId: paramCourseId,
+    lessonId: paramLessonId,
+  } = useParams<{
     subjectId?: string
     courseId?: string
-    lessonId: string
+    lessonId?: string
   }>()
+
+  const pathMatch = location.pathname.match(/\/subjects\/([^/]+)\/lessons\/([^/]+)/)
+  const rawSubject = paramSubjectId || paramCourseId || pathMatch?.[1]
+  const lessonId = paramLessonId || pathMatch?.[2] || ''
 
   // Accordion Bài tập thu hoạch: mặc định thu gọn
   const [isHarvestOpen, setIsHarvestOpen] = useState(false)
 
   const { setLearningContext } = useAiChat()
 
-  const resolvedSubjectId =
-    (paramSubjectId && resolveSubjectId({ subjectId: paramSubjectId })) ||
-    (paramCourseId && resolveSubjectId({ subjectId: paramCourseId })) ||
-    'sub_math12'
+  const resolvedSubjectId = rawSubject ? resolveSubjectId({ subjectId: rawSubject }) : null
 
   const {
     lesson,
     isLoading,
     error,
     reload,
-  } = useLesson(resolvedSubjectId, lessonId)
+  } = useLesson(resolvedSubjectId || undefined, lessonId)
 
   // Identify all real learning sections present in the lesson
   const actualSectionIds: string[] = useMemo(() => {
@@ -268,6 +273,22 @@ export function LessonPage() {
     }
     return null
   }, [lesson])
+
+  if (!resolvedSubjectId) {
+    return (
+      <div className="lesson-page-root">
+        <Breadcrumb items={[{ label: 'Trang chủ', to: '/' }, { label: 'Môn học', to: '/subjects' }, { label: 'Bài học' }]} />
+        <PageErrorState
+          title="Môn học không hợp lệ"
+          description={
+            rawSubject
+              ? `Môn học '${rawSubject}' nằm ngoài phạm vi hỗ trợ (hệ thống chỉ hỗ trợ môn Toán lớp 12 GDPT 2018).`
+              : 'Không tìm thấy thông tin môn học hợp lệ (hệ thống chỉ hỗ trợ môn Toán lớp 12 GDPT 2018).'
+          }
+        />
+      </div>
+    )
+  }
 
   if (isLoading) {
     return (

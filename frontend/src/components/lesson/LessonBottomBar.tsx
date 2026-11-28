@@ -32,10 +32,16 @@ export function LessonBottomBar({
 }: LessonBottomBarProps) {
   const navigate = useNavigate()
 
-  const activeSubjectId =
-    (subjectId && resolveSubjectId({ subjectId })) ||
-    (courseId && resolveSubjectId({ subjectId: courseId })) ||
-    'sub_math12'
+  const rawSubject = subjectId || courseId
+  const activeSubjectId = rawSubject ? resolveSubjectId({ subjectId: rawSubject }) : null
+
+  const handleLessonNavigate = (targetLessonId: string) => {
+    if (!activeSubjectId) {
+      navigate('/subjects')
+      return
+    }
+    navigate(`/subjects/${activeSubjectId}/lessons/${targetLessonId}`)
+  }
 
   return (
     <div className="lesson-bottom-bar" role="toolbar" aria-label="Điều hướng bài học">
@@ -45,7 +51,7 @@ export function LessonBottomBar({
           <Button
             variant="outline"
             icon={ChevronLeft}
-            onClick={() => navigate(`/subjects/${activeSubjectId}/lessons/${previousLessonId}`)}
+            onClick={() => handleLessonNavigate(previousLessonId)}
           >
             Bài trước
           </Button>
@@ -84,7 +90,7 @@ export function LessonBottomBar({
         {nextLessonId && (
           <Button
             variant="outline"
-            onClick={() => navigate(`/subjects/${activeSubjectId}/lessons/${nextLessonId}`)}
+            onClick={() => handleLessonNavigate(nextLessonId)}
           >
             <span>Bài tiếp</span>
             <ChevronRight size={16} aria-hidden />
