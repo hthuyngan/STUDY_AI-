@@ -382,7 +382,7 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
                     Id = targetedQId,
                     AssessmentId = targetedAsmId,
                     LessonId = authLesId,
-                    SubjectId = "math-12",
+                    SubjectId = authSubjId,
                     ChapterId = anyLesson.ChapterId,
                     Type = "true-false-group",
                     Prompt = "Xét tính đúng sai các mệnh đề sau.",
@@ -395,13 +395,36 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
                     Id = shortQId,
                     AssessmentId = targetedAsmId,
                     LessonId = authLesId,
-                    SubjectId = "math-12",
+                    SubjectId = authSubjId,
                     ChapterId = anyLesson.ChapterId,
                     Type = "short-answer",
                     Prompt = "Tính giá trị cực đại của hàm số.",
                     OptionsJson = "[]",
                     CorrectAnswer = "2.5",
                     Status = "published"
+                });
+            db.AssessmentQuestions.AddRange(
+                new AssessmentQuestion
+                {
+                    Id = $"aq-sys03-tf-{Guid.NewGuid():N}",
+                    AssessmentId = targetedAsmId,
+                    QuestionId = targetedQId,
+                    OrderIndex = 1,
+                    Points = 1,
+                    PinnedVersion = 1,
+                    PinnedQuestionType = "true-false-group",
+                    PinnedCorrectAnswer = "true,false,true,false"
+                },
+                new AssessmentQuestion
+                {
+                    Id = $"aq-sys03-sa-{Guid.NewGuid():N}",
+                    AssessmentId = targetedAsmId,
+                    QuestionId = shortQId,
+                    OrderIndex = 2,
+                    Points = 1,
+                    PinnedVersion = 1,
+                    PinnedQuestionType = "short-answer",
+                    PinnedCorrectAnswer = "2.5"
                 });
             await db.SaveChangesAsync();
         }
@@ -411,8 +434,7 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
         {
             assessmentId = targetedAsmId,
             lessonId = authLesId,
-            subjectId = "math-12",
-            completionStatus = "completed",
+            subjectId = authSubjId,
             responses = new Dictionary<string, object>
             {
                 [authQId] = new { questionId = authQId, selectedOptionIds = new[] { "2x" } }
@@ -426,18 +448,25 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
         {
             assessmentId = targetedAsmId,
             lessonId = authLesId,
-            subjectId = "math-12",
-            completionStatus = "completed",
-            responses = new Dictionary<string, object>
-            {
-                [targetedQId] = new { questionId = targetedQId, selectedOptionIds = new[] { "Đúng,Sai,Đúng,Sai" } },
-                [shortQId] = new { questionId = shortQId, selectedOptionIds = new[] { "5/2" } }
-            }
+            subjectId = authSubjId
         };
         var targetedResp = await _client.PostAsync("/api/v1/me/assessment-attempts", new StringContent(JsonSerializer.Serialize(validTargetedPayload), Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.Created, targetedResp.StatusCode);
-        using (var tDoc = JsonDocument.Parse(await targetedResp.Content.ReadAsStringAsync()))
+        using (var tStartDoc = JsonDocument.Parse(await targetedResp.Content.ReadAsStringAsync()))
         {
+            var tAttId = tStartDoc.RootElement.GetProperty("id").GetString();
+            var tFinResp = await _client.PostAsync($"/api/v1/me/assessment-attempts/{tAttId}/finalize", new StringContent(
+                JsonSerializer.Serialize(new
+                {
+                    answers = new Dictionary<string, string[]>
+                    {
+                        [targetedQId] = new[] { "Đúng,Sai,Đúng,Sai" },
+                        [shortQId] = new[] { "5/2" }
+                    }
+                }),
+                Encoding.UTF8, "application/json"));
+            Assert.Equal(HttpStatusCode.OK, tFinResp.StatusCode);
+            using var tDoc = JsonDocument.Parse(await tFinResp.Content.ReadAsStringAsync());
             Assert.Equal(2.0, tDoc.RootElement.GetProperty("scoreRaw").GetDouble());
             Assert.Equal(2.0, tDoc.RootElement.GetProperty("scoreMax").GetDouble());
             Assert.Equal("passed", tDoc.RootElement.GetProperty("successStatus").GetString());
