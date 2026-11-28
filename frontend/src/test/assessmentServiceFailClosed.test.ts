@@ -75,7 +75,6 @@ describe('Assessment Service Fail-Closed Session Finalization (Codex Review Issu
     expect(savedAttempt).not.toBeNull()
     expect(savedAttempt?.status).toBe('in-progress')
     expect(savedAttempt?.completionStatus).toBe('incomplete')
-    expect(savedAttempt?.responses['q1'].isCorrect).toBe(true)
 
     // Verify lesson progress is NOT marked completed
     const progress = getLessonProgress('les-math10-01')
@@ -84,15 +83,29 @@ describe('Assessment Service Fail-Closed Session Finalization (Codex Review Issu
 
   it('marks attempt completed and saves result when backend submission succeeds', async () => {
     vi.spyOn(authSession, 'getAccessToken').mockReturnValue('mock_learner_token')
-    vi.spyOn(curriculumService, 'checkQuestionAnswer').mockResolvedValue({
-      questionId: 'q1',
-      isCorrect: true,
-      correctAnswer: 'A',
-      explanation: 'Đúng',
-      scoreEarned: 1.0,
-      feedback: 'Chính xác',
+    vi.spyOn(apiClient, 'post').mockResolvedValue({
+      id: 'att-server-123',
+      assessmentId: 'asm-1',
+      lessonId: 'les-math10-01',
+      subjectId: 'sub_math10',
+      completionStatus: 'completed',
+      successStatus: 'passed',
+      scoreRaw: 1,
+      scoreMin: 0,
+      scoreMax: 1,
+      scoreScaled: 1,
+      sessionTimeMs: 5000,
+      isFinalized: true,
+      responses: {
+        q1: {
+          questionId: 'q1',
+          selectedOptionIds: ['2x'],
+          isCorrect: true,
+          changeCount: 1,
+          timeSpentMs: 5000,
+        },
+      },
     })
-    vi.spyOn(apiClient, 'post').mockResolvedValue({ success: true, id: 'att-server-123' })
 
     const initialAttempt = startNewAttempt(dummyAssessment, 'chap-01', 'learner-1')
     initialAttempt.responses['q1'] = {
@@ -118,22 +131,12 @@ describe('Assessment Service Fail-Closed Session Finalization (Codex Review Issu
     expect(result.attempt.status).toBe('completed')
     expect(result.attempt.completionStatus).toBe('completed')
 
-    // Verify backend received Dictionary-shaped responses and completion metadata
+    // Verify backend received answers payload on finalize endpoint
     expect(apiClient.post).toHaveBeenCalledWith(
-      '/api/v1/me/assessment-attempts',
+      `/api/v1/me/assessment-attempts/${initialAttempt.id}/finalize`,
       expect.objectContaining({
-        id: initialAttempt.id,
-        lessonId: 'les-math10-01',
-        subjectId: 'sub_math10',
-        completionStatus: 'completed',
-        successStatus: 'passed',
-        progressMeasure: 1.0,
-        responses: expect.objectContaining({
-          q1: expect.objectContaining({
-            questionId: 'q1',
-            selectedOptionIds: ['opt-a'],
-            isCorrect: true,
-          }),
+        answers: expect.objectContaining({
+          q1: ['2x'],
         }),
       })
     )

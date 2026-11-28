@@ -198,7 +198,14 @@ export const useQuestionBank = () => {
     async (payload: CreateQuestionPayload, id?: string) => {
       try {
         if (id) {
-          const updated = await questionBankApi.updateQuestion(id, payload);
+          let updated = await questionBankApi.updateQuestion(id, payload);
+          if (payload.lessonId) {
+            updated = await questionBankApi.updateQuestionSkills(
+              id,
+              payload.skillIds || [],
+              updated.rowVersion || payload.rowVersion || ''
+            );
+          }
           showToast('Cập nhật câu hỏi thành công!', 'success');
           setSelectedQuestion(updated);
         } else {

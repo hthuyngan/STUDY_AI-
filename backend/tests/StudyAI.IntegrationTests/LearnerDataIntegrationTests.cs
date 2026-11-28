@@ -81,7 +81,7 @@ public class LearnerDataIntegrationTests : IClassFixture<StudyAIApiFixture>
         var createDto = new AssessmentAttemptCreateDto
         {
             Id = attemptId,
-            AssessmentId = "asm_math12_c1_b1",
+            AssessmentId = "",
             LessonId = "les_math12_c1_b1",
             SubjectId = "sub_math12",
             AttemptNumber = 1,

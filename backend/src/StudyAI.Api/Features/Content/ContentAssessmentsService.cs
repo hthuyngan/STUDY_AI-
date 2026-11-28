@@ -67,6 +67,9 @@ public class ContentAssessmentsService : IContentAssessmentsService
 
     private static ContentAssessmentItemDto FormatAssessmentSummary(ContentAssessment a)
     {
+        var count = a.AssessmentQuestions.Count > 0
+            ? a.AssessmentQuestions.Count
+            : a.Questions.Count(q => !q.IsDeleted);
         return new ContentAssessmentItemDto
         {
             Id = a.Id,
@@ -76,10 +79,11 @@ public class ContentAssessmentsService : IContentAssessmentsService
             SubjectName = a.Lesson?.Chapter?.Subject?.Name ?? "",
             ChapterId = a.Lesson?.ChapterId,
             ChapterName = a.Lesson?.Chapter?.Title,
-            QuestionCount = a.Questions.Count(q => !q.IsDeleted),
+            QuestionCount = count,
             PassingScore = a.PassScore,
             DurationMinutes = a.DurationMinutes,
             Status = a.Status,
+            RowVersion = a.RowVersion is { Length: > 0 } ? Convert.ToBase64String(a.RowVersion) : string.Empty,
             CreatedAt = a.CreatedAt.ToString("o"),
             UpdatedAt = a.UpdatedAt.ToString("o"),
             Questions = new List<AssessmentQuestionDto>()
@@ -88,23 +92,55 @@ public class ContentAssessmentsService : IContentAssessmentsService
 
     private static ContentAssessmentItemDto FormatAssessmentDetail(ContentAssessment a)
     {
-        var questions = a.Questions
-            .Where(q => !q.IsDeleted)
-            .OrderBy(q => q.OrderIndex)
-            .ThenBy(q => q.CreatedAt)
-            .Select(q =>
+        var composed = a.AssessmentQuestions
+            .OrderBy(aq => aq.OrderIndex)
+            .Select(aq => new AssessmentComposedQuestionDto
             {
-                var options = ParseAssessmentOptions(q.OptionsJson);
-                return new AssessmentQuestionDto
+                QuestionId = aq.QuestionId,
+                Prompt = aq.Question?.Prompt ?? string.Empty,
+                OrderIndex = aq.OrderIndex,
+                Points = aq.Points,
+                PinnedVersion = aq.PinnedVersion,
+                PinnedFingerprint = aq.PinnedFingerprint,
+                QuestionStatus = aq.Question?.Status ?? string.Empty
+            })
+            .ToList();
+
+        var questions = a.AssessmentQuestions.Count > 0
+            ? a.AssessmentQuestions
+                .OrderBy(aq => aq.OrderIndex)
+                .Where(aq => aq.Question != null && !aq.Question.IsDeleted)
+                .Select(aq =>
                 {
-                    Id = q.Id,
-                    Prompt = q.Prompt,
-                    Topic = q.Topic,
-                    Options = options,
-                    CorrectOptionId = q.CorrectAnswer,
-                    Explanation = q.Explanation ?? ""
-                };
-            }).ToList();
+                    var q = aq.Question!;
+                    var options = ParseAssessmentOptions(q.OptionsJson);
+                    return new AssessmentQuestionDto
+                    {
+                        Id = q.Id,
+                        Prompt = q.Prompt,
+                        Topic = q.Topic,
+                        Options = options,
+                        CorrectOptionId = q.CorrectAnswer,
+                        Explanation = q.Explanation ?? ""
+                    };
+                }).ToList()
+            : a.Questions
+                .Where(q => !q.IsDeleted)
+                .OrderBy(q => q.OrderIndex)
+                .ThenBy(q => q.CreatedAt)
+                .Select(q =>
+                {
+                    var options = ParseAssessmentOptions(q.OptionsJson);
+                    return new AssessmentQuestionDto
+                    {
+                        Id = q.Id,
+                        Prompt = q.Prompt,
+                        Topic = q.Topic,
+                        Options = options,
+                        CorrectOptionId = q.CorrectAnswer,
+                        Explanation = q.Explanation ?? ""
+                    };
+                }).ToList();
 
         return new ContentAssessmentItemDto
         {
@@ -115,13 +151,15 @@ public class ContentAssessmentsService : IContentAssessmentsService
             SubjectName = a.Lesson?.Chapter?.Subject?.Name ?? "",
             ChapterId = a.Lesson?.ChapterId,
             ChapterName = a.Lesson?.Chapter?.Title,
-            QuestionCount = questions.Count,
+            QuestionCount = composed.Count > 0 ? composed.Count : questions.Count,
             PassingScore = a.PassScore,
             DurationMinutes = a.DurationMinutes,
             Status = a.Status,
+            RowVersion = a.RowVersion is { Length: > 0 } ? Convert.ToBase64String(a.RowVersion) : string.Empty,
             CreatedAt = a.CreatedAt.ToString("o"),
             UpdatedAt = a.UpdatedAt.ToString("o"),
-            Questions = questions
+            Questions = questions,
+            ComposedQuestions = composed
         };
     }
 
@@ -137,6 +175,8 @@ public class ContentAssessmentsService : IContentAssessmentsService
                 .ThenInclude(l => l!.Chapter)
                     .ThenInclude(c => c!.Subject)
             .Include(x => x.Questions)
+            .Include(x => x.AssessmentQuestions)
+                .ThenInclude(aq => aq.Question)
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(lessonId))
@@ -163,6 +203,8 @@ public class ContentAssessmentsService : IContentAssessmentsService
                 .ThenInclude(l => l!.Chapter)
                     .ThenInclude(c => c!.Subject)
             .Include(x => x.Questions.Where(q => !q.IsDeleted))
+            .Include(x => x.AssessmentQuestions)
+                .ThenInclude(aq => aq.Question)
             .FirstOrDefaultAsync(x => x.Id == id, ct);
 
         if (a == null)

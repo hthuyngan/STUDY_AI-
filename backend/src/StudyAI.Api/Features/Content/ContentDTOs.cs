@@ -862,9 +862,22 @@ public class ContentAssessmentItemDto
     public int PassingScore { get; set; }
     public int DurationMinutes { get; set; }
     public string Status { get; set; } = "draft";
+    public string RowVersion { get; set; } = string.Empty;
     public string CreatedAt { get; set; } = string.Empty;
     public string UpdatedAt { get; set; } = string.Empty;
     public List<AssessmentQuestionDto> Questions { get; set; } = new();
+    public List<AssessmentComposedQuestionDto> ComposedQuestions { get; set; } = new();
+}
+
+public class AssessmentComposedQuestionDto
+{
+    public string QuestionId { get; set; } = string.Empty;
+    public string Prompt { get; set; } = string.Empty;
+    public int OrderIndex { get; set; }
+    public int Points { get; set; } = 1;
+    public int PinnedVersion { get; set; } = 1;
+    public string? PinnedFingerprint { get; set; }
+    public string QuestionStatus { get; set; } = string.Empty;
 }
 
 public class CreateAssessmentRequestDto

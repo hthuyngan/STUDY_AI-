@@ -358,7 +358,7 @@ public class LiveE2ERemediationScenariosTests : IClassFixture<StudyAIApiFixture>
         {
             Content = new StringContent(JsonSerializer.Serialize(new
             {
-                assessmentId = "asmt_test_fail_closed",
+                assessmentId = "",
                 lessonId = "les_math10_01",
                 topicId = "top_math10_ham_so",
                 topicName = "Hàm số bậc hai",
@@ -428,7 +428,7 @@ public class LiveE2ERemediationScenariosTests : IClassFixture<StudyAIApiFixture>
             Content = new StringContent(JsonSerializer.Serialize(new AssessmentAttemptCreateDto
             {
                 Id = createdAttempt.Id,
-                AssessmentId = "asmt_test_fail_closed",
+                AssessmentId = "",
                 LessonId = "les_math10_01",
                 SubjectId = "sub_math10",
                 CompletionStatus = "completed",

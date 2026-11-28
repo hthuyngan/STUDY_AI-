@@ -81,4 +81,15 @@ export const questionBankApi = {
   async unpublishQuestion(id: string): Promise<ContentQuestionItem> {
     return apiClient.post<ContentQuestionItem>(`/api/v1/content/questions/${id}/unpublish`)
   },
+
+  async updateQuestionSkills(
+    id: string,
+    skillIds: string[],
+    rowVersion: string
+  ): Promise<ContentQuestionItem> {
+    return apiClient.put<ContentQuestionItem>(`/api/v1/content/questions/${id}/skills`, {
+      skillIds,
+      rowVersion,
+    })
+  },
 }

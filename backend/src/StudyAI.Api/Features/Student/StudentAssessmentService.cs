@@ -73,7 +73,7 @@ public class StudentAssessmentService : ILearnerAssessmentService
         if (!CanAccess(requestingUserId, targetUserId, isAdmin))
             throw new ForbiddenException("Bạn không có quyền tạo phiên làm bài cho người dùng này.");
 
-        var attempt = await SaveAttemptInternal(targetUserId, dto, cancellationToken);
+        var attempt = await SaveAttemptInternal(targetUserId, dto, allowCreate: true, existingAttempt: null, cancellationToken);
         return FormatAttempt(attempt);
     }
 
@@ -88,45 +88,105 @@ public class StudentAssessmentService : ILearnerAssessmentService
         if (!CanAccess(requestingUserId, targetUserId, isAdmin))
             throw new ForbiddenException("Bạn không có quyền cập nhật phiên làm bài của người dùng này.");
 
+        var existing = await _db.AssessmentAttempts
+            .Include(a => a.Responses)
+            .FirstOrDefaultAsync(a => a.Id == attemptId, cancellationToken);
+
+        if (existing != null &&
+            (!CanAccess(requestingUserId, existing.UserId, isAdmin) ||
+             !string.Equals(existing.UserId, targetUserId, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new ForbiddenException("Bạn không có quyền cập nhật phiên làm bài của người dùng khác.");
+        }
+
         dto.Id = attemptId;
-        var attempt = await SaveAttemptInternal(targetUserId, dto, cancellationToken);
+        var attempt = await SaveAttemptInternal(targetUserId, dto, allowCreate: true, existingAttempt: existing, cancellationToken);
         return FormatAttempt(attempt);
     }
 
-    private async Task<AssessmentAttempt> SaveAttemptInternal(string userId, AssessmentAttemptCreateDto dto, CancellationToken cancellationToken)
+    private async Task<AssessmentAttempt> SaveAttemptInternal(
+        string userId,
+        AssessmentAttemptCreateDto dto,
+        bool allowCreate,
+        AssessmentAttempt? existingAttempt,
+        CancellationToken cancellationToken)
     {
         var id = string.IsNullOrEmpty(dto.Id) ? $"att_{Guid.NewGuid():N}" : dto.Id;
-        var attempt = await _db.AssessmentAttempts
+        var attempt = existingAttempt ?? await _db.AssessmentAttempts
             .Include(a => a.Responses)
-            .FirstOrDefaultAsync(a => a.UserId == userId && a.Id == id, cancellationToken);
+            .FirstOrDefaultAsync(a => a.Id == id, cancellationToken);
+
+        if (attempt != null && !string.Equals(attempt.UserId, userId, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ForbiddenException("Bạn không có quyền truy cập hoặc ghi đè phiên làm bài của người dùng khác.");
+        }
 
         var now = _clock.UtcNow;
 
         if (attempt == null)
         {
-            if (!string.IsNullOrWhiteSpace(dto.AssessmentId))
+            if (!allowCreate)
+                throw new NotFoundException($"Không tìm thấy phiên làm bài '{id}'.");
+            string? resolvedLessonId = dto.LessonId;
+            string? resolvedSubjectId = dto.SubjectId;
+            bool isMappedAssessment = !string.IsNullOrWhiteSpace(dto.AssessmentId);
+
+            if (isMappedAssessment)
             {
                 var assessmentEntity = await _db.ContentAssessments
                     .AsNoTracking()
                     .Include(a => a.Lesson)
                         .ThenInclude(l => l!.Chapter)
+                            .ThenInclude(c => c!.CurriculumEdition)
+                                .ThenInclude(e => e!.Curriculum)
                     .Include(a => a.AssessmentQuestions)
                         .ThenInclude(aq => aq.Question)
                     .FirstOrDefaultAsync(a => a.Id == dto.AssessmentId, cancellationToken);
 
-                if (assessmentEntity != null && assessmentEntity.AssessmentQuestions.Count > 0)
+                if (assessmentEntity == null)
+                    throw new NotFoundException($"Không tìm thấy bài đánh giá '{dto.AssessmentId}'.");
+
+                if (!string.Equals(assessmentEntity.Status, "published", StringComparison.OrdinalIgnoreCase) ||
+                    assessmentEntity.Lesson == null ||
+                    !string.Equals(assessmentEntity.Lesson.Status, "published", StringComparison.OrdinalIgnoreCase) ||
+                    assessmentEntity.Lesson.Chapter == null ||
+                    !assessmentEntity.Lesson.Chapter.IsActive ||
+                    !string.Equals(assessmentEntity.Lesson.Chapter.Status, "published", StringComparison.OrdinalIgnoreCase))
                 {
-                    foreach (var link in assessmentEntity.AssessmentQuestions)
+                    throw new ConflictException("Bài đánh giá hoặc bài học/chương liên kết chưa được xuất bản.");
+                }
+
+                if (assessmentEntity.AssessmentQuestions.Count == 0)
+                    throw new ConflictException("Bài đánh giá chưa có câu hỏi hợp lệ.");
+
+                foreach (var link in assessmentEntity.AssessmentQuestions)
+                {
+                    try
                     {
-                        try
-                        {
-                            Features.Content.ContentAssessmentsService.ValidateMappedQuestionEligibility(assessmentEntity, link.Question, link.QuestionId);
-                        }
-                        catch (ValidationException ex)
-                        {
-                            throw new ConflictException(ex.Message);
-                        }
+                        Features.Content.ContentAssessmentsService.ValidateMappedQuestionEligibility(assessmentEntity, link.Question, link.QuestionId);
                     }
+                    catch (ValidationException ex)
+                    {
+                        throw new ConflictException(ex.Message);
+                    }
+                }
+
+                resolvedLessonId = assessmentEntity.LessonId;
+                resolvedSubjectId = assessmentEntity.Lesson.Chapter.SubjectId
+                    ?? assessmentEntity.Lesson.Chapter.CurriculumEdition?.Curriculum?.SubjectId
+                    ?? string.Empty;
+
+                if (!string.IsNullOrWhiteSpace(dto.LessonId) &&
+                    !string.Equals(dto.LessonId, resolvedLessonId, StringComparison.Ordinal))
+                {
+                    throw new ValidationException("LessonId", "LessonId không khớp với bài đánh giá.");
+                }
+
+                if (!string.IsNullOrWhiteSpace(dto.SubjectId) &&
+                    !string.IsNullOrWhiteSpace(resolvedSubjectId) &&
+                    !string.Equals(dto.SubjectId, resolvedSubjectId, StringComparison.Ordinal))
+                {
+                    throw new ValidationException("SubjectId", "SubjectId không khớp với bài đánh giá.");
                 }
             }
 
@@ -135,24 +195,25 @@ public class StudentAssessmentService : ILearnerAssessmentService
                 Id = id,
                 UserId = userId,
                 AssessmentId = dto.AssessmentId,
-                LessonId = dto.LessonId,
-                SubjectId = dto.SubjectId,
+                LessonId = resolvedLessonId,
+                SubjectId = resolvedSubjectId,
                 AttemptNumber = dto.AttemptNumber,
                 StartedAt = dto.StartedAt == default ? now : dto.StartedAt,
                 LastActivityAt = dto.LastActivityAt == default ? now : dto.LastActivityAt,
-                CompletedAt = dto.CompletedAt,
-                CompletionStatus = dto.CompletionStatus ?? "incomplete",
-                SuccessStatus = dto.SuccessStatus ?? "unknown",
-                ProgressMeasure = dto.ProgressMeasure,
-                ScoreRaw = dto.ScoreRaw,
-                ScoreMin = dto.ScoreMin,
-                ScoreMax = dto.ScoreMax,
-                ScoreScaled = dto.ScoreScaled,
+                CompletedAt = isMappedAssessment ? null : dto.CompletedAt,
+                CompletionStatus = isMappedAssessment ? "incomplete" : (dto.CompletionStatus ?? "incomplete"),
+                SuccessStatus = isMappedAssessment ? "unknown" : (dto.SuccessStatus ?? "unknown"),
+                ProgressMeasure = isMappedAssessment ? 0.0 : dto.ProgressMeasure,
+                ScoreRaw = isMappedAssessment ? null : dto.ScoreRaw,
+                ScoreMin = isMappedAssessment ? 0.0 : dto.ScoreMin,
+                ScoreMax = isMappedAssessment ? 0.0 : dto.ScoreMax,
+                ScoreScaled = isMappedAssessment ? null : dto.ScoreScaled,
                 SessionTimeMs = dto.SessionTimeMs,
                 CurrentQuestionId = dto.CurrentQuestionId,
                 ExitReason = dto.ExitReason,
                 SuspendDataJson = dto.SuspendData?.ToJsonString(),
-                SchemaVersion = dto.SchemaVersion
+                SchemaVersion = dto.SchemaVersion,
+                IsFinalized = false
             };
             _db.AssessmentAttempts.Add(attempt);
         }
@@ -161,6 +222,26 @@ public class StudentAssessmentService : ILearnerAssessmentService
             if (attempt.IsFinalized || attempt.CompletionStatus == "completed")
             {
                 throw new ConflictException("Phiên làm bài đã hoàn thành/chốt điểm không thể chỉnh sửa.");
+            }
+
+            bool isMappedAttempt = !string.IsNullOrWhiteSpace(attempt.AssessmentId);
+
+            if (!string.IsNullOrWhiteSpace(dto.AssessmentId))
+            {
+                if (!isMappedAttempt)
+                {
+                    throw new ConflictException("Không thể liên kết phiên làm bài luyện tập tự do với bài đánh giá sau khi đã tạo.");
+                }
+
+                if (!string.Equals(attempt.AssessmentId, dto.AssessmentId, StringComparison.Ordinal))
+                {
+                    throw new ConflictException($"Không thể thay đổi bài đánh giá của phiên làm bài từ '{attempt.AssessmentId}' sang '{dto.AssessmentId}'.");
+                }
+            }
+
+            if (isMappedAttempt && string.Equals(dto.CompletionStatus, "completed", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ConflictException("Bài đánh giá phải được nộp và chốt điểm qua endpoint finalize.");
             }
 
             if (!string.IsNullOrEmpty(attempt.LessonId) && !string.IsNullOrEmpty(dto.LessonId) && attempt.LessonId != dto.LessonId)
@@ -175,23 +256,26 @@ public class StudentAssessmentService : ILearnerAssessmentService
 
             if (string.IsNullOrEmpty(attempt.LessonId) && !string.IsNullOrEmpty(dto.LessonId)) attempt.LessonId = dto.LessonId;
             if (string.IsNullOrEmpty(attempt.SubjectId) && !string.IsNullOrEmpty(dto.SubjectId)) attempt.SubjectId = dto.SubjectId;
-            if (string.IsNullOrEmpty(attempt.AssessmentId) && !string.IsNullOrEmpty(dto.AssessmentId)) attempt.AssessmentId = dto.AssessmentId;
 
             attempt.LastActivityAt = dto.LastActivityAt == default ? now : dto.LastActivityAt;
-            attempt.CompletedAt = dto.CompletedAt ?? attempt.CompletedAt;
-            attempt.CompletionStatus = dto.CompletionStatus ?? attempt.CompletionStatus;
-            attempt.SuccessStatus = dto.SuccessStatus ?? attempt.SuccessStatus;
-            attempt.ProgressMeasure = dto.ProgressMeasure;
-            attempt.ScoreRaw = dto.ScoreRaw ?? attempt.ScoreRaw;
-            attempt.ScoreMin = dto.ScoreMin;
-            attempt.ScoreMax = dto.ScoreMax;
-            attempt.ScoreScaled = dto.ScoreScaled ?? attempt.ScoreScaled;
+            if (!isMappedAttempt)
+            {
+                attempt.CompletedAt = dto.CompletedAt ?? attempt.CompletedAt;
+                attempt.CompletionStatus = dto.CompletionStatus ?? attempt.CompletionStatus;
+                attempt.SuccessStatus = dto.SuccessStatus ?? attempt.SuccessStatus;
+                attempt.ProgressMeasure = dto.ProgressMeasure;
+                attempt.ScoreRaw = dto.ScoreRaw ?? attempt.ScoreRaw;
+                attempt.ScoreMin = dto.ScoreMin;
+                attempt.ScoreMax = dto.ScoreMax;
+                attempt.ScoreScaled = dto.ScoreScaled ?? attempt.ScoreScaled;
+            }
             attempt.SessionTimeMs = dto.SessionTimeMs;
             attempt.CurrentQuestionId = dto.CurrentQuestionId ?? attempt.CurrentQuestionId;
             attempt.ExitReason = dto.ExitReason ?? attempt.ExitReason;
             attempt.SuspendDataJson = dto.SuspendData?.ToJsonString() ?? attempt.SuspendDataJson;
         }
 
+        bool effectiveMapped = !string.IsNullOrWhiteSpace(attempt.AssessmentId);
         if (dto.Responses != null)
         {
             foreach (var (qId, rDto) in dto.Responses)
@@ -208,7 +292,7 @@ public class StudentAssessmentService : ILearnerAssessmentService
                         LastAnsweredAt = rDto.LastAnsweredAt,
                         ChangeCount = rDto.ChangeCount,
                         TimeSpentMs = rDto.TimeSpentMs,
-                        IsCorrect = rDto.IsCorrect
+                        IsCorrect = effectiveMapped ? null : rDto.IsCorrect
                     };
                     attempt.Responses.Add(resp);
                 }
@@ -219,7 +303,10 @@ public class StudentAssessmentService : ILearnerAssessmentService
                     resp.LastAnsweredAt = rDto.LastAnsweredAt ?? resp.LastAnsweredAt;
                     resp.ChangeCount = rDto.ChangeCount;
                     resp.TimeSpentMs = rDto.TimeSpentMs;
-                    resp.IsCorrect = rDto.IsCorrect ?? resp.IsCorrect;
+                    if (!effectiveMapped)
+                    {
+                        resp.IsCorrect = rDto.IsCorrect ?? resp.IsCorrect;
+                    }
                 }
             }
         }

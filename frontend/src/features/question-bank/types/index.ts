@@ -33,6 +33,10 @@ export interface ContentQuestionItem {
   copyrightStatus?: string
   copyrightProofRef?: string
   version?: number
+  questionKey?: string | null
+  contentFingerprint?: string | null
+  rowVersion?: string
+  skillIds?: string[]
   createdAt?: string
   updatedAt?: string
 }
@@ -108,6 +112,8 @@ export interface CreateQuestionPayload {
   sourceType?: string
   copyrightStatus?: string
   copyrightProofRef?: string
+  skillIds?: string[]
+  rowVersion?: string
 }
 
 export type QuestionCreatePayload = CreateQuestionPayload

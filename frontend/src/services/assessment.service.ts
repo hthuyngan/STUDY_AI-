@@ -5,7 +5,6 @@ import {
 } from '@/repositories/assessmentAttempt.repository'
 import { apiClient } from '@/lib/apiClient'
 import { getAccessToken } from '@/auth/authSession'
-import { curriculumService } from './curriculum.service'
 import { createLearningEvent } from './learningTracking.service'
 import { markAssessmentCompleted } from './lessonProgress.service'
 import type {
@@ -123,6 +122,58 @@ export function startNewAttempt(
   saveStoredAttempts([...allAttempts, ...updatedAttempts, newAttempt])
 
   return newAttempt
+}
+
+export async function startNewAttemptOnServer(
+  assessment: LessonAssessment,
+  chapterId = 'c1'
+): Promise<LearningAttempt> {
+  const localAttempt = startNewAttempt(assessment, chapterId)
+  if (!getAccessToken()) {
+    return localAttempt
+  }
+
+  try {
+    const serverDto = await apiClient.post<{
+      id: string
+      assessmentId: string
+      lessonId: string
+      subjectId: string
+      attemptNumber: number
+      startedAt: string
+      lastActivityAt: string
+      completionStatus: 'not-attempted' | 'incomplete' | 'completed'
+      successStatus: 'unknown' | 'passed' | 'failed'
+      rowVersion?: string
+    }>('/api/v1/me/assessment-attempts', {
+      assessmentId: assessment.id,
+      lessonId: assessment.lessonId,
+      subjectId: assessment.subjectId,
+      attemptNumber: localAttempt.attemptNumber,
+      completionStatus: 'incomplete',
+    })
+
+    const serverAttempt: LearningAttempt & { rowVersion?: string } = {
+      ...localAttempt,
+      id: serverDto.id,
+      assessmentId: serverDto.assessmentId || assessment.id,
+      lessonId: serverDto.lessonId || assessment.lessonId,
+      subjectId: serverDto.subjectId || assessment.subjectId,
+      attemptNumber: serverDto.attemptNumber || localAttempt.attemptNumber,
+      startedAt: serverDto.startedAt || localAttempt.startedAt,
+      lastActivityAt: serverDto.lastActivityAt || localAttempt.lastActivityAt,
+      rowVersion: serverDto.rowVersion,
+    }
+
+    const allAttempts = getStoredAttempts().filter((a) => a.id !== localAttempt.id)
+    saveStoredAttempts([...allAttempts, serverAttempt])
+    return serverAttempt
+  } catch (err) {
+    // Remove optimistic local attempt when server rejects start (404/409/403)
+    const remaining = getStoredAttempts().filter((a) => a.id !== localAttempt.id)
+    saveStoredAttempts(remaining)
+    throw err
+  }
 }
 
 export function updateAttempt(attempt: LearningAttempt): void {
@@ -359,46 +410,126 @@ export async function submitAttemptWithServerValidation(
   totalActualSections = 5
 ): Promise<{ attempt: LearningAttempt; scorePercentage: number; isPassed: boolean }> {
   const now = new Date().toISOString()
+
+  // Server-authoritative finalize path when authenticated (R4)
+  if (getAccessToken()) {
+    const answers: Record<string, string[]> = {}
+    for (const q of questions) {
+      const resp = attempt.responses[q.id]
+      const selectedIds = resp?.selectedOptionIds || []
+      answers[q.id] = selectedIds
+        .map((optId) => {
+          const optObj = q.options.find((o) => o.id === optId)
+          return optObj?.text || optObj?.label || optId
+        })
+        .filter((v) => v.length > 0)
+    }
+
+    try {
+      const finalized = await apiClient.post<{
+        id: string
+        assessmentId: string
+        lessonId: string
+        subjectId: string
+        completedAt?: string
+        completionStatus: 'not-attempted' | 'incomplete' | 'completed'
+        successStatus: 'unknown' | 'passed' | 'failed'
+        scoreRaw?: number
+        scoreMin: number
+        scoreMax: number
+        scoreScaled?: number
+        sessionTimeMs: number
+        isFinalized: boolean
+        rowVersion?: string
+        responses: Record<
+          string,
+          {
+            questionId: string
+            selectedOptionIds: string[]
+            firstAnsweredAt?: string
+            lastAnsweredAt?: string
+            changeCount: number
+            timeSpentMs: number
+            isCorrect?: boolean
+          }
+        >
+      }>(`/api/v1/me/assessment-attempts/${attempt.id}/finalize`, {
+        answers,
+        sessionTimeMs: attempt.sessionTimeMs + additionalSessionTimeMs,
+        rowVersion: (attempt as LearningAttempt & { rowVersion?: string }).rowVersion,
+      })
+
+      const serverResponses: Record<string, AssessmentResponse> = {}
+      for (const q of questions) {
+        const sr = finalized.responses?.[q.id]
+        const localResp = attempt.responses[q.id]
+        serverResponses[q.id] = {
+          questionId: q.id,
+          selectedOptionIds: localResp?.selectedOptionIds || sr?.selectedOptionIds || [],
+          firstAnsweredAt: sr?.firstAnsweredAt || localResp?.firstAnsweredAt || now,
+          lastAnsweredAt: sr?.lastAnsweredAt || localResp?.lastAnsweredAt || now,
+          changeCount: sr?.changeCount ?? localResp?.changeCount ?? 0,
+          timeSpentMs: sr?.timeSpentMs ?? localResp?.timeSpentMs ?? 0,
+          isCorrect: sr?.isCorrect ?? false,
+        }
+      }
+
+      const scoreRaw = finalized.scoreRaw ?? 0
+      const scoreMax = finalized.scoreMax || questions.length
+      const scoreScaled = finalized.scoreScaled ?? (scoreMax > 0 ? Number((scoreRaw / scoreMax).toFixed(4)) : 0)
+      const scorePercentage = Math.round(scoreScaled * 100)
+      const isPassed = finalized.successStatus === 'passed'
+
+      const finalAttempt: LearningAttempt & { rowVersion?: string } = {
+        ...attempt,
+        completedAt: finalized.completedAt || now,
+        status: 'completed',
+        completionStatus: 'completed',
+        successStatus: finalized.successStatus,
+        scoreRaw,
+        scoreMin: finalized.scoreMin ?? 0,
+        scoreMax,
+        scoreScaled,
+        progressMeasure: 1,
+        sessionTimeMs: finalized.sessionTimeMs ?? attempt.sessionTimeMs + additionalSessionTimeMs,
+        responses: serverResponses,
+        lastActivityAt: now,
+        rowVersion: finalized.rowVersion,
+      }
+
+      updateAttempt(finalAttempt)
+      markAssessmentCompleted(
+        attempt.lessonId,
+        attempt.subjectId,
+        finalAttempt.id,
+        scoreScaled,
+        totalActualSections
+      )
+
+      return {
+        attempt: finalAttempt,
+        scorePercentage,
+        isPassed,
+      }
+    } catch (err) {
+      const unfinalizedAttempt: LearningAttempt = {
+        ...attempt,
+        sessionTimeMs: attempt.sessionTimeMs + additionalSessionTimeMs,
+        lastActivityAt: now,
+        status: 'in-progress',
+        completionStatus: 'incomplete',
+      }
+      updateAttempt(unfinalizedAttempt)
+      throw err
+    }
+  }
+
   let correctCount = 0
   const verifiedResponses: Record<string, AssessmentResponse> = {}
 
   for (const q of questions) {
     const resp = attempt.responses[q.id]
-    const selectedOptionId = resp?.selectedOptionIds?.[0] || ''
-    const selectedOptionObj = q.options.find((o) => o.id === selectedOptionId)
-    const selectedTextOrLetter = selectedOptionObj?.label || selectedOptionObj?.text || selectedOptionId
-
-    let isCorrect = false
-    if (selectedTextOrLetter) {
-      try {
-        const checkResult = await curriculumService.checkQuestionAnswer(
-          attempt.lessonId,
-          q.id,
-          selectedTextOrLetter
-        )
-        isCorrect = checkResult.isCorrect
-        if (checkResult.explanation) {
-          q.explanation = checkResult.explanation
-        }
-        if (checkResult.correctAnswer) {
-          const matchOpt = q.options.find(
-            (o) =>
-              o.label?.trim().toUpperCase() === checkResult.correctAnswer?.trim().toUpperCase() ||
-              o.text?.trim().toLowerCase() === checkResult.correctAnswer?.trim().toLowerCase()
-          )
-          q.correctOptionId = matchOpt ? matchOpt.id : checkResult.correctAnswer
-        }
-      } catch (err) {
-        if (getAccessToken()) {
-          throw new Error(`Không thể xác thực đáp án với máy chủ: ${(err as Error)?.message || 'Lỗi kết nối'}`)
-        }
-        // Fallback to local evaluation if question has correctOptionId
-        isCorrect = resp?.selectedOptionIds?.includes(q.correctOptionId) || false
-      }
-    } else {
-      isCorrect = false
-    }
-
+    const isCorrect = resp?.selectedOptionIds?.includes(q.correctOptionId) || false
     if (isCorrect) correctCount += 1
 
     if (resp) {
@@ -457,66 +588,6 @@ export async function submitAttemptWithServerValidation(
     lastActivityAt: now,
   }
 
-  // Persist attempt to backend API FIRST if authenticated
-  if (getAccessToken()) {
-    try {
-      const responsesDict: Record<string, {
-        questionId: string
-        selectedOptionIds: string[]
-        firstAnsweredAt?: string
-        lastAnsweredAt?: string
-        changeCount: number
-        timeSpentMs: number
-        isCorrect?: boolean
-      }> = {}
-
-      for (const [qId, r] of Object.entries(finalAttempt.responses)) {
-        responsesDict[qId] = {
-          questionId: r.questionId,
-          selectedOptionIds: r.selectedOptionIds || [],
-          firstAnsweredAt: r.firstAnsweredAt ? new Date(r.firstAnsweredAt).toISOString() : undefined,
-          lastAnsweredAt: r.lastAnsweredAt ? new Date(r.lastAnsweredAt).toISOString() : undefined,
-          changeCount: r.changeCount || 0,
-          timeSpentMs: r.timeSpentMs || 0,
-          isCorrect: r.isCorrect,
-        }
-      }
-
-      await apiClient.post('/api/v1/me/assessment-attempts', {
-        id: finalAttempt.id,
-        assessmentId: finalAttempt.assessmentId || `asm_${finalAttempt.lessonId}`,
-        lessonId: finalAttempt.lessonId,
-        subjectId: finalAttempt.subjectId,
-        attemptNumber: finalAttempt.attemptNumber || 1,
-        startedAt: new Date(finalAttempt.startedAt).toISOString(),
-        lastActivityAt: new Date(finalAttempt.lastActivityAt).toISOString(),
-        completedAt: new Date(now).toISOString(),
-        completionStatus: finalAttempt.completionStatus,
-        successStatus: isPassed ? 'passed' : 'failed',
-        progressMeasure: 1.0,
-        scoreRaw: finalAttempt.scoreRaw,
-        scoreMin: finalAttempt.scoreMin ?? 0.0,
-        scoreMax: finalAttempt.scoreMax ?? 1.0,
-        scoreScaled: finalAttempt.scoreScaled,
-        sessionTimeMs: finalAttempt.sessionTimeMs,
-        responses: responsesDict,
-      })
-    } catch (err) {
-      // Giữ phiên làm bài ở trạng thái đang làm (in-progress), lưu câu trả lời để học sinh có thể tiếp tục hoặc nộp lại
-      const unfinalizedAttempt: LearningAttempt = {
-        ...attempt,
-        sessionTimeMs: attempt.sessionTimeMs + additionalSessionTimeMs,
-        responses: verifiedResponses,
-        lastActivityAt: now,
-        status: 'in-progress',
-        completionStatus: 'incomplete',
-      }
-      updateAttempt(unfinalizedAttempt)
-      throw err
-    }
-  }
-
-  // Chỉ đánh dấu hoàn thành cục bộ và ghi nhận tiến độ bài học sau khi server đã lưu thành công
   updateAttempt(finalAttempt)
 
   markAssessmentCompleted(

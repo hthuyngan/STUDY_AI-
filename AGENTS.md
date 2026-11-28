@@ -1,16 +1,20 @@
 # AGENTS.md — STUDY_AI coding and code-review contract
 
-This repository implements an education system for Vietnamese high-school students. Before coding or reviewing, read `docs/plans/AI_TUTOR_MATH10_12_IMPLEMENTATION_PLAN.md` and `docs/prompts/ANTIGRAVITY_MATH10_12_MASTER_PROMPT.md`.
+This repository implements an education system for Vietnamese high-school students. Before coding or reviewing, read `docs/plans/AI_TUTOR_MATH10_12_IMPLEMENTATION_PLAN.md`, `docs/prompts/ANTIGRAVITY_MATH10_12_MASTER_PROMPT.md`, and the workspace master rule `.agents/rules/ai-tutor-master-agent.md`.
 
 ## Persistent progress & Dual-Agent workflow (Trusted Local Developer Workflow)
 
-When the user enters a feature/fix prompt in Antigravity Hydrogen Medium, restore context and route the task automatically. The workflow operates under the Trusted Local Developer model (Antigravity Medium as primary implementer + Codex Local CLI as read-only reviewer; same Windows user, process-level sandbox, no secondary OS accounts or admin requirements). Run read-only `scripts/agents/Test-DualAgentReadiness.ps1` to inspect readiness. Follow these workflow steps:
-1. **Receive & Restore Context**: Read `AGENTS.md`, `PROGRESS.md`, active `TASK.json`/`PLAN.json`/unresolved findings, and verify local Git `HEAD`/worktree and PR state. Never re-read the full repository or chat history.
+When the user enters a feature/fix prompt in Antigravity, restore context and route the task automatically. The workflow operates under the Trusted Local Developer model:
+- **Antigravity**: Master Agent, Orchestrator, and Single-Writer Implementer (`singleWriterOnly = true`). Antigravity is the ONLY agent permitted to edit source code, run builds/tests/E2E/browser verification, and decide acceptance.
+- **Codex Local CLI**: Independent Read-Only Reviewer using model `gpt-6.1-sol` (via custom provider `teamsoclo` with `TEAMSOCLO_API_KEY` injected safely at runtime) inside a strict read-only sandbox (`-s read-only`, `--ignore-user-config`, `--disable plugins`, `--ephemeral`). Never grant `workspace-write` or database write access to Codex.
+
+Run read-only `scripts/agents/Test-DualAgentReadiness.ps1` to inspect readiness. Follow these workflow steps (aligned with the 12-step lifecycle in `.agents/rules/ai-tutor-master-agent.md`):
+1. **Receive & Restore Context**: Read `AGENTS.md`, `.agents/rules/ai-tutor-master-agent.md`, `PROGRESS.md`, active `TASK.json`/`PLAN.json`/unresolved findings, and verify local Git `HEAD`/worktree and PR state. Never re-read the full repository or chat history.
 2. **Classify (`ECO` / `STANDARD`)**: Validate `TASK.json` via `scripts/agents/invoke-dual-agent.ps1` (`ECO` for docs/formatting only; `STANDARD` default for code/API/UI/DB/security). `ADVANCED`, `invoke_subagent`, and parallel workers are disabled.
-3. **Plan**: Reuse approved PLAN or skip for simple tasks; for complex tasks, call `scripts/agents/codex-plan.ps1` (`medium` reasoning).
-4. **Implement (Single Writer)**: Antigravity directly edits scoped files under cooperative `Enter-WorkerLock` (`invoke-dual-agent.ps1`). Never spawn implementation subagents.
-5. **Test**: Run targeted tests (full gates for high-risk/phase) and filter output via `scripts/agents/summarize-logs.ps1` -> `TEST-SUMMARY.json`.
-6. **Review & Remediate (Max 3 Attempts)**: Run `scripts/agents/codex-review.ps1` (`medium` initial, `low` delta re-review) via automated invocation under read-only sandbox. If quota is exhausted (`CODEX_QUOTA_EXCEEDED`), halt and record BLOCKED checkpoint. Fix findings directly and re-verify.
+3. **Plan**: Antigravity drafts the implementation plan; for complex or high-risk tasks, call `scripts/agents/codex-plan.ps1` (`medium` reasoning) to review/refine the plan, then evaluate Codex's feedback.
+4. **Implement (Single Writer)**: Antigravity directly edits scoped files under cooperative `Enter-WorkerLock` (`invoke-dual-agent.ps1`). Never spawn implementation subagents or let Codex edit files.
+5. **Sync & Test**: Antigravity verifies FE/BE/API/DB consistency, runs targeted/gate tests on `StudyAIDb_Clean_{GUID}` via `scripts/agents/summarize-logs.ps1` -> `TEST-SUMMARY.json`, and performs real browser verification when UI/API flows change.
+6. **Review & Remediate (Max 3 Attempts)**: Run `scripts/agents/codex-review.ps1` (`medium` initial, `low` delta re-review) under read-only sandbox. If quota is exhausted (`CODEX_QUOTA_EXCEEDED`), halt and record BLOCKED checkpoint. Antigravity critically verifies each Codex finding against actual code/DB before fixing and re-testing.
 7. **Checkpoint & Deliver**: Update `PROGRESS.md` (< 150 lines, no secrets; writer checkpoints are handoff aids, not independent acceptance) and commit/push only when permitted. Never auto-merge, auto-advance phase, or write `StudyAIDb`.
 
 ## Stack and baseline

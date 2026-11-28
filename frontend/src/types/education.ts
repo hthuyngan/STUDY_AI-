@@ -97,6 +97,16 @@ export interface AssessmentQuestionItem {
   explanation: string
 }
 
+export interface AssessmentComposedQuestionItem {
+  questionId: string
+  prompt: string
+  orderIndex: number
+  points: number
+  pinnedVersion: number
+  pinnedFingerprint?: string
+  questionStatus: string
+}
+
 export interface CurriculumAssessmentItem {
   id: string
   lessonId: string
@@ -109,8 +119,10 @@ export interface CurriculumAssessmentItem {
   passingScore: number
   durationMinutes: number
   status: ContentStatus
+  rowVersion?: string
   updatedAt: string
   questions: AssessmentQuestionItem[]
+  composedQuestions?: AssessmentComposedQuestionItem[]
 }
 
 export interface AdminTeacherItem {

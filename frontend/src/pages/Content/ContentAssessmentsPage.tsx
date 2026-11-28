@@ -13,8 +13,15 @@ import {
   Globe,
   Send,
   MoreHorizontal,
+  ListChecks,
+  ArrowUp,
+  ArrowDown,
 } from 'lucide-react'
 import { educationService } from '@/services/education.service'
+import {
+  contentQuestionBankService,
+  type ContentQuestionItem,
+} from '@/services/contentQuestionBank.service'
 import type {
   CurriculumAssessmentItem,
   CurriculumSubjectItem,
@@ -73,6 +80,24 @@ export const ContentAssessmentsPage: React.FC = () => {
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [deletingAssessment, setDeletingAssessment] = useState<{ id: string; title: string } | null>(null)
 
+  // Compose Assessment Questions Modal State (R3)
+  const [composeTarget, setComposeTarget] = useState<CurriculumAssessmentItem | null>(null)
+  const [composeItems, setComposeItems] = useState<
+    { questionId: string; prompt: string; points: number; pinnedVersion?: number; questionStatus?: string }[]
+  >([])
+  const [composeSaving, setComposeSaving] = useState(false)
+  const [composeError, setComposeError] = useState<string | null>(null)
+  const [bankQuestions, setBankQuestions] = useState<ContentQuestionItem[]>([])
+  const [bankTotal, setBankTotal] = useState(0)
+  const [bankPage, setBankPage] = useState(1)
+  const [bankLoading, setBankLoading] = useState(false)
+  const [bankSearch, setBankSearch] = useState('')
+  const [bankSubjectId, setBankSubjectId] = useState('all')
+  const [bankLessonId, setBankLessonId] = useState('all')
+  const [bankDifficulty, setBankDifficulty] = useState('all')
+  const [bankStatus, setBankStatus] = useState('published')
+  const [bankSkillFilter, setBankSkillFilter] = useState('')
+
   // Listen for Escape key and outside clicks to dismiss modals and dropdowns
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -117,7 +142,7 @@ export const ContentAssessmentsPage: React.FC = () => {
     setLoading(true)
     Promise.all([
       educationService.getSubjects(),
-      educationService.getLessons(),
+      educationService.getLessons({ pageSize: 100, sort: 'updatedAt', direction: 'desc' }),
       educationService.getAssessments({
         subjectId: subjectFilter,
         status: statusFilter,
@@ -135,7 +160,7 @@ export const ContentAssessmentsPage: React.FC = () => {
     let active = true
     Promise.all([
       educationService.getSubjects(),
-      educationService.getLessons(),
+      educationService.getLessons({ pageSize: 100, sort: 'updatedAt', direction: 'desc' }),
       educationService.getAssessments({
         subjectId: subjectFilter,
         status: statusFilter,
@@ -217,9 +242,105 @@ export const ContentAssessmentsPage: React.FC = () => {
   }
 
   const handleStatusToggle = async (id: string, newStatus: ContentStatus, title: string) => {
-    await educationService.changeAssessmentStatus(id, newStatus)
-    showToast(`Đã cập nhật trạng thái bài thu hoạch: ${title}`)
-    loadData()
+    try {
+      await educationService.changeAssessmentStatus(id, newStatus)
+      showToast(`Đã cập nhật trạng thái bài thu hoạch: ${title}`)
+      loadData()
+    } catch (err: any) {
+      alert(err?.detail || err?.message || 'Không thể cập nhật trạng thái bài thu hoạch.')
+    }
+  }
+
+  // Open Compose Modal (R3)
+  const openComposeModal = async (asm: CurriculumAssessmentItem) => {
+    setComposeError(null)
+    setComposeItems([])
+    setComposeTarget(asm)
+    setBankSubjectId(asm.subjectId || 'all')
+    setBankLessonId(asm.lessonId || 'all')
+    setBankDifficulty('all')
+    setBankStatus('published')
+    setBankSearch('')
+    setBankSkillFilter('')
+    setBankPage(1)
+    try {
+      const detail = await educationService.getAssessmentById(asm.id)
+      if (detail) {
+        setComposeTarget(detail)
+        const existing = (detail.composedQuestions || []).map((cq) => ({
+          questionId: cq.questionId,
+          prompt: cq.prompt,
+          points: cq.points || 1,
+          pinnedVersion: cq.pinnedVersion,
+          questionStatus: cq.questionStatus,
+        }))
+        setComposeItems((prev) => (prev.length > 0 ? prev : existing))
+      }
+    } catch (err: any) {
+      setComposeError(err?.detail || err?.message || 'Không thể tải chi tiết bài thu hoạch.')
+    }
+  }
+
+  useEffect(() => {
+    if (!composeTarget) return
+    let active = true
+    setBankLoading(true)
+    contentQuestionBankService
+      .getQuestions({
+        subjectId: bankSubjectId,
+        lessonId: bankLessonId,
+        difficulty: bankDifficulty,
+        status: bankStatus,
+        search: bankSearch,
+        page: bankPage,
+        pageSize: 8,
+      })
+      .then((res) => {
+        if (active) {
+          setBankQuestions(res.items)
+          setBankTotal(res.total)
+          setBankLoading(false)
+        }
+      })
+      .catch((err: any) => {
+        if (active) {
+          setComposeError(err?.detail || err?.message || 'Không thể tải ngân hàng câu hỏi.')
+          setBankLoading(false)
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [composeTarget, bankSubjectId, bankLessonId, bankDifficulty, bankStatus, bankSearch, bankPage])
+
+  const handleSaveCompose = async () => {
+    if (!composeTarget) return
+    if (composeItems.length === 0) {
+      setComposeError('Vui lòng chọn ít nhất 1 câu hỏi từ ngân hàng câu hỏi.')
+      return
+    }
+    setComposeSaving(true)
+    setComposeError(null)
+    try {
+      const updated = await educationService.composeAssessmentQuestions(
+        composeTarget.id,
+        composeItems.map((it) => ({ questionId: it.questionId, points: Math.max(1, it.points) })),
+        composeTarget.rowVersion
+      )
+      setComposeTarget(updated)
+      showToast('Đã lưu danh sách câu hỏi bài thu hoạch thành công!')
+      setComposeTarget(null)
+      loadData()
+    } catch (err: any) {
+      const status = err?.status
+      if (status === 409) {
+        setComposeError(err?.detail || 'Xung đột RowVersion hoặc bài đánh giá đang xuất bản (409). Vui lòng kiểm tra lại.')
+      } else {
+        setComposeError(err?.detail || err?.message || 'Không thể lưu cấu hình câu hỏi.')
+      }
+    } finally {
+      setComposeSaving(false)
+    }
   }
 
   const handleDelete = (id: string, title: string) => {
@@ -466,6 +587,20 @@ export const ContentAssessmentsPage: React.FC = () => {
                               role="menuitem"
                               onClick={() => {
                                 setOpenMenuId(null)
+                                void openComposeModal(asm)
+                              }}
+                              aria-label={`Chọn câu hỏi ${asm.lessonTitle}`}
+                            >
+                              <ListChecks size={14} style={{ color: '#0284c7' }} aria-hidden />
+                              <span>Chọn câu hỏi từ ngân hàng</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              className="action-dropdown-item"
+                              role="menuitem"
+                              onClick={() => {
+                                setOpenMenuId(null)
                                 openAddQuestion(asm.id)
                               }}
                               aria-label={`Thêm câu hỏi ${asm.lessonTitle}`}
@@ -554,6 +689,317 @@ export const ContentAssessmentsPage: React.FC = () => {
         </div>
       )}
 
+      {/* COMPOSE ASSESSMENT QUESTIONS MODAL (R3) */}
+      {composeTarget && (
+        <div className="admin-dialog-backdrop" onClick={() => setComposeTarget(null)}>
+          <div
+            className="admin-dialog-card"
+            style={{ maxWidth: '960px', width: '95%' }}
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="compose-asm-title"
+          >
+            <div className="admin-dialog-header">
+              <div>
+                <h2 id="compose-asm-title" className="admin-dialog-title">
+                  Chọn câu hỏi cho bài thu hoạch: {composeTarget.lessonTitle}
+                </h2>
+                <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '2px' }}>
+                  Chọn câu hỏi đã duyệt/xuất bản từ ngân hàng, sắp xếp thứ tự và cấu hình điểm.
+                </div>
+              </div>
+              <button type="button" className="admin-dialog-close" onClick={() => setComposeTarget(null)} aria-label="Đóng">
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="admin-dialog-body" style={{ maxHeight: '72vh', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              {composeError && (
+                <div style={{ padding: '10px 12px', borderRadius: '6px', backgroundColor: '#fee2e2', color: '#b91c1c', fontSize: '0.84rem' }}>
+                  {composeError}
+                </div>
+              )}
+
+              {/* Filters for Question Bank */}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '8px' }}>
+                <input
+                  type="search"
+                  className="staff-input"
+                  placeholder="Tìm nội dung câu hỏi..."
+                  aria-label="Tìm câu hỏi trong ngân hàng"
+                  value={bankSearch}
+                  onChange={(e) => {
+                    setBankSearch(e.target.value)
+                    setBankPage(1)
+                  }}
+                />
+                <select
+                  className="staff-input"
+                  aria-label="Lọc ngân hàng theo môn học"
+                  value={bankSubjectId}
+                  onChange={(e) => {
+                    setBankSubjectId(e.target.value)
+                    setBankPage(1)
+                  }}
+                >
+                  <option value="all">Tất cả môn học</option>
+                  {subjects.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+                <select
+                  className="staff-input"
+                  aria-label="Lọc ngân hàng theo bài học"
+                  value={bankLessonId}
+                  onChange={(e) => {
+                    setBankLessonId(e.target.value)
+                    setBankPage(1)
+                  }}
+                >
+                  <option value="all">Tất cả bài học</option>
+                  {lessons.map((l) => (
+                    <option key={l.id} value={l.id}>{l.title}</option>
+                  ))}
+                </select>
+                <select
+                  className="staff-input"
+                  aria-label="Lọc theo độ khó"
+                  value={bankDifficulty}
+                  onChange={(e) => {
+                    setBankDifficulty(e.target.value)
+                    setBankPage(1)
+                  }}
+                >
+                  <option value="all">Mọi độ khó</option>
+                  <option value="nhan_biet">Nhận biết</option>
+                  <option value="thong_hieu">Thông hiểu</option>
+                  <option value="van_dung">Vận dụng</option>
+                  <option value="van_dung_cao">Vận dụng cao</option>
+                </select>
+                <select
+                  className="staff-input"
+                  aria-label="Lọc theo trạng thái câu hỏi"
+                  value={bankStatus}
+                  onChange={(e) => {
+                    setBankStatus(e.target.value)
+                    setBankPage(1)
+                  }}
+                >
+                  <option value="published">Đã xuất bản</option>
+                  <option value="approved">Đã duyệt</option>
+                  <option value="all">Tất cả trạng thái</option>
+                </select>
+                <input
+                  type="text"
+                  className="staff-input"
+                  placeholder="Lọc mã kỹ năng..."
+                  aria-label="Lọc theo kỹ năng"
+                  value={bankSkillFilter}
+                  onChange={(e) => setBankSkillFilter(e.target.value)}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
+                {/* Left: Available Question Bank */}
+                <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', padding: '12px' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.85rem', marginBottom: '8px' }}>
+                    Ngân hàng câu hỏi ({bankTotal})
+                  </div>
+                  {bankLoading ? (
+                    <div style={{ fontSize: '0.82rem', color: '#64748b' }}>Đang tải câu hỏi...</div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '300px', overflowY: 'auto' }}>
+                      {bankQuestions
+                        .filter((q) =>
+                          !bankSkillFilter.trim() ||
+                          (q.skillIds || []).some((sk) => sk.toLowerCase().includes(bankSkillFilter.trim().toLowerCase()))
+                        )
+                        .map((q) => {
+                          const alreadyAdded = composeItems.some((c) => c.questionId === q.id)
+                          return (
+                            <div
+                              key={q.id}
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                gap: '8px',
+                                padding: '8px',
+                                border: '1px solid #e2e8f0',
+                                borderRadius: '6px',
+                                fontSize: '0.82rem',
+                              }}
+                            >
+                              <div style={{ flex: 1 }}>
+                                <div style={{ fontWeight: 600 }}>{q.prompt}</div>
+                                <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                                  {q.questionKey || q.id} · {q.status} · {(q.skillIds || []).length} kỹ năng
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                className="staff-btn staff-btn-secondary"
+                                style={{ height: '28px', padding: '0 10px', fontSize: '0.78rem' }}
+                                disabled={alreadyAdded}
+                                onClick={() =>
+                                  setComposeItems((prev) => [
+                                    ...prev,
+                                    {
+                                      questionId: q.id,
+                                      prompt: q.prompt,
+                                      points: 1,
+                                      pinnedVersion: q.version,
+                                      questionStatus: q.status,
+                                    },
+                                  ])
+                                }
+                              >
+                                {alreadyAdded ? 'Đã chọn' : '+ Thêm'}
+                              </button>
+                            </div>
+                          )
+                        })}
+                      {bankQuestions.length === 0 && (
+                        <div style={{ fontSize: '0.82rem', color: '#64748b' }}>Không tìm thấy câu hỏi phù hợp.</div>
+                      )}
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '8px', fontSize: '0.78rem' }}>
+                    <button
+                      type="button"
+                      className="staff-btn staff-btn-secondary"
+                      style={{ height: '26px', padding: '0 8px' }}
+                      disabled={bankPage <= 1}
+                      onClick={() => setBankPage((p) => Math.max(1, p - 1))}
+                    >
+                      Trước
+                    </button>
+                    <span>Trang {bankPage}</span>
+                    <button
+                      type="button"
+                      className="staff-btn staff-btn-secondary"
+                      style={{ height: '26px', padding: '0 8px' }}
+                      disabled={bankPage * 8 >= bankTotal}
+                      onClick={() => setBankPage((p) => p + 1)}
+                    >
+                      Sau
+                    </button>
+                  </div>
+                </div>
+
+                {/* Right: Selected Composed Questions */}
+                <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', padding: '12px' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.85rem', marginBottom: '8px' }}>
+                    Câu hỏi trong bài ({composeItems.length})
+                  </div>
+                  {composeItems.length === 0 ? (
+                    <div style={{ fontSize: '0.82rem', color: '#64748b', padding: '16px 0', textAlign: 'center' }}>
+                      Chưa có câu hỏi nào được chọn. Hãy chọn câu hỏi từ ngân hàng bên trái.
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '320px', overflowY: 'auto' }}>
+                      {composeItems.map((item, idx) => (
+                        <div
+                          key={item.questionId}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            padding: '8px',
+                            border: '1px solid #cbd5e1',
+                            borderRadius: '6px',
+                            backgroundColor: '#f8fafc',
+                            fontSize: '0.82rem',
+                          }}
+                        >
+                          <span style={{ fontWeight: 700, minWidth: '22px' }}>#{idx + 1}</span>
+                          <div style={{ flex: 1 }}>
+                            <div style={{ fontWeight: 600 }}>{item.prompt || item.questionId}</div>
+                            <div style={{ fontSize: '0.72rem', color: '#64748b' }}>
+                              v{item.pinnedVersion ?? 1} · {item.questionStatus || 'published'}
+                            </div>
+                          </div>
+                          <input
+                            type="number"
+                            min={1}
+                            max={100}
+                            aria-label={`Điểm câu ${idx + 1}`}
+                            value={item.points}
+                            onChange={(e) => {
+                              const pts = Math.max(1, Number(e.target.value) || 1)
+                              setComposeItems((prev) =>
+                                prev.map((it, i) => (i === idx ? { ...it, points: pts } : it))
+                              )
+                            }}
+                            style={{ width: '52px', padding: '3px 6px', borderRadius: '4px', border: '1px solid #cbd5e1' }}
+                          />
+                          <button
+                            type="button"
+                            className="staff-btn staff-btn-secondary"
+                            style={{ height: '26px', padding: '0 6px' }}
+                            disabled={idx === 0}
+                            aria-label={`Di chuyển lên câu ${idx + 1}`}
+                            onClick={() =>
+                              setComposeItems((prev) => {
+                                const copy = [...prev]
+                                ;[copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]]
+                                return copy
+                              })
+                            }
+                          >
+                            <ArrowUp size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            className="staff-btn staff-btn-secondary"
+                            style={{ height: '26px', padding: '0 6px' }}
+                            disabled={idx === composeItems.length - 1}
+                            aria-label={`Di chuyển xuống câu ${idx + 1}`}
+                            onClick={() =>
+                              setComposeItems((prev) => {
+                                const copy = [...prev]
+                                ;[copy[idx], copy[idx + 1]] = [copy[idx + 1], copy[idx]]
+                                return copy
+                              })
+                            }
+                          >
+                            <ArrowDown size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            className="staff-btn staff-btn-secondary"
+                            style={{ height: '26px', padding: '0 8px', color: '#dc2626' }}
+                            aria-label={`Bỏ câu ${idx + 1}`}
+                            onClick={() => setComposeItems((prev) => prev.filter((_, i) => i !== idx))}
+                          >
+                            &times;
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="admin-dialog-footer">
+              <button type="button" className="admin-btn-secondary" onClick={() => setComposeTarget(null)}>
+                Hủy
+              </button>
+              <button
+                type="button"
+                className="staff-btn staff-btn-primary"
+                disabled={composeSaving || composeItems.length === 0}
+                onClick={handleSaveCompose}
+              >
+                {composeSaving ? 'Đang lưu...' : 'Lưu cấu hình câu hỏi'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* PREVIEW MODAL */}
       {previewItem && (
         <div
@@ -597,13 +1043,13 @@ export const ContentAssessmentsPage: React.FC = () => {
                     type="button"
                     className="staff-btn staff-btn-primary"
                     onClick={() => {
-                      const id = previewItem.id
+                      const target = previewItem
                       setPreviewItem(null)
-                      openAddQuestion(id)
+                      void openComposeModal(target)
                     }}
                   >
-                    <Plus size={14} aria-hidden />
-                    Thêm câu hỏi đầu tiên
+                    <ListChecks size={14} aria-hidden />
+                    Chọn câu hỏi từ ngân hàng
                   </button>
                 </div>
               ) : (
@@ -662,13 +1108,13 @@ export const ContentAssessmentsPage: React.FC = () => {
                 type="button"
                 className="staff-btn staff-btn-primary"
                 onClick={() => {
-                  const id = previewItem.id
+                  const target = previewItem
                   setPreviewItem(null)
-                  openAddQuestion(id)
+                  void openComposeModal(target)
                 }}
               >
-                <Plus size={14} aria-hidden />
-                Thêm câu hỏi mới
+                <ListChecks size={14} aria-hidden />
+                Chọn câu hỏi từ ngân hàng
               </button>
             </div>
           </div>

@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Send,
   AlertCircle,
+  Tag,
 } from 'lucide-react'
 import {
   contentQuestionBankService,
@@ -20,7 +21,9 @@ import {
   type CreateQuestionPayload,
 } from '@/services/contentQuestionBank.service'
 import { educationService } from '@/services/education.service'
-import type { CurriculumSubjectItem } from '@/types/education'
+import { contentService } from '@/services/content.service'
+import type { CurriculumLessonItem, CurriculumSubjectItem } from '@/types/education'
+import type { CurriculumNodeRef } from '@/types/content'
 import { StatusBadge } from '@/components/ui/StatusBadge'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -37,8 +40,20 @@ export const ContentQuestionBankPage: React.FC = () => {
   const [stats, setStats] = useState<QuestionStatsResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [subjects, setSubjects] = useState<CurriculumSubjectItem[]>([])
+  const [lessons, setLessons] = useState<CurriculumLessonItem[]>([])
   const [error, setError] = useState<string | null>(null)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
+
+  // Skill Mapping State (Form & Dedicated Modal)
+  const [formSkillIds, setFormSkillIds] = useState<string[]>([])
+  const [availableSkills, setAvailableSkills] = useState<CurriculumNodeRef[]>([])
+  const [skillsLoading, setSkillsLoading] = useState(false)
+  const [skillsError, setSkillsError] = useState<string | null>(null)
+  const [skillSearch, setSkillSearch] = useState('')
+  const [skillTargetItem, setSkillTargetItem] = useState<ContentQuestionItem | null>(null)
+  const [skillModalIds, setSkillModalIds] = useState<string[]>([])
+  const [skillModalSaving, setSkillModalSaving] = useState(false)
+  const [skillModalError, setSkillModalError] = useState<string | null>(null)
 
   // Filters
   const [search, setSearch] = useState('')
@@ -100,27 +115,69 @@ export const ContentQuestionBankPage: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
-  // Fetch Stats & Subjects
+  // Fetch Stats, Subjects & Lessons
   useEffect(() => {
     let active = true
-    Promise.all([
+    Promise.allSettled([
       educationService.getSubjects(),
+      typeof educationService.getLessons === 'function'
+        ? educationService.getLessons({ pageSize: 100, sort: 'updatedAt', direction: 'desc' })
+        : Promise.resolve([]),
       contentQuestionBankService.getStatistics(),
-    ])
-      .then(([subs, st]) => {
-        if (active) {
-          setSubjects(subs)
-          setStats(st)
-        }
-      })
-      .catch((err: any) => {
-        console.error('Failed to load metadata:', err)
-      })
+    ]).then(([subsRes, lesRes, stRes]) => {
+      if (!active) return
+      if (subsRes.status === 'fulfilled') setSubjects(subsRes.value)
+      if (lesRes.status === 'fulfilled') setLessons(lesRes.value)
+      if (stRes.status === 'fulfilled') setStats(stRes.value)
+    })
 
     return () => {
       active = false
     }
   }, [refreshToken])
+
+  // Load real skills for the selected lesson's curriculum
+  const loadSkillsForLesson = async (lessonId: string, searchQuery = '') => {
+    if (!lessonId) {
+      setAvailableSkills([])
+      setSkillsError(null)
+      return
+    }
+    setSkillsLoading(true)
+    setSkillsError(null)
+    try {
+      const comp = await contentService.getLessonComposition(lessonId)
+      if (!comp?.curriculumId) {
+        setAvailableSkills([])
+        return
+      }
+      const skills = await contentService.listCurriculumSkills(comp.curriculumId, searchQuery || undefined)
+      setAvailableSkills(skills)
+    } catch (err: any) {
+      setSkillsError(err?.detail || err?.message || 'Không thể tải danh sách kỹ năng từ chương trình học.')
+      setAvailableSkills([])
+    } finally {
+      setSkillsLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (formOpen && formLessonId) {
+      void loadSkillsForLesson(formLessonId, skillSearch)
+    } else if (formOpen && !formLessonId) {
+      setAvailableSkills([])
+      setSkillsError(null)
+    }
+  }, [formOpen, formLessonId, skillSearch])
+
+  useEffect(() => {
+    if (skillTargetItem?.lessonId) {
+      void loadSkillsForLesson(skillTargetItem.lessonId, skillSearch)
+    } else if (skillTargetItem && !skillTargetItem.lessonId) {
+      setAvailableSkills([])
+      setSkillsError('Câu hỏi chưa gắn bài học. Vui lòng chọn bài học trước khi gắn kỹ năng.')
+    }
+  }, [skillTargetItem, skillSearch])
 
   // Fetch Questions
   useEffect(() => {
@@ -177,8 +234,10 @@ export const ContentQuestionBankPage: React.FC = () => {
     setFormType('multiple-choice')
     setFormDifficulty('medium')
     setFormGrade('12')
-    setFormSubjectId(subjects.length > 0 ? subjects[0].id : '')
+    setFormSubjectId('')
     setFormLessonId('')
+    setFormSkillIds([])
+    setSkillSearch('')
     setFormTopic('')
     setFormOptions(['Phương án A', 'Phương án B', 'Phương án C', 'Phương án D'])
     setFormCorrectAnswer('Phương án A')
@@ -200,6 +259,8 @@ export const ContentQuestionBankPage: React.FC = () => {
     setFormGrade(q.grade || '12')
     setFormSubjectId(q.subjectId || '')
     setFormLessonId(q.lessonId || '')
+    setFormSkillIds(q.skillIds ? [...q.skillIds] : [])
+    setSkillSearch('')
     setFormTopic(q.topic || '')
     setFormOptions(q.options && q.options.length > 0 ? [...q.options] : ['', ''])
     setFormCorrectAnswer(q.correctAnswer)
@@ -264,16 +325,24 @@ export const ContentQuestionBankPage: React.FC = () => {
         imageUrl: formImageUrl.trim() || undefined,
         sourceType: formSourceType,
         status: formStatus,
+        skillIds: formSkillIds,
       }
 
       if (editingItem) {
         // Exclude status from direct update payload so moderation workflow endpoints (/approve, /publish) are respected
-        const { status: _status, ...updatePayload } = payload
-        await contentQuestionBankService.updateQuestion(editingItem.id, {
+        const { status: _status, skillIds: _skillIds, ...updatePayload } = payload
+        const updated = await contentQuestionBankService.updateQuestion(editingItem.id, {
           ...updatePayload,
           rowVersion: editingItem.rowVersion,
         })
-        showToast('Đã cập nhật câu hỏi thành công!')
+        if (formLessonId) {
+          await contentQuestionBankService.updateQuestionSkills(
+            editingItem.id,
+            formSkillIds,
+            updated.rowVersion || editingItem.rowVersion || ''
+          )
+        }
+        showToast('Đã cập nhật câu hỏi và kỹ năng thành công!')
       } else {
         await contentQuestionBankService.createQuestion(payload)
         showToast('Đã tạo câu hỏi mới thành công!')
@@ -347,6 +416,41 @@ export const ContentQuestionBankPage: React.FC = () => {
       refreshData()
     } catch (err: any) {
       alert(err?.message || 'Lỗi khi gỡ xuất bản.')
+    }
+  }
+
+  const handleOpenSkillModal = (q: ContentQuestionItem) => {
+    setSkillTargetItem(q)
+    setSkillModalIds(q.skillIds ? [...q.skillIds] : [])
+    setSkillSearch('')
+    setSkillModalError(null)
+  }
+
+  const handleSaveSkillModal = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!skillTargetItem) return
+    setSkillModalSaving(true)
+    setSkillModalError(null)
+    try {
+      await contentQuestionBankService.updateQuestionSkills(
+        skillTargetItem.id,
+        skillModalIds,
+        skillTargetItem.rowVersion || ''
+      )
+      showToast('Đã cập nhật kỹ năng cho câu hỏi thành công!')
+      setSkillTargetItem(null)
+      refreshData()
+    } catch (err: any) {
+      const status = err?.status
+      if (status === 403) {
+        setSkillModalError('Bạn không có quyền cập nhật kỹ năng câu hỏi (403).')
+      } else if (status === 409) {
+        setSkillModalError(err?.detail || 'Xung đột phiên bản (RowVersion) hoặc trạng thái câu hỏi (409). Vui lòng tải lại.')
+      } else {
+        setSkillModalError(err?.detail || err?.message || 'Không thể cập nhật kỹ năng câu hỏi.')
+      }
+    } finally {
+      setSkillModalSaving(false)
     }
   }
 
@@ -771,6 +875,16 @@ export const ContentQuestionBankPage: React.FC = () => {
                         >
                           <Edit2 size={13} />
                         </button>
+                        <button
+                          type="button"
+                          className="staff-btn staff-btn-secondary"
+                          style={{ padding: '0 8px', height: '28px' }}
+                          title="Gắn kỹ năng"
+                          aria-label={`Gắn kỹ năng ${q.code || q.id}`}
+                          onClick={() => handleOpenSkillModal(q)}
+                        >
+                          <Tag size={13} />
+                        </button>
 
                         {/* Workflow quick actions */}
                         {!q.isDeleted && q.status === 'draft' && (
@@ -941,13 +1055,48 @@ export const ContentQuestionBankPage: React.FC = () => {
 
                   <div>
                     <label className="staff-form-label">Môn học</label>
-                    <select className="staff-input" value={formSubjectId} onChange={(e) => setFormSubjectId(e.target.value)}>
+                    <select
+                      className="staff-input"
+                      value={formSubjectId}
+                      onChange={(e) => {
+                        setFormSubjectId(e.target.value)
+                        setFormLessonId('')
+                        setFormSkillIds([])
+                      }}
+                    >
                       <option value="">Chọn môn học</option>
                       {subjects.map((s) => (
                         <option key={s.id} value={s.id}>
                           {s.name}
                         </option>
                       ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="staff-form-label">Bài học liên kết</label>
+                    <select
+                      className="staff-input"
+                      aria-label="Bài học liên kết"
+                      value={formLessonId}
+                      onChange={(e) => {
+                        const nextLessonId = e.target.value
+                        setFormLessonId(nextLessonId)
+                        const matchedLesson = lessons.find((l) => l.id === nextLessonId)
+                        if (matchedLesson?.subjectId) {
+                          setFormSubjectId(matchedLesson.subjectId)
+                        }
+                        setFormSkillIds([])
+                      }}
+                    >
+                      <option value="">-- Chọn bài học --</option>
+                      {lessons
+                        .filter((l) => !formSubjectId || l.subjectId === formSubjectId)
+                        .map((l) => (
+                          <option key={l.id} value={l.id}>
+                            {l.title}
+                          </option>
+                        ))}
                     </select>
                   </div>
 
@@ -1013,6 +1162,71 @@ export const ContentQuestionBankPage: React.FC = () => {
                       <option value="published">Xuất bản ngay</option>
                     </select>
                   </div>
+                </div>
+
+                {/* Row 2b: Skill Mapping (from Curriculum Skills API) */}
+                <div style={{ padding: '10px 12px', border: '1px solid #e2e8f0', borderRadius: '6px', backgroundColor: '#f8fafc' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '8px', flexWrap: 'wrap' }}>
+                    <label className="staff-form-label" style={{ margin: 0 }}>
+                      Kỹ năng gắn kết ({formSkillIds.length} đã chọn)
+                    </label>
+                    {formLessonId && (
+                      <input
+                        type="search"
+                        className="staff-input"
+                        style={{ maxWidth: '220px', height: '28px', fontSize: '12px' }}
+                        placeholder="Tìm kỹ năng..."
+                        value={skillSearch}
+                        onChange={(e) => setSkillSearch(e.target.value)}
+                      />
+                    )}
+                  </div>
+                  {!formLessonId ? (
+                    <div style={{ fontSize: '12.5px', color: '#64748b' }}>
+                      Chọn bài học ở trên để tải danh sách kỹ năng theo chương trình học.
+                    </div>
+                  ) : skillsLoading ? (
+                    <div style={{ fontSize: '12.5px', color: '#64748b' }}>Đang tải kỹ năng...</div>
+                  ) : skillsError ? (
+                    <div style={{ fontSize: '12.5px', color: '#dc2626' }}>{skillsError}</div>
+                  ) : availableSkills.length === 0 ? (
+                    <div style={{ fontSize: '12.5px', color: '#64748b' }}>Không có kỹ năng nào thuộc chương trình của bài học này.</div>
+                  ) : (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', maxHeight: '120px', overflowY: 'auto' }}>
+                      {availableSkills.map((sk) => {
+                        const checked = formSkillIds.includes(sk.id)
+                        return (
+                          <label
+                            key={sk.id}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              padding: '4px 10px',
+                              borderRadius: '4px',
+                              border: checked ? '1px solid #0284c7' : '1px solid #cbd5e1',
+                              backgroundColor: checked ? '#e0f2fe' : '#ffffff',
+                              fontSize: '12.5px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setFormSkillIds((prev) => [...prev, sk.id])
+                                } else {
+                                  setFormSkillIds((prev) => prev.filter((id) => id !== sk.id))
+                                }
+                              }}
+                            />
+                            <span>{sk.code ? `${sk.code}: ` : ''}{sk.title}</span>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {/* Prompt (Question Stem) */}
@@ -1257,6 +1471,89 @@ export const ContentQuestionBankPage: React.FC = () => {
                 Đóng
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: DEDICATED SKILL MAPPING */}
+      {skillTargetItem && (
+        <div className="staff-modal-overlay">
+          <div className="staff-modal" style={{ maxWidth: '560px', width: '92%' }}>
+            <div className="staff-modal-header">
+              <h2>Gắn kỹ năng [{skillTargetItem.code || skillTargetItem.id.slice(0, 8)}]</h2>
+              <button type="button" className="staff-modal-close" onClick={() => setSkillTargetItem(null)}>
+                &times;
+              </button>
+            </div>
+            <form onSubmit={handleSaveSkillModal}>
+              <div className="staff-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {skillModalError && (
+                  <div style={{ padding: '8px 12px', backgroundColor: '#fee2e2', color: '#b91c1c', borderRadius: '6px', fontSize: '13px' }}>
+                    {skillModalError}
+                  </div>
+                )}
+                <input
+                  type="search"
+                  className="staff-input"
+                  placeholder="Tìm kiếm kỹ năng theo mã hoặc tên..."
+                  aria-label="Tìm kiếm kỹ năng"
+                  value={skillSearch}
+                  onChange={(e) => setSkillSearch(e.target.value)}
+                />
+                {skillsLoading ? (
+                  <div style={{ fontSize: '13px', color: '#64748b' }}>Đang tải danh sách kỹ năng...</div>
+                ) : skillsError ? (
+                  <div style={{ fontSize: '13px', color: '#dc2626' }}>{skillsError}</div>
+                ) : availableSkills.length === 0 ? (
+                  <div style={{ fontSize: '13px', color: '#64748b' }}>Không tìm thấy kỹ năng phù hợp.</div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '240px', overflowY: 'auto' }}>
+                    {availableSkills.map((sk) => {
+                      const checked = skillModalIds.includes(sk.id)
+                      return (
+                        <label
+                          key={sk.id}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            padding: '8px 10px',
+                            borderRadius: '6px',
+                            border: checked ? '1px solid #0284c7' : '1px solid #e2e8f0',
+                            backgroundColor: checked ? '#f0f9ff' : '#ffffff',
+                            fontSize: '13px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setSkillModalIds((prev) => [...prev, sk.id])
+                              } else {
+                                setSkillModalIds((prev) => prev.filter((id) => id !== sk.id))
+                              }
+                            }}
+                          />
+                          <span>
+                            <strong>{sk.code}</strong> — {sk.title}
+                          </span>
+                        </label>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+              <div className="staff-modal-footer">
+                <button type="button" className="staff-btn staff-btn-secondary" onClick={() => setSkillTargetItem(null)}>
+                  Hủy
+                </button>
+                <button type="submit" className="staff-btn staff-btn-primary" disabled={skillModalSaving || !skillTargetItem.lessonId}>
+                  {skillModalSaving ? 'Đang lưu...' : 'Lưu kỹ năng'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

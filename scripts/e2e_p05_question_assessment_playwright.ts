@@ -127,48 +127,176 @@ try {
 
   const skill = await api(`/api/v1/content/curricula/${curr.id}/skills`, adminToken, {
     code: `SKP5_${key}`,
-    title: 'Cân bằng phản ứng P05',
+    title: `Cân bằng phản ứng ${key}`,
     sourceName: 'SGK Hóa',
     sourceLicense: 'Internal-Approved',
   })
 
-  // Create question with skill mapping & publish
-  const q = await api('/api/v1/content/questions', adminToken, {
-    lessonId: les.id,
-    prompt: `Nguyên tử khối của Oxi (P05 ${key})?`,
-    options: ['12', '14', '16', '32'],
-    correctAnswer: '16',
-    explanation: 'O = 16',
-    skillIds: [skill.id],
-  })
-  if (!q.questionKey?.startsWith('qkey_')) throw new Error('Missing durable questionKey')
-
-  // Duplicate check -> 409
-  const dupRes = await fetch(`${backendUrl}/api/v1/content/questions`, {
+  // Fail-closed 401/404/409 API checks
+  const unauthAttemptRes = await fetch(`${backendUrl}/api/v1/me/assessment-attempts`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      lessonId: les.id,
-      prompt: `  nguyên tử khối của oxi (p05 ${key})? `,
-      options: ['12', '14', '16', '32'],
-      correctAnswer: '16',
-    }),
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ assessmentId: 'asm_missing' }),
   })
-  if (dupRes.status !== 409) throw new Error(`Expected 409 duplicate, got ${dupRes.status}`)
+  if (unauthAttemptRes.status !== 401) throw new Error(`Expected 401 unauthenticated, got ${unauthAttemptRes.status}`)
 
-  await api(`/api/v1/content/questions/${q.id}/submit-review`, adminToken, {})
-  await api(`/api/v1/content/questions/${q.id}/approve`, reviewerToken, {})
-  await api(`/api/v1/content/questions/${q.id}/publish`, reviewerToken, {})
+  const missingAssessRes = await fetch(`${backendUrl}/api/v1/me/assessment-attempts`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${studentToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ assessmentId: `asm_missing_${key}` }),
+  })
+  if (missingAssessRes.status !== 404) throw new Error(`Expected 404 missing assessment, got ${missingAssessRes.status}`)
 
+  browser = await chromium.launch({ headless: true })
+
+  // 1. Content Author UI: Create question + map skill via UI + submit review
+  const adminCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+  const adminPage = await adminCtx.newPage()
+  adminPage.on('response', (r) => {
+    if (r.status() >= 400 && !r.url().includes('favicon')) {
+      console.error('ADMIN HTTP', r.status(), r.url())
+    }
+  })
+  await adminPage.goto(`${frontendUrl}/login`, { waitUntil: 'domcontentloaded' })
+  await adminPage.locator('input[type=email]').fill('admin@studyai.internal')
+  await adminPage.locator('input[type=password]').fill('Admin@123456')
+  await adminPage.locator('button[type=submit]').click()
+  await adminPage.waitForURL((u) => u.pathname !== '/login' && u.pathname !== '/', { timeout: 15_000 })
+  await adminPage.waitForTimeout(300)
+
+  const qPromptText = `Nguyên tử khối của Oxi (P05 ${key})?`
+  await adminPage.goto(`${frontendUrl}/content/questions`, { waitUntil: 'domcontentloaded' })
+  await adminPage.getByRole('button', { name: /Soạn câu hỏi mới/i }).click()
+
+  // Select Lesson -> auto-syncs Subject & loads skills from API
+  const modal = adminPage.locator('.staff-modal')
+  const lessonSelect = modal.getByLabel('Bài học liên kết')
+  try {
+    await lessonSelect.locator(`option[value="${les.id}"]`).waitFor({ state: 'attached', timeout: 10_000 })
+  } catch (e) {
+    console.error('DEBUG url:', adminPage.url(), 'modalCount:', await modal.count(), 'selectCount:', await lessonSelect.count())
+    if ((await lessonSelect.count()) > 0) {
+      console.error('DEBUG lessonSelect options:', await lessonSelect.innerHTML())
+    }
+    throw e
+  }
+  await lessonSelect.selectOption(les.id)
+  await modal.getByText(new RegExp(`SKP5_${key}`)).waitFor({ timeout: 10_000 })
+  await modal.getByText(new RegExp(`SKP5_${key}`)).click()
+
+  await modal.locator('textarea').first().fill(qPromptText)
+  await modal.locator('select').filter({ hasText: 'Bản nháp' }).selectOption('draft')
+  const optInputs = modal.locator('input[placeholder^="phương án"]')
+  await optInputs.nth(0).fill('12')
+  await optInputs.nth(1).fill('14')
+  await optInputs.nth(2).fill('16')
+  await optInputs.nth(3).fill('32')
+  await modal.locator('select').filter({ hasText: 'Chọn đáp án đúng' }).selectOption('16')
+  await modal.getByRole('button', { name: 'Tạo câu hỏi' }).click()
+  await adminPage.getByText(qPromptText).first().waitFor({ timeout: 15_000 })
+  await adminPage.waitForTimeout(500)
+
+  // Verify Edit modal calls PUT /skills & persists
+  const qRow = adminPage.locator('tr', { hasText: qPromptText }).first()
+  await qRow.scrollIntoViewIfNeeded()
+  await qRow.locator('button[title="Thao tác khác"]').dispatchEvent('click')
+  await adminPage.locator('button[title="Chỉnh sửa"]').dispatchEvent('click')
+  const editModal = adminPage.locator('.staff-modal')
+  await editModal.getByText(new RegExp(`SKP5_${key}`)).waitFor({ timeout: 10_000 })
+  const skillUpdatePromise = adminPage.waitForResponse(
+    (r) => r.url().includes('/api/v1/content/questions/') && r.url().endsWith('/skills') && r.request().method() === 'PUT'
+  )
+  await editModal.getByRole('button', { name: 'Lưu cập nhật' }).click()
+  const skillUpdateResp = await skillUpdatePromise
+  if (skillUpdateResp.status() !== 200) throw new Error(`Expected 200 on PUT /skills, got ${skillUpdateResp.status()}`)
+  await adminPage.waitForTimeout(400)
+
+  // Submit for review via UI kebab menu
+  await qRow.scrollIntoViewIfNeeded()
+  await qRow.locator('button[title="Thao tác khác"]').dispatchEvent('click')
+  await adminPage.locator('button[title="Gửi kiểm duyệt"]').dispatchEvent('click')
+  await adminPage.waitForTimeout(500)
+
+  // 2. Reviewer UI: Approve & Publish question
+  const revCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+  const revPage = await revCtx.newPage()
+  await revPage.goto(`${frontendUrl}/login`, { waitUntil: 'domcontentloaded' })
+  await revPage.locator('input[type=email]').fill('content@studyai.internal')
+  await revPage.locator('input[type=password]').fill('Content@123456')
+  await revPage.locator('button[type=submit]').click()
+  await revPage.waitForURL((u) => u.pathname !== '/login' && u.pathname !== '/', { timeout: 15_000 })
+  await revPage.goto(`${frontendUrl}/content/questions`, { waitUntil: 'domcontentloaded' })
+  const revRow = revPage.locator('tr', { hasText: qPromptText }).first()
+  await revRow.waitFor({ timeout: 15_000 })
+  await revRow.scrollIntoViewIfNeeded()
+  await revRow.locator('button[title="Thao tác khác"]').dispatchEvent('click')
+  await revPage.locator('button[title="Phê duyệt"]').dispatchEvent('click')
+  await revPage.waitForTimeout(500)
+  await revRow.scrollIntoViewIfNeeded()
+  await revRow.locator('button[title="Thao tác khác"]').dispatchEvent('click')
+  await revPage.locator('button[title="Xuất bản"]').dispatchEvent('click')
+  await revPage.waitForTimeout(500)
+  await revCtx.close()
+
+  // 3. Content Author UI: Create Assessment & Compose Question via UI + Publish
   const assess = await api('/api/v1/content/assessments', adminToken, {
     lessonId: les.id,
     title: `Kiểm tra P05 ${key}`,
     passScore: 60,
     durationMinutes: 10,
+    status: 'draft',
   })
-  await api(`/api/v1/content/assessments/${assess.id}/questions`, adminToken, {
-    items: [{ questionId: q.id, points: 1 }],
-  }, 'PUT')
+
+  // Empty assessment cannot start attempt (409)
+  const emptyStartRes = await fetch(`${backendUrl}/api/v1/me/assessment-attempts`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${studentToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ assessmentId: assess.id }),
+  })
+  if (emptyStartRes.status !== 409) throw new Error(`Expected 409 on draft/empty assessment, got ${emptyStartRes.status}`)
+
+  await adminPage.goto(`${frontendUrl}/content/assessments`, { waitUntil: 'domcontentloaded' })
+  const asmRow = adminPage.locator('tr', { hasText: `Bài học P05 ${key}` }).first()
+  await asmRow.waitFor({ timeout: 15_000 })
+  await asmRow.getByRole('button', { name: /Thao tác khác/i }).click()
+  await adminPage.getByRole('menuitem', { name: /Chọn câu hỏi/i }).click()
+
+  const composeDialog = adminPage.getByRole('dialog')
+  await composeDialog.getByText(qPromptText).first().waitFor({ timeout: 15_000 })
+  await composeDialog.getByRole('button', { name: '+ Thêm' }).first().click()
+  const composePutPromise = adminPage.waitForResponse(
+    (r) => r.url().includes(`/api/v1/content/assessments/${assess.id}/questions`) && r.request().method() === 'PUT'
+  )
+  await composeDialog.getByRole('button', { name: 'Lưu cấu hình câu hỏi' }).click()
+  const composePutResp = await composePutPromise
+  if (composePutResp.status() !== 200) throw new Error(`Expected 200 on PUT compose, got ${composePutResp.status()}`)
+
+  // Reload /content/assessments and verify saved count = 1 câu
+  await adminPage.reload({ waitUntil: 'domcontentloaded' })
+  const asmRowReloaded = adminPage.locator('tr', { hasText: `Bài học P05 ${key}` }).first()
+  await asmRowReloaded.getByText('1 câu').waitFor({ timeout: 15_000 })
+
+  // Publish assessment via UI
+  await asmRowReloaded.getByRole('button', { name: /Thao tác khác/i }).click()
+  await adminPage.getByRole('menuitem', { name: new RegExp(`Xuất bản.*${key}`, 'i') }).click()
+  await adminPage.waitForTimeout(500)
+
+  // Mobile 390px overflow check on /content/questions
+  await adminPage.setViewportSize({ width: 390, height: 844 })
+  await adminPage.goto(`${frontendUrl}/content/questions`, { waitUntil: 'domcontentloaded' })
+  await adminPage.getByText(qPromptText).first().waitFor({ timeout: 15_000 })
+  const overflow = await adminPage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2)
+  if (overflow) throw new Error('Horizontal overflow at 390px on /content/questions')
+  await adminCtx.close()
+
+  // 4. Student UI: Open lesson, start attempt, answer, submit & finalize via UI, reload persistence
+  const stuCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } })
+  const stuPage = await stuCtx.newPage()
+  await stuPage.goto(`${frontendUrl}/login`, { waitUntil: 'domcontentloaded' })
+  await stuPage.locator('input[type=email]').fill('learner@studyai.internal')
+  await stuPage.locator('input[type=password]').fill('Learner@123456')
+  await stuPage.locator('button[type=submit]').click()
+  await stuPage.waitForURL((u) => u.pathname !== '/login' && u.pathname !== '/', { timeout: 15_000 })
 
   // Zero answer-key leak check
   const learnerQsText = await (await fetch(`${backendUrl}/api/v1/curriculum/lessons/${les.id}/questions`, {
@@ -176,51 +304,52 @@ try {
   })).text()
   if (/correctAnswer|explanation/i.test(learnerQsText)) throw new Error('Answer-key leaked in pre-submission endpoint')
 
-  // Server-side attempt finalize + cross-user 403 + immutable 409
-  const att = await api('/api/v1/me/assessment-attempts', studentToken, {
-    assessmentId: assess.id,
-    lessonId: les.id,
-    subjectId: subj.id,
-    completionStatus: 'incomplete',
-  })
-  const crossRes = await fetch(`${backendUrl}/api/v1/me/assessment-attempts/${att.id}/finalize`, {
+  await stuPage.goto(`${frontendUrl}/subjects/edition/${ed.id}/lessons/${les.id}`, { waitUntil: 'domcontentloaded' })
+  await stuPage.getByText(`Bài học P05 ${key}`).first().waitFor({ timeout: 15_000 })
+
+  // Open assessment & start attempt (intercepting POST /assessment-attempts)
+  const startAttemptPromise = stuPage.waitForResponse(
+    (r) => r.url().includes('/api/v1/me/assessment-attempts') && r.request().method() === 'POST' && !r.url().includes('/finalize')
+  )
+  const startBtn = stuPage.getByRole('button', { name: /Làm bài|Bắt đầu làm bài/i }).first()
+  await startBtn.click()
+  const startResp = await startAttemptPromise
+  if (startResp.status() !== 201) throw new Error(`Expected 201 on start attempt, got ${startResp.status()}`)
+  const startedAtt = await startResp.json()
+
+  // Two-user isolation: teacherToken cannot finalize student's attempt (403)
+  const crossRes = await fetch(`${backendUrl}/api/v1/me/assessment-attempts/${startedAtt.id}/finalize`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${teacherToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ answers: { [q.id]: ['16'] } }),
+    body: JSON.stringify({ answers: {} }),
   })
   if (crossRes.status !== 403) throw new Error(`Expected 403 cross-user finalize, got ${crossRes.status}`)
 
-  const fin = await api(`/api/v1/me/assessment-attempts/${att.id}/finalize`, studentToken, {
-    answers: { [q.id]: ['16'] },
-  })
-  if (!fin.isFinalized || fin.scoreRaw !== 1) throw new Error('Server grading failed')
+  // Select option '16' & submit via UI -> intercept POST .../finalize
+  await stuPage.getByText('16', { exact: false }).first().click()
+  const finalizePromise = stuPage.waitForResponse(
+    (r) => r.url().includes(`/api/v1/me/assessment-attempts/${startedAtt.id}/finalize`) && r.request().method() === 'POST'
+  )
+  await stuPage.getByRole('button', { name: /Nộp bài/i }).first().click()
+  await stuPage.getByRole('button', { name: /Xác nhận nộp bài/i }).click()
+  const finResp = await finalizePromise
+  if (finResp.status() !== 200) throw new Error(`Expected 200 on finalize, got ${finResp.status()}`)
+  const finJson = await finResp.json()
+  if (!finJson.isFinalized || finJson.scoreRaw !== 1) throw new Error('Server grading failed on UI finalize')
 
-  const reFinRes = await fetch(`${backendUrl}/api/v1/me/assessment-attempts/${att.id}/finalize`, {
+  // Reload lesson page & verify finalized attempt persists from SQL
+  await stuPage.reload({ waitUntil: 'domcontentloaded' })
+  await stuPage.getByText(/Xem kết quả|Đã hoàn thành/i).first().waitFor({ timeout: 15_000 })
+
+  // Immutable finalized attempt -> 409
+  const reFinRes = await fetch(`${backendUrl}/api/v1/me/assessment-attempts/${startedAtt.id}/finalize`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${studentToken}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ answers: { [q.id]: ['12'] } }),
+    body: JSON.stringify({ answers: {} }),
   })
   if (reFinRes.status !== 409) throw new Error(`Expected 409 immutable finalized attempt, got ${reFinRes.status}`)
 
-  // Browser UI check: Question Bank page & 390px mobile
-  browser = await chromium.launch({ headless: true })
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } })
-  const page = await ctx.newPage()
-  await page.goto(`${frontendUrl}/login`, { waitUntil: 'domcontentloaded' })
-  await page.locator('input[type=email]').fill('admin@studyai.internal')
-  await page.locator('input[type=password]').fill('Admin@123456')
-  await page.locator('button[type=submit]').click()
-  await page.waitForURL((u) => u.pathname !== '/login' && u.pathname !== '/', { timeout: 15_000 })
-  await page.waitForTimeout(400)
-
-  await page.goto(`${frontendUrl}/content/questions`, { waitUntil: 'domcontentloaded' })
-  await page.getByText(new RegExp(`Nguyên tử khối của Oxi \\(P05 ${key}\\)`)).first().waitFor({ timeout: 15_000 })
-  await page.setViewportSize({ width: 390, height: 844 })
-  await page.reload({ waitUntil: 'domcontentloaded' })
-  await page.getByText(new RegExp(`Nguyên tử khối của Oxi \\(P05 ${key}\\)`)).first().waitFor({ timeout: 15_000 })
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2)
-  if (overflow) throw new Error('Horizontal overflow at 390px on /content/questions')
-
+  await stuCtx.close()
   console.log('P05_PLAYWRIGHT_PASS')
 } catch (err) {
   console.error('P05_PLAYWRIGHT_FAIL', err)

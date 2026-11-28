@@ -514,6 +514,8 @@ export const educationService = {
     search?: string
     page?: number
     pageSize?: number
+    sort?: string
+    direction?: 'asc' | 'desc'
   }): Promise<CurriculumLessonItem[]> {
     assertAuthenticated()
     const params = new URLSearchParams()
@@ -522,6 +524,8 @@ export const educationService = {
     if (filter?.topicId && filter.topicId !== 'all') params.set('topicId', filter.topicId)
     if (filter?.status && filter.status !== 'all') params.set('status', filter.status)
     if (filter?.search?.trim()) params.set('search', filter.search.trim())
+    if (filter?.sort) params.set('sort', filter.sort)
+    if (filter?.direction) params.set('direction', filter.direction)
     params.set('page', String(filter?.page || 1))
     params.set('pageSize', String(filter?.pageSize || 100))
 
@@ -789,6 +793,18 @@ export const educationService = {
   ): Promise<CurriculumAssessmentItem | undefined> {
     assertAuthenticated()
     return apiClient.post<CurriculumAssessmentItem>(`/api/v1/content/assessments/${assessmentId}/questions`, question)
+  },
+
+  async composeAssessmentQuestions(
+    assessmentId: string,
+    items: { questionId: string; points: number }[],
+    rowVersion?: string
+  ): Promise<CurriculumAssessmentItem> {
+    assertAuthenticated()
+    return apiClient.put<CurriculumAssessmentItem>(`/api/v1/content/assessments/${assessmentId}/questions`, {
+      items,
+      rowVersion,
+    })
   },
 
   // ── TEACHERS ───────────────────────────────────────────────

@@ -8,9 +8,12 @@ import {
   recordAnswerSelection,
   resumeAttempt,
   startNewAttempt,
+  startNewAttemptOnServer,
   submitAttemptWithServerValidation,
   updateAttempt,
 } from '@/services/assessment.service'
+import { apiClient } from '@/lib/apiClient'
+import { getAccessToken } from '@/auth/authSession'
 import { createLearningEvent } from '@/services/learningTracking.service'
 import { knowledgeGapsService } from '@/services/knowledgeGaps.service'
 import type {
@@ -47,6 +50,7 @@ export function useLessonAssessment({
   const questionStartTimeRef = useRef<number>(0)
   const sessionStartTimeRef = useRef<number>(0)
   const isHiddenRef = useRef<boolean>(false)
+  const submittingRef = useRef<boolean>(false)
 
   const questions = assessment.questions
   const currentQuestion: AssessmentQuestion | undefined = questions[currentQuestionIndex]
@@ -72,7 +76,65 @@ export function useLessonAssessment({
 
   useEffect(() => {
     refreshAttempts()
-  }, [refreshAttempts, currentUserId])
+    if (!assessment.lessonId || !getAccessToken()) return
+    let active = true
+    apiClient
+      .get<Array<{
+        id: string
+        userId: string
+        assessmentId: string
+        lessonId: string
+        subjectId: string
+        attemptNumber: number
+        startedAt: string
+        lastActivityAt: string
+        completedAt?: string
+        completionStatus: 'not-attempted' | 'incomplete' | 'completed'
+        successStatus: 'unknown' | 'passed' | 'failed'
+        scoreRaw?: number
+        scoreMin: number
+        scoreMax: number
+        scoreScaled?: number
+        sessionTimeMs: number
+        isFinalized?: boolean
+      }>>(`/api/v1/me/assessment-attempts?lessonId=${encodeURIComponent(assessment.lessonId)}`)
+      .then((serverAttempts) => {
+        if (!active || !Array.isArray(serverAttempts)) return
+        const completed = serverAttempts.find((a) => a.isFinalized || a.completionStatus === 'completed')
+        if (completed) {
+          setLatestCompletedAttempt({
+            id: completed.id,
+            learnerId: completed.userId,
+            subjectId: completed.subjectId,
+            chapterId: 'c1',
+            lessonId: completed.lessonId,
+            assessmentId: completed.assessmentId,
+            attemptNumber: completed.attemptNumber || 1,
+            startedAt: completed.startedAt,
+            lastActivityAt: completed.lastActivityAt,
+            completedAt: completed.completedAt,
+            status: 'completed',
+            progressMeasure: 1,
+            completionStatus: 'completed',
+            successStatus: completed.successStatus || 'unknown',
+            scoreRaw: completed.scoreRaw ?? 0,
+            scoreMin: completed.scoreMin ?? 0,
+            scoreMax: completed.scoreMax ?? 1,
+            scoreScaled: completed.scoreScaled ?? 0,
+            sessionTimeMs: completed.sessionTimeMs ?? 0,
+            currentQuestionId: '',
+            responses: {},
+            events: [],
+          })
+        }
+      })
+      .catch(() => {
+        /* ignore network errors during background hydration */
+      })
+    return () => {
+      active = false
+    }
+  }, [refreshAttempts, currentUserId, assessment.lessonId])
 
   // Re-sync on global learning state changes (e.g. background sync or save events)
   useEffect(() => {
@@ -99,21 +161,28 @@ export function useLessonAssessment({
   }, [activeAttempt, currentQuestion])
 
   // Start new attempt or resume
-  const handleStartAttempt = useCallback(() => {
+  const handleStartAttempt = useCallback(async () => {
     const unfinished = getActiveUnfinishedAttempt(assessment.lessonId)
     let currentAtt: LearningAttempt
-    if (unfinished) {
-      const resumed = resumeAttempt(unfinished)
-      currentAtt = resumed
-      setActiveAttempt(resumed)
-      // Restore question index if saved
-      const qIdx = questions.findIndex((q) => q.id === resumed.currentQuestionId)
-      setCurrentQuestionIndex(qIdx >= 0 ? qIdx : 0)
-    } else {
-      const brandNew = startNewAttempt(assessment)
-      currentAtt = brandNew
-      setActiveAttempt(brandNew)
-      setCurrentQuestionIndex(0)
+    try {
+      if (unfinished) {
+        const resumed = resumeAttempt(unfinished)
+        currentAtt = resumed
+        setActiveAttempt(resumed)
+        const qIdx = questions.findIndex((q) => q.id === resumed.currentQuestionId)
+        setCurrentQuestionIndex(qIdx >= 0 ? qIdx : 0)
+      } else {
+        const brandNew = getAccessToken()
+          ? await startNewAttemptOnServer(assessment)
+          : startNewAttempt(assessment)
+        currentAtt = brandNew
+        setActiveAttempt(brandNew)
+        setCurrentQuestionIndex(0)
+      }
+    } catch (err: unknown) {
+      const msg = (err as { detail?: string; message?: string })?.detail || (err instanceof Error ? err.message : 'Không thể khởi tạo phiên làm bài.')
+      alert(msg)
+      return
     }
 
     createLearningEvent({
@@ -133,8 +202,17 @@ export function useLessonAssessment({
   }, [assessment, questions])
 
   // Start brand new attempt explicitly (retry)
-  const handleRestartAttempt = useCallback(() => {
-    const brandNew = startNewAttempt(assessment)
+  const handleRestartAttempt = useCallback(async () => {
+    let brandNew: LearningAttempt
+    try {
+      brandNew = getAccessToken()
+        ? await startNewAttemptOnServer(assessment)
+        : startNewAttempt(assessment)
+    } catch (err: unknown) {
+      const msg = (err as { detail?: string; message?: string })?.detail || (err instanceof Error ? err.message : 'Không thể bắt đầu lượt làm bài mới.')
+      alert(msg)
+      return
+    }
     setActiveAttempt(brandNew)
     setCurrentQuestionIndex(0)
 
@@ -243,9 +321,10 @@ export function useLessonAssessment({
     setIsModalOpen(false)
   }, [activeAttempt])
 
-  // Submit Attempt with Server-Side Zero-Leak Verification
+  // Submit Attempt with Server-Side Finalize
   const confirmSubmit = useCallback(async () => {
-    if (!activeAttempt) return
+    if (!activeAttempt || submittingRef.current) return
+    submittingRef.current = true
     const elapsedSession = Math.max(0, Date.now() - sessionStartTimeRef.current)
     try {
       const { attempt: submitted, scorePercentage } = await submitAttemptWithServerValidation(
@@ -257,15 +336,21 @@ export function useLessonAssessment({
       )
       setActiveAttempt(submitted)
       setLatestCompletedAttempt(submitted)
-      // Record any wrong answers into Knowledge Gaps & schedule Smart Review
       knowledgeGapsService.recordGapsFromAssessmentAttempt(submitted, questions, assessment.title)
       setShowSubmitConfirm(false)
       setShowResultView(true)
       onAssessmentCompleted?.(scorePercentage)
     } catch (err: unknown) {
       setShowSubmitConfirm(false)
-      const msg = err instanceof Error ? err.message : 'Lỗi kết nối máy chủ khi nộp bài.'
-      alert(`Nộp bài không thành công: ${msg}. Bài làm của bạn đã được bảo lưu an toàn. Vui lòng thử lại.`)
+      const apiErr = err as { status?: number; detail?: string; message?: string }
+      const msg = apiErr?.detail || (err instanceof Error ? err.message : 'Lỗi kết nối máy chủ khi nộp bài.')
+      if (apiErr?.status === 409) {
+        alert(`Xung đột phiên làm bài (409): ${msg}. Hệ thống sẽ giữ bài làm hiện tại; vui lòng tải lại bài học hoặc bắt đầu lượt mới nếu đề thi đã thay đổi.`)
+      } else {
+        alert(`Nộp bài không thành công: ${msg}. Bài làm của bạn đã được bảo lưu an toàn. Vui lòng thử lại.`)
+      }
+    } finally {
+      submittingRef.current = false
     }
   }, [
     activeAttempt,

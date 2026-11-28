@@ -69,6 +69,7 @@ public class StudentAssessmentAttemptsController : ControllerBase
             return StatusCode(201, result);
         }
         catch (ForbiddenException) { return Forbid(); }
+        catch (NotFoundException ex) { return NotFound(new { detail = ex.Message }); }
         catch (ValidationException ex) { return BadRequest(new { detail = ex.Message }); }
         catch (ConflictException ex) { return Conflict(new { detail = ex.Message }); }
     }

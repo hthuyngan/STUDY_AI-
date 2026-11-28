@@ -423,7 +423,7 @@ public class PracticeIntegrationTests : IClassFixture<StudyAIApiFixture>
         var initDto = new AssessmentAttemptCreateDto
         {
             Id = attemptId,
-            AssessmentId = "asm_math12_test",
+            AssessmentId = "",
             LessonId = "", // initially empty
             SubjectId = "",
             CompletionStatus = "incomplete",
@@ -442,7 +442,7 @@ public class PracticeIntegrationTests : IClassFixture<StudyAIApiFixture>
         var updateDto = new AssessmentAttemptCreateDto
         {
             Id = attemptId,
-            AssessmentId = "asm_math12_test",
+            AssessmentId = "",
             LessonId = testLessonId,
             SubjectId = testSubjectId,
             CompletionStatus = "completed",

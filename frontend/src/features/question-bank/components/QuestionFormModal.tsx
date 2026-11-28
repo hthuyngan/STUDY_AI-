@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   X,
   Layers,
@@ -8,6 +8,10 @@ import {
   BookOpen,
 } from 'lucide-react';
 import type { ContentQuestionItem, CreateQuestionPayload, QuestionOption } from '../types';
+import { educationService } from '@/services/education.service';
+import { contentService } from '@/services/content.service';
+import type { CurriculumLessonItem, CurriculumSubjectItem } from '@/types/education';
+import type { CurriculumNodeRef } from '@/types/content';
 import { MathView } from '../../../components/common/MathView';
 import styles from '../QuestionBank.module.css';
 
@@ -28,7 +32,15 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
 
   // Form states
   const [code, setCode] = useState(() => initialQuestion?.code || `Q-${Date.now().toString().slice(-6)}`);
-  const [subjectId, setSubjectId] = useState(() => initialQuestion?.subjectId || 'sub-math');
+  const [subjectId, setSubjectId] = useState(() => initialQuestion?.subjectId || '');
+  const [lessonId, setLessonId] = useState(() => initialQuestion?.lessonId || '');
+  const [skillIds, setSkillIds] = useState<string[]>(() => initialQuestion?.skillIds || []);
+  const [subjects, setSubjects] = useState<CurriculumSubjectItem[]>([]);
+  const [lessons, setLessons] = useState<CurriculumLessonItem[]>([]);
+  const [availableSkills, setAvailableSkills] = useState<CurriculumNodeRef[]>([]);
+  const [skillsLoading, setSkillsLoading] = useState(false);
+  const [skillsError, setSkillsError] = useState<string | null>(null);
+  const [skillSearch, setSkillSearch] = useState('');
   const [grade, setGrade] = useState(() => initialQuestion?.grade || 12);
   const [questionType, setQuestionType] = useState(() => initialQuestion?.questionType || initialQuestion?.type || 'multiple-choice');
   const [difficulty, setDifficulty] = useState(() => initialQuestion?.difficulty || 'medium');
@@ -73,6 +85,57 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    Promise.allSettled([
+      typeof educationService.getSubjects === 'function' ? educationService.getSubjects() : Promise.resolve([]),
+      typeof educationService.getLessons === 'function'
+        ? educationService.getLessons({ pageSize: 100, sort: 'updatedAt', direction: 'desc' })
+        : Promise.resolve([]),
+    ]).then(([subsRes, lesRes]) => {
+      if (!active) return;
+      if (subsRes.status === 'fulfilled') setSubjects(subsRes.value);
+      if (lesRes.status === 'fulfilled') setLessons(lesRes.value);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen || !lessonId) {
+      setAvailableSkills([]);
+      setSkillsError(null);
+      return;
+    }
+    let active = true;
+    setSkillsLoading(true);
+    setSkillsError(null);
+    contentService
+      .getLessonComposition(lessonId)
+      .then((comp) => {
+        if (!comp?.curriculumId) return [];
+        return contentService.listCurriculumSkills(comp.curriculumId, skillSearch || undefined);
+      })
+      .then((skills) => {
+        if (active) setAvailableSkills(skills);
+      })
+      .catch((err: unknown) => {
+        if (active) {
+          const msg = (err as { detail?: string; message?: string })?.detail || 'Không thể tải kỹ năng theo bài học.';
+          setSkillsError(msg);
+          setAvailableSkills([]);
+        }
+      })
+      .finally(() => {
+        if (active) setSkillsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, lessonId, skillSearch]);
 
   if (!isOpen) return null;
 
@@ -123,6 +186,9 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
       const payload: CreateQuestionPayload = {
         code: code.trim(),
         subjectId: subjectId || undefined,
+        lessonId: lessonId || undefined,
+        skillIds,
+        rowVersion: initialQuestion?.rowVersion,
         grade: String(grade),
         type: questionType,
         questionType,
@@ -218,18 +284,46 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
                   <label className={styles.formLabel}>Môn học</label>
                   <select
                     value={subjectId}
-                    onChange={(e) => setSubjectId(e.target.value)}
+                    onChange={(e) => {
+                      setSubjectId(e.target.value);
+                      setLessonId('');
+                      setSkillIds([]);
+                    }}
                     className={styles.formSelect}
                   >
-                    <option value="sub-math">Toán học</option>
-                    <option value="sub-phys">Vật lý</option>
-                    <option value="sub-chem">Hóa học</option>
-                    <option value="sub-bio">Sinh học</option>
-                    <option value="sub-eng">Tiếng Anh</option>
-                    <option value="sub-hist">Lịch sử</option>
-                    <option value="sub-geo">Địa lý</option>
-                    <option value="sub-gdcd">Giáo dục công dân</option>
-                    <option value="sub-lit">Ngữ văn</option>
+                    <option value="">-- Chọn môn học --</option>
+                    {subjects.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className={styles.formGroup}>
+                  <label className={styles.formLabel}>Bài học liên kết</label>
+                  <select
+                    aria-label="Bài học liên kết"
+                    value={lessonId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setLessonId(nextId);
+                      const matched = lessons.find((l) => l.id === nextId);
+                      if (matched?.subjectId) {
+                        setSubjectId(matched.subjectId);
+                      }
+                      setSkillIds([]);
+                    }}
+                    className={styles.formSelect}
+                  >
+                    <option value="">-- Chọn bài học --</option>
+                    {lessons
+                      .filter((l) => !subjectId || l.subjectId === subjectId)
+                      .map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.title}
+                        </option>
+                      ))}
                   </select>
                 </div>
 
@@ -286,6 +380,71 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
                     <option value="published">Xuất bản ngay</option>
                   </select>
                 </div>
+              </div>
+
+              {/* Kỹ năng gắn kết (tải theo chương trình của bài học) */}
+              <div style={{ padding: '10px 12px', border: '1px solid #e2e8f0', borderRadius: '6px', backgroundColor: '#f8fafc' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '8px', flexWrap: 'wrap' }}>
+                  <label className={styles.formLabel} style={{ margin: 0 }}>
+                    Kỹ năng gắn kết ({skillIds.length} đã chọn)
+                  </label>
+                  {lessonId && (
+                    <input
+                      type="search"
+                      className={styles.formInput}
+                      style={{ maxWidth: '220px', height: '28px', fontSize: '12px' }}
+                      placeholder="Tìm kỹ năng..."
+                      value={skillSearch}
+                      onChange={(e) => setSkillSearch(e.target.value)}
+                    />
+                  )}
+                </div>
+                {!lessonId ? (
+                  <div style={{ fontSize: '12.5px', color: '#64748b' }}>
+                    Chọn bài học liên kết ở trên để tải danh sách kỹ năng theo chương trình.
+                  </div>
+                ) : skillsLoading ? (
+                  <div style={{ fontSize: '12.5px', color: '#64748b' }}>Đang tải kỹ năng...</div>
+                ) : skillsError ? (
+                  <div style={{ fontSize: '12.5px', color: '#dc2626' }}>{skillsError}</div>
+                ) : availableSkills.length === 0 ? (
+                  <div style={{ fontSize: '12.5px', color: '#64748b' }}>Không có kỹ năng nào thuộc chương trình của bài học này.</div>
+                ) : (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', maxHeight: '120px', overflowY: 'auto' }}>
+                    {availableSkills.map((sk) => {
+                      const checked = skillIds.includes(sk.id);
+                      return (
+                        <label
+                          key={sk.id}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '4px 10px',
+                            borderRadius: '4px',
+                            border: checked ? '1px solid #0284c7' : '1px solid #cbd5e1',
+                            backgroundColor: checked ? '#e0f2fe' : '#ffffff',
+                            fontSize: '12.5px',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setSkillIds((prev) => [...prev, sk.id]);
+                              } else {
+                                setSkillIds((prev) => prev.filter((id) => id !== sk.id));
+                              }
+                            }}
+                          />
+                          <span>{sk.code ? `${sk.code}: ` : ''}{sk.title}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
 
