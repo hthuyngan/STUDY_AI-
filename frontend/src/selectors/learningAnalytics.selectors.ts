@@ -32,8 +32,6 @@ export function normalizeSubjectId(id: string): string {
 
 const SUBJECT_DISPLAY_NAMES: Record<string, string> = {
   math: 'Toán học',
-  sub_math10: 'Toán học 10',
-  sub_math11: 'Toán học 11',
   sub_math12: 'Toán học 12',
   physics: 'Vật lý',
   chemistry: 'Hóa học',

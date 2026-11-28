@@ -8,62 +8,74 @@ export interface ResolveSubjectOptions {
 export interface SubjectResolutionResult {
   success: boolean
   subjectId: string | null
-  grade: '10' | '11' | '12' | null
+  grade: '12' | null
   subjectName?: string
   error?: string
 }
 
-export function normalizeGrade(grade?: string | null): '10' | '11' | '12' | null {
+export function normalizeGrade(grade?: string | null): '12' | null {
   if (!grade) return null
   const cleaned = String(grade).trim().toLowerCase()
-  if (cleaned.includes('10')) return '10'
-  if (cleaned.includes('11')) return '11'
   if (cleaned.includes('12')) return '12'
   return null
 }
 
-export function getCanonicalSubjectIdForGrade(grade: '10' | '11' | '12'): string {
-  switch (grade) {
-    case '10':
-      return 'sub_math10'
-    case '11':
-      return 'sub_math11'
-    case '12':
-      return 'sub_math12'
-  }
+export function getCanonicalSubjectIdForGrade(_grade?: '12' | string): string {
+  return 'sub_math12'
 }
 
 export function getSubjectName(subjectId?: string | null): string {
   if (!subjectId) return ''
-  switch (subjectId) {
-    case 'sub_math10':
-      return 'Toán học 10'
-    case 'sub_math11':
-      return 'Toán học 11'
-    case 'sub_math12':
-      return 'Toán học 12'
-    default:
-      return subjectId
+  const trimmed = subjectId.trim()
+  const lower = trimmed.toLowerCase()
+  if (lower === 'sub_math12' || lower === 'math12' || lower === 'toan12' || lower === 'toan_12' || lower === 'sub_math' || lower === 'math') {
+    return 'Toán học 12'
   }
+  return trimmed
 }
 
 /**
- * Resolves a subject ID following strict precedence:
- * 1. Explicit valid subject ID
- * 2. User's normalized grade (10 -> sub_math10, 11 -> sub_math11, 12 -> sub_math12)
- * 3. Returns null (NEVER silently falls back to Grade 12 or sub_math12)
+ * Resolves a subject ID following strict Math 12 GDPT 2018 scope:
+ * 1. Explicit valid Math 12 subject ID (sub_math12, MATH12)
+ * 2. User's normalized grade (12 -> sub_math12)
+ * 3. Returns null for out-of-scope subjects/grades (NEVER resolves 10/11 or non-Math 12)
  */
 export function resolveSubjectId(options: ResolveSubjectOptions): string | null {
   if (options.subjectId && typeof options.subjectId === 'string' && options.subjectId.trim() !== '') {
     const s = options.subjectId.trim()
-    if (s.startsWith('sub_') || s.startsWith('MATH') || s.length > 2) {
-      return s
+    const lower = s.toLowerCase()
+    if (
+      lower.includes('10') ||
+      lower.includes('11') ||
+      lower.includes('phys') ||
+      lower.includes('chem') ||
+      lower.includes('bio') ||
+      lower.includes('eng') ||
+      lower.includes('lit') ||
+      lower.includes('hist') ||
+      lower.includes('geo') ||
+      lower.includes('civic')
+    ) {
+      return null
     }
+
+    if (
+      lower === 'sub_math12' ||
+      lower === 'math12' ||
+      lower === 'toan12' ||
+      lower === 'toan_12' ||
+      lower === 'sub_math' ||
+      lower === 'math'
+    ) {
+      return 'sub_math12'
+    }
+
+    return null
   }
 
   const normGrade = normalizeGrade(options.grade)
-  if (normGrade) {
-    return getCanonicalSubjectIdForGrade(normGrade)
+  if (normGrade === '12') {
+    return 'sub_math12'
   }
 
   return null
@@ -75,25 +87,70 @@ export function resolveSubjectId(options: ResolveSubjectOptions): string | null 
 export function resolveSubject(options: ResolveSubjectOptions): SubjectResolutionResult {
   if (options.subjectId && typeof options.subjectId === 'string' && options.subjectId.trim() !== '') {
     const s = options.subjectId.trim()
-    if (s.startsWith('sub_') || s.startsWith('MATH') || s.length > 2) {
-      const grade = s.includes('10') ? '10' : s.includes('11') ? '11' : s.includes('12') ? '12' : null
+    const lower = s.toLowerCase()
+    if (
+      lower.includes('10') ||
+      lower.includes('11') ||
+      lower.includes('phys') ||
+      lower.includes('chem') ||
+      lower.includes('bio') ||
+      lower.includes('eng') ||
+      lower.includes('lit') ||
+      lower.includes('hist') ||
+      lower.includes('geo') ||
+      lower.includes('civic')
+    ) {
+      return {
+        success: false,
+        subjectId: null,
+        grade: null,
+        error: `Môn học '${s}' nằm ngoài phạm vi hỗ trợ (hệ thống chỉ hỗ trợ môn Toán lớp 12 GDPT 2018).`,
+      }
+    }
+
+    if (
+      lower === 'sub_math12' ||
+      lower === 'math12' ||
+      lower === 'toan12' ||
+      lower === 'toan_12' ||
+      lower === 'sub_math' ||
+      lower === 'math'
+    ) {
       return {
         success: true,
-        subjectId: s,
-        grade,
-        subjectName: getSubjectName(s),
+        subjectId: 'sub_math12',
+        grade: '12',
+        subjectName: 'Toán học 12',
+      }
+    }
+
+    return {
+      success: false,
+      subjectId: null,
+      grade: null,
+      error: `Không tìm thấy môn học với mã '${s}'.`,
+    }
+  }
+
+  if (options.grade && typeof options.grade === 'string') {
+    const trimmedGrade = options.grade.trim()
+    if (trimmedGrade.includes('10') || trimmedGrade.includes('11')) {
+      return {
+        success: false,
+        subjectId: null,
+        grade: null,
+        error: `Khối lớp '${trimmedGrade}' nằm ngoài phạm vi hỗ trợ (hệ thống chỉ hỗ trợ môn Toán lớp 12 GDPT 2018).`,
       }
     }
   }
 
   const normGrade = normalizeGrade(options.grade)
-  if (normGrade) {
-    const subjId = getCanonicalSubjectIdForGrade(normGrade)
+  if (normGrade === '12') {
     return {
       success: true,
-      subjectId: subjId,
-      grade: normGrade,
-      subjectName: getSubjectName(subjId),
+      subjectId: 'sub_math12',
+      grade: '12',
+      subjectName: 'Toán học 12',
     }
   }
 

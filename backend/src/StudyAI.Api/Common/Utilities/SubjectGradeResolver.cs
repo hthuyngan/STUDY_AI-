@@ -50,22 +50,7 @@ public class SubjectGradeResolver : ISubjectGradeResolver
 
             if (subject != null)
             {
-                if (!subject.IsActive)
-                {
-                    return new SubjectResolutionResult(
-                        false, null, subject.Grade, subject.Name,
-                        $"Môn học '{cleanId}' hiện đang bị tạm khóa.");
-                }
-
-                if (subject.Grade != ProductScope.Grade)
-                {
-                    return new SubjectResolutionResult(
-                        false, null, subject.Grade, subject.Name,
-                        $"Môn học '{cleanId}' nằm ngoài phạm vi hỗ trợ (hệ thống chỉ hỗ trợ môn Toán lớp 12 GDPT 2018).");
-                }
-
-                return new SubjectResolutionResult(
-                    true, subject.Id, subject.Grade, subject.Name);
+                return ValidateSubject(subject, cleanId);
             }
 
             return new SubjectResolutionResult(
@@ -85,21 +70,17 @@ public class SubjectGradeResolver : ISubjectGradeResolver
 
             if (lesson != null)
             {
-                if (lesson.Chapter?.Subject != null)
+                var subject = lesson.Chapter?.Subject;
+                if (subject == null && !string.IsNullOrEmpty(lesson.Chapter?.SubjectId))
                 {
-                    var s = lesson.Chapter.Subject;
-                    return new SubjectResolutionResult(true, s.Id, s.Grade, s.Name);
-                }
-
-                if (!string.IsNullOrEmpty(lesson.Chapter?.SubjectId))
-                {
-                    var subj = await _db.ContentSubjects
+                    subject = await _db.ContentSubjects
                         .AsNoTracking()
                         .FirstOrDefaultAsync(s => s.Id == lesson.Chapter.SubjectId, cancellationToken);
-                    if (subj != null)
-                    {
-                        return new SubjectResolutionResult(true, subj.Id, subj.Grade, subj.Name);
-                    }
+                }
+
+                if (subject != null)
+                {
+                    return ValidateSubject(subject);
                 }
 
                 return new SubjectResolutionResult(
@@ -123,21 +104,17 @@ public class SubjectGradeResolver : ISubjectGradeResolver
 
             if (chapter != null)
             {
-                if (chapter.Subject != null)
+                var subject = chapter.Subject;
+                if (subject == null && !string.IsNullOrEmpty(chapter.SubjectId))
                 {
-                    var s = chapter.Subject;
-                    return new SubjectResolutionResult(true, s.Id, s.Grade, s.Name);
-                }
-
-                if (!string.IsNullOrEmpty(chapter.SubjectId))
-                {
-                    var subj = await _db.ContentSubjects
+                    subject = await _db.ContentSubjects
                         .AsNoTracking()
                         .FirstOrDefaultAsync(s => s.Id == chapter.SubjectId, cancellationToken);
-                    if (subj != null)
-                    {
-                        return new SubjectResolutionResult(true, subj.Id, subj.Grade, subj.Name);
-                    }
+                }
+
+                if (subject != null)
+                {
+                    return ValidateSubject(subject);
                 }
 
                 return new SubjectResolutionResult(
@@ -167,7 +144,7 @@ public class SubjectGradeResolver : ISubjectGradeResolver
                         .FirstOrDefaultAsync(s => s.Id == question.SubjectId, cancellationToken);
                     if (subj != null)
                     {
-                        return new SubjectResolutionResult(true, subj.Id, subj.Grade, subj.Name);
+                        return ValidateSubject(subj);
                     }
                 }
 
@@ -203,7 +180,7 @@ public class SubjectGradeResolver : ISubjectGradeResolver
                         .FirstOrDefaultAsync(s => s.Id == attempt.SubjectId, cancellationToken);
                     if (subj != null)
                     {
-                        return new SubjectResolutionResult(true, subj.Id, subj.Grade, subj.Name);
+                        return ValidateSubject(subj);
                     }
                 }
 
@@ -243,7 +220,7 @@ public class SubjectGradeResolver : ISubjectGradeResolver
 
                 if (subj != null)
                 {
-                    return new SubjectResolutionResult(true, subj.Id, subj.Grade, subj.Name);
+                    return ValidateSubject(subj);
                 }
 
                 return new SubjectResolutionResult(
@@ -260,6 +237,27 @@ public class SubjectGradeResolver : ISubjectGradeResolver
         return new SubjectResolutionResult(
             false, null, null, null,
             "Không thể xác định môn học từ yêu cầu, ngữ cảnh bài học hoặc khối lớp của người dùng.");
+    }
+
+    private static SubjectResolutionResult ValidateSubject(ContentSubject subject, string? contextIdentifier = null)
+    {
+        var identifier = !string.IsNullOrWhiteSpace(contextIdentifier) ? contextIdentifier : subject.Id;
+
+        if (!subject.IsActive)
+        {
+            return new SubjectResolutionResult(
+                false, null, subject.Grade, subject.Name,
+                $"Môn học '{identifier}' hiện đang bị tạm khóa.");
+        }
+
+        if (subject.Grade != ProductScope.Grade || !ProductScope.IsSupportedSubjectId(subject.Id))
+        {
+            return new SubjectResolutionResult(
+                false, null, subject.Grade, subject.Name,
+                $"Môn học '{identifier}' nằm ngoài phạm vi hỗ trợ (hệ thống chỉ hỗ trợ môn Toán lớp 12 GDPT 2018).");
+        }
+
+        return new SubjectResolutionResult(true, subject.Id, subject.Grade, subject.Name);
     }
 
     public async Task<string?> ResolveSubjectIdOrNullAsync(

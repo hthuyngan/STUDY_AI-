@@ -12,20 +12,6 @@ interface SubjectVisualMeta {
 }
 
 const SUBJECT_VISUAL_MAP: Record<string, SubjectVisualMeta> = {
-  MATH10: {
-    icon: '📐',
-    color: '#0284c7',
-    bgColor: 'rgba(2, 132, 199, 0.1)',
-    curriculumLabel: 'Toán học GDPT 2018',
-    plannedTopics: ['Mệnh đề & Tập hợp', 'Bất phương trình bậc nhất 2 ẩn', 'Hệ thức lượng trong tam giác', 'Vectơ', 'Phương pháp toạ độ trong mặt phẳng'],
-  },
-  MATH11: {
-    icon: '📐',
-    color: '#0891b2',
-    bgColor: 'rgba(8, 145, 178, 0.1)',
-    curriculumLabel: 'Toán học GDPT 2018',
-    plannedTopics: ['Hàm số lượng giác & PT lượng giác', 'Dãy số & Cấp số cộng / nhân', 'Giới hạn', 'Đạo hàm', 'Hình học không gian'],
-  },
   MATH12: {
     icon: '📐',
     color: '#2563eb',
@@ -138,7 +124,7 @@ function mapLearnerSubjectToSummary(
     totalLessons,
     progress,
     description: sub.description || `Giáo trình chuẩn hóa ${sub.name} theo khung chương trình GDPT 2018.`,
-    availability: isAvailable ? 'available' : 'coming_soon',
+    availability: isAvailable ? 'available' : 'unavailable',
     plannedTopics: visual.plannedTopics,
   }
 }

@@ -6,6 +6,7 @@
 import { apiClient } from '@/lib/apiClient'
 import { getAccessToken } from '@/auth/authSession'
 import { getStorageKey } from '@/repositories/storageKeys'
+import { getSubjectName } from '@/lib/subjectResolver'
 import type { KnowledgeGap } from '@/types/knowledgeGaps'
 import type {
   ReviewHistoryEntry,
@@ -347,7 +348,7 @@ export const smartReviewService = {
             gapId: m.questionId,
             knowledgePointId: m.questionId,
             subjectId: m.subjectId,
-            subjectName: m.subjectId.includes('10') ? 'Toán 10' : m.subjectId.includes('11') ? 'Toán 11' : 'Toán 12',
+            subjectName: getSubjectName(m.subjectId) || 'Toán 12',
             lessonId: 'lesson-review',
             lessonTitle: 'Ôn tập câu sai',
             title: `Ôn tập: ${m.prompt.slice(0, 45)}...`,

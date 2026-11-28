@@ -13,7 +13,7 @@ export function CurriculumLessonRow({
   indexInChapter,
   subjectId,
 }: CurriculumLessonRowProps) {
-  const isDraft = lesson.availability === 'coming_soon' || lesson.availability === 'unavailable'
+  const isDraft = lesson.availability === 'unavailable'
   const isPreview = lesson.availability === 'preview'
   const isLocked = lesson.status === 'locked' || isDraft
   const isCompleted = lesson.status === 'completed'

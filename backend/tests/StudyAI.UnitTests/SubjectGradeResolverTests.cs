@@ -82,6 +82,130 @@ public class SubjectGradeResolverTests
         };
         context.ContentLessons.Add(les12);
 
+        // Seed chapter and lesson for Grade 10 (Legacy / out-of-scope)
+        var chp10 = new ContentChapter
+        {
+            Id = "chp_m10_c1",
+            SubjectId = "sub_math10",
+            Title = "Chương 1 Toán 10",
+            OrderIndex = 1,
+            IsActive = true
+        };
+        context.ContentChapters.Add(chp10);
+
+        var les10 = new ContentLesson
+        {
+            Id = "les_m10_c1_b1",
+            ChapterId = "chp_m10_c1",
+            Title = "Bài 1 Toán 10",
+            Slug = "toan-10-b1",
+            OrderIndex = 1,
+            Status = "published",
+            AuthorId = "usr_author1"
+        };
+        context.ContentLessons.Add(les10);
+
+        // Seed chapter and lesson for Inactive Subject
+        var chpLocked = new ContentChapter
+        {
+            Id = "chp_locked_c1",
+            SubjectId = "sub_math_locked",
+            Title = "Chương Tạm Khóa",
+            OrderIndex = 1,
+            IsActive = true
+        };
+        context.ContentChapters.Add(chpLocked);
+
+        var lesLocked = new ContentLesson
+        {
+            Id = "les_locked_c1_b1",
+            ChapterId = "chp_locked_c1",
+            Title = "Bài Tạm Khóa",
+            Slug = "tam-khoa-b1",
+            OrderIndex = 1,
+            Status = "published",
+            AuthorId = "usr_author1"
+        };
+        context.ContentLessons.Add(lesLocked);
+
+        // Seed questions
+        context.ContentQuestions.AddRange(
+            new ContentQuestion
+            {
+                Id = "q_m12",
+                SubjectId = "sub_math12",
+                Prompt = "Câu hỏi Toán 12",
+                Status = "published"
+            },
+            new ContentQuestion
+            {
+                Id = "q_m10",
+                SubjectId = "sub_math10",
+                Prompt = "Câu hỏi Toán 10",
+                Status = "published"
+            },
+            new ContentQuestion
+            {
+                Id = "q_locked",
+                SubjectId = "sub_math_locked",
+                Prompt = "Câu hỏi Tạm Khóa",
+                Status = "published"
+            },
+            new ContentQuestion
+            {
+                Id = "q_m10_by_lesson",
+                LessonId = "les_m10_c1_b1",
+                Prompt = "Câu hỏi theo bài học Toán 10",
+                Status = "published"
+            },
+            new ContentQuestion
+            {
+                Id = "q_m12_by_lesson",
+                LessonId = "les_m12_c1_b1",
+                Prompt = "Câu hỏi theo bài học Toán 12",
+                Status = "published"
+            }
+        );
+
+        // Seed assessment attempts
+        context.AssessmentAttempts.AddRange(
+            new AssessmentAttempt
+            {
+                Id = "att_m12",
+                UserId = "usr_student1",
+                SubjectId = "sub_math12",
+                CompletionStatus = "completed"
+            },
+            new AssessmentAttempt
+            {
+                Id = "att_m10",
+                UserId = "usr_student1",
+                SubjectId = "sub_math10",
+                CompletionStatus = "completed"
+            },
+            new AssessmentAttempt
+            {
+                Id = "att_locked",
+                UserId = "usr_student1",
+                SubjectId = "sub_math_locked",
+                CompletionStatus = "completed"
+            },
+            new AssessmentAttempt
+            {
+                Id = "att_m10_by_lesson",
+                UserId = "usr_student1",
+                LessonId = "les_m10_c1_b1",
+                CompletionStatus = "completed"
+            },
+            new AssessmentAttempt
+            {
+                Id = "att_m12_by_lesson",
+                UserId = "usr_student1",
+                LessonId = "les_m12_c1_b1",
+                CompletionStatus = "completed"
+            }
+        );
+
         context.SaveChanges();
         return context;
     }
@@ -219,12 +343,190 @@ public class SubjectGradeResolverTests
     }
 
     [Fact]
+    public async Task ResolveSubjectAsync_WithLessonId_ForGrade10_FailsClosedOutOfScope()
+    {
+        var context = CreateInMemoryDbContext();
+        var resolver = new SubjectGradeResolver(context);
+
+        var result = await resolver.ResolveSubjectAsync(lessonId: "les_m10_c1_b1");
+
+        Assert.False(result.Success);
+        Assert.Null(result.SubjectId);
+        Assert.Contains("phạm vi hỗ trợ", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ResolveSubjectAsync_WithLessonId_ForInactiveSubject_FailsClosedWithLocked()
+    {
+        var context = CreateInMemoryDbContext();
+        var resolver = new SubjectGradeResolver(context);
+
+        var result = await resolver.ResolveSubjectAsync(lessonId: "les_locked_c1_b1");
+
+        Assert.False(result.Success);
+        Assert.Null(result.SubjectId);
+        Assert.Contains("tạm khóa", result.ErrorMessage);
+    }
+
+    [Fact]
     public async Task ResolveSubjectAsync_WithChapterId_ResolvesFromChapter()
     {
         var context = CreateInMemoryDbContext();
         var resolver = new SubjectGradeResolver(context);
 
         var result = await resolver.ResolveSubjectAsync(chapterId: "chp_m12_c1");
+
+        Assert.True(result.Success);
+        Assert.Equal("sub_math12", result.SubjectId);
+    }
+
+    [Fact]
+    public async Task ResolveSubjectAsync_WithChapterId_ForGrade10_FailsClosedOutOfScope()
+    {
+        var context = CreateInMemoryDbContext();
+        var resolver = new SubjectGradeResolver(context);
+
+        var result = await resolver.ResolveSubjectAsync(chapterId: "chp_m10_c1");
+
+        Assert.False(result.Success);
+        Assert.Null(result.SubjectId);
+        Assert.Contains("phạm vi hỗ trợ", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ResolveSubjectAsync_WithChapterId_ForInactiveSubject_FailsClosedWithLocked()
+    {
+        var context = CreateInMemoryDbContext();
+        var resolver = new SubjectGradeResolver(context);
+
+        var result = await resolver.ResolveSubjectAsync(chapterId: "chp_locked_c1");
+
+        Assert.False(result.Success);
+        Assert.Null(result.SubjectId);
+        Assert.Contains("tạm khóa", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ResolveSubjectAsync_WithQuestionId_WithValidGrade12_Succeeds()
+    {
+        var context = CreateInMemoryDbContext();
+        var resolver = new SubjectGradeResolver(context);
+
+        var result = await resolver.ResolveSubjectAsync(questionId: "q_m12");
+
+        Assert.True(result.Success);
+        Assert.Equal("sub_math12", result.SubjectId);
+    }
+
+    [Fact]
+    public async Task ResolveSubjectAsync_WithQuestionId_ForGrade10_FailsClosedOutOfScope()
+    {
+        var context = CreateInMemoryDbContext();
+        var resolver = new SubjectGradeResolver(context);
+
+        var result = await resolver.ResolveSubjectAsync(questionId: "q_m10");
+
+        Assert.False(result.Success);
+        Assert.Null(result.SubjectId);
+        Assert.Contains("phạm vi hỗ trợ", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ResolveSubjectAsync_WithQuestionId_ForInactiveSubject_FailsClosedWithLocked()
+    {
+        var context = CreateInMemoryDbContext();
+        var resolver = new SubjectGradeResolver(context);
+
+        var result = await resolver.ResolveSubjectAsync(questionId: "q_locked");
+
+        Assert.False(result.Success);
+        Assert.Null(result.SubjectId);
+        Assert.Contains("tạm khóa", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ResolveSubjectAsync_WithQuestionId_ViaLesson_ForGrade10_FailsClosedOutOfScope()
+    {
+        var context = CreateInMemoryDbContext();
+        var resolver = new SubjectGradeResolver(context);
+
+        var result = await resolver.ResolveSubjectAsync(questionId: "q_m10_by_lesson");
+
+        Assert.False(result.Success);
+        Assert.Null(result.SubjectId);
+        Assert.Contains("phạm vi hỗ trợ", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ResolveSubjectAsync_WithQuestionId_ViaLesson_WithValidGrade12_Succeeds()
+    {
+        var context = CreateInMemoryDbContext();
+        var resolver = new SubjectGradeResolver(context);
+
+        var result = await resolver.ResolveSubjectAsync(questionId: "q_m12_by_lesson");
+
+        Assert.True(result.Success);
+        Assert.Equal("sub_math12", result.SubjectId);
+    }
+
+    [Fact]
+    public async Task ResolveSubjectAsync_WithAttemptId_WithValidGrade12_Succeeds()
+    {
+        var context = CreateInMemoryDbContext();
+        var resolver = new SubjectGradeResolver(context);
+
+        var result = await resolver.ResolveSubjectAsync(attemptId: "att_m12");
+
+        Assert.True(result.Success);
+        Assert.Equal("sub_math12", result.SubjectId);
+    }
+
+    [Fact]
+    public async Task ResolveSubjectAsync_WithAttemptId_ForGrade10_FailsClosedOutOfScope()
+    {
+        var context = CreateInMemoryDbContext();
+        var resolver = new SubjectGradeResolver(context);
+
+        var result = await resolver.ResolveSubjectAsync(attemptId: "att_m10");
+
+        Assert.False(result.Success);
+        Assert.Null(result.SubjectId);
+        Assert.Contains("phạm vi hỗ trợ", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ResolveSubjectAsync_WithAttemptId_ForInactiveSubject_FailsClosedWithLocked()
+    {
+        var context = CreateInMemoryDbContext();
+        var resolver = new SubjectGradeResolver(context);
+
+        var result = await resolver.ResolveSubjectAsync(attemptId: "att_locked");
+
+        Assert.False(result.Success);
+        Assert.Null(result.SubjectId);
+        Assert.Contains("tạm khóa", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ResolveSubjectAsync_WithAttemptId_ViaLesson_ForGrade10_FailsClosedOutOfScope()
+    {
+        var context = CreateInMemoryDbContext();
+        var resolver = new SubjectGradeResolver(context);
+
+        var result = await resolver.ResolveSubjectAsync(attemptId: "att_m10_by_lesson");
+
+        Assert.False(result.Success);
+        Assert.Null(result.SubjectId);
+        Assert.Contains("phạm vi hỗ trợ", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ResolveSubjectAsync_WithAttemptId_ViaLesson_WithValidGrade12_Succeeds()
+    {
+        var context = CreateInMemoryDbContext();
+        var resolver = new SubjectGradeResolver(context);
+
+        var result = await resolver.ResolveSubjectAsync(attemptId: "att_m12_by_lesson");
 
         Assert.True(result.Success);
         Assert.Equal("sub_math12", result.SubjectId);

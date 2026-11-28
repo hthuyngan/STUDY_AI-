@@ -27,7 +27,7 @@ const SAMPLE_PLANS: SamplePlan[] = [
     name: 'Free',
     priceLabel: '0 VNĐ/tháng',
     dailyAiLimit: 10,
-    description: 'Gói cơ bản dành cho học sinh làm quen với lộ trình Toán 10–12.',
+    description: 'Gói cơ bản dành cho học sinh làm quen với lộ trình Toán 12.',
     features: [
       '10 lượt hỏi đáp AI Tutor / ngày',
       'Truy cập bài giảng & bài tập chuẩn GDPT 2018',

@@ -105,7 +105,7 @@ export const knowledgeGapsService = {
           return {
             id: dto.id || `gap_${dto.skillId}`,
             subjectId: dto.subjectId || 'sub_math12',
-            subjectName: dto.subjectId?.includes('10') ? 'Toán 10' : dto.subjectId?.includes('11') ? 'Toán 11' : 'Toán 12',
+            subjectName: getSubjectName(dto.subjectId) || 'Toán 12',
             lessonId: dto.recommendedLessonId || '',
             lessonTitle: dto.recommendedLessonTitle || dto.skillName || 'Bài học ôn tập',
             knowledgePointId: dto.skillId || '',
