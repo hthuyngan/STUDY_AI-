@@ -434,7 +434,7 @@ public class SupportService : ISupportService
         {
             _db.Entry(message).State = EntityState.Detached;
             var raced = await _db.SupportTicketMessages.AsNoTracking().AnyAsync(
-                m => m.TicketId == ticket.Id && m.SenderUserId == userId && m.ClientMessageId == clientMsgId, ct);
+                m => m.TicketId == ticket.Id && m.SenderUserId == adminUserId && m.ClientMessageId == clientMsgId, ct);
             if (raced)
             {
                 return await BuildDetailDtoAsync(ticket, ct);

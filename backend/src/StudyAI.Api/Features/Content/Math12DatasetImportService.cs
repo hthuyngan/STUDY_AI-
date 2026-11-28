@@ -369,7 +369,7 @@ public sealed class Math12DatasetImportService
                 var targetStatus = ResolveTargetStatus(q.Status);
                 if (!existingQuestions.TryGetValue(q.Id, out var ex))
                 {
-                    var fingerprint = QuestionIdentityHelper.ComputeFingerprint(q.Type, q.Prompt, optionsJson, q.CorrectAnswer);
+                    var fingerprint = QuestionIdentityHelper.ComputeFingerprint(q.Type, q.Prompt, q.Options, q.CorrectAnswer);
                     _db.ContentQuestions.Add(new ContentQuestion
                     {
                         Id = q.Id,
@@ -437,7 +437,7 @@ public sealed class Math12DatasetImportService
                             OrderIndex = currentOrder,
                             Points = 1,
                             PinnedVersion = 1,
-                            PinnedFingerprint = QuestionIdentityHelper.ComputeFingerprint(q.Type, q.Prompt, optionsJson, q.CorrectAnswer),
+                            PinnedFingerprint = QuestionIdentityHelper.ComputeFingerprint(q.Type, q.Prompt, q.Options, q.CorrectAnswer),
                             PinnedQuestionType = q.Type,
                             PinnedCorrectAnswer = q.CorrectAnswer,
                             CreatedAt = now
