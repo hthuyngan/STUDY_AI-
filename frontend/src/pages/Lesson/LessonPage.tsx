@@ -61,6 +61,7 @@ export function LessonPage() {
   const { setLearningContext } = useAiChat()
 
   const resolvedSubjectId = rawSubject ? resolveSubjectId({ subjectId: rawSubject }) : null
+  const validSubjectId = resolvedSubjectId ?? ''
 
   const {
     lesson,
@@ -103,7 +104,7 @@ export function LessonPage() {
       source: 'lesson',
       sectionType: 'video',
       lessonId: lesson.id,
-      subjectId: resolvedSubjectId,
+      subjectId: resolvedSubjectId || undefined,
       lessonTitle: lesson.title,
       subjectName: lesson.subjectName || 'Toán học',
       chapterTitle: lesson.chapterTitle,
@@ -127,7 +128,7 @@ export function LessonPage() {
     reloadProgress,
   } = useLessonProgress({
     lessonId: currentLessonId,
-    subjectId: resolvedSubjectId,
+    subjectId: validSubjectId,
     actualSectionIds,
     hasAssessment: true,
   })
@@ -176,7 +177,7 @@ export function LessonPage() {
       setAssessment({
         id: (lesson as { assessmentId?: string }).assessmentId || lesson.id,
         lessonId: lesson.id,
-        subjectId: resolvedSubjectId,
+        subjectId: validSubjectId,
         title: `Bài tập thu hoạch: ${lesson.title}`,
         description: 'Làm bài trắc nghiệm để đánh giá mức độ hiểu bài và đạt 100% tiến độ học tập.',
         estimatedMinutes: Math.max(3, questions.length * 2),
@@ -189,7 +190,7 @@ export function LessonPage() {
     } finally {
       setIsAssessmentLoading(false)
     }
-  }, [lesson, resolvedSubjectId])
+  }, [lesson, validSubjectId])
 
   useEffect(() => {
     loadAssessmentQuestions()
@@ -226,7 +227,7 @@ export function LessonPage() {
       assessment || {
         id: 'assessment-fallback',
         lessonId: currentLessonId,
-        subjectId: resolvedSubjectId,
+        subjectId: validSubjectId,
         title: 'Bài tập thu hoạch',
         description: '',
         estimatedMinutes: 5,

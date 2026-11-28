@@ -197,6 +197,8 @@ describe('Fail-Closed Learner Routing & Navigation (Math 12 Only)', () => {
               path="/test"
               element={
                 <LessonBottomBar
+                  lessonId="les-1"
+                  lessonTitle="Bài 1"
                   previousLessonId="prev-1"
                   nextLessonId="next-1"
                 />
@@ -220,6 +222,8 @@ describe('Fail-Closed Learner Routing & Navigation (Math 12 Only)', () => {
               path="/test"
               element={
                 <LessonBottomBar
+                  lessonId="les-1"
+                  lessonTitle="Bài 1"
                   courseId="physics"
                   previousLessonId="prev-1"
                   nextLessonId="next-1"
@@ -244,6 +248,8 @@ describe('Fail-Closed Learner Routing & Navigation (Math 12 Only)', () => {
               path="/test"
               element={
                 <LessonBottomBar
+                  lessonId="les-1"
+                  lessonTitle="Bài 1"
                   subjectId="sub_math12"
                   previousLessonId="prev-1"
                   nextLessonId="next-1"
