@@ -25,7 +25,7 @@
   "reviewer": {
     "name": "Agent 2 — Codex Local CLI",
     "platform": "Codex Local CLI",
-    "model": "gpt-6.1-sol",
+    "model": "gpt-5.6-sol",
     "provider": {
       "id": "teamsoclo",
       "name": "TeamSocLo",
@@ -38,10 +38,10 @@
     "ignoreUserConfig": true,
     "disablePlugins": true,
     "reasoning": {
-      "planning": "high",
-      "initialReview": "high",
-      "simpleReReview": "high",
-      "complexSecurityReview": "high"
+      "planning": "medium",
+      "initialReview": "medium",
+      "simpleReReview": "medium",
+      "complexSecurityReview": "medium"
     },
     "timeoutSeconds": 1560,
     "maxAutomaticReviewRounds": 3,
@@ -53,6 +53,33 @@
       "ECO",
       "STANDARD"
     ],
+    "adaptiveLevels": {
+      "L1": {
+        "route": "STANDARD",
+        "codexPlan": false,
+        "codexReview": "short-diff",
+        "maxFixRounds": 2,
+        "testing": "targeted",
+        "useWhen": "CSS, icons, buttons, layout, responsive, small UI/code fixes"
+      },
+      "L2": {
+        "route": "STANDARD",
+        "codexPlan": false,
+        "codexReview": "module-logic-diff",
+        "maxFixRounds": 2,
+        "testing": "unit-and-integration",
+        "useWhen": "CRUD, API, dashboard, forms, search/filter/pagination, FE-BE sync"
+      },
+      "L3": {
+        "route": "STANDARD",
+        "codexPlan": true,
+        "codexReview": "deep-architecture-security",
+        "maxFixRounds": 2,
+        "testing": "deep-db-security-e2e",
+        "neverDowngrade": true,
+        "useWhen": "Architecture, DB design/consolidation, EF Core migrations, auth/RBAC, AI Core, cross-module changes"
+      }
+    },
     "ECO": {
       "agents": "Antigravity Hydrogen Medium",
       "requirePlan": false,
@@ -88,7 +115,13 @@
     "usageMetricsEnabled": true
   },
   "policies": {
+    "localFirst": true,
+    "tokenSavingMode": true,
+    "autoFetch": false,
+    "autoPull": false,
+    "autoPush": false,
     "autoMerge": false,
+    "autoPr": false,
     "autoPhaseAdvance": false,
     "persistentDatabaseWrites": false,
     "databaseOperationsViaBridgeEnabled": false,

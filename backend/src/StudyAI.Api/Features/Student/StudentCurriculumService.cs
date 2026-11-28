@@ -96,6 +96,7 @@ public class StudentCurriculumService : ILearnerCurriculumService
         if (!ProductScope.IsSupportedSubjectId(subjectId))
             throw new NotFoundException($"Môn học '{subjectId}' nằm ngoài phạm vi hỗ trợ (hệ thống chỉ hỗ trợ môn Toán lớp 12 GDPT 2018).");
 
+        var canonicalSubjectId = ProductScope.ResolveSubjectId(subjectId);
         var subject = await _db.ContentSubjects
             .Include(s => s.Chapters)
                 .ThenInclude(c => c.Topics)
@@ -106,7 +107,7 @@ public class StudentCurriculumService : ILearnerCurriculumService
                 .ThenInclude(c => c.Lessons)
                     .ThenInclude(l => l.Videos)
             .AsNoTracking()
-            .FirstOrDefaultAsync(s => (s.Id == subjectId || s.Code == subjectId || s.Code.ToLower() == subjectId.ToLower()) && s.IsActive, ct);
+            .FirstOrDefaultAsync(s => (s.Id == canonicalSubjectId || s.Id == subjectId || s.Code == subjectId || s.Code.ToLower() == subjectId.ToLower()) && s.IsActive, ct);
 
         if (subject == null)
             throw new NotFoundException($"Môn học '{subjectId}' không tồn tại hoặc đã ngừng kích hoạt.");

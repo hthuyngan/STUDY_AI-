@@ -38,20 +38,29 @@ foreach ($sf in $task.scope_files) {
 }
 
 $effectiveRoute = $task.route
+$requestedLevel = if ($task.PSObject.Properties.Match("level").Count -gt 0 -and -not [string]::IsNullOrWhiteSpace([string]$task.level)) { [string]$task.level } else { "" }
 if ($isHighRisk -and $effectiveRoute -eq "ECO") {
     throw "ROUTING_POLICY_VIOLATION: High-risk security/DB/auth/architecture scope cannot be downgraded to ECO. Must be STANDARD."
+}
+if ($isHighRisk -and $requestedLevel -in @("L1", "L2")) {
+    throw "ROUTING_POLICY_VIOLATION: High-risk security/DB/auth/architecture scope cannot be downgraded to $requestedLevel. Must be L3."
+}
+if ($requestedLevel -eq "L3" -and $effectiveRoute -eq "ECO") {
+    throw "ROUTING_POLICY_VIOLATION: L3 task cannot use ECO route. Must be STANDARD."
 }
 if ($effectiveRoute -eq "ECO" -and ($hasCodeScope -or $hasNonDocsScope)) {
     throw "ROUTING_POLICY_VIOLATION: ECO route is restricted to docs/formatting only and cannot include code or config files."
 }
 
+$effectiveLevel = if (-not [string]::IsNullOrWhiteSpace($requestedLevel)) { $requestedLevel } elseif ($isHighRisk) { "L3" } elseif ($effectiveRoute -eq "ECO") { "L1" } else { "L2" }
 $reviewRequired = ($effectiveRoute -eq "STANDARD")
 $decision = [ordered]@{
     task_id               = $task.task_id
     requested_route       = $task.route
     effective_route       = $effectiveRoute
+    task_level            = $effectiveLevel
     is_high_risk          = $isHighRisk
-    plan_recommended      = $isHighRisk
+    plan_recommended      = ($isHighRisk -or $effectiveLevel -eq "L3")
     review_required       = $reviewRequired
     human_approval_needed = $isHighRisk
     scope_files           = @($task.scope_files)

@@ -16,22 +16,28 @@ vi.mock('@/auth/useAuth', () => ({
   }),
 }))
 
-// Mock useLesson
+// Mock useLesson with a stable object reference to prevent infinite useEffect loops
+const MOCK_MATH12_LESSON = {
+  id: 'les-1',
+  title: 'Bài học Toán 12',
+  chapterTitle: 'Chương 1',
+  subjectName: 'Toán học 12',
+  durationMinutes: 45,
+  xp: 50,
+  previousLessonId: 'les_prev',
+  nextLessonId: 'les_next',
+  content: { introduction: 'Giới thiệu' },
+  learningObjectives: [],
+  skills: [],
+}
+
 vi.mock('@/hooks/useLesson', () => ({
   useLesson: (subjectId: string | undefined, lessonId: string | undefined) => ({
-    lesson: subjectId === 'sub_math12' ? {
-      id: lessonId || 'les_test',
-      title: 'Bài học Toán 12',
-      chapterTitle: 'Chương 1',
-      subjectName: 'Toán học 12',
-      durationMinutes: 45,
-      xp: 50,
-      previousLessonId: 'les_prev',
-      nextLessonId: 'les_next',
-      content: { introduction: 'Giới thiệu' },
-      learningObjectives: [],
-      skills: [],
-    } : null,
+    lesson: subjectId === 'sub_math12'
+      ? (lessonId && lessonId !== MOCK_MATH12_LESSON.id
+          ? { ...MOCK_MATH12_LESSON, id: lessonId }
+          : MOCK_MATH12_LESSON)
+      : null,
     outline: [],
     isLoading: false,
     error: null,
@@ -184,7 +190,7 @@ describe('Fail-Closed Learner Routing & Navigation (Math 12 Only)', () => {
       )
 
       expect(screen.queryByText(/Môn học không hợp lệ/i)).toBeNull()
-      expect(screen.getByText('Bài học Toán 12')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Bài học Toán 12' })).toBeInTheDocument()
     })
   })
 

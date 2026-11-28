@@ -197,16 +197,46 @@ public class CurriculumImportValidator : ICurriculumImportValidator
                 Message = "Mã môn học (Subject Code) không được để trống."
             });
         }
-        else if (!seenBatchSubjects.Add(sub.Code))
+        else
+        {
+            var canonicalSubjectCode = ResolveSubjectAlias(sub.Code);
+            if (!StudyAI.Common.Utilities.ProductScope.IsSupportedSubjectId(canonicalSubjectCode))
+            {
+                errors.Add(new ImportValidationErrorDto
+                {
+                    Row = row,
+                    Field = "Subject.Code",
+                    ErrorCode = "OUT_OF_SCOPE_SUBJECT",
+                    Message = $"Môn học '{sub.Code}' nằm ngoài phạm vi hệ thống. Chỉ hỗ trợ môn Toán lớp 12 (MATH12).",
+                    RejectedValue = sub.Code
+                });
+                return;
+            }
+            if (!seenBatchSubjects.Add(canonicalSubjectCode))
+            {
+                errors.Add(new ImportValidationErrorDto
+                {
+                    Row = row,
+                    Field = "Subject.Code",
+                    ErrorCode = "DUPLICATE_CODE_IN_FILE",
+                    Message = $"Mã môn học '{sub.Code}' bị trùng lặp trong tệp nhập.",
+                    RejectedValue = sub.Code
+                });
+                return;
+            }
+        }
+
+        if (!StudyAI.Common.Utilities.ProductScope.IsSupportedGrade(sub.Grade))
         {
             errors.Add(new ImportValidationErrorDto
             {
                 Row = row,
-                Field = "Subject.Code",
-                ErrorCode = "DUPLICATE_CODE_IN_FILE",
-                Message = $"Mã môn học '{sub.Code}' bị trùng lặp trong tệp nhập.",
-                RejectedValue = sub.Code
+                Field = "Subject.Grade",
+                ErrorCode = "OUT_OF_SCOPE_GRADE",
+                Message = $"Khối lớp '{sub.Grade}' nằm ngoài phạm vi hệ thống. Chỉ hỗ trợ Toán lớp 12.",
+                RejectedValue = sub.Grade
             });
+            return;
         }
 
         if (string.IsNullOrWhiteSpace(sub.Name))
@@ -496,7 +526,19 @@ public class CurriculumImportValidator : ICurriculumImportValidator
         {
             q.SubjectCode = ResolveSubjectAlias(q.SubjectCode);
 
-            if (!dbSubjectCodes.Contains(q.SubjectCode) && !batchSubjectCodes.Contains(q.SubjectCode))
+            if (!StudyAI.Common.Utilities.ProductScope.IsSupportedSubjectId(q.SubjectCode))
+            {
+                errors.Add(new ImportValidationErrorDto
+                {
+                    Row = row,
+                    Field = "SubjectCode",
+                    ErrorCode = "OUT_OF_SCOPE_SUBJECT",
+                    Message = $"Câu hỏi thuộc môn '{q.SubjectCode}' nằm ngoài phạm vi hệ thống. Chỉ hỗ trợ nhập câu hỏi Toán lớp 12 (MATH12).",
+                    RejectedValue = q.SubjectCode
+                });
+                return;
+            }
+            else if (!dbSubjectCodes.Contains(q.SubjectCode) && !batchSubjectCodes.Contains(q.SubjectCode))
             {
                 errors.Add(new ImportValidationErrorDto
                 {

@@ -10,6 +10,7 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     pool: 'forks',
     testTimeout: 15000,
+    teardownTimeout: 10000,
   },
   resolve: {
     alias: {

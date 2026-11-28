@@ -48,7 +48,7 @@ public static class ProductScope
             return true; // Unspecified subject defaults to supported sub_math12
 
         var trimmed = subjectId.Trim().ToLowerInvariant();
-        if (trimmed is "sub_math12" or "math12" or "toan12" or "toan_12" or "sub_math")
+        if (trimmed is "sub_math12" or "math12" or "toan12" or "toan_12" or "sub_math" or "math")
             return true;
 
         // Explicitly rejected non-Math12 subjects

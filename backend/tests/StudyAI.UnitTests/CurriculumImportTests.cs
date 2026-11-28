@@ -774,8 +774,8 @@ public class CurriculumImportValidatorTests
             {
                 new()
                 {
-                    Code = "PHYS12",
-                    Name = "Vật lý 12",
+                    Code = "MATH12",
+                    Name = "Toán 12",
                     Grade = "12"
                 }
             }
@@ -788,6 +788,56 @@ public class CurriculumImportValidatorTests
         Assert.Equal(0, result.Summary.UpdateCount);
         var item = Assert.Single(result.Previews);
         Assert.Equal(ImportActionType.Insert, item.Action);
+    }
+
+    [Theory]
+    [InlineData("PHYS12", "12")]
+    [InlineData("MATH13", "12")]
+    [InlineData("ART12", "12")]
+    [InlineData("ICT12", "12")]
+    [InlineData("UNKNOWN_SUB", "12")]
+    [InlineData("MATH12", "10")]
+    [InlineData("MATH12", "11")]
+    public async Task ValidateBatchAsync_NonMath12Subject_RejectedAsOutOfScope(string code, string grade)
+    {
+        var validator = CreateValidator(new ExistingContentLookup());
+        var batch = new CurriculumImportBatchDto
+        {
+            Subjects = new List<ImportSubjectItemDto>
+            {
+                new()
+                {
+                    Code = code,
+                    Name = "Môn ngoài phạm vi",
+                    Grade = grade
+                }
+            }
+        };
+
+        var result = await validator.ValidateBatchAsync(batch);
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.ErrorCode == "OUT_OF_SCOPE_SUBJECT" || e.ErrorCode == "OUT_OF_SCOPE_GRADE");
+        Assert.Empty(result.Previews);
+    }
+
+    [Fact]
+    public async Task ValidateBatchAsync_DuplicateSubjectAliases_RejectedAsDuplicate()
+    {
+        var validator = CreateValidator(new ExistingContentLookup());
+        var batch = new CurriculumImportBatchDto
+        {
+            Subjects = new List<ImportSubjectItemDto>
+            {
+                new() { Code = "MATH", Name = "Toán 12", Grade = "12", RowNumber = 1 },
+                new() { Code = "MATH12", Name = "Toán 12", Grade = "12", RowNumber = 2 }
+            }
+        };
+
+        var result = await validator.ValidateBatchAsync(batch);
+
+        Assert.False(result.IsValid);
+        Assert.Contains(result.Errors, e => e.ErrorCode == "DUPLICATE_CODE_IN_FILE");
     }
 
     #region VNHSGE Validation & Subject Alias Tests

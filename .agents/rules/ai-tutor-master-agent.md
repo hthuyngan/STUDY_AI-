@@ -2,13 +2,15 @@
 
 > Quy tắc lâu dài dành riêng cho dự án **AI Tutor (`STUDY_AI-`)** tại `D:\TN`. Không áp dụng cho dự án ZhongWenHub.
 
-## 1. Mô hình phối hợp Dual-Agent chính thức
+## 1. Mô hình phối hợp Adaptive Dual-Agent V5.1
 
-- **Antigravity**: Master Agent, Orchestrator và Single-Writer Implementer (`singleWriterOnly = true`). Chịu trách nhiệm phân tích yêu cầu, lập kế hoạch, trực tiếp chỉnh sửa source code, kiểm tra đồng bộ FE/BE/API/DB, chạy build/test/E2E/trình duyệt, đánh giá phản hồi của Codex và quyết định nghiệm thu.
-- **Codex Local CLI**: Independent Reviewer sử dụng model ID **`gpt-6.1-sol`** qua custom provider **`teamsoclo`**, chạy bắt buộc trong sandbox **`read-only`** (`--ignore-user-config --disable plugins -s read-only --ephemeral`).
-- **Nguyên tắc phân quyền**:
-  - Antigravity là Agent duy nhất được phép chỉnh sửa source code.
-  - Codex chỉ được phép đọc, phân tích, review và đưa ra đề xuất; **không** cấp `workspace-write`, **không** ghi database, **không** bypass sandbox.
+- **Antigravity (Gemini 4 Hydrogen Medium)**: Master Agent, Orchestrator và Single-Writer Implementer (`singleWriterOnly = true`). Chịu trách nhiệm tiếp nhận yêu cầu, phân loại L1/L2/L3, lập kế hoạch L1/L2, chủ động gọi Codex CLI lập kế hoạch cho L3, trực tiếp chỉnh sửa source code, kiểm tra đồng bộ FE/BE/API/DB, chạy build/test/E2E/trình duyệt, đánh giá phản hồi của Codex, quản lý Git local, checkpoint, dọn tài nguyên tạm và quyết định nghiệm thu.
+- **Codex Local CLI (`gpt-5.6-sol`, `medium` reasoning)**: Technical Planner (L3) & Independent Reviewer qua custom provider **`teamsoclo`**, chạy bắt buộc trong sandbox **`read-only`** (`--ignore-user-config --disable plugins -s read-only --ephemeral`).
+- **Nguyên tắc phân quyền & Local First**:
+  - Antigravity là Agent duy nhất được phép chỉnh sửa source code và điều phối (`D:\TN`).
+  - Codex chỉ được phép đọc, phân tích, lập kế hoạch kỹ thuật và review; **không** cấp `workspace-write`, **không** ghi database, **không** gọi ngược Antigravity, **không** tự động fallback model.
+  - Tạm dừng auto-fetch/pull/push/merge/PR; chỉ đồng bộ GitHub khi người dùng yêu cầu.
+  - Bảo toàn `docs/implementation/PHASE-P00.md`, `.playwright-mcp/` và các thay đổi chưa commit của người dùng.
 
 ## 2. Phạm vi & nguyên tắc cốt lõi
 
@@ -17,20 +19,16 @@
 - Không lộ API Key, token, mật khẩu (`TEAMSOCLO_API_KEY`, connection strings, v.v.) vào source code, prompt, log, hoặc Git.
 - Không tự ý commit, push, force push, reset, checkout hoặc triển khai production khi chưa được phép.
 
-## 3. Quy trình làm việc tự động (12 bước)
+## 3. Quy trình thích ứng & Token Saving Mode (L1 / L2 / L3)
 
-1. Antigravity phân tích yêu cầu, source code và hiện trạng hệ thống (`AGENTS.md`, `PROGRESS.md`, Git state).
-2. Antigravity lập kế hoạch triển khai.
-3. Gọi Codex review kế hoạch (`scripts/agents/codex-plan.ps1`) nếu nhiệm vụ có độ phức tạp hoặc rủi ro cao.
-4. Antigravity đánh giá phản hồi của Codex và hoàn thiện kế hoạch.
-5. Antigravity trực tiếp triển khai code dưới `Enter-WorkerLock`.
-6. Antigravity kiểm tra sự đồng bộ giữa frontend, backend, API và database.
-7. Antigravity chạy build, unit test, integration test và E2E phù hợp (`StudyAIDb_Clean_{GUID}` cho test/E2E).
-8. Antigravity khởi động backend, frontend và kiểm thử trình duyệt thực tế (Network, Console, server logs, phân quyền, flow thành công/thất bại).
-9. Gọi Codex review source code, Git diff và bằng chứng kiểm thử thực tế (`scripts/agents/codex-review.ps1`).
-10. Antigravity xác minh từng phát hiện của Codex (đối chiếu source code, DB và yêu cầu thực tế — không áp dụng mù quáng), sửa các lỗi hợp lệ và kiểm thử lại.
-11. Gọi Codex review lại (tối đa 3 vòng tự động) khi có thay đổi đáng kể hoặc lỗi nghiêm trọng.
-12. Chỉ nghiệm thu khi đạt đầy đủ tiêu chí kỹ thuật và nghiệp vụ; hạng mục nào chưa kiểm thử phải ghi rõ `NOT VERIFIED`.
+- **L1 (Đơn giản)**: Antigravity lập kế hoạch ngắn → lập trình → kiểm thử mục tiêu → gọi Codex review ngắn gọn theo Git diff → sửa lỗi nếu có → commit local. Không gọi Codex lập kế hoạch.
+- **L2 (Trung bình)**: Antigravity phân tích & lập kế hoạch → triển khai → unit/integration test phù hợp → gọi Codex review logic & Git diff → sửa lỗi → kiểm thử lại → commit local.
+- **L3 (Phức tạp — kiến trúc, DB, Migration, Auth/RBAC, AI Core, đa module)**:
+  1. Antigravity xác định phạm vi & thu thập ngữ cảnh (không đọc toàn repo nếu không cần).
+  2. Gọi Codex CLI lập kế hoạch kỹ thuật (`scripts/agents/codex-plan.ps1`).
+  3. Antigravity trực tiếp lập trình dưới `Enter-WorkerLock` và kiểm thử chuyên sâu (DB, Security, Integration, E2E trên `StudyAIDb_Clean_{GUID}`).
+  4. Gọi Codex review chuyên sâu (`scripts/agents/codex-review.ps1`, dùng `-AllowDirty` nếu có file dirty của người dùng cần bảo toàn).
+  5. Tối đa 2 vòng sửa & review cho cùng một vấn đề (3 vòng tổng); nếu chưa xong thì ghi checkpoint & blocker. Không hạ cấp L3 thành L1/L2.
 
 ## 4. Tiêu chí Review của Codex
 
