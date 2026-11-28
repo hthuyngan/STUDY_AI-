@@ -126,6 +126,122 @@
   gap: 12px;
 }
 
+/* Exam Revision Dashboard Tabs & Controls */
+.exam-dashboard-tabs {
+  display: flex;
+  gap: 4px;
+  background: var(--surface-card, #ffffff);
+  border: 1px solid var(--border-subtle, #e2e8f0);
+  border-radius: var(--radius-lg, 12px);
+  padding: 6px;
+  margin-bottom: 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.exam-dashboard-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.exam-dashboard-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-secondary, #64748b);
+  border: none;
+  background: transparent;
+  border-radius: var(--radius-md, 8px);
+  cursor: pointer;
+  transition: all 0.18s ease;
+  white-space: nowrap;
+}
+
+.exam-dashboard-tab:hover {
+  color: var(--text-primary, #0f172a);
+  background: var(--surface-sunken, #f8fafc);
+}
+
+.exam-dashboard-tab.is-active {
+  color: var(--primary-700, #1d4ed8);
+  background: rgba(37, 99, 235, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.2);
+}
+
+.exam-dashboard-tab-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+}
+
+/* Exam Readiness Empty / Fallback Card */
+.exam-readiness-empty-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 48px 24px;
+  background: var(--surface-card, #ffffff);
+  border: 1px dashed var(--border-default, #cbd5e1);
+  border-radius: var(--radius-xl, 16px);
+  margin-top: 12px;
+}
+
+.exam-readiness-empty-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: rgba(37, 99, 235, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+  color: var(--primary-600, #2563eb);
+}
+
+.exam-readiness-empty-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-primary, #0f172a);
+  margin-bottom: 8px;
+}
+
+.exam-readiness-empty-desc {
+  font-size: 0.9rem;
+  color: var(--text-secondary, #64748b);
+  max-width: 480px;
+  line-height: 1.5;
+  margin-bottom: 20px;
+}
+
+.exam-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  border-radius: var(--radius-md, 8px);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  border: none;
+}
+
+.exam-action-btn.primary {
+  background: var(--primary-600, #2563eb);
+  color: #ffffff;
+}
+
+.exam-action-btn.primary:hover {
+  background: var(--primary-700, #1d4ed8);
+}
+
 .exam-history-card {
   display: flex;
   align-items: center;

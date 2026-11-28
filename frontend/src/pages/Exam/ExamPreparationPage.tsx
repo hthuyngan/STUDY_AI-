@@ -109,19 +109,18 @@ export const ExamPreparationPage: React.FC = () => {
       {/* Breadcrumb */}
       <Breadcrumb
         items={[
-          { label: 'Trang chủ', to: '/dashboard' },
-          { label: 'Luyện thi chuẩn GDPT 2018' },
+          { label: 'Luyện thi GDPT 2018' },
         ]}
       />
 
       {/* Header */}
       <div className="exam-prep-header">
         <h1 className="exam-prep-title flex items-center gap-2">
-          <Trophy className="text-amber-500 w-8 h-8" />
+          <Trophy className="text-amber-500 w-7 h-7" />
           Trung tâm Luyện thi & Ôn luyện Đề GDPT 2018
         </h1>
         <p className="exam-prep-subtitle">
-          Thi thử theo cấu trúc ma trận 40 câu, phân tích nhận thức Bloom taxonomy, ôn câu sai ngắt quãng và lộ trình bứt phá điểm thi tốt nghiệp.
+          Cấu trúc đề chuẩn Bộ GD&ĐT môn Toán 10–12, phân tích nhận thức, ôn tập ngắt quãng và lộ trình bứt phá điểm số.
         </p>
       </div>
 

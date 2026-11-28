@@ -104,41 +104,37 @@ export const ExamRevisionDashboard: React.FC<ExamRevisionDashboardProps> = ({
   return (
     <div className="space-y-6">
       {/* Navigation Tabs */}
-      <div className="flex border-b border-slate-200 bg-white rounded-t-xl px-4 pt-2 gap-2 overflow-x-auto">
+      <div className="exam-dashboard-tabs">
         <button
+          type="button"
           onClick={() => setActiveTab('readiness')}
-          className={`pb-3 px-4 text-sm font-semibold border-b-2 flex items-center gap-2 transition-colors ${
-            activeTab === 'readiness' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-600 hover:text-slate-900'
-          }`}
+          className={`exam-dashboard-tab ${activeTab === 'readiness' ? 'is-active' : ''}`}
         >
           <Award className="w-4 h-4" /> Đánh giá Sẵn sàng
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab('blueprints')}
-          className={`pb-3 px-4 text-sm font-semibold border-b-2 flex items-center gap-2 transition-colors ${
-            activeTab === 'blueprints' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-600 hover:text-slate-900'
-          }`}
+          className={`exam-dashboard-tab ${activeTab === 'blueprints' ? 'is-active' : ''}`}
         >
           <BookOpen className="w-4 h-4" /> Cấu trúc Đề thi Chuẩn
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab('spaced_repetition')}
-          className={`pb-3 px-4 text-sm font-semibold border-b-2 flex items-center gap-2 transition-colors ${
-            activeTab === 'spaced_repetition' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-600 hover:text-slate-900'
-          }`}
+          className={`exam-dashboard-tab ${activeTab === 'spaced_repetition' ? 'is-active' : ''}`}
         >
           <RotateCcw className="w-4 h-4" /> Hàng đợi Ôn tập Giãn cách
           {queue && queue.dueToday.length > 0 && (
-            <span className="px-1.5 py-0.5 bg-rose-500 text-white text-xs font-bold rounded-full">
+            <span className="exam-dashboard-tab-badge">
               {queue.dueToday.length}
             </span>
           )}
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab('plan')}
-          className={`pb-3 px-4 text-sm font-semibold border-b-2 flex items-center gap-2 transition-colors ${
-            activeTab === 'plan' ? 'border-indigo-600 text-indigo-600' : 'border-transparent text-slate-600 hover:text-slate-900'
-          }`}
+          className={`exam-dashboard-tab ${activeTab === 'plan' ? 'is-active' : ''}`}
         >
           <Calendar className="w-4 h-4" /> Kế hoạch Ôn tập Cá nhân
         </button>
@@ -152,8 +148,9 @@ export const ExamRevisionDashboard: React.FC<ExamRevisionDashboardProps> = ({
       )}
 
       {/* 1. READINESS TAB */}
-      {activeTab === 'readiness' && readiness && (
-        <div className="space-y-6">
+      {activeTab === 'readiness' && (
+        readiness ? (
+          <div className="space-y-6">
           <div className="bg-gradient-to-br from-indigo-900 to-indigo-800 text-white rounded-2xl p-6 shadow-md relative overflow-hidden">
             <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div>
@@ -240,6 +237,26 @@ export const ExamRevisionDashboard: React.FC<ExamRevisionDashboardProps> = ({
             </div>
           </div>
         </div>
+        ) : (
+          <div className="exam-readiness-empty-card">
+            <div className="exam-readiness-empty-icon">
+              <Award className="w-8 h-8 text-indigo-600" />
+            </div>
+            <h3 className="exam-readiness-empty-title">Chưa có dữ liệu đánh giá độ sẵn sàng</h3>
+            <p className="exam-readiness-empty-desc">
+              Hệ thống AI cần dữ liệu từ ít nhất một bài thi thử môn Toán GDPT 2018 để ước lượng phổ điểm và độ bao phủ giáo trình của bạn.
+            </p>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                className="exam-action-btn primary"
+                onClick={() => setActiveTab('blueprints')}
+              >
+                <BookOpen className="w-4 h-4" /> Xem cấu trúc đề & Bắt đầu thi thử
+              </button>
+            </div>
+          </div>
+        )
       )}
 
       {/* 2. BLUEPRINTS TAB */}
@@ -255,210 +272,251 @@ export const ExamRevisionDashboard: React.FC<ExamRevisionDashboardProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {blueprints.map((bp) => (
-              <div
-                key={bp.blueprintId}
-                className={`bg-white rounded-xl border p-6 flex flex-col justify-between shadow-sm transition-all ${
-                  bp.isOfficialStandard ? 'border-indigo-400 ring-2 ring-indigo-100' : 'border-slate-200'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    {bp.isOfficialStandard ? (
-                      <span className="px-2.5 py-0.5 bg-indigo-100 text-indigo-700 text-xs font-bold rounded-full">
-                        Chuẩn Chính thức GDPT 2018 (Từ 2025)
-                      </span>
-                    ) : (
-                      <span className="px-2.5 py-0.5 bg-slate-100 text-slate-600 text-xs font-semibold rounded-full">
-                        {bp.verificationStatus === 'verified_legacy' ? 'Định dạng Cũ 2020-2024' : 'Luyện tập Chuyên đề'}
-                      </span>
-                    )}
-                    <span className="text-xs text-slate-500 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" /> {bp.durationMinutes} phút
-                    </span>
-                  </div>
-
-                  <h3 className="text-lg font-bold text-slate-900">{bp.title}</h3>
-                  <p className="text-xs text-slate-600 mt-2">{bp.description}</p>
-
-                  {/* Section Breakdown */}
-                  <div className="mt-4 space-y-2 border-t border-slate-100 pt-3">
-                    {bp.sections.map((sec) => (
-                      <div key={sec.sectionIndex} className="text-xs text-slate-700 flex justify-between">
-                        <span className="font-medium text-slate-800">{sec.title}</span>
-                        <span className="font-semibold text-slate-900 shrink-0 ml-2">{sec.questionCount} câu ({sec.maxSectionScore}đ)</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-                  <div className="text-xs text-slate-500">
-                    Tổng số: <span className="font-bold text-slate-800">{bp.totalQuestions} câu</span>
-                  </div>
-                  <button
-                    onClick={() => onStartExam ? onStartExam(bp.blueprintId) : null}
-                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold flex items-center gap-1.5 shadow-sm transition-colors"
-                  >
-                    <Play className="w-4 h-4 fill-current" /> Bắt đầu Thi thử
-                  </button>
-                </div>
+          {blueprints.length === 0 ? (
+            <div className="exam-readiness-empty-card">
+              <div className="exam-readiness-empty-icon">
+                <BookOpen className="w-8 h-8 text-indigo-600" />
               </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 3. SPACED REPETITION TAB */}
-      {activeTab === 'spaced_repetition' && queue && (
-        <div className="space-y-6">
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
-            <div>
-              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                <RotateCcw className="w-4 h-4 text-indigo-600" />
-                Ôn tập Giãn cách (Spaced Repetition SM-2)
-              </h3>
-              <p className="text-xs text-slate-600 mt-1">
-                Lịch ôn tập tính toán dựa trên chu kỳ lặp và tốc độ quên kiến thức toán học của cá nhân.
+              <h3 className="exam-readiness-empty-title">Chưa có đề thi thử cho môn học này</h3>
+              <p className="exam-readiness-empty-desc">
+                Cấu trúc đề thi thử chuẩn GDPT 2018 hiện đang được tối ưu cho môn Toán học 12. Hãy chọn Toán học 12 để bắt đầu luyện đề.
               </p>
             </div>
-            <div className="text-right">
-              <div className="text-xs text-slate-500">Ước tính Tỷ lệ Ghi nhớ</div>
-              <div className="text-2xl font-extrabold text-emerald-600">{queue.retentionRateEstimatePercent}%</div>
-            </div>
-          </div>
-
-          {/* Due Today Queue */}
-          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-            <h4 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
-              <span className="w-2.5 h-2.5 bg-rose-500 rounded-full" />
-              Cần Ôn Tập Hôm Nay ({queue.dueToday.length})
-            </h4>
-
-            {queue.dueToday.length === 0 ? (
-              <p className="text-xs text-slate-500 italic py-2">Tuyệt vời! Bạn không còn chuyên đề nào đến hạn ôn hôm nay.</p>
-            ) : (
-              <div className="space-y-3">
-                {queue.dueToday.map((item) => (
-                  <div key={item.itemId} className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg flex flex-col md:flex-row md:items-center justify-between gap-3">
-                    <div>
-                      <div className="font-semibold text-sm text-slate-900">{item.topicName}</div>
-                      <div className="text-xs text-slate-500 mt-0.5">
-                        Lần lặp #{item.repetitionNumber} • Khoảng cách: {item.intervalDays} ngày • Điểm: {item.masteryScore}%
-                      </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {blueprints.map((bp) => (
+                <div
+                  key={bp.blueprintId}
+                  className={`bg-white rounded-xl border p-6 flex flex-col justify-between shadow-sm transition-all ${
+                    bp.isOfficialStandard ? 'border-indigo-400 ring-2 ring-indigo-100' : 'border-slate-200'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      {bp.isOfficialStandard ? (
+                        <span className="px-2.5 py-0.5 bg-indigo-100 text-indigo-700 text-xs font-bold rounded-full">
+                          Chuẩn Chính thức GDPT 2018 (Từ 2025)
+                        </span>
+                      ) : (
+                        <span className="px-2.5 py-0.5 bg-slate-100 text-slate-600 text-xs font-semibold rounded-full">
+                          {bp.verificationStatus === 'verified_legacy' ? 'Định dạng Cũ 2020-2024' : 'Luyện tập Chuyên đề'}
+                        </span>
+                      )}
+                      <span className="text-xs text-slate-500 flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5" /> {bp.durationMinutes} phút
+                      </span>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-xs text-slate-500 mr-2">Tự đánh giá:</span>
-                      <button
-                        onClick={() => handleReviewItem(item, 1)}
-                        className="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-semibold rounded"
-                        title="Quên hoàn toàn"
-                      >
-                        Quên (1đ)
-                      </button>
-                      <button
-                        onClick={() => handleReviewItem(item, 3)}
-                        className="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-semibold rounded"
-                        title="Nhớ sau khi gợi ý"
-                      >
-                        Tạm được (3đ)
-                      </button>
-                      <button
-                        onClick={() => handleReviewItem(item, 5)}
-                        className="px-2.5 py-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-semibold rounded"
-                        title="Thuộc làu, làm nhanh"
-                      >
-                        Thành thạo (5đ)
-                      </button>
+                    <h3 className="text-lg font-bold text-slate-900">{bp.title}</h3>
+                    <p className="text-xs text-slate-600 mt-2">{bp.description}</p>
+
+                    {/* Section Breakdown */}
+                    <div className="mt-4 space-y-2 border-t border-slate-100 pt-3">
+                      {bp.sections.map((sec) => (
+                        <div key={sec.sectionIndex} className="text-xs text-slate-700 flex justify-between">
+                          <span className="font-medium text-slate-800">{sec.title}</span>
+                          <span className="font-semibold text-slate-900 shrink-0 ml-2">{sec.questionCount} câu ({sec.maxSectionScore}đ)</span>
+                        </div>
+                      ))}
                     </div>
                   </div>
-                ))}
-              </div>
-            )}
-          </div>
 
-          {/* Needs Reinforcement */}
-          {queue.needsReinforcement.length > 0 && (
-            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-              <h4 className="text-sm font-bold text-amber-800 mb-3 flex items-center gap-2">
-                <span className="w-2.5 h-2.5 bg-amber-500 rounded-full" />
-                Chuyên đề Cần Củng Cố Gấp ({queue.needsReinforcement.length})
-              </h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {queue.needsReinforcement.map((item) => (
-                  <div key={item.itemId} className="p-3 bg-amber-50/50 border border-amber-200 rounded-lg flex items-center justify-between">
-                    <div>
-                      <div className="font-semibold text-xs text-slate-900">{item.topicName}</div>
-                      <div className="text-xs text-amber-700">Điểm năng lực: {item.masteryScore}%</div>
+                  <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
+                    <div className="text-xs text-slate-500">
+                      Tổng số: <span className="font-bold text-slate-800">{bp.totalQuestions} câu</span>
                     </div>
                     <button
-                      onClick={() => handleReviewItem(item, 4)}
-                      className="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded shadow-sm"
+                      type="button"
+                      onClick={() => onStartExam ? onStartExam(bp.blueprintId) : null}
+                      className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold flex items-center gap-1.5 shadow-sm transition-colors"
                     >
-                      Ôn lại
+                      <Play className="w-4 h-4 fill-current" /> Bắt đầu Thi thử
                     </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* 4. REVISION PLAN TAB */}
-      {activeTab === 'plan' && plan && (
-        <div className="space-y-6">
-          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
-            <div>
-              <span className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">Lộ trình Ôn tập Cá nhân hóa</span>
-              <h3 className="text-xl font-bold text-slate-900 mt-1">Mục tiêu: {plan.targetScore} điểm Toán THPT Quốc gia</h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Thời gian học: {plan.dailyStudyMinutes} phút/ngày • Còn {plan.daysRemaining} ngày đến kỳ thi
-              </p>
-            </div>
-            <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4 text-center min-w-[140px]">
-              <div className="text-xs text-indigo-700 uppercase font-bold">Ngày Còn Lại</div>
-              <div className="text-2xl font-black text-indigo-700 mt-0.5">{plan.daysRemaining}</div>
-            </div>
-          </div>
-
-          {/* Milestones timeline */}
-          <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-            <h4 className="text-sm font-bold text-slate-900 mb-4">Các Mốc Ôn Luyện Đề Xuất</h4>
-            <div className="space-y-3">
-              {plan.milestones.map((m) => (
-                <div key={m.dayIndex} className="p-3.5 border border-slate-200 rounded-lg flex items-start gap-3 bg-slate-50/60">
-                  <div className="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
-                    {m.dayIndex}
-                  </div>
-                  <div className="flex-1">
-                    <div className="text-sm font-bold text-slate-900">{m.title}</div>
-                    <div className="text-xs text-slate-600 mt-0.5">{m.objective}</div>
-                    <div className="text-xs text-indigo-600 font-medium mt-1">
-                      Thời lượng: {m.allocatedMinutes} phút • Trọng tâm: {m.focusTopic}
-                    </div>
                   </div>
                 </div>
               ))}
             </div>
-          </div>
+          )}
+        </div>
+      )}
 
-          {/* Adjustment Reason History */}
-          {plan.adjustmentHistory.length > 0 && (
+      {/* 3. SPACED REPETITION TAB */}
+      {activeTab === 'spaced_repetition' && (
+        queue ? (
+          <div className="space-y-6">
+            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+              <div>
+                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <RotateCcw className="w-4 h-4 text-indigo-600" />
+                  Ôn tập Giãn cách (Spaced Repetition SM-2)
+                </h3>
+                <p className="text-xs text-slate-600 mt-1">
+                  Lịch ôn tập tính toán dựa trên chu kỳ lặp và tốc độ quên kiến thức toán học của cá nhân.
+                </p>
+              </div>
+              <div className="text-right">
+                <div className="text-xs text-slate-500">Ước tính Tỷ lệ Ghi nhớ</div>
+                <div className="text-2xl font-extrabold text-emerald-600">{queue.retentionRateEstimatePercent}%</div>
+              </div>
+            </div>
+
+            {/* Due Today Queue */}
+            <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+              <h4 className="text-sm font-bold text-slate-800 mb-3 flex items-center gap-2">
+                <span className="w-2.5 h-2.5 bg-rose-500 rounded-full" />
+                Cần Ôn Tập Hôm Nay ({queue.dueToday.length})
+              </h4>
+
+              {queue.dueToday.length === 0 ? (
+                <p className="text-xs text-slate-500 italic py-2">Tuyệt vời! Bạn không còn chuyên đề nào đến hạn ôn hôm nay.</p>
+              ) : (
+                <div className="space-y-3">
+                  {queue.dueToday.map((item) => (
+                    <div key={item.itemId} className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg flex flex-col md:flex-row md:items-center justify-between gap-3">
+                      <div>
+                        <div className="font-semibold text-sm text-slate-900">{item.topicName}</div>
+                        <div className="text-xs text-slate-500 mt-0.5">
+                          Lần lặp #{item.repetitionNumber} • Khoảng cách: {item.intervalDays} ngày • Điểm: {item.masteryScore}%
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="text-xs text-slate-500 mr-2">Tự đánh giá:</span>
+                        <button
+                          type="button"
+                          onClick={() => handleReviewItem(item, 1)}
+                          className="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-800 text-xs font-semibold rounded"
+                          title="Quên hoàn toàn"
+                        >
+                          Quên (1đ)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleReviewItem(item, 3)}
+                          className="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-semibold rounded"
+                          title="Nhớ sau khi gợi ý"
+                        >
+                          Tạm được (3đ)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleReviewItem(item, 5)}
+                          className="px-2.5 py-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-semibold rounded"
+                          title="Thuộc làu, làm nhanh"
+                        >
+                          Thành thạo (5đ)
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Needs Reinforcement */}
+            {queue.needsReinforcement.length > 0 && (
+              <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+                <h4 className="text-sm font-bold text-amber-800 mb-3 flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 bg-amber-500 rounded-full" />
+                  Chuyên đề Cần Củng Cố Gấp ({queue.needsReinforcement.length})
+                </h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {queue.needsReinforcement.map((item) => (
+                    <div key={item.itemId} className="p-3 bg-amber-50/50 border border-amber-200 rounded-lg flex items-center justify-between">
+                      <div>
+                        <div className="font-semibold text-xs text-slate-900">{item.topicName}</div>
+                        <div className="text-xs text-amber-700">Điểm năng lực: {item.masteryScore}%</div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleReviewItem(item, 4)}
+                        className="px-3 py-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium rounded shadow-sm"
+                      >
+                        Ôn lại
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="exam-readiness-empty-card">
+            <div className="exam-readiness-empty-icon">
+              <RotateCcw className="w-8 h-8 text-indigo-600" />
+            </div>
+            <h3 className="exam-readiness-empty-title">Chưa có câu hỏi cần ôn tập ngắt quãng</h3>
+            <p className="exam-readiness-empty-desc">
+              Khi bạn luyện tập hoặc làm đề thi thử, các câu hỏi chưa đạt độ thành thạo sẽ tự động được đưa vào hàng đợi ôn tập theo thuật toán SM-2.
+            </p>
+          </div>
+        )
+      )}
+
+      {/* 4. REVISION PLAN TAB */}
+      {activeTab === 'plan' && (
+        plan ? (
+          <div className="space-y-6">
+            <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+              <div>
+                <span className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">Lộ trình Ôn tập Cá nhân hóa</span>
+                <h3 className="text-xl font-bold text-slate-900 mt-1">Mục tiêu: {plan.targetScore} điểm Toán THPT Quốc gia</h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Thời gian học: {plan.dailyStudyMinutes} phút/ngày • Còn {plan.daysRemaining} ngày đến kỳ thi
+                </p>
+              </div>
+              <div className="bg-indigo-50 border border-indigo-200 rounded-xl p-4 text-center min-w-[140px]">
+                <div className="text-xs text-indigo-700 uppercase font-bold">Ngày Còn Lại</div>
+                <div className="text-2xl font-black text-indigo-700 mt-0.5">{plan.daysRemaining}</div>
+              </div>
+            </div>
+
+            {/* Milestones timeline */}
             <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-              <h4 className="text-sm font-bold text-slate-800 mb-3">Lịch Sử Điều Chỉnh Tự Động của AI</h4>
-              <div className="space-y-2">
-                {plan.adjustmentHistory.map((h, idx) => (
-                  <div key={idx} className="text-xs text-slate-600 border-l-2 border-indigo-500 pl-3 py-1">
-                    <span className="font-semibold text-slate-800">{new Date(h.adjustedAt).toLocaleDateString('vi-VN')}:</span> {h.reason}
+              <h4 className="text-sm font-bold text-slate-900 mb-4">Các Mốc Ôn Luyện Đề Xuất</h4>
+              <div className="space-y-3">
+                {plan.milestones.map((m) => (
+                  <div key={m.dayIndex} className="p-3.5 border border-slate-200 rounded-lg flex items-start gap-3 bg-slate-50/60">
+                    <div className="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center justify-center shrink-0 mt-0.5">
+                      {m.dayIndex}
+                    </div>
+                    <div className="flex-1">
+                      <div className="text-sm font-bold text-slate-900">{m.title}</div>
+                      <div className="text-xs text-slate-600 mt-0.5">{m.objective}</div>
+                      <div className="text-xs text-indigo-600 font-medium mt-1">
+                        Thời lượng: {m.allocatedMinutes} phút • Trọng tâm: {m.focusTopic}
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>
             </div>
-          )}
-        </div>
+
+            {/* Adjustment Reason History */}
+            {plan.adjustmentHistory.length > 0 && (
+              <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
+                <h4 className="text-sm font-bold text-slate-800 mb-3">Lịch Sử Điều Chỉnh Tự Động của AI</h4>
+                <div className="space-y-2">
+                  {plan.adjustmentHistory.map((h, idx) => (
+                    <div key={idx} className="text-xs text-slate-600 border-l-2 border-indigo-500 pl-3 py-1">
+                      <span className="font-semibold text-slate-800">{new Date(h.adjustedAt).toLocaleDateString('vi-VN')}:</span> {h.reason}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="exam-readiness-empty-card">
+            <div className="exam-readiness-empty-icon">
+              <Calendar className="w-4 h-4 text-indigo-600" />
+            </div>
+            <h3 className="exam-readiness-empty-title">Chưa thiết lập kế hoạch ôn thi cá nhân</h3>
+            <p className="exam-readiness-empty-desc">
+              Kế hoạch ôn tập sẽ tự động phân bổ mục tiêu điểm số và các mốc kiến thức trọng tâm cho kỳ thi tốt nghiệp THPT.
+            </p>
+          </div>
+        )
       )}
     </div>
   );
