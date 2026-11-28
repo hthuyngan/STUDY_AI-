@@ -16,6 +16,7 @@ import { PageErrorState } from '@/components/ui/PageErrorState'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useLearningPath } from '@/hooks/useLearningPath'
 import { usePersonalization } from '@/hooks/usePersonalization'
+import { resolveSubjectId } from '@/lib/subjectResolver'
 import './LearningPathPage.css'
 
 export function LearningPathPage() {
@@ -253,17 +254,21 @@ export function LearningPathPage() {
                         </span>
                       </div>
 
-                      {isCurrent && stage.primaryCourseId && stage.primaryLessonId && (
-                        <div className="stage-action-wrap">
-                          <Link
-                            to={`/subjects/${stage.primaryCourseId.startsWith('math') ? 'math' : stage.primaryCourseId.startsWith('phy') ? 'physics' : stage.primaryCourseId.startsWith('chem') ? 'chemistry' : 'english'}/lessons/${stage.primaryLessonId}`}
-                          >
-                            <Button variant="primary" icon={Play}>
-                              Học tiếp giai đoạn này
-                            </Button>
-                          </Link>
-                        </div>
-                      )}
+                      {isCurrent && stage.primaryLessonId && (() => {
+                        const resolvedSubject = resolveSubjectId({ subjectId: stage.primaryCourseId })
+                        // Strictly permit Math 12 stages; omit non-Math12 stages from navigation
+                        if (!resolvedSubject) return null
+
+                        return (
+                          <div className="stage-action-wrap">
+                            <Link to={`/subjects/${resolvedSubject}/lessons/${stage.primaryLessonId}`}>
+                              <Button variant="primary" icon={Play}>
+                                Học tiếp giai đoạn này
+                              </Button>
+                            </Link>
+                          </div>
+                        )
+                      })()}
                     </div>
                   </div>
                 )

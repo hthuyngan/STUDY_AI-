@@ -1,6 +1,7 @@
 import { Award, ChevronLeft, ChevronRight, FileText } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/Button'
+import { resolveSubjectId } from '@/lib/subjectResolver'
 import './LessonBottomBar.css'
 
 export interface LessonBottomBarProps {
@@ -32,14 +33,9 @@ export function LessonBottomBar({
   const navigate = useNavigate()
 
   const activeSubjectId =
-    subjectId ||
-    (courseId?.startsWith('phy')
-      ? 'physics'
-      : courseId?.startsWith('chem')
-        ? 'chemistry'
-        : courseId?.startsWith('eng')
-          ? 'english'
-          : 'math')
+    (subjectId && resolveSubjectId({ subjectId })) ||
+    (courseId && resolveSubjectId({ subjectId: courseId })) ||
+    'sub_math12'
 
   return (
     <div className="lesson-bottom-bar" role="toolbar" aria-label="Điều hướng bài học">

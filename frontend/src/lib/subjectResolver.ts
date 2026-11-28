@@ -28,7 +28,16 @@ export function getSubjectName(subjectId?: string | null): string {
   if (!subjectId) return ''
   const trimmed = subjectId.trim()
   const lower = trimmed.toLowerCase()
-  if (lower === 'sub_math12' || lower === 'math12' || lower === 'toan12' || lower === 'toan_12' || lower === 'sub_math' || lower === 'math') {
+  if (
+    lower === 'sub_math12' ||
+    lower === 'math12' ||
+    lower === 'math-12' ||
+    lower === 'toan12' ||
+    lower === 'toan-12' ||
+    lower === 'toan_12' ||
+    lower === 'sub_math' ||
+    lower === 'math'
+  ) {
     return 'Toán học 12'
   }
   return trimmed
@@ -36,7 +45,7 @@ export function getSubjectName(subjectId?: string | null): string {
 
 /**
  * Resolves a subject ID following strict Math 12 GDPT 2018 scope:
- * 1. Explicit valid Math 12 subject ID (sub_math12, MATH12)
+ * 1. Explicit valid Math 12 subject ID (sub_math12, MATH12, math-12, etc.)
  * 2. User's normalized grade (12 -> sub_math12)
  * 3. Returns null for out-of-scope subjects/grades (NEVER resolves 10/11 or non-Math 12)
  */
@@ -62,7 +71,9 @@ export function resolveSubjectId(options: ResolveSubjectOptions): string | null 
     if (
       lower === 'sub_math12' ||
       lower === 'math12' ||
+      lower === 'math-12' ||
       lower === 'toan12' ||
+      lower === 'toan-12' ||
       lower === 'toan_12' ||
       lower === 'sub_math' ||
       lower === 'math'
@@ -111,7 +122,9 @@ export function resolveSubject(options: ResolveSubjectOptions): SubjectResolutio
     if (
       lower === 'sub_math12' ||
       lower === 'math12' ||
+      lower === 'math-12' ||
       lower === 'toan12' ||
+      lower === 'toan-12' ||
       lower === 'toan_12' ||
       lower === 'sub_math' ||
       lower === 'math'

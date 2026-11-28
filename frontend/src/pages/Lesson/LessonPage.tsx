@@ -9,6 +9,7 @@ import {
 } from 'lucide-react'
 import { useNavigate, useParams, useLocation } from 'react-router-dom'
 import { AssessmentModal } from '@/components/assessment/AssessmentModal'
+import { resolveSubjectId } from '@/lib/subjectResolver'
 import { LessonAssessmentCard } from '@/components/assessment/LessonAssessmentCard'
 import { LessonProgressBar } from '@/components/lesson/LessonProgressBar'
 import { LessonVideoPlayer } from '@/components/lesson/LessonVideoPlayer'
@@ -52,14 +53,9 @@ export function LessonPage() {
   const { setLearningContext } = useAiChat()
 
   const resolvedSubjectId =
-    paramSubjectId ||
-    (paramCourseId?.startsWith('phy')
-      ? 'physics'
-      : paramCourseId?.startsWith('chem')
-        ? 'chemistry'
-        : paramCourseId?.startsWith('eng')
-          ? 'english'
-          : 'math')
+    (paramSubjectId && resolveSubjectId({ subjectId: paramSubjectId })) ||
+    (paramCourseId && resolveSubjectId({ subjectId: paramCourseId })) ||
+    'sub_math12'
 
   const {
     lesson,

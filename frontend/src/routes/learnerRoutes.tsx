@@ -21,35 +21,20 @@ import { ExamPreparationPage } from '@/pages/Exam/ExamPreparationPage'
 import { SchedulePage } from '@/pages/Schedule/SchedulePage'
 import { LearnerSubscriptionsPage } from '@/pages/Subscriptions/LearnerSubscriptionsPage'
 import AITutorPage from '@/pages/AITutor/AITutorPage'
+import { resolveSubjectId } from '@/lib/subjectResolver'
 
 export function LegacyCoursesRedirect() {
   const { courseId } = useParams<{ courseId?: string }>()
   if (!courseId) {
     return <Navigate to="/subjects" replace />
   }
-  const subjectId = courseId.startsWith('math')
-    ? 'math'
-    : courseId.startsWith('phy')
-      ? 'physics'
-      : courseId.startsWith('chem')
-        ? 'chemistry'
-        : courseId.startsWith('eng')
-          ? 'english'
-          : 'math'
+  const subjectId = resolveSubjectId({ subjectId: courseId }) || 'sub_math12'
   return <Navigate to={`/subjects/${subjectId}`} replace />
 }
 
 export function LegacyLearnRedirect() {
   const { courseId, lessonId } = useParams<{ courseId: string; lessonId: string }>()
-  const subjectId = (courseId || '').startsWith('math')
-    ? 'math'
-    : (courseId || '').startsWith('phy')
-      ? 'physics'
-      : (courseId || '').startsWith('chem')
-        ? 'chemistry'
-        : (courseId || '').startsWith('eng')
-          ? 'english'
-          : 'math'
+  const subjectId = (courseId && resolveSubjectId({ subjectId: courseId })) || 'sub_math12'
   return <Navigate to={`/subjects/${subjectId}/lessons/${lessonId}`} replace />
 }
 
