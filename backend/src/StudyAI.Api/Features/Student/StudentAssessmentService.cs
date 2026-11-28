@@ -155,7 +155,8 @@ public class StudentAssessmentService : ILearnerAssessmentService
                 throw new NotFoundException($"Không tìm thấy phiên làm bài '{id}'.");
             string? resolvedLessonId = dto.LessonId;
             string? resolvedSubjectId = dto.SubjectId;
-            bool isMappedAssessment = !string.IsNullOrWhiteSpace(dto.AssessmentId);
+            bool isMappedAssessment = !string.IsNullOrWhiteSpace(dto.AssessmentId) &&
+                !string.Equals(dto.AssessmentId, "asmt_exam", StringComparison.OrdinalIgnoreCase);
 
             if (isMappedAssessment)
             {
@@ -292,7 +293,8 @@ public class StudentAssessmentService : ILearnerAssessmentService
                 attempt.SuspendDataJson = SanitizeClientSuspendData(dto.SuspendData);
         }
 
-        bool effectiveMapped = !string.IsNullOrWhiteSpace(attempt.AssessmentId);
+        bool effectiveMapped = !string.IsNullOrWhiteSpace(attempt.AssessmentId) &&
+            !string.Equals(attempt.AssessmentId, "asmt_exam", StringComparison.OrdinalIgnoreCase);
         if (effectiveMapped && !isNewAttempt && isCompleting)
         {
             throw new ConflictException("Bài đánh giá phải được nộp và chốt điểm qua endpoint finalize.");

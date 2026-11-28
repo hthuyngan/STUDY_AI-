@@ -477,7 +477,7 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
         {
             assessmentId = "asmt_exam",
             lessonId = authLesId,
-            subjectId = "math-12",
+            subjectId = authSubjId,
             completionStatus = "completed",
             responses = new Dictionary<string, object>
             {
@@ -497,17 +497,24 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
         {
             assessmentId = targetedAsmId,
             lessonId = authLesId,
-            subjectId = "math-12",
-            completionStatus = "completed",
-            responses = new Dictionary<string, object>
-            {
-                [shortQId] = new { questionId = shortQId, selectedOptionIds = new[] { "5/2", "999" } }
-            }
+            subjectId = authSubjId
         };
         var multiShortResp = await _client.PostAsync("/api/v1/me/assessment-attempts", new StringContent(JsonSerializer.Serialize(multiShortPayload), Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.Created, multiShortResp.StatusCode);
-        using (var mDoc = JsonDocument.Parse(await multiShortResp.Content.ReadAsStringAsync()))
+        using (var mStartDoc = JsonDocument.Parse(await multiShortResp.Content.ReadAsStringAsync()))
         {
+            var mAttId = mStartDoc.RootElement.GetProperty("id").GetString();
+            var mFinResp = await _client.PostAsync($"/api/v1/me/assessment-attempts/{mAttId}/finalize", new StringContent(
+                JsonSerializer.Serialize(new
+                {
+                    answers = new Dictionary<string, string[]>
+                    {
+                        [shortQId] = new[] { "5/2", "999" }
+                    }
+                }),
+                Encoding.UTF8, "application/json"));
+            Assert.Equal(HttpStatusCode.OK, mFinResp.StatusCode);
+            using var mDoc = JsonDocument.Parse(await mFinResp.Content.ReadAsStringAsync());
             Assert.Equal(0.0, mDoc.RootElement.GetProperty("scoreRaw").GetDouble());
             Assert.False(mDoc.RootElement.GetProperty("responses").GetProperty(shortQId).GetProperty("isCorrect").GetBoolean());
         }
