@@ -58,6 +58,7 @@ public class StudentAssessmentService : ILearnerAssessmentService
             .Include(a => a.Responses)
             .FirstOrDefaultAsync(a => a.UserId == targetUserId && a.Id == attemptId, cancellationToken);
 
+        var isNewAttempt = attempt == null;
         if (attempt == null)
             throw new NotFoundException($"Assessment attempt '{attemptId}' not found");
 
@@ -147,6 +148,7 @@ public class StudentAssessmentService : ILearnerAssessmentService
         var now = _clock.UtcNow;
         var isCompleting = string.Equals(dto.CompletionStatus, "completed", StringComparison.OrdinalIgnoreCase) || dto.CompletedAt.HasValue;
 
+        var isNewAttempt = attempt == null;
         if (attempt == null)
         {
             if (!allowCreate)
@@ -291,10 +293,11 @@ public class StudentAssessmentService : ILearnerAssessmentService
         }
 
         bool effectiveMapped = !string.IsNullOrWhiteSpace(attempt.AssessmentId);
-        if (effectiveMapped && isCompleting)
+        if (effectiveMapped && !isNewAttempt && isCompleting)
         {
             throw new ConflictException("Bài đánh giá phải được nộp và chốt điểm qua endpoint finalize.");
         }
+        var shouldCompleteFreePractice = !effectiveMapped && isCompleting;
 
         // Load authoritative published questions for this assessment/lesson
         var assessmentMeta = effectiveMapped
@@ -367,7 +370,7 @@ public class StudentAssessmentService : ILearnerAssessmentService
             }
         }
 
-        if (isCompleting)
+        if (shouldCompleteFreePractice)
         {
             attempt.CompletionStatus = "completed";
             attempt.CompletedAt = now;
@@ -440,11 +443,16 @@ public class StudentAssessmentService : ILearnerAssessmentService
         return node.ToJsonString();
     }
 
-    private static bool EvaluateAnswerServerSide(Models.ContentQuestion question, List<string> selectedOptions)
+    private static bool EvaluateAnswerServerSide(
+        Models.ContentQuestion question,
+        List<string> selectedOptions,
+        string? overrideType = null,
+        string? overrideCorrectAnswer = null)
     {
-        if (selectedOptions.Count == 0 || string.IsNullOrWhiteSpace(question.CorrectAnswer)) return false;
-        var correct = question.CorrectAnswer.Trim();
-        var qType = (question.Type ?? string.Empty).Trim().ToLowerInvariant();
+        var rawCorrect = overrideCorrectAnswer ?? question.CorrectAnswer;
+        if (selectedOptions.Count == 0 || string.IsNullOrWhiteSpace(rawCorrect)) return false;
+        var correct = rawCorrect.Trim();
+        var qType = (overrideType ?? question.Type ?? string.Empty).Trim().ToLowerInvariant();
 
         if (qType == "true-false" || qType == "true_false")
         {
@@ -669,6 +677,7 @@ public class StudentAssessmentService : ILearnerAssessmentService
             .Include(a => a.Responses)
             .FirstOrDefaultAsync(a => a.Id == attemptId, cancellationToken);
 
+        var isNewAttempt = attempt == null;
         if (attempt == null)
             throw new NotFoundException($"Không tìm thấy phiên làm bài '{attemptId}'.");
 
@@ -784,7 +793,7 @@ public class StudentAssessmentService : ILearnerAssessmentService
             var selected = (dto.Answers != null && dto.Answers.TryGetValue(q.Id, out var ansList))
                 ? (ansList ?? new List<string>())
                 : new List<string>();
-            var isCorrect = EvaluateAttemptAnswer(qType, correctAns, selected);
+            var isCorrect = EvaluateAnswerServerSide(q, selected, qType, correctAns);
 
             if (isCorrect)
             {

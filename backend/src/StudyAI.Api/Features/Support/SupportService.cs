@@ -212,7 +212,21 @@ public class SupportService : ISupportService
         ticket.UpdatedAt = now;
 
         _db.SupportTicketMessages.Add(message);
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException) when (clientMsgId != null)
+        {
+            _db.Entry(message).State = EntityState.Detached;
+            var raced = await _db.SupportTicketMessages.AsNoTracking().AnyAsync(
+                m => m.TicketId == ticket.Id && m.SenderUserId == userId && m.ClientMessageId == clientMsgId, ct);
+            if (raced)
+            {
+                return await BuildDetailDtoAsync(ticket, ct);
+            }
+            throw;
+        }
 
         if (!ticket.Messages.Any(m => m.Id == message.Id))
         {
@@ -412,7 +426,21 @@ public class SupportService : ISupportService
         ticket.UpdatedAt = now;
 
         _db.SupportTicketMessages.Add(message);
-        await _db.SaveChangesAsync(ct);
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException) when (clientMsgId != null)
+        {
+            _db.Entry(message).State = EntityState.Detached;
+            var raced = await _db.SupportTicketMessages.AsNoTracking().AnyAsync(
+                m => m.TicketId == ticket.Id && m.SenderUserId == userId && m.ClientMessageId == clientMsgId, ct);
+            if (raced)
+            {
+                return await BuildDetailDtoAsync(ticket, ct);
+            }
+            throw;
+        }
 
         await _auditWriter.WriteStaffAuditAsync(
             "admin_reply_ticket",

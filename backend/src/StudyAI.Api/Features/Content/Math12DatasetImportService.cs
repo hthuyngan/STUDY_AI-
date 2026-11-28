@@ -142,6 +142,13 @@ public sealed class Math12DatasetImportService
         var existingBlocks = await _db.LessonContentBlocks.ToDictionaryAsync(x => x.Id, StringComparer.Ordinal, ct);
         var existingAssessments = await _db.ContentAssessments.ToDictionaryAsync(x => x.Id, StringComparer.Ordinal, ct);
         var existingQuestions = await _db.ContentQuestions.ToDictionaryAsync(x => x.Id, StringComparer.Ordinal, ct);
+        var existingAssessmentQuestions = await _db.AssessmentQuestions
+            .Select(aq => new { aq.AssessmentId, aq.QuestionId })
+            .ToListAsync(ct);
+        var existingAssessmentQuestionKeys = existingAssessmentQuestions
+            .Select(x => $"{x.AssessmentId}::{x.QuestionId}")
+            .ToHashSet(StringComparer.Ordinal);
+        var assessmentOrderCounters = new Dictionary<string, int>(StringComparer.Ordinal);
         var existingMaterials = await _db.ContentMaterials.ToDictionaryAsync(x => x.Id, StringComparer.Ordinal, ct);
         var existingSources = await _db.AiKnowledgeSources.ToDictionaryAsync(x => x.Id, StringComparer.Ordinal, ct);
         var existingChunks = await _db.AiKnowledgeChunks.ToDictionaryAsync(x => x.Id, StringComparer.Ordinal, ct);
@@ -362,9 +369,12 @@ public sealed class Math12DatasetImportService
                 var targetStatus = ResolveTargetStatus(q.Status);
                 if (!existingQuestions.TryGetValue(q.Id, out var ex))
                 {
+                    var fingerprint = QuestionIdentityHelper.ComputeFingerprint(q.Type, q.Prompt, optionsJson, q.CorrectAnswer);
                     _db.ContentQuestions.Add(new ContentQuestion
                     {
                         Id = q.Id,
+                        QuestionKey = q.Id,
+                        ContentFingerprint = fingerprint,
                         AssessmentId = q.AssessmentId,
                         LessonId = q.LessonId,
                         SubjectId = resolvedSubjectId,
@@ -409,6 +419,30 @@ public sealed class Math12DatasetImportService
                     ex.UpdatedAt = now;
                     result.UpdateCount++;
                     result.QuestionsUpserted++;
+                }
+
+                if (!string.IsNullOrWhiteSpace(q.AssessmentId))
+                {
+                    var linkKey = $"{q.AssessmentId}::{q.Id}";
+                    if (existingAssessmentQuestionKeys.Add(linkKey))
+                    {
+                        assessmentOrderCounters.TryGetValue(q.AssessmentId, out var currentOrder);
+                        currentOrder++;
+                        assessmentOrderCounters[q.AssessmentId] = currentOrder;
+                        _db.AssessmentQuestions.Add(new AssessmentQuestion
+                        {
+                            Id = $"aq_{q.AssessmentId}_{q.Id}",
+                            AssessmentId = q.AssessmentId,
+                            QuestionId = q.Id,
+                            OrderIndex = currentOrder,
+                            Points = 1,
+                            PinnedVersion = 1,
+                            PinnedFingerprint = QuestionIdentityHelper.ComputeFingerprint(q.Type, q.Prompt, optionsJson, q.CorrectAnswer),
+                            PinnedQuestionType = q.Type,
+                            PinnedCorrectAnswer = q.CorrectAnswer,
+                            CreatedAt = now
+                        });
+                    }
                 }
             }
 

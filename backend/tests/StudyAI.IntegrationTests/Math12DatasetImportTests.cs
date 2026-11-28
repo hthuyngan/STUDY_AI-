@@ -113,23 +113,31 @@ public class Math12DatasetImportTests : IClassFixture<StudyAIApiFixture>
         {
             assessmentId = "asm_m12_c1",
             lessonId = "les_math12_c1_b1",
-            subjectId = "sub_math12",
-            completionStatus = "completed",
-            responses = new Dictionary<string, object>
-            {
-                ["q_m12_c1_01"] = new { questionId = "q_m12_c1_01", selectedOptionIds = new[] { "$(0; 2)$" } },
-                ["q_m12_c1_03"] = new { questionId = "q_m12_c1_03", selectedOptionIds = new[] { "$3$" } },
-                ["q_m12_c1_05"] = new { questionId = "q_m12_c1_05", selectedOptionIds = new[] { "$y = 2$" } },
-                ["q_m12_c1_07"] = new { questionId = "q_m12_c1_07", selectedOptionIds = new[] { "$(1; 0)$" } },
-                ["q_m12_c1_09"] = new { questionId = "q_m12_c1_09", selectedOptionIds = new[] { "$25\\text{ m}^2$" } },
-                ["q_m12_c1_11"] = new { questionId = "q_m12_c1_11", selectedOptionIds = new[] { "Đúng,Sai,Đúng,Đúng" } },
-                ["q_m12_c1_13"] = new { questionId = "q_m12_c1_13", selectedOptionIds = new[] { "3.0" } }
-            }
+            subjectId = "sub_math12"
         };
         var attResp = await _client.PostAsync("/api/v1/me/assessment-attempts", new StringContent(
             JsonSerializer.Serialize(attemptPayload), Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.Created, attResp.StatusCode);
-        using var attDoc = JsonDocument.Parse(await attResp.Content.ReadAsStringAsync());
+        using var startDoc = JsonDocument.Parse(await attResp.Content.ReadAsStringAsync());
+        var attId = startDoc.RootElement.GetProperty("id").GetString();
+
+        var finalizePayload = new
+        {
+            answers = new Dictionary<string, string[]>
+            {
+                ["q_m12_c1_01"] = new[] { "$(0; 2)$" },
+                ["q_m12_c1_03"] = new[] { "$3$" },
+                ["q_m12_c1_05"] = new[] { "$y = 2$" },
+                ["q_m12_c1_07"] = new[] { "$(1; 0)$" },
+                ["q_m12_c1_09"] = new[] { "$25\\text{ m}^2$" },
+                ["q_m12_c1_11"] = new[] { "Đúng,Sai,Đúng,Đúng" },
+                ["q_m12_c1_13"] = new[] { "3.0" }
+            }
+        };
+        var finResp = await _client.PostAsync($"/api/v1/me/assessment-attempts/{attId}/finalize", new StringContent(
+            JsonSerializer.Serialize(finalizePayload), Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.OK, finResp.StatusCode);
+        using var attDoc = JsonDocument.Parse(await finResp.Content.ReadAsStringAsync());
         Assert.Equal(7.0, attDoc.RootElement.GetProperty("scoreRaw").GetDouble());
         Assert.Equal(13.0, attDoc.RootElement.GetProperty("scoreMax").GetDouble());
         Assert.Equal("failed", attDoc.RootElement.GetProperty("successStatus").GetString());

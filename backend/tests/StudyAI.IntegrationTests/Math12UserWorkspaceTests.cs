@@ -234,7 +234,12 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
-            var anyLesson = await db.ContentLessons.FirstAsync();
+            var anyLesson = await db.ContentLessons.Include(l => l.Chapter).FirstAsync();
+            if (anyLesson.Chapter != null)
+            {
+                anyLesson.Chapter.Status = "published";
+                anyLesson.Chapter.IsActive = true;
+            }
             authLesId = anyLesson.Id;
             authAsmId = $"asm-r07-{Guid.NewGuid():N}";
             authQId = $"q-r07-{Guid.NewGuid():N}";
@@ -250,6 +255,17 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
                 OptionsJson = "[\"2x\", \"x\", \"2\", \"x^2\"]",
                 CorrectAnswer = "2x",
                 Status = "published"
+            });
+            db.AssessmentQuestions.Add(new AssessmentQuestion
+            {
+                Id = $"aq-r07-{Guid.NewGuid():N}",
+                AssessmentId = authAsmId,
+                QuestionId = authQId,
+                OrderIndex = 1,
+                Points = 1,
+                PinnedVersion = 1,
+                PinnedQuestionType = "multiple-choice",
+                PinnedCorrectAnswer = "2x"
             });
             await db.SaveChangesAsync();
         }
@@ -271,11 +287,16 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
         Assert.Equal(HttpStatusCode.Created, attResp.StatusCode);
         using (var attDoc = JsonDocument.Parse(await attResp.Content.ReadAsStringAsync()))
         {
-            Assert.Equal(0.0, attDoc.RootElement.GetProperty("scoreRaw").GetDouble());
-            Assert.Equal("failed", attDoc.RootElement.GetProperty("successStatus").GetString());
-            Assert.False(attDoc.RootElement.GetProperty("responses").GetProperty(authQId).GetProperty("isCorrect").GetBoolean());
             var attId = attDoc.RootElement.GetProperty("id").GetString();
-            // Completed attempt is immutable -> 409 Conflict
+            var finResp = await _client.PostAsync($"/api/v1/me/assessment-attempts/{attId}/finalize", new StringContent(
+                JsonSerializer.Serialize(new { answers = new Dictionary<string, string[]> { [authQId] = new[] { "x" } } }),
+                Encoding.UTF8, "application/json"));
+            Assert.Equal(HttpStatusCode.OK, finResp.StatusCode);
+            using var finDoc = JsonDocument.Parse(await finResp.Content.ReadAsStringAsync());
+            Assert.Equal(0.0, finDoc.RootElement.GetProperty("scoreRaw").GetDouble());
+            Assert.Equal("failed", finDoc.RootElement.GetProperty("successStatus").GetString());
+            Assert.False(finDoc.RootElement.GetProperty("responses").GetProperty(authQId).GetProperty("isCorrect").GetBoolean());
+            // Completed/finalized attempt is immutable -> 409 Conflict
             var mutateResp = await _client.PutAsync($"/api/v1/me/assessment-attempts/{attId}", new StringContent(JsonSerializer.Serialize(tamperedPayload), Encoding.UTF8, "application/json"));
             Assert.Equal(HttpStatusCode.Conflict, mutateResp.StatusCode);
         }
@@ -298,23 +319,35 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
                 CorrectAnswer = "x^2",
                 Status = "published"
             });
+            db.AssessmentQuestions.Add(new AssessmentQuestion
+            {
+                Id = $"aq-r07-2-{Guid.NewGuid():N}",
+                AssessmentId = authAsmId,
+                QuestionId = authQ2Id,
+                OrderIndex = 2,
+                Points = 1,
+                PinnedVersion = 1,
+                PinnedQuestionType = "multiple-choice",
+                PinnedCorrectAnswer = "x^2"
+            });
             await db.SaveChangesAsync();
         }
         var partialPayload = new
         {
             assessmentId = authAsmId,
             lessonId = authLesId,
-            subjectId = "math-12",
-            completionStatus = "completed",
-            responses = new Dictionary<string, object>
-            {
-                [authQId] = new { questionId = authQId, selectedOptionIds = new[] { "2x" } }
-            }
+            subjectId = "math-12"
         };
         var partialResp = await _client.PostAsync("/api/v1/me/assessment-attempts", new StringContent(JsonSerializer.Serialize(partialPayload), Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.Created, partialResp.StatusCode);
-        using (var pDoc = JsonDocument.Parse(await partialResp.Content.ReadAsStringAsync()))
+        using (var pStartDoc = JsonDocument.Parse(await partialResp.Content.ReadAsStringAsync()))
         {
+            var pAttId = pStartDoc.RootElement.GetProperty("id").GetString();
+            var pFinResp = await _client.PostAsync($"/api/v1/me/assessment-attempts/{pAttId}/finalize", new StringContent(
+                JsonSerializer.Serialize(new { answers = new Dictionary<string, string[]> { [authQId] = new[] { "2x" } } }),
+                Encoding.UTF8, "application/json"));
+            Assert.Equal(HttpStatusCode.OK, pFinResp.StatusCode);
+            using var pDoc = JsonDocument.Parse(await pFinResp.Content.ReadAsStringAsync());
             Assert.Equal(1.0, pDoc.RootElement.GetProperty("scoreRaw").GetDouble());
             Assert.Equal(2.0, pDoc.RootElement.GetProperty("scoreMax").GetDouble());
             Assert.Equal("failed", pDoc.RootElement.GetProperty("successStatus").GetString());
