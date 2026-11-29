@@ -1,6 +1,14 @@
 # AGENTS.md — STUDY_AI coding and code-review contract
 
-This repository implements an education system for Vietnamese high-school students. Before coding or reviewing, read `docs/plans/AI_TUTOR_MATH10_12_IMPLEMENTATION_PLAN.md`, `docs/prompts/ANTIGRAVITY_MATH10_12_MASTER_PROMPT.md`, and the workspace master rule `.agents/rules/ai-tutor-master-agent.md`.
+This repository implements an education system for Vietnamese high-school students. Preserve all safety and workflow rules below.
+
+## Lazy context (all tasks)
+
+- Scope each session to one feature. Start with `PROGRESS.md`, `git status --short`, HEAD, and only task-relevant symbols/files; do not read the repository broadly.
+- For FE-only tasks, use `FE_CONTEXT.md`, `COMPONENTS.md`, and the specific contract under `docs/api-contracts/` as the entry point. Read source files only where those notes point or when a question remains unresolved. Do not re-audit completed Dashboard, auth, or user-management work unless the task changes them.
+- Read the implementation plan, master prompt, or `.agents/rules/ai-tutor-master-agent.md` only when the task changes overall architecture, backend/data/security policy, release planning, or when a relevant rule is not captured here. For scoped FE changes, this file and the FE context docs are sufficient.
+- Keep command output, diffs, API payloads and test logs focused; never enumerate `node_modules`, `dist`, backups, or large data. Do not repeat unchanged files in the same session. Record a concise handoff in `PROGRESS.md` at a safe stop.
+- These context limits never relax authorization, privacy, production database, real-data, test-isolation, or explicit-approval requirements below.
 
 ## Persistent progress & Adaptive Dual-Agent V5.2 workflow (Trusted Local Developer Workflow — Token Saving Mode)
 
