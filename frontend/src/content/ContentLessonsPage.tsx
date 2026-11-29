@@ -10,6 +10,7 @@ import {
   Plus,
   RefreshCw,
   Save,
+  Send,
   Trash2,
 } from 'lucide-react'
 import { contentRequest, expectArray, expectObject, expectPaged } from './contentApi'
@@ -19,10 +20,20 @@ import MathRenderer from './MathRenderer'
 interface LessonItem {
   id: string
   title: string
+  slug?: string
+  chapterId?: string
+  topicId?: string
   topicTitle?: string
   status?: string
   updatedAt?: string
+  introduction?: string
   summary?: string
+}
+
+interface ChapterOrTopic {
+  id: string
+  title?: string
+  name?: string
 }
 
 interface CompositionBlock {
@@ -31,6 +42,15 @@ interface CompositionBlock {
   title?: string
   content: string
   orderIndex?: number
+}
+
+interface CompositionDto {
+  rowVersion?: string | null
+  blocks?: CompositionBlock[]
+  objectiveIds?: string[]
+  knowledgeUnitIds?: string[]
+  skillIds?: string[]
+  prerequisiteLessonIds?: string[]
 }
 
 interface LessonVideo {
@@ -56,6 +76,16 @@ interface LessonRevision {
   note?: string
 }
 
+function toSlug(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
 export default function ContentLessonsPage() {
   const [lessons, setLessons] = useState<LessonItem[]>([])
   const [total, setTotal] = useState(0)
@@ -69,11 +99,21 @@ export default function ContentLessonsPage() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
+  // Chapters & topics for CreateLessonRequestDto
+  const [chapters, setChapters] = useState<ChapterOrTopic[]>([])
+  const [topics, setTopics] = useState<ChapterOrTopic[]>([])
+
   // Editor state
   const [editing, setEditing] = useState(false)
   const [editorTab, setEditorTab] = useState<'composition' | 'videos' | 'resources' | 'revisions'>('composition')
+  const [compositionLoaded, setCompositionLoaded] = useState(false)
+  const [rowVersion, setRowVersion] = useState<string | null>(null)
   const [blocks, setBlocks] = useState<CompositionBlock[]>([])
-  const [compositionRaw, setCompositionRaw] = useState<Record<string, unknown>>({})
+  const [objectiveIds, setObjectiveIds] = useState<string[]>([])
+  const [knowledgeUnitIds, setKnowledgeUnitIds] = useState<string[]>([])
+  const [skillIds, setSkillIds] = useState<string[]>([])
+  const [prerequisiteLessonIds, setPrerequisiteLessonIds] = useState<string[]>([])
+  const [saveReason, setSaveReason] = useState('')
   const [videos, setVideos] = useState<LessonVideo[]>([])
   const [resources, setResources] = useState<LessonResource[]>([])
   const [revisions, setRevisions] = useState<LessonRevision[]>([])
@@ -85,10 +125,13 @@ export default function ContentLessonsPage() {
   const [newResTitle, setNewResTitle] = useState('')
   const [newResUrl, setNewResUrl] = useState('')
 
-  // Create lesson
+  // Create lesson DTO fields
   const [creating, setCreating] = useState(false)
+  const [newChapterId, setNewChapterId] = useState('')
+  const [newTopicId, setNewTopicId] = useState('')
   const [newTitle, setNewTitle] = useState('')
-  const [newSummary, setNewSummary] = useState('')
+  const [newSlug, setNewSlug] = useState('')
+  const [newIntro, setNewIntro] = useState('')
 
   const loadLessons = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)
@@ -115,9 +158,29 @@ export default function ContentLessonsPage() {
     return () => controller.abort()
   }, [loadLessons])
 
+  const openCreateModal = async () => {
+    setCreating(v => !v)
+    if (!chapters.length) {
+      try {
+        const [chRes, tpRes] = await Promise.all([
+          contentRequest<unknown>('/api/v1/content/chapters'),
+          contentRequest<unknown>('/api/v1/content/topics'),
+        ])
+        const chList = expectArray<ChapterOrTopic>(chRes, 'chapters')
+        const tpList = expectArray<ChapterOrTopic>(tpRes, 'topics')
+        setChapters(chList)
+        setTopics(tpList)
+        if (chList[0]) setNewChapterId(chList[0].id)
+      } catch {
+        // Handled when submitting if chapters are missing
+      }
+    }
+  }
+
   const openEditor = async (lesson: LessonItem) => {
     setSelected(lesson)
     setEditing(true)
+    setCompositionLoaded(false)
     setError(null)
     setNotice(null)
     try {
@@ -127,46 +190,76 @@ export default function ContentLessonsPage() {
         contentRequest<unknown>(`/api/v1/content/lessons/${lesson.id}/resources`),
         contentRequest<unknown>(`/api/v1/content/lessons/${lesson.id}/revisions`),
       ])
-      const compObj = expectObject(comp, 'composition')
-      setCompositionRaw(compObj)
-      if (Array.isArray(compObj.blocks)) {
-        setBlocks(compObj.blocks as CompositionBlock[])
-      } else {
-        setBlocks([{ type: 'text', title: 'Nội dung chính', content: String(compObj.content ?? compObj.body ?? ''), orderIndex: 0 }])
-      }
+      const compObj = expectObject(comp, 'composition') as CompositionDto
+      setRowVersion(compObj.rowVersion ?? null)
+      setBlocks(Array.isArray(compObj.blocks) ? compObj.blocks : [])
+      setObjectiveIds(Array.isArray(compObj.objectiveIds) ? compObj.objectiveIds : [])
+      setKnowledgeUnitIds(Array.isArray(compObj.knowledgeUnitIds) ? compObj.knowledgeUnitIds : [])
+      setSkillIds(Array.isArray(compObj.skillIds) ? compObj.skillIds : [])
+      setPrerequisiteLessonIds(Array.isArray(compObj.prerequisiteLessonIds) ? compObj.prerequisiteLessonIds : [])
+      setCompositionLoaded(true)
       setVideos(expectArray<LessonVideo>(vidList, 'videos'))
       setResources(expectArray<LessonResource>(resList, 'resources'))
       setRevisions(expectArray<LessonRevision>(revList, 'revisions'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không tải được chi tiết bài học.')
+      setCompositionLoaded(false)
+      setError(err instanceof Error ? err.message : 'Không tải được chi tiết bài học. Không thể lưu để tránh ghi đè dữ liệu.')
     }
   }
 
   const saveComposition = async () => {
-    if (!selected || saving) return
+    if (!selected || saving || !compositionLoaded) return
     setSaving(true)
     setError(null)
     setNotice(null)
     try {
       const payload = {
-        ...compositionRaw,
+        rowVersion,
         blocks: blocks.map((b, idx) => ({ ...b, orderIndex: idx })),
+        objectiveIds,
+        knowledgeUnitIds,
+        skillIds,
+        prerequisiteLessonIds,
+        reason: saveReason.trim() || null,
       }
-      await contentRequest(`/api/v1/content/lessons/${selected.id}/composition`, {
+      const updated = await contentRequest<unknown>(`/api/v1/content/lessons/${selected.id}/composition`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })
+      const updatedObj = expectObject(updated, 'composition response') as CompositionDto
+      setRowVersion(updatedObj.rowVersion ?? rowVersion)
+      setSaveReason('')
       setNotice('Đã lưu cấu trúc composition bài học.')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể lưu nội dung bài học.')
+      const msg = err instanceof Error ? err.message : 'Không thể lưu nội dung bài học.'
+      setError(msg.includes('409') ? 'Xung đột phiên bản (409): Dữ liệu đã bị thay đổi bởi người khác. Vui lòng tải lại trước khi lưu.' : msg)
     } finally {
       setSaving(false)
     }
   }
 
+  const handleLessonLifecycle = async (action: 'submit-review' | 'approve' | 'publish' | 'unpublish') => {
+    if (!selected || pending) return
+    setPending(true)
+    setError(null)
+    setNotice(null)
+    try {
+      await contentRequest(`/api/v1/content/lessons/${selected.id}/${action}`, { method: 'POST' })
+      setNotice(`Đã thực hiện thao tác: ${action}.`)
+      await loadLessons()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể cập nhật trạng thái bài học.')
+    } finally {
+      setPending(false)
+    }
+  }
+
   const handleCreateLesson = async () => {
-    if (!newTitle.trim() || pending) return
+    if (!newTitle.trim() || !newChapterId || pending) {
+      setError('Vui lòng chọn chương và nhập tiêu đề bài học.')
+      return
+    }
     setPending(true)
     setError(null)
     setNotice(null)
@@ -174,10 +267,18 @@ export default function ContentLessonsPage() {
       await contentRequest('/api/v1/content/lessons', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: newTitle.trim(), summary: newSummary.trim() }),
+        body: JSON.stringify({
+          chapterId: newChapterId,
+          topicId: newTopicId || null,
+          title: newTitle.trim(),
+          slug: newSlug.trim() || toSlug(newTitle.trim()),
+          orderIndex: lessons.length + 1,
+          introduction: newIntro.trim() || null,
+        }),
       })
       setNewTitle('')
-      setNewSummary('')
+      setNewSlug('')
+      setNewIntro('')
       setCreating(false)
       setNotice('Đã tạo bài học mới.')
       await loadLessons()
@@ -294,10 +395,16 @@ export default function ContentLessonsPage() {
             <button type="button" className="cm-btn" onClick={() => setEditing(false)}>
               Quay lại danh sách
             </button>
+            <button type="button" className="cm-btn" disabled={pending} onClick={() => void handleLessonLifecycle('submit-review')}>
+              <Send size={15} /> Gửi duyệt
+            </button>
+            <button type="button" className="cm-btn" disabled={pending} onClick={() => void handleLessonLifecycle('publish')}>
+              Xuất bản
+            </button>
             <button
               type="button"
               className="cm-btn cm-btn-primary"
-              disabled={saving}
+              disabled={saving || !compositionLoaded}
               onClick={() => void saveComposition()}
             >
               <Save size={16} />
@@ -326,11 +433,34 @@ export default function ContentLessonsPage() {
 
         {editorTab === 'composition' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div className="cm-card">
+              <div className="cm-form-group" style={{ marginBottom: 0 }}>
+                <label>Ghi chú phiên bản (tuỳ chọn)</label>
+                <input
+                  className="cm-input"
+                  placeholder="Mô tả thay đổi cho revision…"
+                  value={saveReason}
+                  onChange={e => setSaveReason(e.target.value)}
+                />
+              </div>
+            </div>
             {blocks.map((block, idx) => (
               <div className="cm-card" key={block.id ?? idx}>
                 <div className="cm-toolbar" style={{ justifyContent: 'space-between' }}>
                   <div className="cm-actions">
-                    <span className="cm-badge">Block #{idx + 1} · {block.type}</span>
+                    <span className="cm-badge">Block #{idx + 1}</span>
+                    <select
+                      className="cm-select"
+                      value={block.type}
+                      onChange={e =>
+                        setBlocks(prev => prev.map((b, i) => (i === idx ? { ...b, type: e.target.value } : b)))
+                      }
+                    >
+                      <option value="text">Văn bản / Lý thuyết</option>
+                      <option value="formula">Công thức</option>
+                      <option value="example">Ví dụ</option>
+                      <option value="note">Lưu ý</option>
+                    </select>
                     <input
                       className="cm-input"
                       placeholder="Tiêu đề block…"
@@ -484,7 +614,7 @@ export default function ContentLessonsPage() {
           <button type="button" className="cm-btn" onClick={() => void loadLessons()} disabled={loading}>
             <RefreshCw size={16} className={loading ? 'spin' : ''} /> Làm mới
           </button>
-          <button type="button" className="cm-btn cm-btn-primary" onClick={() => setCreating(v => !v)}>
+          <button type="button" className="cm-btn cm-btn-primary" onClick={() => void openCreateModal()}>
             <Plus size={16} /> Tạo bài học
           </button>
         </div>
@@ -495,11 +625,41 @@ export default function ContentLessonsPage() {
 
       {creating && (
         <div className="cm-card" style={{ marginBottom: 16 }}>
-          <div className="cm-form-group">
-            <label>Tiêu đề bài học</label>
-            <input className="cm-input" value={newTitle} onChange={e => setNewTitle(e.target.value)} placeholder="Nhập tên bài học…" />
+          <div className="cm-grid-2">
+            <div className="cm-form-group">
+              <label>Chương</label>
+              <select className="cm-select" value={newChapterId} onChange={e => setNewChapterId(e.target.value)}>
+                <option value="">-- Chọn chương --</option>
+                {chapters.map(c => <option key={c.id} value={c.id}>{c.title || c.name || c.id}</option>)}
+              </select>
+            </div>
+            <div className="cm-form-group">
+              <label>Chủ đề (tuỳ chọn)</label>
+              <select className="cm-select" value={newTopicId} onChange={e => setNewTopicId(e.target.value)}>
+                <option value="">-- Không chọn --</option>
+                {topics.map(t => <option key={t.id} value={t.id}>{t.title || t.name || t.id}</option>)}
+              </select>
+            </div>
           </div>
-          <MathEditor label="Tóm tắt bài học" value={newSummary} onChange={setNewSummary} rows={3} />
+          <div className="cm-grid-2">
+            <div className="cm-form-group">
+              <label>Tiêu đề bài học</label>
+              <input
+                className="cm-input"
+                value={newTitle}
+                onChange={e => {
+                  setNewTitle(e.target.value)
+                  if (!newSlug) setNewSlug(toSlug(e.target.value))
+                }}
+                placeholder="Nhập tên bài học…"
+              />
+            </div>
+            <div className="cm-form-group">
+              <label>Slug</label>
+              <input className="cm-input" value={newSlug} onChange={e => setNewSlug(e.target.value)} placeholder="bai-hoc-moi" />
+            </div>
+          </div>
+          <MathEditor label="Giới thiệu bài học" value={newIntro} onChange={setNewIntro} rows={3} />
           <div className="cm-actions" style={{ marginTop: 12 }}>
             <button type="button" className="cm-btn cm-btn-primary" disabled={pending} onClick={() => void handleCreateLesson()}>Lưu bài học</button>
             <button type="button" className="cm-btn" onClick={() => setCreating(false)}>Huỷ</button>
@@ -520,7 +680,7 @@ export default function ContentLessonsPage() {
       <div className="cm-table-wrap">
         <table className="cm-table">
           <thead>
-            <tr><th>Tên bài học</th><th>Tóm tắt</th><th>Trạng thái</th><th>Thao tác</th></tr>
+            <tr><th>Tên bài học</th><th>Giới thiệu</th><th>Trạng thái</th><th>Thao tác</th></tr>
           </thead>
           <tbody>
             {loading ? (
@@ -531,7 +691,7 @@ export default function ContentLessonsPage() {
               lessons.map(lesson => (
                 <tr key={lesson.id}>
                   <td><strong>{lesson.title}</strong></td>
-                  <td><MathRenderer content={lesson.summary} inline /></td>
+                  <td><MathRenderer content={lesson.introduction || lesson.summary} inline /></td>
                   <td><span className="cm-badge">{lesson.status || 'draft'}</span></td>
                   <td>
                     <button type="button" className="cm-btn cm-btn-sm" onClick={() => void openEditor(lesson)}>

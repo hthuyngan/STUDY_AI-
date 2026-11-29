@@ -122,7 +122,7 @@ export default function ContentCurriculumPage({
             <RefreshCw size={16} className={loading ? 'spin' : ''} />
             Làm mới
           </button>
-          {canManageCatalog && (
+          {canManageCatalog && tab !== 'subjects' && tab !== 'grades' && (
             <button type="button" className="cm-btn cm-btn-primary" onClick={() => setCreating(v => !v)}>
               <Plus size={16} />
               Thêm mới

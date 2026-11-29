@@ -1,19 +1,22 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AlertTriangle, Check, Edit3, Plus, RefreshCw, ShieldCheck } from 'lucide-react'
-import { contentRequest, expectPaged } from './contentApi'
+import { AlertTriangle, Check, Edit3, Flag, Plus, RefreshCw } from 'lucide-react'
+import { contentRequest, expectObject, expectPaged } from './contentApi'
 import MathEditor from './MathEditor'
 import MathRenderer from './MathRenderer'
 
+type QuestionType = 'multiple_choice' | 'true_false' | 'short_answer' | 'essay'
+
 interface QuestionItem {
   id: string
-  code?: string
-  content: string
-  questionType?: string
+  prompt?: string
+  content?: string
+  type?: QuestionType | string
   difficulty?: string
   status?: string
-  topicTitle?: string
   explanation?: string
-  options?: { id?: string; label?: string; content: string; isCorrect?: boolean }[]
+  options?: string[]
+  correctAnswer?: string
+  rowVersion?: string | null
 }
 
 export default function ContentQuestionsPage() {
@@ -22,6 +25,7 @@ export default function ContentQuestionsPage() {
   const [page, setPage] = useState(1)
   const pageSize = 20
   const [loading, setLoading] = useState(true)
+  const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [search, setSearch] = useState('')
@@ -30,14 +34,13 @@ export default function ContentQuestionsPage() {
 
   // Editor state
   const [editing, setEditing] = useState<QuestionItem | null>(null)
-  const [content, setContent] = useState('')
+  const [prompt, setPrompt] = useState('')
+  const [qType, setQType] = useState<QuestionType>('multiple_choice')
+  const [options, setOptions] = useState<string[]>(['', '', '', ''])
+  const [correctAnswer, setCorrectAnswer] = useState('')
   const [explanation, setExplanation] = useState('')
-  const [optionA, setOptionA] = useState('')
-  const [optionB, setOptionB] = useState('')
-  const [optionC, setOptionC] = useState('')
-  const [optionD, setOptionD] = useState('')
-  const [correctIdx, setCorrectIdx] = useState(0)
   const [qDifficulty, setQDifficulty] = useState('medium')
+  const [rowVersion, setRowVersion] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -66,47 +69,51 @@ export default function ContentQuestionsPage() {
     return () => controller.abort()
   }, [load])
 
-  const openEditor = (q?: QuestionItem) => {
-    if (q) {
-      setEditing(q)
-      setContent(q.content || '')
-      setExplanation(q.explanation || '')
-      setQDifficulty(q.difficulty || 'medium')
-      const opts = q.options ?? []
-      setOptionA(opts[0]?.content || '')
-      setOptionB(opts[1]?.content || '')
-      setOptionC(opts[2]?.content || '')
-      setOptionD(opts[3]?.content || '')
-      const idx = opts.findIndex(o => o.isCorrect)
-      setCorrectIdx(idx >= 0 ? idx : 0)
-    } else {
-      setEditing({ id: '', content: '' })
-      setContent('')
+  const openEditor = async (q?: QuestionItem) => {
+    setError(null)
+    setNotice(null)
+    if (!q) {
+      setEditing({ id: '' })
+      setPrompt('')
+      setQType('multiple_choice')
+      setOptions(['', '', '', ''])
+      setCorrectAnswer('')
       setExplanation('')
-      setOptionA('')
-      setOptionB('')
-      setOptionC('')
-      setOptionD('')
-      setCorrectIdx(0)
       setQDifficulty('medium')
+      setRowVersion(null)
+      return
+    }
+    try {
+      const detail = expectObject(
+        await contentRequest<unknown>(`/api/v1/content/questions/${q.id}`),
+        'chi tiết câu hỏi'
+      ) as unknown as QuestionItem
+      setEditing(detail)
+      setPrompt(detail.prompt ?? detail.content ?? '')
+      setQType((detail.type as QuestionType) || 'multiple_choice')
+      setOptions(Array.isArray(detail.options) && detail.options.length ? detail.options : ['', '', '', ''])
+      setCorrectAnswer(detail.correctAnswer ?? '')
+      setExplanation(detail.explanation ?? '')
+      setQDifficulty(detail.difficulty ?? 'medium')
+      setRowVersion(detail.rowVersion ?? null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không tải được chi tiết câu hỏi.')
     }
   }
 
   const saveQuestion = async () => {
-    if (!content.trim()) return
+    if (!prompt.trim() || saving) return
     setSaving(true)
     setError(null)
     setNotice(null)
     const payload = {
-      content,
-      explanation,
+      prompt,
+      type: qType,
       difficulty: qDifficulty,
-      questionType: 'multiple_choice',
-      options: [optionA, optionB, optionC, optionD].map((text, idx) => ({
-        label: String.fromCharCode(65 + idx),
-        content: text,
-        isCorrect: idx === correctIdx,
-      })),
+      options: qType === 'multiple_choice' ? options : qType === 'true_false' ? ['Đúng', 'Sai'] : [],
+      correctAnswer,
+      explanation,
+      rowVersion,
     }
     try {
       if (editing?.id) {
@@ -133,18 +140,22 @@ export default function ContentQuestionsPage() {
     }
   }
 
-  const checkQuality = async (id: string) => {
+  const flagForReview = async (id: string) => {
+    if (pending) return
+    setPending(true)
     setError(null)
     setNotice(null)
     try {
       await contentRequest(`/api/v1/content/governance/questions/${id}/flag`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason: 'quality_review' }),
+        body: JSON.stringify('Cần kiểm duyệt nội dung'),
       })
-      setNotice('Đã gửi đánh dấu kiểm tra chất lượng câu hỏi.')
+      setNotice('Đã đánh dấu cần kiểm duyệt.')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể gửi đánh dấu chất lượng.')
+      setError(err instanceof Error ? err.message : 'Không thể đánh dấu cần kiểm duyệt.')
+    } finally {
+      setPending(false)
     }
   }
 
@@ -168,52 +179,78 @@ export default function ContentQuestionsPage() {
 
         <div className="cm-grid-2">
           <div className="cm-card">
-            <MathEditor label="Nội dung câu hỏi" value={content} onChange={setContent} rows={4} />
-            <div className="cm-form-group" style={{ marginTop: 12 }}>
-              <label>Độ khó</label>
-              <select className="cm-select" value={qDifficulty} onChange={e => setQDifficulty(e.target.value)}>
-                <option value="easy">Nhận biết / Dễ</option>
-                <option value="medium">Thông hiểu / Trung bình</option>
-                <option value="hard">Vận dụng / Khó</option>
-              </select>
+            <div className="cm-grid-2">
+              <div className="cm-form-group">
+                <label>Loại câu hỏi</label>
+                <select className="cm-select" value={qType} onChange={e => setQType(e.target.value as QuestionType)}>
+                  <option value="multiple_choice">Trắc nghiệm</option>
+                  <option value="true_false">Đúng / Sai</option>
+                  <option value="short_answer">Trả lời ngắn</option>
+                  <option value="essay">Tự luận</option>
+                </select>
+              </div>
+              <div className="cm-form-group">
+                <label>Độ khó</label>
+                <select className="cm-select" value={qDifficulty} onChange={e => setQDifficulty(e.target.value)}>
+                  <option value="easy">Nhận biết / Dễ</option>
+                  <option value="medium">Thông hiểu / Trung bình</option>
+                  <option value="hard">Vận dụng / Khó</option>
+                </select>
+              </div>
             </div>
-            <MathEditor label="Đáp án A" value={optionA} onChange={setOptionA} rows={2} />
-            <MathEditor label="Đáp án B" value={optionB} onChange={setOptionB} rows={2} />
-            <MathEditor label="Đáp án C" value={optionC} onChange={setOptionC} rows={2} />
-            <MathEditor label="Đáp án D" value={optionD} onChange={setOptionD} rows={2} />
+
+            <MathEditor label="Nội dung câu hỏi (prompt)" value={prompt} onChange={setPrompt} rows={4} />
+
+            {qType === 'multiple_choice' && (
+              <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {options.map((opt, idx) => (
+                  <MathEditor
+                    key={idx}
+                    label={`Đáp án ${String.fromCharCode(65 + idx)}`}
+                    value={opt}
+                    onChange={val => setOptions(prev => prev.map((o, i) => (i === idx ? val : o)))}
+                    rows={2}
+                  />
+                ))}
+              </div>
+            )}
+
             <div className="cm-form-group" style={{ marginTop: 12 }}>
-              <label>Đáp án đúng</label>
-              <select className="cm-select" value={correctIdx} onChange={e => setCorrectIdx(Number(e.target.value))}>
-                <option value={0}>Đáp án A</option>
-                <option value={1}>Đáp án B</option>
-                <option value={2}>Đáp án C</option>
-                <option value={3}>Đáp án D</option>
-              </select>
+              <label>Đáp án đúng (correctAnswer)</label>
+              {qType === 'true_false' ? (
+                <select className="cm-select" value={correctAnswer} onChange={e => setCorrectAnswer(e.target.value)}>
+                  <option value="">-- Chọn --</option>
+                  <option value="Đúng">Đúng</option>
+                  <option value="Sai">Sai</option>
+                </select>
+              ) : (
+                <input
+                  className="cm-input"
+                  value={correctAnswer}
+                  onChange={e => setCorrectAnswer(e.target.value)}
+                  placeholder="Nhập đáp án đúng…"
+                />
+              )}
             </div>
+
             <MathEditor label="Lời giải chi tiết" value={explanation} onChange={setExplanation} rows={4} />
           </div>
 
           <div className="cm-card">
             <h2 style={{ margin: '0 0 12px', fontSize: '1rem' }}>Xem trước hiển thị người học</h2>
             <div style={{ marginBottom: 14 }}>
-              <MathRenderer content={content || 'Chưa có nội dung câu hỏi.'} />
+              <MathRenderer content={prompt || 'Chưa có nội dung câu hỏi.'} />
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
-              {[optionA, optionB, optionC, optionD].map((opt, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    padding: '8px 12px',
-                    borderRadius: 8,
-                    border: idx === correctIdx ? '1px solid #52634b' : '1px solid #e2e4dc',
-                    background: idx === correctIdx ? '#eef3ec' : '#ffffff',
-                  }}
-                >
-                  <strong>{String.fromCharCode(65 + idx)}. </strong>
-                  <MathRenderer content={opt || '—'} inline />
-                </div>
-              ))}
-            </div>
+            {qType === 'multiple_choice' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+                {options.map((opt, idx) => (
+                  <div key={idx} style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #e2e4dc' }}>
+                    <strong>{String.fromCharCode(65 + idx)}. </strong>
+                    <MathRenderer content={opt || '—'} inline />
+                  </div>
+                ))}
+              </div>
+            )}
             {explanation && (
               <div style={{ borderTop: '1px solid #e2e4dc', paddingTop: 12 }}>
                 <strong>Lời giải:</strong>
@@ -231,13 +268,13 @@ export default function ContentQuestionsPage() {
       <div className="cm-header">
         <div>
           <h1>Ngân hàng câu hỏi</h1>
-          <p>Quản lý câu hỏi, công thức toán học và kiểm tra chất lượng.</p>
+          <p>Quản lý câu hỏi, công thức toán học và quy trình kiểm duyệt.</p>
         </div>
         <div className="cm-actions">
           <button type="button" className="cm-btn" onClick={() => void load()} disabled={loading}>
             <RefreshCw size={16} className={loading ? 'spin' : ''} /> Làm mới
           </button>
-          <button type="button" className="cm-btn cm-btn-primary" onClick={() => openEditor()}>
+          <button type="button" className="cm-btn cm-btn-primary" onClick={() => void openEditor()}>
             <Plus size={16} /> Tạo câu hỏi
           </button>
         </div>
@@ -247,14 +284,14 @@ export default function ContentQuestionsPage() {
       {notice && <div className="cm-alert cm-alert-success" role="status"><Check size={18} /><div>{notice}</div></div>}
 
       <div className="cm-toolbar">
-        <input className="cm-input" placeholder="Tìm câu hỏi…" value={search} onChange={e => setSearch(e.target.value)} />
-        <select className="cm-select" value={difficulty} onChange={e => setDifficulty(e.target.value)}>
+        <input className="cm-input" placeholder="Tìm câu hỏi…" value={search} onChange={e => { setPage(1); setSearch(e.target.value) }} />
+        <select className="cm-select" value={difficulty} onChange={e => { setPage(1); setDifficulty(e.target.value) }}>
           <option value="">Tất cả độ khó</option>
           <option value="easy">Dễ</option>
           <option value="medium">Trung bình</option>
           <option value="hard">Khó</option>
         </select>
-        <select className="cm-select" value={status} onChange={e => setStatus(e.target.value)}>
+        <select className="cm-select" value={status} onChange={e => { setPage(1); setStatus(e.target.value) }}>
           <option value="">Tất cả trạng thái</option>
           <option value="draft">Nháp</option>
           <option value="published">Đã xuất bản</option>
@@ -264,31 +301,27 @@ export default function ContentQuestionsPage() {
       <div className="cm-table-wrap">
         <table className="cm-table">
           <thead>
-            <tr>
-              <th>Nội dung</th>
-              <th>Độ khó</th>
-              <th>Trạng thái</th>
-              <th>Thao tác</th>
-            </tr>
+            <tr><th>Nội dung</th><th>Loại</th><th>Độ khó</th><th>Trạng thái</th><th>Thao tác</th></tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={4}>Đang tải danh sách câu hỏi…</td></tr>
+              <tr><td colSpan={5}>Đang tải danh sách câu hỏi…</td></tr>
             ) : !questions.length ? (
-              <tr><td colSpan={4}>Chưa có câu hỏi nào.</td></tr>
+              <tr><td colSpan={5}>Chưa có câu hỏi nào.</td></tr>
             ) : (
               questions.map(q => (
                 <tr key={q.id}>
-                  <td style={{ maxWidth: 480 }}><MathRenderer content={q.content} inline /></td>
+                  <td style={{ maxWidth: 440 }}><MathRenderer content={q.prompt || q.content} inline /></td>
+                  <td><span className="cm-badge">{q.type || 'multiple_choice'}</span></td>
                   <td><span className="cm-badge">{q.difficulty || 'medium'}</span></td>
                   <td><span className="cm-badge">{q.status || 'draft'}</span></td>
                   <td>
                     <div className="cm-actions">
-                      <button type="button" className="cm-btn cm-btn-sm" onClick={() => openEditor(q)}>
+                      <button type="button" className="cm-btn cm-btn-sm" onClick={() => void openEditor(q)}>
                         <Edit3 size={14} /> Sửa
                       </button>
-                      <button type="button" className="cm-btn cm-btn-sm" onClick={() => void checkQuality(q.id)}>
-                        <ShieldCheck size={14} /> Đánh dấu QC
+                      <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void flagForReview(q.id)}>
+                        <Flag size={14} /> Đánh dấu cần kiểm duyệt
                       </button>
                     </div>
                   </td>

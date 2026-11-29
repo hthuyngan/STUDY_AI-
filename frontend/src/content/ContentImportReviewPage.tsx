@@ -17,6 +17,16 @@ interface ReviewItem {
   status?: string
 }
 
+interface PreviewSummary {
+  previewToken: string
+  expiresAt?: string
+  totalItems?: number
+  validCount?: number
+  errorCount?: number
+  errors?: string[]
+  items?: { title?: string; type?: string; status?: string }[]
+}
+
 export default function ContentImportReviewPage({
   canReview,
   canPublish,
@@ -26,7 +36,9 @@ export default function ContentImportReviewPage({
 }) {
   const [tab, setTab] = useState<'import' | 'review' | 'errors'>('import')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
-  const [previewResult, setPreviewResult] = useState<Record<string, unknown> | null>(null)
+  const [previewResult, setPreviewResult] = useState<PreviewSummary | null>(null)
+  const [auditNote, setAuditNote] = useState('')
+  const [dryRun, setDryRun] = useState(false)
   const [approvals, setApprovals] = useState<ReviewItem[]>([])
   const [publications, setPublications] = useState<ReviewItem[]>([])
   const [errorsList, setErrorsList] = useState<ErrorReportItem[]>([])
@@ -73,11 +85,17 @@ export default function ContentImportReviewPage({
     try {
       const formData = new FormData()
       formData.append('file', selectedFile)
-      const res = await contentRequest<unknown>('/api/v1/content/import/preview', {
-        method: 'POST',
-        body: formData,
-      })
-      setPreviewResult(expectObject(res, 'import preview'))
+      const res = expectObject(
+        await contentRequest<unknown>('/api/v1/content/import/preview', {
+          method: 'POST',
+          body: formData,
+        }),
+        'import preview'
+      ) as unknown as PreviewSummary
+      if (!res.previewToken) {
+        throw new Error('Phản hồi preview thiếu previewToken hợp lệ.')
+      }
+      setPreviewResult(res)
       setNotice('Đã kiểm tra tệp (Preview). Vui lòng xác nhận để ghi vào hệ thống.')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể preview tệp import.')
@@ -87,7 +105,11 @@ export default function ContentImportReviewPage({
   }
 
   const handleConfirm = async () => {
-    if (!previewResult || pending) return
+    if (!previewResult?.previewToken || pending) return
+    if (previewResult.expiresAt && Date.parse(previewResult.expiresAt) < Date.now()) {
+      setError('Phiên preview đã hết hạn. Vui lòng preview lại tệp.')
+      return
+    }
     setPending(true)
     setError(null)
     setNotice(null)
@@ -95,11 +117,16 @@ export default function ContentImportReviewPage({
       await contentRequest('/api/v1/content/import/confirm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(previewResult),
+        body: JSON.stringify({
+          previewToken: previewResult.previewToken,
+          auditNote: auditNote.trim() || null,
+          dryRun,
+        }),
       })
       setPreviewResult(null)
       setSelectedFile(null)
-      setNotice('Đã xác nhận import dữ liệu thành công.')
+      setAuditNote('')
+      setNotice(dryRun ? 'Đã chạy thử (Dry Run) thành công.' : 'Đã xác nhận import dữ liệu thành công.')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể xác nhận import.')
     } finally {
@@ -171,21 +198,34 @@ export default function ContentImportReviewPage({
               }}
             />
           </div>
+          {previewResult && (
+            <div style={{ marginBottom: 14 }}>
+              <div className="cm-grid-4" style={{ marginBottom: 12 }}>
+                <div className="cm-kpi"><div className="cm-kpi-label">Tổng mục</div><div className="cm-kpi-value">{previewResult.totalItems ?? previewResult.items?.length ?? '—'}</div></div>
+                <div className="cm-kpi"><div className="cm-kpi-label">Hợp lệ</div><div className="cm-kpi-value">{previewResult.validCount ?? '—'}</div></div>
+                <div className="cm-kpi"><div className="cm-kpi-label">Lỗi</div><div className="cm-kpi-value">{previewResult.errorCount ?? previewResult.errors?.length ?? 0}</div></div>
+                <div className="cm-kpi"><div className="cm-kpi-label">Hết hạn</div><div className="cm-kpi-value" style={{ fontSize: '0.95rem' }}>{previewResult.expiresAt ? new Date(previewResult.expiresAt).toLocaleTimeString('vi-VN') : '—'}</div></div>
+              </div>
+              <div className="cm-form-group">
+                <label>Ghi chú kiểm toán (auditNote)</label>
+                <input className="cm-input" value={auditNote} onChange={e => setAuditNote(e.target.value)} placeholder="Ghi chú lý do import…" />
+              </div>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.875rem', marginBottom: 10 }}>
+                <input type="checkbox" checked={dryRun} onChange={e => setDryRun(e.target.checked)} />
+                Chạy thử (Dry Run — không ghi vào DB)
+              </label>
+            </div>
+          )}
           <div className="cm-actions">
             <button type="button" className="cm-btn cm-btn-primary" onClick={() => void handlePreview()} disabled={!selectedFile || pending}>
               <UploadCloud size={16} /> 1. Kiểm tra (Preview)
             </button>
             {previewResult && (
               <button type="button" className="cm-btn cm-btn-primary" onClick={() => void handleConfirm()} disabled={pending}>
-                <Check size={16} /> 2. Xác nhận ghi dữ liệu (Confirm)
+                <Check size={16} /> 2. Xác nhận (Confirm)
               </button>
             )}
           </div>
-          {previewResult && (
-            <pre style={{ marginTop: 14, padding: 12, background: '#f8f9f5', borderRadius: 8, overflowX: 'auto', fontSize: '0.8rem' }}>
-              {JSON.stringify(previewResult, null, 2)}
-            </pre>
-          )}
         </div>
       )}
 
