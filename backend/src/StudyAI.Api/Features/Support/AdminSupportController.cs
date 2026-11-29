@@ -34,6 +34,13 @@ public class AdminSupportController : ControllerBase
         return Ok(result);
     }
 
+    [HttpGet("stats")]
+    public async Task<IActionResult> GetStats(CancellationToken ct = default)
+    {
+        var result = await _supportService.GetAdminSupportStatsAsync(ct);
+        return Ok(result);
+    }
+
     [HttpGet("{ticketId}")]
     public async Task<IActionResult> GetTicketDetail(string ticketId, CancellationToken ct = default)
     {
@@ -51,7 +58,18 @@ public class AdminSupportController : ControllerBase
     [HttpPost("{ticketId}/messages")]
     public async Task<IActionResult> ReplyTicket(string ticketId, [FromBody] ReplySupportTicketRequestDto req, CancellationToken ct = default)
     {
-        var result = await _supportService.AddAdminMessageAsync(ticketId, CurrentUserId, CurrentUserRole, req, ct);
-        return Ok(result);
+        try
+        {
+            var result = await _supportService.AddAdminMessageAsync(ticketId, CurrentUserId, CurrentUserRole, req, ct);
+            return Ok(result);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return StatusCode(503, new { message = ex.Message });
+        }
     }
 }

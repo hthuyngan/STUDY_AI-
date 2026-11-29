@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2, CircleAlert, LifeBuoy, Mail, RefreshCw, Send, X } from 'lucide-react'
 import {
   ApiError,
+  getSupportStats,
   getSupportTicketDetail,
   listSupportTickets,
   replySupportTicket,
+  type SupportStats,
   type SupportTicketDetail,
   type SupportTicketsResponse,
 } from './api'
@@ -29,6 +31,7 @@ export default function SupportManagement() {
   const [reload, setReload] = useState(0)
 
   const [list, setList] = useState<Resource<SupportTicketsResponse>>({ kind: 'loading' })
+  const [stats, setStats] = useState<SupportStats | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const selectedIdRef = useRef<string | null>(null)
   selectedIdRef.current = selectedId
@@ -51,6 +54,9 @@ export default function SupportManagement() {
         }
       })
       .finally(() => window.clearTimeout(timeout))
+    getSupportStats(controller.signal)
+      .then(s => { if (!controller.signal.aborted) setStats(s) })
+      .catch(() => {})
     return () => { controller.abort(); window.clearTimeout(timeout) }
   }, [search, status, page, reload])
 
@@ -108,8 +114,6 @@ export default function SupportManagement() {
   const resetFilters = () => { setSearch(''); setStatus(''); setPage(1) }
   const data = list.kind === 'ready' ? list.data : null
   const totalPages = data ? Math.max(1, Math.ceil(data.total / Math.max(1, data.pageSize))) : 1
-  const openCount = data ? data.items.filter(t => !isReplied(t.status)).length : 0
-  const repliedCount = data ? data.items.filter(t => isReplied(t.status)).length : 0
 
   return (
     <div className="admin-page">
@@ -137,17 +141,17 @@ export default function SupportManagement() {
       <section className="kpi-grid">
         <article className="kpi-card">
           <div className="kpi-head"><span>Tổng yêu cầu</span><LifeBuoy size={16} /></div>
-          <div className="kpi-value">{data ? data.total : '—'}</div>
-          <div className="kpi-sub">Tất cả yêu cầu hỗ trợ</div>
+          <div className="kpi-value">{stats ? stats.total : '—'}</div>
+          <div className="kpi-sub">Toàn bộ yêu cầu hỗ trợ</div>
         </article>
         <article className="kpi-card">
           <div className="kpi-head"><span>Chưa phản hồi</span><CircleAlert size={16} /></div>
-          <div className="kpi-value">{data ? openCount : '—'}</div>
-          <div className="kpi-sub">Trên trang hiện tại</div>
+          <div className="kpi-value">{stats ? stats.openCount : '—'}</div>
+          <div className="kpi-sub">Đang chờ Admin phản hồi</div>
         </article>
         <article className="kpi-card">
           <div className="kpi-head"><span>Đã phản hồi</span><Mail size={16} /></div>
-          <div className="kpi-value">{data ? repliedCount : '—'}</div>
+          <div className="kpi-value">{stats ? stats.repliedCount : '—'}</div>
           <div className="kpi-sub">Đã gửi email phản hồi</div>
         </article>
       </section>

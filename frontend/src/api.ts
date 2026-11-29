@@ -76,6 +76,9 @@ export interface SupportTicketDetail extends SupportTicketSummary {
 export interface SupportTicketsResponse {
   items: SupportTicketSummary[]; page: number; pageSize: number; total: number;
 }
+export interface SupportStats {
+  total: number; openCount: number; repliedCount: number;
+}
 export interface AuditLogItem {
   id: string; action: string; actor: string; targetType: string; targetId: string; payload: unknown; timestamp: string;
 }
@@ -117,7 +120,11 @@ async function get(path: string, signal: AbortSignal): Promise<unknown> {
 }
 async function mutate(path:string, method:string, body?:unknown):Promise<unknown>{
   const response=await authenticatedFetch(`/api/v1/admin/${path}`, AbortSignal.timeout(12000), {method, headers: body ? {'Content-Type':'application/json'} : undefined, body: body ? JSON.stringify(body) : undefined})
-  if(!response.ok) throw new ApiError(response.status, response.status===403?'Bạn không có quyền thực hiện thao tác này.':response.status===409?'Dữ liệu đã thay đổi trên máy chủ (409 Conflict).':'Máy chủ chưa xử lý được thao tác.')
+  if(!response.ok) {
+    let serverMsg = ''
+    try { const errBody = await response.json(); if (errBody && typeof errBody.message === 'string') serverMsg = errBody.message } catch {}
+    throw new ApiError(response.status, response.status===403?'Bạn không có quyền thực hiện thao tác này.':response.status===409?'Dữ liệu đã thay đổi trên máy chủ (409 Conflict).':(serverMsg || 'Máy chủ chưa xử lý được thao tác.'))
+  }
   if(response.status===204) return null
   try { return await response.json() } catch { throw new ApiError(502, 'Phản hồi API không hợp lệ.') }
 }
@@ -236,6 +243,13 @@ export async function listSupportTickets(params: Record<string, string | number>
     throw invalidApi('Danh sách ticket hỗ trợ chưa đúng định dạng API.')
   }
   data.items.forEach(assertTicketSummary)
+  return data
+}
+export async function getSupportStats(signal: AbortSignal): Promise<SupportStats> {
+  const data = await get('support/tickets/stats', signal) as SupportStats
+  if (!isRecord(data) || !isNum(data.total) || !isNum(data.openCount) || !isNum(data.repliedCount)) {
+    throw invalidApi('Dữ liệu thống kê hỗ trợ chưa đúng định dạng API.')
+  }
   return data
 }
 export async function getSupportTicketDetail(id: string, signal: AbortSignal): Promise<SupportTicketDetail> {

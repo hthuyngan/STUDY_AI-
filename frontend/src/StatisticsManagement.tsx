@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Activity, BarChart3, BookOpen, CheckCircle2, CircleAlert, GraduationCap, RefreshCw, TrendingUp, Users } from 'lucide-react'
-import { ApiError, getAnalytics, getReports, type Analytics, type LearningReportsResponse, type Range } from './api'
+import { Activity, BarChart3, BookOpen, CheckCircle2, CircleAlert, GraduationCap, LifeBuoy, Mail, RefreshCw, TrendingUp, Users } from 'lucide-react'
+import { ApiError, getAnalytics, getReports, getSupportStats, type Analytics, type LearningReportsResponse, type Range, type SupportStats } from './api'
 
 type Resource<T> = { kind: 'loading' } | { kind: 'error'; error: ApiError } | { kind: 'ready'; data: T }
 
@@ -31,6 +31,7 @@ export default function StatisticsManagement() {
   const [reload, setReload] = useState(0)
   const [reports, setReports] = useState<Resource<LearningReportsResponse>>({ kind: 'loading' })
   const [analytics, setAnalytics] = useState<Resource<Analytics>>({ kind: 'loading' })
+  const [supportStats, setSupportStats] = useState<Resource<SupportStats>>({ kind: 'loading' })
 
   useEffect(() => {
     const controller = new AbortController()
@@ -48,7 +49,11 @@ export default function StatisticsManagement() {
       .then(data => { if (!controller.signal.aborted) setAnalytics({ kind: 'ready', data }) })
       .catch(e => { if (!controller.signal.aborted || controller.signal.reason === 'timeout') setAnalytics({ kind: 'error', error: toErr(e) }) })
 
-    void Promise.allSettled([r1, r2]).finally(() => window.clearTimeout(timeout))
+    const r3 = getSupportStats(controller.signal)
+      .then(data => { if (!controller.signal.aborted) setSupportStats({ kind: 'ready', data }) })
+      .catch(e => { if (!controller.signal.aborted || controller.signal.reason === 'timeout') setSupportStats({ kind: 'error', error: toErr(e) }) })
+
+    void Promise.allSettled([r1, r2, r3]).finally(() => window.clearTimeout(timeout))
     return () => { controller.abort(); window.clearTimeout(timeout) }
   }, [range, reload])
 
@@ -128,6 +133,26 @@ export default function StatisticsManagement() {
         ))}
       </section>
 
+      <section className="metrics" aria-label="Thống kê hỗ trợ" style={{ marginTop: 16 }}>
+        {[
+          { label: 'Tổng yêu cầu hỗ trợ', value: supportStats.kind === 'ready' ? num(supportStats.data.total) : null, icon: LifeBuoy, note: 'Toàn bộ yêu cầu từ người dùng' },
+          { label: 'Chưa phản hồi', value: supportStats.kind === 'ready' ? num(supportStats.data.openCount) : null, icon: CircleAlert, note: 'Đang chờ Admin phản hồi' },
+          { label: 'Đã phản hồi', value: supportStats.kind === 'ready' ? num(supportStats.data.repliedCount) : null, icon: Mail, note: 'Đã gửi email phản hồi' },
+        ].map(card => (
+          <div className="metric" key={card.label}>
+            <div className="metric-label">{card.label}<card.icon size={19} aria-hidden="true" /></div>
+            {supportStats.kind === 'loading' ? (
+              <div className="metric-skeleton skeleton" />
+            ) : (
+              <div className={`metric-value ${card.value == null ? 'unknown' : ''}`}>
+                {card.value ?? <span aria-label="Chưa có dữ liệu">—</span>}
+              </div>
+            )}
+            <p>{card.note}</p>
+          </div>
+        ))}
+      </section>
+
       <div className="dashboard-grid">
         <section className="panel analytics-panel">
           <header className="panel-header">
@@ -177,6 +202,26 @@ export default function StatisticsManagement() {
           )}
         </section>
 
+      <section className="metrics" aria-label="Thống kê hỗ trợ" style={{ marginTop: 16 }}>
+        {[
+          { label: 'Tổng yêu cầu hỗ trợ', value: supportStats.kind === 'ready' ? num(supportStats.data.total) : null, icon: LifeBuoy, note: 'Toàn bộ yêu cầu từ người dùng' },
+          { label: 'Chưa phản hồi', value: supportStats.kind === 'ready' ? num(supportStats.data.openCount) : null, icon: CircleAlert, note: 'Đang chờ Admin phản hồi' },
+          { label: 'Đã phản hồi', value: supportStats.kind === 'ready' ? num(supportStats.data.repliedCount) : null, icon: Mail, note: 'Đã gửi email phản hồi' },
+        ].map(card => (
+          <div className="metric" key={card.label}>
+            <div className="metric-label">{card.label}<card.icon size={19} aria-hidden="true" /></div>
+            {supportStats.kind === 'loading' ? (
+              <div className="metric-skeleton skeleton" />
+            ) : (
+              <div className={`metric-value ${card.value == null ? 'unknown' : ''}`}>
+                {card.value ?? <span aria-label="Chưa có dữ liệu">—</span>}
+              </div>
+            )}
+            <p>{card.note}</p>
+          </div>
+        ))}
+      </section>
+
         <section className="panel attention-panel">
           <header className="panel-header">
             <div>
@@ -219,6 +264,26 @@ export default function StatisticsManagement() {
             </div>
           )}
         </section>
+
+      <section className="metrics" aria-label="Thống kê hỗ trợ" style={{ marginTop: 16 }}>
+        {[
+          { label: 'Tổng yêu cầu hỗ trợ', value: supportStats.kind === 'ready' ? num(supportStats.data.total) : null, icon: LifeBuoy, note: 'Toàn bộ yêu cầu từ người dùng' },
+          { label: 'Chưa phản hồi', value: supportStats.kind === 'ready' ? num(supportStats.data.openCount) : null, icon: CircleAlert, note: 'Đang chờ Admin phản hồi' },
+          { label: 'Đã phản hồi', value: supportStats.kind === 'ready' ? num(supportStats.data.repliedCount) : null, icon: Mail, note: 'Đã gửi email phản hồi' },
+        ].map(card => (
+          <div className="metric" key={card.label}>
+            <div className="metric-label">{card.label}<card.icon size={19} aria-hidden="true" /></div>
+            {supportStats.kind === 'loading' ? (
+              <div className="metric-skeleton skeleton" />
+            ) : (
+              <div className={`metric-value ${card.value == null ? 'unknown' : ''}`}>
+                {card.value ?? <span aria-label="Chưa có dữ liệu">—</span>}
+              </div>
+            )}
+            <p>{card.note}</p>
+          </div>
+        ))}
+      </section>
       </div>
 
       <section className="panel activity-panel">
@@ -274,6 +339,26 @@ export default function StatisticsManagement() {
             </table>
           </div>
         )}
+      </section>
+
+      <section className="metrics" aria-label="Thống kê hỗ trợ" style={{ marginTop: 16 }}>
+        {[
+          { label: 'Tổng yêu cầu hỗ trợ', value: supportStats.kind === 'ready' ? num(supportStats.data.total) : null, icon: LifeBuoy, note: 'Toàn bộ yêu cầu từ người dùng' },
+          { label: 'Chưa phản hồi', value: supportStats.kind === 'ready' ? num(supportStats.data.openCount) : null, icon: CircleAlert, note: 'Đang chờ Admin phản hồi' },
+          { label: 'Đã phản hồi', value: supportStats.kind === 'ready' ? num(supportStats.data.repliedCount) : null, icon: Mail, note: 'Đã gửi email phản hồi' },
+        ].map(card => (
+          <div className="metric" key={card.label}>
+            <div className="metric-label">{card.label}<card.icon size={19} aria-hidden="true" /></div>
+            {supportStats.kind === 'loading' ? (
+              <div className="metric-skeleton skeleton" />
+            ) : (
+              <div className={`metric-value ${card.value == null ? 'unknown' : ''}`}>
+                {card.value ?? <span aria-label="Chưa có dữ liệu">—</span>}
+              </div>
+            )}
+            <p>{card.note}</p>
+          </div>
+        ))}
       </section>
     </div>
   )

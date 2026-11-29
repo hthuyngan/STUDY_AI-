@@ -252,6 +252,18 @@ public class SupportService : ISupportService
         return await ExecutePagedListAsync(query, status, category, priority, search, assignedTo, page, pageSize, ct);
     }
 
+    public async Task<SupportStatsDto> GetAdminSupportStatsAsync(CancellationToken ct = default)
+    {
+        var total = await _db.SupportTickets.CountAsync(ct);
+        var openCount = await _db.SupportTickets.CountAsync(t => t.Status == "OPEN", ct);
+        return new SupportStatsDto
+        {
+            Total = total,
+            OpenCount = openCount,
+            RepliedCount = total - openCount
+        };
+    }
+
     public async Task<SupportTicketDetailDto> GetAdminTicketDetailAsync(
         string ticketId,
         CancellationToken ct = default)

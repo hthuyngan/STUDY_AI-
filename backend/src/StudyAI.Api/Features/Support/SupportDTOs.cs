@@ -66,3 +66,10 @@ public class SupportTicketsPageDto
     public int Total { get; set; }
     public int TotalPages => PageSize > 0 ? (int)Math.Ceiling((double)Total / PageSize) : 0;
 }
+
+public class SupportStatsDto
+{
+    public int Total { get; set; }
+    public int OpenCount { get; set; }
+    public int RepliedCount { get; set; }
+}

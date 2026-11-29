@@ -36,6 +36,8 @@ public interface ISupportService
         int pageSize = 20,
         CancellationToken ct = default);
 
+    Task<SupportStatsDto> GetAdminSupportStatsAsync(CancellationToken ct = default);
+
     Task<SupportTicketDetailDto> GetAdminTicketDetailAsync(
         string ticketId,
         CancellationToken ct = default);
