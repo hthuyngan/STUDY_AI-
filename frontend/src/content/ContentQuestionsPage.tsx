@@ -4,7 +4,7 @@ import { contentRequest, expectObject, expectPaged } from './contentApi'
 import MathEditor from './MathEditor'
 import MathRenderer from './MathRenderer'
 
-type QuestionType = 'multiple_choice' | 'true_false' | 'short_answer' | 'essay'
+type QuestionType = 'multiple-choice' | 'true-false' | 'short-answer' | 'essay'
 
 interface QuestionItem {
   id: string
@@ -16,6 +16,7 @@ interface QuestionItem {
   explanation?: string
   options?: string[]
   correctAnswer?: string
+  metadataJson?: string | null
   rowVersion?: string | null
 }
 
@@ -35,11 +36,12 @@ export default function ContentQuestionsPage() {
   // Editor state
   const [editing, setEditing] = useState<QuestionItem | null>(null)
   const [prompt, setPrompt] = useState('')
-  const [qType, setQType] = useState<QuestionType>('multiple_choice')
+  const [qType, setQType] = useState<QuestionType>('multiple-choice')
   const [options, setOptions] = useState<string[]>(['', '', '', ''])
   const [correctAnswer, setCorrectAnswer] = useState('')
   const [explanation, setExplanation] = useState('')
   const [qDifficulty, setQDifficulty] = useState('medium')
+  const [metadataJson, setMetadataJson] = useState<string | null>(null)
   const [rowVersion, setRowVersion] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
@@ -75,11 +77,12 @@ export default function ContentQuestionsPage() {
     if (!q) {
       setEditing({ id: '' })
       setPrompt('')
-      setQType('multiple_choice')
+      setQType('multiple-choice')
       setOptions(['', '', '', ''])
       setCorrectAnswer('')
       setExplanation('')
       setQDifficulty('medium')
+      setMetadataJson(null)
       setRowVersion(null)
       return
     }
@@ -90,11 +93,12 @@ export default function ContentQuestionsPage() {
       ) as unknown as QuestionItem
       setEditing(detail)
       setPrompt(detail.prompt ?? detail.content ?? '')
-      setQType((detail.type as QuestionType) || 'multiple_choice')
+      setQType((detail.type as QuestionType) || 'multiple-choice')
       setOptions(Array.isArray(detail.options) && detail.options.length ? detail.options : ['', '', '', ''])
       setCorrectAnswer(detail.correctAnswer ?? '')
       setExplanation(detail.explanation ?? '')
       setQDifficulty(detail.difficulty ?? 'medium')
+      setMetadataJson(detail.metadataJson ?? null)
       setRowVersion(detail.rowVersion ?? null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không tải được chi tiết câu hỏi.')
@@ -110,9 +114,10 @@ export default function ContentQuestionsPage() {
       prompt,
       type: qType,
       difficulty: qDifficulty,
-      options: qType === 'multiple_choice' ? options : qType === 'true_false' ? ['Đúng', 'Sai'] : [],
+      options: qType === 'multiple-choice' ? options : qType === 'true-false' ? ['Đúng', 'Sai'] : [],
       correctAnswer,
       explanation,
+      metadataJson,
       rowVersion,
     }
     try {
@@ -183,9 +188,9 @@ export default function ContentQuestionsPage() {
               <div className="cm-form-group">
                 <label>Loại câu hỏi</label>
                 <select className="cm-select" value={qType} onChange={e => setQType(e.target.value as QuestionType)}>
-                  <option value="multiple_choice">Trắc nghiệm</option>
-                  <option value="true_false">Đúng / Sai</option>
-                  <option value="short_answer">Trả lời ngắn</option>
+                  <option value="multiple-choice">Trắc nghiệm</option>
+                  <option value="true-false">Đúng / Sai</option>
+                  <option value="short-answer">Trả lời ngắn</option>
                   <option value="essay">Tự luận</option>
                 </select>
               </div>
@@ -201,7 +206,7 @@ export default function ContentQuestionsPage() {
 
             <MathEditor label="Nội dung câu hỏi (prompt)" value={prompt} onChange={setPrompt} rows={4} />
 
-            {qType === 'multiple_choice' && (
+            {qType === 'multiple-choice' && (
               <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {options.map((opt, idx) => (
                   <MathEditor
@@ -217,7 +222,7 @@ export default function ContentQuestionsPage() {
 
             <div className="cm-form-group" style={{ marginTop: 12 }}>
               <label>Đáp án đúng (correctAnswer)</label>
-              {qType === 'true_false' ? (
+              {qType === 'true-false' ? (
                 <select className="cm-select" value={correctAnswer} onChange={e => setCorrectAnswer(e.target.value)}>
                   <option value="">-- Chọn --</option>
                   <option value="Đúng">Đúng</option>
@@ -241,7 +246,7 @@ export default function ContentQuestionsPage() {
             <div style={{ marginBottom: 14 }}>
               <MathRenderer content={prompt || 'Chưa có nội dung câu hỏi.'} />
             </div>
-            {qType === 'multiple_choice' && (
+            {qType === 'multiple-choice' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
                 {options.map((opt, idx) => (
                   <div key={idx} style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #e2e4dc' }}>

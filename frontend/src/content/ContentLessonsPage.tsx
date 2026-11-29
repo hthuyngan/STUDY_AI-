@@ -38,19 +38,22 @@ interface ChapterOrTopic {
 
 interface CompositionBlock {
   id?: string
-  type: string
-  title?: string
-  content: string
+  blockType: string
+  schemaVersion: number
+  payload: Record<string, unknown>
   orderIndex?: number
 }
 
 interface CompositionDto {
+  lessonId?: string
+  title?: string
+  status?: string
   rowVersion?: string | null
-  blocks?: CompositionBlock[]
-  objectiveIds?: string[]
-  knowledgeUnitIds?: string[]
-  skillIds?: string[]
-  prerequisiteLessonIds?: string[]
+  blocks: CompositionBlock[]
+  objectives: { id: string }[]
+  knowledgeUnits: { id: string }[]
+  skills: { id: string }[]
+  prerequisites: { lessonId: string }[]
 }
 
 interface LessonVideo {
@@ -190,13 +193,30 @@ export default function ContentLessonsPage() {
         contentRequest<unknown>(`/api/v1/content/lessons/${lesson.id}/resources`),
         contentRequest<unknown>(`/api/v1/content/lessons/${lesson.id}/revisions`),
       ])
-      const compObj = expectObject(comp, 'composition') as CompositionDto
+      const compObj = expectObject(comp, 'composition') as unknown as CompositionDto
+      if (
+        !Array.isArray(compObj.blocks) ||
+        !Array.isArray(compObj.objectives) ||
+        !Array.isArray(compObj.knowledgeUnits) ||
+        !Array.isArray(compObj.skills) ||
+        !Array.isArray(compObj.prerequisites)
+      ) {
+        throw new Error('Cấu trúc LessonCompositionDto không hợp lệ.')
+      }
       setRowVersion(compObj.rowVersion ?? null)
-      setBlocks(Array.isArray(compObj.blocks) ? compObj.blocks : [])
-      setObjectiveIds(Array.isArray(compObj.objectiveIds) ? compObj.objectiveIds : [])
-      setKnowledgeUnitIds(Array.isArray(compObj.knowledgeUnitIds) ? compObj.knowledgeUnitIds : [])
-      setSkillIds(Array.isArray(compObj.skillIds) ? compObj.skillIds : [])
-      setPrerequisiteLessonIds(Array.isArray(compObj.prerequisiteLessonIds) ? compObj.prerequisiteLessonIds : [])
+      setBlocks(
+        compObj.blocks.map(b => ({
+          id: b.id,
+          blockType: b.blockType || 'text',
+          schemaVersion: typeof b.schemaVersion === 'number' ? b.schemaVersion : 1,
+          payload: b.payload && typeof b.payload === 'object' ? b.payload : {},
+          orderIndex: b.orderIndex,
+        }))
+      )
+      setObjectiveIds(compObj.objectives.map(o => o.id))
+      setKnowledgeUnitIds(compObj.knowledgeUnits.map(k => k.id))
+      setSkillIds(compObj.skills.map(s => s.id))
+      setPrerequisiteLessonIds(compObj.prerequisites.map(p => p.lessonId))
       setCompositionLoaded(true)
       setVideos(expectArray<LessonVideo>(vidList, 'videos'))
       setResources(expectArray<LessonResource>(resList, 'resources'))
@@ -215,7 +235,13 @@ export default function ContentLessonsPage() {
     try {
       const payload = {
         rowVersion,
-        blocks: blocks.map((b, idx) => ({ ...b, orderIndex: idx })),
+        blocks: blocks.map((b, idx) => ({
+          id: b.id ?? null,
+          blockType: b.blockType,
+          schemaVersion: b.schemaVersion || 1,
+          payload: b.payload,
+          orderIndex: idx,
+        })),
         objectiveIds,
         knowledgeUnitIds,
         skillIds,
@@ -227,7 +253,7 @@ export default function ContentLessonsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })
-      const updatedObj = expectObject(updated, 'composition response') as CompositionDto
+      const updatedObj = expectObject(updated, 'composition response') as unknown as CompositionDto
       setRowVersion(updatedObj.rowVersion ?? rowVersion)
       setSaveReason('')
       setNotice('Đã lưu cấu trúc composition bài học.')
@@ -451,9 +477,9 @@ export default function ContentLessonsPage() {
                     <span className="cm-badge">Block #{idx + 1}</span>
                     <select
                       className="cm-select"
-                      value={block.type}
+                      value={block.blockType}
                       onChange={e =>
-                        setBlocks(prev => prev.map((b, i) => (i === idx ? { ...b, type: e.target.value } : b)))
+                        setBlocks(prev => prev.map((b, i) => (i === idx ? { ...b, blockType: e.target.value } : b)))
                       }
                     >
                       <option value="text">Văn bản / Lý thuyết</option>
@@ -464,9 +490,13 @@ export default function ContentLessonsPage() {
                     <input
                       className="cm-input"
                       placeholder="Tiêu đề block…"
-                      value={block.title ?? ''}
+                      value={String(block.payload?.title ?? '')}
                       onChange={e =>
-                        setBlocks(prev => prev.map((b, i) => (i === idx ? { ...b, title: e.target.value } : b)))
+                        setBlocks(prev =>
+                          prev.map((b, i) =>
+                            i === idx ? { ...b, payload: { ...b.payload, title: e.target.value } } : b
+                          )
+                        )
                       }
                     />
                   </div>
@@ -480,9 +510,13 @@ export default function ContentLessonsPage() {
                   </button>
                 </div>
                 <MathEditor
-                  value={block.content}
+                  value={String(block.payload?.content ?? block.payload?.markdown ?? block.payload?.text ?? '')}
                   onChange={next =>
-                    setBlocks(prev => prev.map((b, i) => (i === idx ? { ...b, content: next } : b)))
+                    setBlocks(prev =>
+                      prev.map((b, i) =>
+                        i === idx ? { ...b, payload: { ...b.payload, content: next } } : b
+                      )
+                    )
                   }
                   rows={5}
                 />
@@ -493,7 +527,10 @@ export default function ContentLessonsPage() {
                 type="button"
                 className="cm-btn"
                 onClick={() =>
-                  setBlocks(prev => [...prev, { type: 'text', title: `Block ${prev.length + 1}`, content: '' }])
+                  setBlocks(prev => [
+                    ...prev,
+                    { blockType: 'text', schemaVersion: 1, payload: { title: `Block ${prev.length + 1}`, content: '' } },
+                  ])
                 }
               >
                 <Plus size={16} /> Thêm block nội dung
