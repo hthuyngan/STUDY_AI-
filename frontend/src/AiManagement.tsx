@@ -16,12 +16,21 @@ import {
 
 type Resource<T> = { kind: 'loading' } | { kind: 'error'; error: ApiError } | { kind: 'ready'; data: T }
 
-const num = (v: number) => new Intl.NumberFormat('vi-VN').format(v)
-const usd = (v: number) => `$${new Intl.NumberFormat('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 4 }).format(v)}`
-const fmtTime = (v: string) =>
-  Number.isFinite(Date.parse(v))
-    ? new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date(v))
+const num = (v: number | null | undefined) =>
+  typeof v === 'number' && Number.isFinite(v) ? new Intl.NumberFormat('vi-VN').format(v) : '—'
+
+const usd = (v: number | null | undefined) => {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return '—'
+  if (v > 0 && v < 0.0001) return `$${new Intl.NumberFormat('en-US', { minimumFractionDigits: 6, maximumFractionDigits: 6 }).format(v)}`
+  return `$${new Intl.NumberFormat('en-US', { minimumFractionDigits: 4, maximumFractionDigits: 6 }).format(v)}`
+}
+
+const fmtTime = (v: string) => {
+  const parsed = Date.parse(v)
+  return Number.isFinite(parsed)
+    ? new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(new Date(parsed))
     : '—'
+}
 
 const FEATURES: { key: AiFeatureKey; prop: keyof Pick<AiStatus, 'enableTutor' | 'enableHints' | 'enableErrorAnalysis' | 'enableLearningPath'>; label: string; desc: string }[] = [
   { key: 'tutor', prop: 'enableTutor', label: 'AI Tutor', desc: 'Giải đáp bài tập và hướng dẫn từng bước' },
@@ -38,6 +47,7 @@ export default function AiManagement() {
   const [cost, setCost] = useState<Resource<AiCostReport>>({ kind: 'loading' })
   const [logs, setLogs] = useState<Resource<AiUsageLogItem[]>>({ kind: 'loading' })
   const [toggling, setToggling] = useState<AiFeatureKey | null>(null)
+  const [pendingToggle, setPendingToggle] = useState<{ feature: AiFeatureKey; label: string; next: boolean } | null>(null)
   const [toast, setToast] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
   const [selectedLog, setSelectedLog] = useState<AiUsageLogItem | null>(null)
 
@@ -79,12 +89,15 @@ export default function AiManagement() {
     return () => window.clearTimeout(t)
   }, [toast])
 
-  const handleToggle = async (feature: AiFeatureKey, next: boolean) => {
+  const confirmToggle = async () => {
+    if (!pendingToggle) return
+    const { feature, next } = pendingToggle
+    setPendingToggle(null)
     setToggling(feature)
     try {
       const res = await toggleAiFeature(feature, next)
       setStatus({ kind: 'ready', data: res.config })
-      setToast({ kind: 'success', text: res.message || `Đã ${next ? 'bật' : 'tắt'} tính năng AI.` })
+      setToast({ kind: 'success', text: res.message || `Đã ${next ? 'bật' : 'tắt'} tính năng AI (lưu in-memory).` })
     } catch (e) {
       setToast({ kind: 'error', text: e instanceof ApiError ? e.message : 'Không thể cập nhật trạng thái tính năng.' })
     } finally {
@@ -96,10 +109,26 @@ export default function AiManagement() {
   const st = status.kind === 'ready' ? status.data : null
   const us = stats.kind === 'ready' ? stats.data : null
   const cr = cost.kind === 'ready' ? cost.data : null
+
   const totalTokens = us ? us.totalInputTokens + us.totalOutputTokens : cr?.totalTokens ?? null
-  const successRate = us && us.totalRequests > 0 ? (us.successCount / us.totalRequests) * 100 : cr?.successRate ?? null
-  const dailyCosts = us?.dailyCostBreakdown ?? []
-  const maxDailyCost = Math.max(0.0001, ...dailyCosts.map(d => d.costUsd ?? 0))
+  const avgLatency = us?.averageLatencyMs ?? cr?.averageLatencyMs ?? null
+  const successRate =
+    us && us.totalRequests > 0
+      ? (us.successCount / us.totalRequests) * 100
+      : cr?.successRate ?? null
+
+  const dailyCostEntries = Object.entries(
+    us?.dailyCostBreakdown && typeof us.dailyCostBreakdown === 'object' && !Array.isArray(us.dailyCostBreakdown)
+      ? us.dailyCostBreakdown
+      : {}
+  )
+    .filter(([, val]) => typeof val === 'number' && Number.isFinite(val))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(-10)
+
+  const maxDailyCost = Math.max(0.000001, ...dailyCostEntries.map(([, v]) => v))
+  const featureRows = Array.isArray(cr?.usageByFeature) ? cr.usageByFeature : []
+  const logRows = logs.kind === 'ready' && Array.isArray(logs.data) ? logs.data : []
 
   return (
     <div className="admin-page">
@@ -174,7 +203,7 @@ export default function AiManagement() {
           { label: 'Tổng lượt gọi AI', value: us ? num(us.totalRequests) : cr ? num(cr.totalAiRequests) : null, icon: Bot, note: us ? `${num(us.errorCount)} lỗi · ${num(us.fallbackCount)} fallback` : 'Trong kỳ đã chọn' },
           { label: 'Tổng Tokens', value: totalTokens != null ? num(totalTokens) : null, icon: Zap, note: us ? `Input ${num(us.totalInputTokens)} · Output ${num(us.totalOutputTokens)}` : 'Prompt + Completion' },
           { label: 'Chi phí ước tính', value: us ? usd(us.estimatedTotalCostUsd) : cr ? usd(cr.estimatedCostUsd) : null, icon: DollarSign, note: 'Ước tính theo dữ liệu API ghi nhận' },
-          { label: 'Độ trễ TB / Tỷ lệ đạt', value: us ? `${num(Math.round(us.averageLatencyMs))} ms` : cr ? `${num(Math.round(cr.averageLatencyMs))} ms` : null, icon: Activity, note: successRate != null ? `Thành công ${successRate.toFixed(1)}%` : 'Độ trễ trung bình' },
+          { label: 'Độ trễ TB / Tỷ lệ đạt', value: avgLatency != null ? `${num(Math.round(avgLatency))} ms` : '—', icon: Activity, note: successRate != null && Number.isFinite(successRate) ? `Thành công ${successRate.toFixed(1)}%` : 'Chưa có tỷ lệ thành công' },
         ].map(card => (
           <div className="metric" key={card.label}>
             <div className="metric-label">{card.label}<card.icon size={19} aria-hidden="true" /></div>
@@ -213,7 +242,7 @@ export default function AiManagement() {
                     aria-label={f.label}
                     disabled={busy}
                     className={`um-switch ${checked ? 'on' : ''}`}
-                    onClick={() => handleToggle(f.key, !checked)}
+                    onClick={() => setPendingToggle({ feature: f.key, label: f.label, next: !checked })}
                   >
                     <span className="um-switch-thumb" />
                   </button>
@@ -236,7 +265,13 @@ export default function AiManagement() {
           </header>
           {stats.kind === 'loading' ? (
             <div className="chart-placeholder skeleton" />
-          ) : !dailyCosts.length ? (
+          ) : stats.kind === 'error' ? (
+            <div className="empty">
+              <span className="empty-icon"><CircleAlert size={24} /></span>
+              <h3>Chưa tải được chi phí theo ngày</h3>
+              <p>{stats.error.message}</p>
+            </div>
+          ) : !dailyCostEntries.length ? (
             <div className="empty">
               <span className="empty-icon"><DollarSign size={24} /></span>
               <h3>Chưa có dữ liệu chi phí theo ngày</h3>
@@ -244,14 +279,14 @@ export default function AiManagement() {
             </div>
           ) : (
             <div className="stat-bars">
-              {dailyCosts.slice(-10).map(d => (
-                <div className="stat-bar-row" key={d.date}>
+              {dailyCostEntries.map(([dateKey, costVal]) => (
+                <div className="stat-bar-row" key={dateKey}>
                   <div className="stat-bar-meta">
-                    <span>{d.date}</span>
-                    <strong>{usd(d.costUsd ?? 0)}</strong>
+                    <span>{dateKey}</span>
+                    <strong>{usd(costVal)}</strong>
                   </div>
                   <div className="stat-bar-track">
-                    <div className="stat-bar-fill" style={{ width: `${((d.costUsd ?? 0) / maxDailyCost) * 100}%` }} />
+                    <div className="stat-bar-fill" style={{ width: `${(costVal / maxDailyCost) * 100}%` }} />
                   </div>
                 </div>
               ))}
@@ -268,7 +303,13 @@ export default function AiManagement() {
           </header>
           {cost.kind === 'loading' ? (
             <div className="loading-lines"><i className="skeleton" /><i className="skeleton" /></div>
-          ) : !cr?.usageByFeature?.length ? (
+          ) : cost.kind === 'error' ? (
+            <div className="empty">
+              <span className="empty-icon"><CircleAlert size={24} /></span>
+              <h3>Chưa tải được phân bổ tính năng</h3>
+              <p>{cost.error.message}</p>
+            </div>
+          ) : !featureRows.length ? (
             <div className="empty">
               <span className="empty-icon"><Bot size={24} /></span>
               <h3>Chưa có dữ liệu theo tính năng</h3>
@@ -276,11 +317,11 @@ export default function AiManagement() {
             </div>
           ) : (
             <div className="stat-bars">
-              {cr.usageByFeature.map(item => (
+              {featureRows.map(item => (
                 <div className="stat-bar-row" key={item.feature}>
                   <div className="stat-bar-meta">
                     <span>{item.feature}</span>
-                    <strong>{num(item.requests)} lượt · {usd(item.estimatedCostUsd)}</strong>
+                    <strong>{num(item.requestCount)} lượt · {usd(item.costUsd)} ({item.sharePercentage.toFixed(1)}%)</strong>
                   </div>
                 </div>
               ))}
@@ -304,7 +345,7 @@ export default function AiManagement() {
             <div style={{ flex: 1 }}><strong>Chưa tải được AI logs</strong><p>{logs.error.message}</p></div>
             <button className="um-btn-secondary" onClick={() => setReload(n => n + 1)}>Thử lại</button>
           </div>
-        ) : !logs.data.length ? (
+        ) : !logRows.length ? (
           <div className="empty">
             <span className="empty-icon"><Activity size={24} /></span>
             <h3>Chưa có nhật ký gọi AI</h3>
@@ -325,17 +366,17 @@ export default function AiManagement() {
                 </tr>
               </thead>
               <tbody>
-                {logs.data.map(row => (
+                {logRows.map(row => (
                   <tr key={row.id} className="clickable" onClick={() => setSelectedLog(row)}>
                     <td>{fmtTime(row.createdAt)}</td>
                     <td><strong>{row.feature}</strong></td>
                     <td>{row.provider} / {row.model}</td>
-                    <td>{num(row.inputTokens + row.outputTokens)}</td>
+                    <td>{num((row.inputTokens ?? 0) + (row.outputTokens ?? 0))}</td>
                     <td>{usd(row.estimatedCostUsd)}</td>
                     <td>{num(row.latencyMs)} ms</td>
                     <td>
-                      <span className={`um-badge ${row.status.toLowerCase() === 'success' ? 'active' : 'suspended'}`}>
-                        {row.status}
+                      <span className={`um-badge ${(row.status || '').toLowerCase() === 'success' ? 'active' : 'suspended'}`}>
+                        {row.status || '—'}
                       </span>
                     </td>
                   </tr>
@@ -345,6 +386,21 @@ export default function AiManagement() {
           </div>
         )}
       </section>
+
+      {pendingToggle && (
+        <div className="um-modal-backdrop" onClick={() => setPendingToggle(null)}>
+          <div className="um-modal" role="dialog" aria-modal="true" aria-label="Xác nhận thay đổi tính năng AI" onClick={e => e.stopPropagation()}>
+            <h3>{pendingToggle.next ? 'Bật' : 'Tắt'} tính năng {pendingToggle.label}?</h3>
+            <p className="muted-note" style={{ marginBottom: 16 }}>
+              Thay đổi này chỉ lưu trong bộ nhớ server (in-memory) và sẽ tự động khôi phục mặc định khi restart Backend.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button className="um-btn-secondary" onClick={() => setPendingToggle(null)}>Hủy</button>
+              <button className="um-btn-primary" onClick={confirmToggle}>Xác nhận</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {selectedLog && (
         <div className="um-detail-backdrop" onClick={() => setSelectedLog(null)}>
@@ -359,9 +415,9 @@ export default function AiManagement() {
             <div className="um-detail-body">
               <div className="kv-grid">
                 <div className="kv-item"><span>Thời gian</span><strong>{fmtTime(selectedLog.createdAt)}</strong></div>
-                <div className="kv-item"><span>Trạng thái</span><strong>{selectedLog.status}</strong></div>
-                <div className="kv-item"><span>Provider</span><strong>{selectedLog.provider}</strong></div>
-                <div className="kv-item"><span>Model</span><strong>{selectedLog.model}</strong></div>
+                <div className="kv-item"><span>Trạng thái</span><strong>{selectedLog.status || '—'}</strong></div>
+                <div className="kv-item"><span>Provider</span><strong>{selectedLog.provider || '—'}</strong></div>
+                <div className="kv-item"><span>Model</span><strong>{selectedLog.model || '—'}</strong></div>
                 <div className="kv-item"><span>Input / Output</span><strong>{num(selectedLog.inputTokens)} / {num(selectedLog.outputTokens)}</strong></div>
                 <div className="kv-item"><span>Chi phí ước tính</span><strong>{usd(selectedLog.estimatedCostUsd)}</strong></div>
                 <div className="kv-item"><span>Độ trễ</span><strong>{num(selectedLog.latencyMs)} ms</strong></div>

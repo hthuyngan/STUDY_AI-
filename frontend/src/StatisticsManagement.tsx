@@ -4,12 +4,21 @@ import { ApiError, getAnalytics, getReports, type Analytics, type LearningReport
 
 type Resource<T> = { kind: 'loading' } | { kind: 'error'; error: ApiError } | { kind: 'ready'; data: T }
 
-const num = (v: number) => new Intl.NumberFormat('vi-VN').format(v)
-const pct = (v: number) => `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(v)}%`
-const fmtDate = (v: string) =>
-  Number.isFinite(Date.parse(v))
-    ? new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit' }).format(new Date(v))
+const num = (v: number | null | undefined) =>
+  typeof v === 'number' && Number.isFinite(v) ? new Intl.NumberFormat('vi-VN').format(v) : '—'
+
+const pct = (v: number | null | undefined) =>
+  typeof v === 'number' && Number.isFinite(v)
+    ? `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(v)}%`
     : '—'
+
+const fmtDateLabel = (v: string) => {
+  if (/^\d{2}\/\d{2}$/.test(v)) return v
+  const parsed = Date.parse(v)
+  return Number.isFinite(parsed)
+    ? new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit' }).format(new Date(parsed))
+    : v || '—'
+}
 
 const RANGE_LABELS: Record<Range, string> = {
   '7d': '7 ngày gần nhất',
@@ -44,18 +53,23 @@ export default function StatisticsManagement() {
   }, [range, reload])
 
   const data = reports.kind === 'ready' ? reports.data : null
+  const anData = analytics.kind === 'ready' ? analytics.data : null
   const isLoading = reports.kind === 'loading' || analytics.kind === 'loading'
 
-  const trendPoints = data?.activityTrend?.length
-    ? data.activityTrend
-    : analytics.kind === 'ready'
-      ? analytics.data.trends
-      : []
+  const rawTrends = anData?.trends?.length ? anData.trends : data?.activityTrend ?? []
+  const trendPoints = rawTrends.map(p => {
+    const learningCount =
+      (p.completedLessons ?? 0) + (p.practiceSessions ?? 0) + (p.assessmentAttempts ?? 0) ||
+      (p.activeUsers ?? 0)
+    return { date: p.date, value: Number.isFinite(learningCount) ? learningCount : 0 }
+  })
 
-  const maxTrend = Math.max(1, ...trendPoints.map(p => p.aiRequests))
+  const maxTrend = Math.max(1, ...trendPoints.map(p => p.value))
   const scoreDist = data?.scoreDistribution ?? []
-  const maxScoreCount = Math.max(1, ...scoreDist.map(s => s.count))
+  const maxScoreCount = Math.max(1, ...scoreDist.map(s => (Number.isFinite(s.count) ? s.count : 0)))
   const subjects = data?.subjectProgress ?? []
+  const roles = anData?.roleDistribution ?? []
+  const maxRoleCount = Math.max(1, ...roles.map(r => (Number.isFinite(r.count) ? r.count : 0)))
 
   return (
     <div className="admin-page">
@@ -63,7 +77,7 @@ export default function StatisticsManagement() {
         <div>
           <div className="eyebrow">TỔNG QUAN HỆ THỐNG</div>
           <h1>Thống kê</h1>
-          <p>Theo dõi tiến độ học tập, tỷ lệ hoàn thành và kết quả theo môn học.</p>
+          <p>Theo dõi tiến độ học tập, phân bổ vai trò và kết quả theo môn học.</p>
         </div>
         <div className="page-actions">
           <select
@@ -99,7 +113,7 @@ export default function StatisticsManagement() {
           { label: 'Tổng người học', value: data ? num(data.totalLearners) : null, icon: Users, note: 'Tài khoản học sinh trên hệ thống' },
           { label: 'Đang hoạt động', value: data ? num(data.activeLearners) : null, icon: Activity, note: `Trong ${RANGE_LABELS[range].toLowerCase()}` },
           { label: 'Bài học hoàn tất', value: data ? num(data.completedLessons) : null, icon: BookOpen, note: data ? `Tỷ lệ hoàn thành ${pct(data.completionRatePercent)}` : 'Tổng lượt hoàn thành' },
-          { label: 'Điểm đánh giá TB', value: data ? new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(data.averageAssessmentScore) : null, icon: GraduationCap, note: 'Điểm trung bình các bài kiểm tra' },
+          { label: 'Điểm đánh giá TB', value: data && Number.isFinite(data.averageAssessmentScore) ? new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(data.averageAssessmentScore) : null, icon: GraduationCap, note: 'Điểm trung bình các bài kiểm tra' },
         ].map(card => (
           <div className="metric" key={card.label}>
             <div className="metric-label">{card.label}<card.icon size={19} aria-hidden="true" /></div>
@@ -119,17 +133,23 @@ export default function StatisticsManagement() {
         <section className="panel analytics-panel">
           <header className="panel-header">
             <div>
-              <h2><TrendingUp size={18} aria-hidden="true" />Hoạt động theo ngày</h2>
-              <p>Xu hướng tương tác học tập trong kỳ</p>
+              <h2><TrendingUp size={18} aria-hidden="true" />Hoạt động học tập theo ngày</h2>
+              <p>Tổng hợp bài học hoàn tất, luyện tập và kiểm tra</p>
             </div>
           </header>
           {isLoading ? (
             <div className="chart-placeholder skeleton" aria-label="Đang tải biểu đồ" />
+          ) : analytics.kind === 'error' && reports.kind === 'error' ? (
+            <div className="empty">
+              <span className="empty-icon"><CircleAlert size={24} aria-hidden="true" /></span>
+              <h3>Chưa tải được biểu đồ</h3>
+              <p>{analytics.error.message}</p>
+            </div>
           ) : !trendPoints.length ? (
             <div className="empty">
               <span className="empty-icon"><Activity size={24} aria-hidden="true" /></span>
               <h3>Chưa có dữ liệu theo ngày</h3>
-              <p>Biểu đồ sẽ hiển thị khi có hoạt động được ghi nhận trong kỳ.</p>
+              <p>Biểu đồ sẽ hiển thị khi có hoạt động học tập được ghi nhận trong kỳ.</p>
             </div>
           ) : (
             <div className="chart">
@@ -143,13 +163,13 @@ export default function StatisticsManagement() {
                 <div className="bars" style={{ minWidth: trendPoints.length > 14 ? trendPoints.length * 38 : undefined }}>
                   {trendPoints.map(p => (
                     <div className="bar-column" key={p.date}>
-                      <span className="bar-value">{num(p.aiRequests)}</span>
+                      <span className="bar-value">{num(p.value)}</span>
                       <div
                         className="bar"
-                        style={{ height: `${(p.aiRequests / maxTrend) * 100}%` }}
-                        title={`${fmtDate(p.date)}: ${num(p.aiRequests)} lượt`}
+                        style={{ height: `${(p.value / maxTrend) * 100}%` }}
+                        title={`${fmtDateLabel(p.date)}: ${num(p.value)} hoạt động`}
                       />
-                      <span className="bar-date">{fmtDate(p.date)}</span>
+                      <span className="bar-date">{fmtDateLabel(p.date)}</span>
                     </div>
                   ))}
                 </div>
@@ -161,24 +181,35 @@ export default function StatisticsManagement() {
         <section className="panel attention-panel">
           <header className="panel-header">
             <div>
-              <h2><BarChart3 size={18} aria-hidden="true" />Phân bổ điểm số</h2>
-              <p>Tỷ lệ học sinh theo khoảng điểm</p>
+              <h2><BarChart3 size={18} aria-hidden="true" />Phân bổ vai trò &amp; Điểm số</h2>
+              <p>Cơ cấu người dùng và khoảng điểm kiểm tra</p>
             </div>
           </header>
-          {reports.kind === 'loading' ? (
+          {isLoading ? (
             <div className="loading-lines"><i className="skeleton" /><i className="skeleton" /><i className="skeleton" /></div>
-          ) : !scoreDist.length ? (
+          ) : !roles.length && !scoreDist.length ? (
             <div className="empty">
               <span className="empty-icon"><BarChart3 size={24} aria-hidden="true" /></span>
-              <h3>Chưa có phân bổ điểm</h3>
-              <p>Chưa có dữ liệu bài kiểm tra trong khoảng thời gian này.</p>
+              <h3>Chưa có dữ liệu phân bổ</h3>
+              <p>Chưa có dữ liệu vai trò hoặc điểm kiểm tra trong kỳ này.</p>
             </div>
           ) : (
             <div className="stat-bars">
-              {scoreDist.map(item => (
-                <div className="stat-bar-row" key={item.range}>
+              {roles.map(r => (
+                <div className="stat-bar-row" key={`role-${r.role}`}>
                   <div className="stat-bar-meta">
-                    <span>{item.range}</span>
+                    <span>Vai trò: {r.role}</span>
+                    <strong>{num(r.count)}</strong>
+                  </div>
+                  <div className="stat-bar-track">
+                    <div className="stat-bar-fill" style={{ width: `${(r.count / maxRoleCount) * 100}%` }} />
+                  </div>
+                </div>
+              ))}
+              {scoreDist.map(item => (
+                <div className="stat-bar-row" key={`score-${item.range}`}>
+                  <div className="stat-bar-meta">
+                    <span>Điểm {item.range}</span>
                     <strong>{num(item.count)}</strong>
                   </div>
                   <div className="stat-bar-track">
@@ -194,17 +225,23 @@ export default function StatisticsManagement() {
       <section className="panel activity-panel">
         <header className="panel-header">
           <div>
-            <h2><CheckCircle2 size={18} aria-hidden="true" />Kết quả học tập theo môn</h2>
-            <p>Tiến độ hoàn thành và điểm trung bình từng môn</p>
+            <h2><CheckCircle2 size={18} aria-hidden="true" />Tiến độ học tập theo môn</h2>
+            <p>Số lượng người học và tiến độ trung bình từng môn</p>
           </div>
         </header>
         {reports.kind === 'loading' ? (
           <div className="loading-lines"><i className="skeleton" /><i className="skeleton" /><i className="skeleton" /></div>
+        ) : reports.kind === 'error' ? (
+          <div className="empty">
+            <span className="empty-icon"><CircleAlert size={24} aria-hidden="true" /></span>
+            <h3>Không tải được dữ liệu môn học</h3>
+            <p>{reports.error.message}</p>
+          </div>
         ) : !subjects.length ? (
           <div className="empty">
             <span className="empty-icon"><BookOpen size={24} aria-hidden="true" /></span>
             <h3>Chưa có báo cáo theo môn</h3>
-            <p>API chưa ghi nhận dữ liệu hoàn thành theo môn học.</p>
+            <p>API chưa ghi nhận dữ liệu tiến độ theo môn học.</p>
           </div>
         ) : (
           <div className="um-table-wrap">
@@ -212,25 +249,26 @@ export default function StatisticsManagement() {
               <thead>
                 <tr>
                   <th>Môn học</th>
-                  <th>Bài hoàn thành</th>
-                  <th>Tỷ lệ hoàn thành</th>
-                  <th>Điểm trung bình</th>
+                  <th>Số người học</th>
+                  <th>Tiến độ</th>
                 </tr>
               </thead>
               <tbody>
                 {subjects.map((sub, idx) => (
-                  <tr key={sub.subjectId || `${sub.subjectName}-${idx}`}>
-                    <td><strong>{sub.subjectName}</strong></td>
-                    <td>{num(sub.completedLessons)} / {num(sub.totalLessons)}</td>
+                  <tr key={`${sub.subject || 'subject'}-${idx}`}>
+                    <td><strong>{sub.subject || '—'}</strong></td>
+                    <td>{num(sub.learnersCount)}</td>
                     <td>
                       <div className="inline-progress">
                         <div className="stat-bar-track" style={{ width: 96 }}>
-                          <div className="stat-bar-fill" style={{ width: `${Math.min(100, Math.max(0, sub.completionRatePercent))}%` }} />
+                          <div
+                            className="stat-bar-fill"
+                            style={{ width: `${Math.min(100, Math.max(0, Number.isFinite(sub.progress) ? sub.progress : 0))}%` }}
+                          />
                         </div>
-                        <span>{pct(sub.completionRatePercent)}</span>
+                        <span>{pct(sub.progress)}</span>
                       </div>
                     </td>
-                    <td>{new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(sub.averageScore)}</td>
                   </tr>
                 ))}
               </tbody>

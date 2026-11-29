@@ -23,6 +23,8 @@ export default function SystemSettingsManagement() {
   const [draft, setDraft] = useState<OperationalSettings | null>(null)
   const [saving, setSaving] = useState(false)
   const [conflict, setConflict] = useState(false)
+  const [confirmReload, setConfirmReload] = useState(false)
+  const [validationError, setValidationError] = useState<string | null>(null)
   const [toast, setToast] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
 
   useEffect(() => {
@@ -59,8 +61,32 @@ export default function SystemSettingsManagement() {
   const original = settingsRes.kind === 'ready' ? settingsRes.data : null
   const isDirty = Boolean(original && draft && JSON.stringify(original) !== JSON.stringify(draft))
 
+  const validateDraft = (d: OperationalSettings): string | null => {
+    if (!d.systemName.trim()) return 'Tên hệ thống không được để trống.'
+    if (!d.language.trim()) return 'Ngôn ngữ không được để trống.'
+    if (!Number.isFinite(d.passingScoreThreshold) || d.passingScoreThreshold < 0 || d.passingScoreThreshold > 10) {
+      return 'Điểm đạt tối thiểu phải nằm trong khoảng 0 đến 10.'
+    }
+    if (!Number.isFinite(d.lowScoreAlertThreshold) || d.lowScoreAlertThreshold < 0 || d.lowScoreAlertThreshold > 10) {
+      return 'Ngưỡng cảnh báo điểm thấp phải nằm trong khoảng 0 đến 10.'
+    }
+    if (!Number.isFinite(d.attentionProgressThreshold) || d.attentionProgressThreshold < 0 || d.attentionProgressThreshold > 100) {
+      return 'Ngưỡng tiến độ cần chú ý phải nằm trong khoảng 0% đến 100%.'
+    }
+    if (!Number.isFinite(d.notificationDisplayDays) || d.notificationDisplayDays < 1 || d.notificationDisplayDays > 365) {
+      return 'Số ngày hiển thị thông báo phải từ 1 đến 365.'
+    }
+    return null
+  }
+
   const handleSave = async () => {
     if (!draft) return
+    const err = validateDraft(draft)
+    if (err) {
+      setValidationError(err)
+      return
+    }
+    setValidationError(null)
     setSaving(true)
     setConflict(false)
     try {
@@ -77,6 +103,11 @@ export default function SystemSettingsManagement() {
     } finally {
       setSaving(false)
     }
+  }
+
+  const requestReload = () => {
+    if (isDirty) setConfirmReload(true)
+    else setReload(n => n + 1)
   }
 
   const health = healthRes.kind === 'ready' ? healthRes.data : null
@@ -98,12 +129,19 @@ export default function SystemSettingsManagement() {
         </div>
         <div className="page-actions">
           {isDirty && <span className="um-badge">Có thay đổi chưa lưu</span>}
-          <button className="refresh-button" onClick={() => setReload(n => n + 1)} disabled={settingsRes.kind === 'loading'}>
+          <button className="refresh-button" onClick={requestReload} disabled={settingsRes.kind === 'loading'}>
             <RefreshCw size={16} className={settingsRes.kind === 'loading' ? 'spin' : ''} aria-hidden="true" />
             <span>Tải lại</span>
           </button>
         </div>
       </div>
+
+      {validationError && (
+        <div className="error-banner" role="alert" style={{ marginBottom: 16 }}>
+          <CircleAlert size={18} />
+          <div><strong>Dữ liệu chưa hợp lệ</strong><p>{validationError}</p></div>
+        </div>
+      )}
 
       {conflict && (
         <div className="error-banner" role="alert">

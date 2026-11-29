@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CheckCircle2, CircleAlert, LifeBuoy, RefreshCw, Send, X } from 'lucide-react'
 import {
   ApiError,
@@ -12,14 +12,34 @@ import {
 
 type Resource<T> = { kind: 'loading' } | { kind: 'error'; error: ApiError } | { kind: 'ready'; data: T }
 
-const STATUSES = ['OPEN', 'IN_PROGRESS', 'WAITING_FOR_USER', 'RESOLVED', 'CLOSED']
-const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'URGENT']
-const CATEGORIES = ['ACCOUNT', 'TECHNICAL', 'AI_TUTOR', 'LEARNING_CONTENT', 'SUBSCRIPTION', 'OTHER']
+const STATUS_LABELS: Record<string, string> = {
+  OPEN: 'Mới mở',
+  IN_PROGRESS: 'Đang xử lý',
+  WAITING_FOR_USER: 'Chờ người dùng',
+  RESOLVED: 'Đã giải quyết',
+  CLOSED: 'Đã đóng',
+}
+const PRIORITY_LABELS: Record<string, string> = {
+  LOW: 'Thấp',
+  MEDIUM: 'Trung bình',
+  HIGH: 'Cao',
+  URGENT: 'Khẩn cấp',
+}
+const CATEGORY_LABELS: Record<string, string> = {
+  ACCOUNT: 'Tài khoản',
+  TECHNICAL: 'Kỹ thuật',
+  AI_TUTOR: 'AI Tutor',
+  LEARNING_CONTENT: 'Nội dung học',
+  SUBSCRIPTION: 'Gói đăng ký',
+  OTHER: 'Khác',
+}
 
-const fmtDate = (v: string) =>
-  Number.isFinite(Date.parse(v))
-    ? new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(v))
+const fmtDate = (v: string) => {
+  const parsed = Date.parse(v)
+  return Number.isFinite(parsed)
+    ? new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(parsed))
     : '—'
+}
 
 export default function SupportManagement() {
   const [search, setSearch] = useState('')
@@ -31,6 +51,8 @@ export default function SupportManagement() {
 
   const [list, setList] = useState<Resource<SupportTicketsResponse>>({ kind: 'loading' })
   const [selectedId, setSelectedId] = useState<string | null>(null)
+  const selectedIdRef = useRef<string | null>(null)
+  selectedIdRef.current = selectedId
   const [detail, setDetail] = useState<Resource<SupportTicketDetail> | null>(null)
 
   const [replyBody, setReplyBody] = useState('')
@@ -57,19 +79,20 @@ export default function SupportManagement() {
   }, [search, status, priority, category, page, reload])
 
   useEffect(() => {
+    setReplyBody('')
     if (!selectedId) { setDetail(null); return }
     const controller = new AbortController()
     setDetail({ kind: 'loading' })
     getSupportTicketDetail(selectedId, controller.signal)
       .then(data => {
-        if (controller.signal.aborted) return
+        if (controller.signal.aborted || selectedIdRef.current !== selectedId) return
         setDetail({ kind: 'ready', data })
         setEditStatus(data.status)
         setEditPriority(data.priority)
         setEditCategory(data.category)
       })
       .catch(e => {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && selectedIdRef.current === selectedId) {
           setDetail({ kind: 'error', error: e instanceof ApiError ? e : new ApiError(0, 'Không tải được chi tiết ticket.') })
         }
       })
@@ -83,11 +106,12 @@ export default function SupportManagement() {
   }, [toast])
 
   const handleSaveMeta = async () => {
-    if (!selectedId) return
+    const targetId = selectedId
+    if (!targetId || savingMeta) return
     setSavingMeta(true)
     try {
-      const updated = await patchSupportTicket(selectedId, { status: editStatus, priority: editPriority, category: editCategory })
-      setDetail({ kind: 'ready', data: updated })
+      const updated = await patchSupportTicket(targetId, { status: editStatus, priority: editPriority, category: editCategory })
+      if (selectedIdRef.current === targetId) setDetail({ kind: 'ready', data: updated })
       setReload(n => n + 1)
       setToast({ kind: 'success', text: 'Đã cập nhật thông tin ticket.' })
     } catch (e) {
@@ -98,12 +122,16 @@ export default function SupportManagement() {
   }
 
   const handleSendReply = async () => {
-    if (!selectedId || !replyBody.trim()) return
+    const targetId = selectedId
+    if (!targetId || !replyBody.trim() || sending) return
     setSending(true)
+    const clientMessageId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`
     try {
-      const updated = await replySupportTicket(selectedId, { body: replyBody.trim() })
-      setDetail({ kind: 'ready', data: updated })
-      setReplyBody('')
+      const updated = await replySupportTicket(targetId, { body: replyBody.trim(), clientMessageId })
+      if (selectedIdRef.current === targetId) {
+        setDetail({ kind: 'ready', data: updated })
+        setReplyBody('')
+      }
       setReload(n => n + 1)
       setToast({ kind: 'success', text: 'Đã gửi phản hồi cho người dùng.' })
     } catch (e) {
@@ -115,6 +143,7 @@ export default function SupportManagement() {
 
   const resetFilters = () => { setSearch(''); setStatus(''); setPriority(''); setCategory(''); setPage(1) }
   const data = list.kind === 'ready' ? list.data : null
+  const totalPages = data ? Math.max(1, Math.ceil(data.total / Math.max(1, data.pageSize))) : 1
 
   return (
     <div className="admin-page">
@@ -149,15 +178,15 @@ export default function SupportManagement() {
         />
         <select className="um-select" aria-label="Lọc trạng thái" value={status} onChange={e => { setStatus(e.target.value); setPage(1) }}>
           <option value="">Tất cả trạng thái</option>
-          {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+          {Object.entries(STATUS_LABELS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
         </select>
         <select className="um-select" aria-label="Lọc độ ưu tiên" value={priority} onChange={e => { setPriority(e.target.value); setPage(1) }}>
           <option value="">Tất cả ưu tiên</option>
-          {PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
+          {Object.entries(PRIORITY_LABELS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
         </select>
         <select className="um-select" aria-label="Lọc danh mục" value={category} onChange={e => { setCategory(e.target.value); setPage(1) }}>
           <option value="">Tất cả danh mục</option>
-          {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+          {Object.entries(CATEGORY_LABELS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
         </select>
         {(search || status || priority || category) && (
           <button className="um-btn-secondary" onClick={resetFilters}>Đặt lại</button>
@@ -198,10 +227,10 @@ export default function SupportManagement() {
                   {data.items.map(t => (
                     <tr key={t.id} className="clickable" onClick={() => setSelectedId(t.id)}>
                       <td><strong>{t.ticketCode || t.id.slice(0, 8)}</strong></td>
-                      <td>{t.requesterName || t.requesterEmail || '—'}</td>
+                      <td>{t.userName || t.userEmail || '—'}</td>
                       <td>{t.subject}</td>
-                      <td><span className="um-badge">{t.priority}</span></td>
-                      <td><span className={`um-badge ${t.status === 'RESOLVED' || t.status === 'CLOSED' ? 'active' : ''}`}>{t.status}</span></td>
+                      <td><span className="um-badge">{PRIORITY_LABELS[t.priority] || t.priority}</span></td>
+                      <td><span className={`um-badge ${t.status === 'RESOLVED' || t.status === 'CLOSED' ? 'active' : ''}`}>{STATUS_LABELS[t.status] || t.status}</span></td>
                       <td>{t.assignedToName || 'Chưa gán'}</td>
                       <td>{fmtDate(t.updatedAt)}</td>
                     </tr>
@@ -209,12 +238,12 @@ export default function SupportManagement() {
                 </tbody>
               </table>
             </div>
-            {data.totalPages > 1 && (
+            {totalPages > 1 && (
               <div className="um-pagination">
-                <span>Trang {data.page} / {data.totalPages} ({data.total} ticket)</span>
+                <span>Trang {data.page} / {totalPages} ({data.total} ticket)</span>
                 <div className="um-page-actions">
                   <button className="um-btn-secondary" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Trước</button>
-                  <button className="um-btn-secondary" disabled={page >= data.totalPages} onClick={() => setPage(p => p + 1)}>Sau</button>
+                  <button className="um-btn-secondary" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>Sau</button>
                 </div>
               </div>
             )}
@@ -240,7 +269,7 @@ export default function SupportManagement() {
               {detail?.kind === 'ready' && (
                 <>
                   <div className="kv-grid" style={{ marginBottom: 16 }}>
-                    <div className="kv-item"><span>Người gửi</span><strong>{detail.data.requesterName || detail.data.requesterEmail || '—'}</strong></div>
+                    <div className="kv-item"><span>Người gửi</span><strong>{detail.data.userName || detail.data.userEmail || '—'}</strong></div>
                     <div className="kv-item"><span>Cập nhật</span><strong>{fmtDate(detail.data.updatedAt)}</strong></div>
                   </div>
 
@@ -249,19 +278,19 @@ export default function SupportManagement() {
                       <label>
                         <span>Trạng thái</span>
                         <select className="um-select" value={editStatus} onChange={e => setEditStatus(e.target.value)}>
-                          {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+                          {Object.entries(STATUS_LABELS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
                         </select>
                       </label>
                       <label>
                         <span>Ưu tiên</span>
                         <select className="um-select" value={editPriority} onChange={e => setEditPriority(e.target.value)}>
-                          {PRIORITIES.map(p => <option key={p} value={p}>{p}</option>)}
+                          {Object.entries(PRIORITY_LABELS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
                         </select>
                       </label>
                       <label>
                         <span>Danh mục</span>
                         <select className="um-select" value={editCategory} onChange={e => setEditCategory(e.target.value)}>
-                          {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                          {Object.entries(CATEGORY_LABELS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
                         </select>
                       </label>
                     </div>
@@ -272,7 +301,7 @@ export default function SupportManagement() {
                     </div>
                   </div>
 
-                  <h3 style={{ fontSize: 14, marginBottom: 8 }}>Hội thoại</h3>
+                  <h3 style={{ fontSize: 14, marginBottom: 8 }}>Hội thoại ({detail.data.messages.length})</h3>
                   <div className="thread-list">
                     {!detail.data.messages.length ? (
                       <p className="muted-note">Chưa có tin nhắn nào trong ticket này.</p>

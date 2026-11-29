@@ -11,18 +11,24 @@ export interface Dashboard {
   attentionItems: { id: string; title: string; description: string; severity: string; timestamp: string }[]
   recentActivities: { id: string; actor: string; action: string; targetType: string; targetId: string; timestamp: string }[]
 }
-export interface Analytics { trends: { date: string; aiRequests: number; aiErrors: number }[] }
+export interface Analytics {
+  trends: {
+    date: string; aiRequests: number; aiErrors: number;
+    completedLessons?: number; activeUsers?: number; practiceSessions?: number; assessmentAttempts?: number;
+  }[];
+  roleDistribution?: { role: string; count: number }[];
+}
 export interface AdminUser { id:string; email:string; displayName:string; grade:string; role:string; status:string; isDeleted:boolean; deletedAt:string|null; createdAt:string; lastLoginAt:string|null }
 export interface AdminUserDetail extends AdminUser { totalCompletedLessons:number; averageScore:number; learningProgress:{completedLessons:number; totalLessons:number; streakDays:number; recentSubjects:{name:string; progress:number; lastStudied:string}[]} | null; activities:{id:string; action:string; actor:string; targetType:string; targetId:string; timestamp:string}[] }
 export interface AdminUsersResponse { items:AdminUser[]; page:number; pageSize:number; total:number; totalPages:number }
 export interface AdminRole { role:string; name:string; policy:string; isCoreProtected:boolean; description:string; permissions:string[] }
 export interface AdminRolesResponse { roles:AdminRole[]; isDynamicConfigEnabled:boolean; message:string }
-export interface SubjectProgressReport { subjectId?: string; subjectName: string; completedLessons: number; totalLessons: number; completionRatePercent: number; averageScore: number }
+export interface SubjectProgressReport { subject: string; progress: number; learnersCount: number }
 export interface ScoreDistributionItem { range: string; count: number; percent?: number }
 export interface LearningReportsResponse {
   totalLearners: number; activeLearners: number; completedLessons: number;
   completionRatePercent: number; averageAssessmentScore: number;
-  activityTrend: { date: string; aiRequests: number; aiErrors: number }[];
+  activityTrend: { date: string; aiRequests?: number; aiErrors?: number; completedLessons?: number; activeUsers?: number; practiceSessions?: number; assessmentAttempts?: number }[];
   subjectProgress: SubjectProgressReport[];
   scoreDistribution: ScoreDistributionItem[];
 }
@@ -36,25 +42,30 @@ export interface AiUsageStats {
   estimatedTotalCostUsd: number; averageLatencyMs: number;
   successCount: number; errorCount: number; fallbackCount: number; rateLimitCount: number; timeoutCount: number;
   dailyBudgetUsd: number | null; budgetWarning: boolean;
-  featureBreakdown: Record<string, { requests?: number; tokens?: number; costUsd?: number } | number>;
-  modelBreakdown: Record<string, { requests?: number; tokens?: number; costUsd?: number } | number>;
-  dailyCostBreakdown: { date: string; requests?: number; costUsd?: number; tokens?: number }[];
+  featureBreakdown: Record<string, number>;
+  modelBreakdown: Record<string, number>;
+  dailyCostBreakdown: Record<string, number>;
 }
 export interface AiUsageLogItem {
   id: string; userId: string | null; feature: string; provider: string; model: string;
   inputTokens: number; outputTokens: number; estimatedCostUsd: number; latencyMs: number;
   status: string; errorMessage: string | null; createdAt: string;
 }
+export interface FeatureUsageSummary {
+  feature: string; requestCount: number; tokens: number; costUsd: number;
+  averageLatencyMs: number | null; sharePercentage: number;
+}
 export interface AiCostReport {
   period: string; totalTokens: number; promptTokens: number; completionTokens: number;
-  estimatedCostUsd: number; averageLatencyMs: number; totalAiRequests: number; successRate: number;
-  usageByFeature: { feature: string; requests: number; tokens: number; estimatedCostUsd: number }[];
+  estimatedCostUsd: number; averageLatencyMs: number | null; totalAiRequests: number; successRate: number | null;
+  usageByFeature: FeatureUsageSummary[];
   optimizationRecommendations: string[];
 }
 export interface SupportTicketSummary {
-  id: string; ticketCode?: string; subject: string; category: string; priority: string; status: string;
-  requesterName?: string; requesterEmail?: string; assignedToUserId?: string | null; assignedToName?: string | null;
-  createdAt: string; updatedAt: string;
+  id: string; ticketCode: string; subject: string; category: string; priority: string; status: string;
+  userId: string; userName: string; userEmail: string;
+  assignedToUserId: string | null; assignedToName: string | null;
+  messageCount: number; createdAt: string; updatedAt: string;
 }
 export interface SupportTicketMessage {
   id: string; senderName?: string; senderRole?: string; body: string; createdAt: string;
@@ -63,7 +74,7 @@ export interface SupportTicketDetail extends SupportTicketSummary {
   description?: string; messages: SupportTicketMessage[];
 }
 export interface SupportTicketsResponse {
-  items: SupportTicketSummary[]; page: number; pageSize: number; total: number; totalPages: number;
+  items: SupportTicketSummary[]; page: number; pageSize: number; total: number;
 }
 export interface AuditLogItem {
   id: string; action: string; actor: string; targetType: string; targetId: string; payload: unknown; timestamp: string;
@@ -76,7 +87,7 @@ export interface OperationalSettings {
   passingScoreThreshold: number; lowScoreAlertThreshold: number; attentionProgressThreshold: number;
   requireApprovalBeforePublish: boolean; allowRevisionRequests: boolean; showArchivedContent: boolean;
   notificationDisplayDays: number; enableDemoAlerts: boolean;
-  updatedAt: string; updatedBy: string; version: number;
+  updatedAt: string; updatedBy: string; version: string | null;
 }
 export interface SystemHealthStatus {
   apiStatus: string;
@@ -104,10 +115,11 @@ async function get(path: string, signal: AbortSignal): Promise<unknown> {
   }
   try { return await response.json() } catch { throw new ApiError(502, 'Phản hồi API không hợp lệ. Chưa thể hiển thị số liệu.') }
 }
-async function mutate(path:string, method:string, body?:unknown):Promise<any>{
+async function mutate(path:string, method:string, body?:unknown):Promise<unknown>{
   const response=await authenticatedFetch(`/api/v1/admin/${path}`, AbortSignal.timeout(12000), {method, headers: body ? {'Content-Type':'application/json'} : undefined, body: body ? JSON.stringify(body) : undefined})
-  if(!response.ok) throw new ApiError(response.status, response.status===403?'Bạn không có quyền thực hiện thao tác này.':'Máy chủ chưa xử lý được thao tác.')
-  return response.status===204 ? null : response.json().catch(()=>({}))
+  if(!response.ok) throw new ApiError(response.status, response.status===403?'Bạn không có quyền thực hiện thao tác này.':response.status===409?'Dữ liệu đã thay đổi trên máy chủ (409 Conflict).':'Máy chủ chưa xử lý được thao tác.')
+  if(response.status===204) return null
+  try { return await response.json() } catch { throw new ApiError(502, 'Phản hồi API không hợp lệ.') }
 }
 export async function listUsers(params:Record<string,string|number|boolean>, signal:AbortSignal){ const q=new URLSearchParams(Object.entries(params).filter(([,v])=>v!==''&&v!==undefined).map(([k,v])=>[k,String(v)])); return await get(`users?${q}`,signal) as AdminUsersResponse }
 export async function getUserDetail(id:string, includeDeleted:boolean, signal:AbortSignal){ return await get(`users/${encodeURIComponent(id)}?includeDeleted=${includeDeleted}`,signal) as AdminUserDetail }
@@ -159,7 +171,7 @@ export const getSupportTicketDetail = (id: string, signal: AbortSignal) =>
   get(`support/tickets/${encodeURIComponent(id)}`, signal) as Promise<SupportTicketDetail>
 export const patchSupportTicket = (id: string, body: { status?: string; priority?: string; category?: string; assignedToUserId?: string | null }) =>
   mutate(`support/tickets/${encodeURIComponent(id)}`, 'PATCH', body) as Promise<SupportTicketDetail>
-export const replySupportTicket = (id: string, body: { body: string; nextStatus?: string }) =>
+export const replySupportTicket = (id: string, body: { body: string; nextStatus?: string; clientMessageId?: string }) =>
   mutate(`support/tickets/${encodeURIComponent(id)}/messages`, 'POST', body) as Promise<SupportTicketDetail>
 export const listAuditLogs = (params: Record<string, string | number>, signal: AbortSignal) => {
   const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined).map(([k, v]) => [k, String(v)]))

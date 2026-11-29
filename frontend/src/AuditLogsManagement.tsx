@@ -4,9 +4,17 @@ import { ApiError, listAuditLogs, type AuditLogItem, type AuditLogsResponse } fr
 
 type Resource<T> = { kind: 'loading' } | { kind: 'error'; error: ApiError } | { kind: 'ready'; data: T }
 
-const REDACT_KEYS = /password|secret|token|apikey|api_key|authorization|credential/i
+const REDACT_KEYS = /password|secret|token|apikey|api_key|authorization|credential|privatekey|private_key/i
 
 function redactPayload(value: unknown): unknown {
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value)
+      return redactPayload(parsed)
+    } catch {
+      return '[Nội dung chuỗi không phải JSON — đã ẩn để bảo mật]'
+    }
+  }
   if (Array.isArray(value)) return value.map(redactPayload)
   if (value && typeof value === 'object') {
     const out: Record<string, unknown> = {}
