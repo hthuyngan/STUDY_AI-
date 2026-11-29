@@ -1,0 +1,33 @@
+.auth-page{min-height:100dvh;background:var(--background);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px 24px;position:relative}
+.auth-card{width:100%;max-width:432px;padding:36px;background:var(--surface);border-radius:12px}
+.auth-brand{display:flex;align-items:center;gap:12px;font-size:18px;font-weight:600;letter-spacing:1px;margin-bottom:40px}
+.auth-brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:.2px;font-weight:400;margin-top:2px}
+.auth-eyebrow{color:var(--primary);font-size:10px;font-weight:500;letter-spacing:1.2px}
+.auth-heading h1{font-size:24px;line-height:1.4;margin-top:8px;font-weight:600}
+.auth-description{font-size:12px;color:var(--muted);line-height:1.8;margin-top:10px;text-wrap:pretty}
+.auth-heading{margin-bottom:26px}
+.auth-field label{display:block;width:fit-content;font-size:13px;font-weight:500;margin-bottom:8px;cursor:pointer}
+.auth-field input{height:48px;width:100%;border:1px solid #d7dcd1;border-radius:7px;background:var(--surface);color:var(--foreground);font:inherit;font-size:14px;padding:0 13px;outline:none;transition:border-color .15s,box-shadow .15s}
+.auth-field input::placeholder{color:var(--muted);font-size:12px}
+.auth-field input:focus{border-color:var(--primary);box-shadow:0 0 0 3px #52634b12}
+.auth-field input[aria-invalid=true]{border-color:var(--danger)}
+.auth-field input:disabled{opacity:.7}
+.field-error{min-height:25px;padding-top:4px;color:var(--danger);font-size:11px;line-height:1.5}
+.password-input{position:relative}.password-input input{padding-right:48px}
+.password-input button{position:absolute;inset:0 4px 0 auto;margin:auto;width:40px;height:40px;display:grid;place-items:center;color:var(--muted);border-radius:6px}
+.password-input button:hover{color:var(--primary);background:var(--soft)}
+.login-submit{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:48px;background:var(--primary);color:white;border-radius:7px;font-size:13px;font-weight:500;transition:background .15s}
+.login-submit:hover:not(:disabled){background:var(--primary-hover)}
+.login-submit>svg{order:2}.login-error{min-height:30px;margin-bottom:10px;font-size:12px;color:var(--danger)}
+.login-error p{display:flex;gap:8px;align-items:flex-start;line-height:1.7;text-wrap:pretty}.login-error svg{margin-top:3px}
+.auth-security{display:flex;align-items:flex-start;justify-content:center;gap:7px;color:var(--muted);font-size:10px;border-top:1px solid var(--border);margin-top:26px;padding-top:20px}
+.auth-security svg{margin-top:1px}.auth-footer{margin-top:28px;color:var(--muted);font-size:11px}
+.auth-notice{display:flex;align-items:flex-start;gap:9px;background:#faf9f3;border:1px solid #ebe8db;padding:12px;border-radius:7px;font-size:12px;color:#75603a;margin-bottom:20px}
+.auth-notice svg{margin-top:2px}.auth-notice button{min-height:32px;margin-top:6px;padding:0;color:var(--primary);text-decoration:underline;font-size:12px}
+.session-check{display:flex;flex-direction:column;gap:15px;align-items:center;color:var(--muted);font-size:13px}
+.denied-card h1{font-size:22px;margin-top:14px}.denied-icon{color:var(--primary)}.denied-card .login-submit{margin-top:28px}
+.account-control{position:relative}.account-trigger{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);min-height:36px;padding:4px 8px;border-radius:7px}.account-trigger:hover{background:var(--soft)}
+.account-menu{position:absolute;z-index:8;top:calc(100% + 7px);right:0;width:240px;max-width:calc(100vw - 32px);background:white;border:1px solid var(--border);box-shadow:0 8px 24px #252d251a;border-radius:10px;padding:8px}
+.account-menu p{font-size:12px;overflow-wrap:anywhere;padding:6px 8px}.account-menu small{display:block;color:var(--muted);font-size:11px}
+.account-menu button{display:flex;align-items:center;gap:8px;min-height:38px;width:100%;text-align:left;border-radius:6px;padding:6px 8px;font-size:12px}.account-menu button:hover{background:#fdf0ef;color:var(--danger)}
+@media(max-width:767px){.auth-page{padding:32px 16px;justify-content:flex-start}.auth-card{padding:28px 24px}.auth-brand{margin-bottom:32px}.auth-heading h1{font-size:23px}.auth-field input{font-size:16px}.account-trigger .account-name{display:none}.auth-security{font-size:10px}}

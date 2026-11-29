@@ -1,21 +1,12 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import './styles/tokens.css'
-import './index.css'
-import './styles/layout.css'
-import './styles/components.css'
-import App from './App.tsx'
+import React from 'react'
+import ReactDOM from 'react-dom/client'
+import '@fontsource/be-vietnam-pro/vietnamese-400.css'
+import '@fontsource/be-vietnam-pro/vietnamese-500.css'
+import '@fontsource/be-vietnam-pro/vietnamese-600.css'
+import '@fontsource/be-vietnam-pro/latin-400.css'
+import '@fontsource/be-vietnam-pro/latin-500.css'
+import '@fontsource/be-vietnam-pro/latin-600.css'
+import AuthGate from './AuthGate'
+import './styles.css'
 
-// Enforce Light Mode system-wide and clean up legacy theme/collapsed keys
-if (typeof window !== 'undefined') {
-  document.documentElement.setAttribute('data-theme', 'light')
-  localStorage.removeItem('study_ai_theme')
-  localStorage.removeItem('study_ai_sidebar_collapsed')
-  localStorage.removeItem('study_ai_workspace_sidebar_collapsed')
-}
-
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode><AuthGate /></React.StrictMode>)

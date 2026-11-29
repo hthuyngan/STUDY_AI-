@@ -1,9 +1,0 @@
-/* ============================================================
-   GLOBAL CSS — STUDY_AI DESIGN SYSTEM
-   Import order: tokens -> reset -> typography -> utilities
-   ============================================================ */
-
-@import './styles/tokens.css';
-@import './styles/reset.css';
-@import './styles/typography.css';
-@import './styles/utilities.css';
