@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowRight, CircleAlert, Eye, EyeOff, GraduationCap, LoaderCircle, LogOut, ShieldCheck } from 'lucide-react'
 import Dashboard from './App'
 import ContentShell from './content/ContentShell'
+import TeacherShell from './teacher/TeacherShell'
 import { AuthError, login, logout, refreshSession, restoreSession, useSession } from './auth'
 import './auth.css'
 
@@ -25,9 +26,14 @@ export default function AuthGate() {
       if (role === 'content') {
         document.title = 'Quản trị nội dung · AI Tutor'
         if (!location.pathname.startsWith('/content')) replacePath('/content/overview')
+      } else if (role === 'teacher') {
+        document.title = 'Không gian giáo viên · AI Tutor'
+        if (!location.pathname.startsWith('/teacher')) replacePath('/teacher/overview')
       } else if (role === 'admin') {
         if (location.pathname.startsWith('/content')) {
           document.title = 'Quản trị nội dung · AI Tutor'
+        } else if (location.pathname.startsWith('/teacher')) {
+          document.title = 'Không gian giáo viên · AI Tutor'
         } else {
           document.title = 'Trung tâm quản trị · AI Tutor'
           replacePath('/admin')
@@ -63,8 +69,10 @@ export default function AuthGate() {
   }
   if (session.kind === 'checking') return <div className="auth-page"><div className="session-check" role="status"><LoaderCircle size={24} className="spin" /><p>Đang xác minh phiên đăng nhập…</p></div></div>
   if (session.kind === 'authenticated' && session.user.role === 'content') return <ContentShell user={session.user} onLogout={logout} />
+  if (session.kind === 'authenticated' && session.user.role === 'teacher') return <TeacherShell user={session.user} onLogout={logout} />
   if (session.kind === 'authenticated' && session.user.role === 'admin') {
     if (location.pathname.startsWith('/content')) return <ContentShell user={session.user} onLogout={logout} />
+    if (location.pathname.startsWith('/teacher')) return <TeacherShell user={session.user} onLogout={logout} />
     return <Dashboard user={session.user} onLogout={logout} />
   }
   if (session.kind === 'authenticated') return <div className="auth-page"><section className="auth-card denied-card"><Brand /><ShieldCheck className="denied-icon" size={32} /><h1>Không có quyền truy cập</h1><p className="auth-description">Tài khoản này đã đăng nhập, nhưng không có quyền truy cập không gian quản trị.</p><button className="login-submit" disabled={busy} onClick={async () => { setBusy(true); await logout(); setBusy(false) }}><LogOut size={18} />Đăng xuất để đổi tài khoản</button></section></div>
