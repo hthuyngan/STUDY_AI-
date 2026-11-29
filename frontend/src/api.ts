@@ -51,6 +51,38 @@ export interface AiCostReport {
   usageByFeature: { feature: string; requests: number; tokens: number; estimatedCostUsd: number }[];
   optimizationRecommendations: string[];
 }
+export interface SupportTicketSummary {
+  id: string; ticketCode?: string; subject: string; category: string; priority: string; status: string;
+  requesterName?: string; requesterEmail?: string; assignedToUserId?: string | null; assignedToName?: string | null;
+  createdAt: string; updatedAt: string;
+}
+export interface SupportTicketMessage {
+  id: string; senderName?: string; senderRole?: string; body: string; createdAt: string;
+}
+export interface SupportTicketDetail extends SupportTicketSummary {
+  description?: string; messages: SupportTicketMessage[];
+}
+export interface SupportTicketsResponse {
+  items: SupportTicketSummary[]; page: number; pageSize: number; total: number; totalPages: number;
+}
+export interface AuditLogItem {
+  id: string; action: string; actor: string; targetType: string; targetId: string; payload: unknown; timestamp: string;
+}
+export interface AuditLogsResponse {
+  items: AuditLogItem[]; page: number; pageSize: number; total: number;
+}
+export interface OperationalSettings {
+  systemName: string; systemDescription: string; language: string;
+  passingScoreThreshold: number; lowScoreAlertThreshold: number; attentionProgressThreshold: number;
+  requireApprovalBeforePublish: boolean; allowRevisionRequests: boolean; showArchivedContent: boolean;
+  notificationDisplayDays: number; enableDemoAlerts: boolean;
+  updatedAt: string; updatedBy: string; version: number;
+}
+export interface SystemHealthStatus {
+  apiStatus: string;
+  database: { status: string; latencyMs: number; databaseName?: string; dataSource?: string };
+  environment: string; timestamp: string;
+}
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message) }
 }
@@ -119,3 +151,20 @@ export const getAiUsageStats = (from: string, to: string, signal: AbortSignal) =
 }
 export const getAiLogs = (limit: number, signal: AbortSignal) => get(`ai/logs?limit=${limit}`, signal) as Promise<AiUsageLogItem[]>
 export const getAiCost = (days: number, signal: AbortSignal) => get(`operations/ai-cost?days=${days}`, signal) as Promise<AiCostReport>
+export const listSupportTickets = (params: Record<string, string | number>, signal: AbortSignal) => {
+  const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined).map(([k, v]) => [k, String(v)]))
+  return get(`support/tickets?${q}`, signal) as Promise<SupportTicketsResponse>
+}
+export const getSupportTicketDetail = (id: string, signal: AbortSignal) =>
+  get(`support/tickets/${encodeURIComponent(id)}`, signal) as Promise<SupportTicketDetail>
+export const patchSupportTicket = (id: string, body: { status?: string; priority?: string; category?: string; assignedToUserId?: string | null }) =>
+  mutate(`support/tickets/${encodeURIComponent(id)}`, 'PATCH', body) as Promise<SupportTicketDetail>
+export const replySupportTicket = (id: string, body: { body: string; nextStatus?: string }) =>
+  mutate(`support/tickets/${encodeURIComponent(id)}/messages`, 'POST', body) as Promise<SupportTicketDetail>
+export const listAuditLogs = (params: Record<string, string | number>, signal: AbortSignal) => {
+  const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined).map(([k, v]) => [k, String(v)]))
+  return get(`audit-logs?${q}`, signal) as Promise<AuditLogsResponse>
+}
+export const getSystemSettings = (signal: AbortSignal) => get('settings', signal) as Promise<OperationalSettings>
+export const updateSystemSettings = (body: OperationalSettings) => mutate('settings', 'PUT', body) as Promise<OperationalSettings>
+export const getSystemHealth = (signal: AbortSignal) => get('system/health', signal) as Promise<SystemHealthStatus>
