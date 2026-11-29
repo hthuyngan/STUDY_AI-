@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowRight, CircleAlert, Eye, EyeOff, GraduationCap, LoaderCircle, LogOut, ShieldCheck } from 'lucide-react'
 import Dashboard from './App'
+import ContentShell from './content/ContentShell'
 import { AuthError, login, logout, refreshSession, restoreSession, useSession } from './auth'
 import './auth.css'
 
@@ -19,9 +20,26 @@ export default function AuthGate() {
   const pending = useRef(false)
   useEffect(() => { void restoreSession() }, [])
   useEffect(() => {
-    document.title = session.kind === 'authenticated' && session.user.role === 'admin' ? 'Trung tâm quản trị · AI Tutor' : 'Đăng nhập · AI Tutor'
-    if (session.kind === 'authenticated') replacePath(session.user.role === 'admin' ? '/admin' : '/access-denied')
-    else if (session.kind !== 'checking') replacePath('/login')
+    if (session.kind === 'authenticated') {
+      const role = session.user.role
+      if (role === 'content') {
+        document.title = 'Quản trị nội dung · AI Tutor'
+        if (!location.pathname.startsWith('/content')) replacePath('/content/overview')
+      } else if (role === 'admin') {
+        if (location.pathname.startsWith('/content')) {
+          document.title = 'Quản trị nội dung · AI Tutor'
+        } else {
+          document.title = 'Trung tâm quản trị · AI Tutor'
+          replacePath('/admin')
+        }
+      } else {
+        document.title = 'Không có quyền · AI Tutor'
+        replacePath('/access-denied')
+      }
+    } else if (session.kind !== 'checking') {
+      document.title = 'Đăng nhập · AI Tutor'
+      replacePath('/login')
+    }
   }, [session])
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -44,8 +62,12 @@ export default function AuthGate() {
     } finally { setBusy(false); pending.current = false }
   }
   if (session.kind === 'checking') return <div className="auth-page"><div className="session-check" role="status"><LoaderCircle size={24} className="spin" /><p>Đang xác minh phiên đăng nhập…</p></div></div>
-  if (session.kind === 'authenticated' && session.user.role === 'admin') return <Dashboard user={session.user} onLogout={logout} />
-  if (session.kind === 'authenticated') return <div className="auth-page"><section className="auth-card denied-card"><Brand /><ShieldCheck className="denied-icon" size={32} /><h1>Không có quyền quản trị</h1><p className="auth-description">Tài khoản này đã đăng nhập, nhưng không có quyền truy cập Admin Dashboard. Các không gian vai trò khác chưa được triển khai trong phiên bản này.</p><button className="login-submit" disabled={busy} onClick={async () => { setBusy(true); await logout(); setBusy(false) }}><LogOut size={18} />Đăng xuất để đổi tài khoản</button></section></div>
+  if (session.kind === 'authenticated' && session.user.role === 'content') return <ContentShell user={session.user} onLogout={logout} />
+  if (session.kind === 'authenticated' && session.user.role === 'admin') {
+    if (location.pathname.startsWith('/content')) return <ContentShell user={session.user} onLogout={logout} />
+    return <Dashboard user={session.user} onLogout={logout} />
+  }
+  if (session.kind === 'authenticated') return <div className="auth-page"><section className="auth-card denied-card"><Brand /><ShieldCheck className="denied-icon" size={32} /><h1>Không có quyền truy cập</h1><p className="auth-description">Tài khoản này đã đăng nhập, nhưng không có quyền truy cập không gian quản trị.</p><button className="login-submit" disabled={busy} onClick={async () => { setBusy(true); await logout(); setBusy(false) }}><LogOut size={18} />Đăng xuất để đổi tài khoản</button></section></div>
   const notice = session.kind === 'error' ? session.message : session.message
   return <div className="auth-page"><section className="auth-card" aria-labelledby="login-title"><Brand /><div className="auth-heading"><span className="auth-eyebrow">KHÔNG GIAN QUẢN TRỊ</span><h1 id="login-title">Đăng nhập AI Tutor</h1><p className="auth-description">Sử dụng tài khoản được cấp để truy cập hệ thống.</p></div>
     {notice && <div className="auth-notice" role="status"><CircleAlert size={18} /><div><p>{notice}</p>{session.kind === 'error' && <button type="button" disabled={busy} onClick={async () => { setBusy(true); try { await refreshSession() } catch { /* session store displays the actual failure */ } finally { setBusy(false) } }}>Kiểm tra lại kết nối</button>}</div></div>}
@@ -54,6 +76,6 @@ export default function AuthGate() {
       <div className="auth-field"><label htmlFor="password">Mật khẩu</label><div className="password-input"><input ref={passwordRef} id="password" name="password" type={visible ? 'text' : 'password'} autoComplete="current-password" placeholder="Nhập mật khẩu" value={fields.password} disabled={busy} aria-invalid={Boolean(errors.password)} aria-describedby="password-error" onChange={e => { setFields({ ...fields, password: e.target.value }); setErrors({ ...errors, password: '' }) }} /><button type="button" disabled={busy} aria-label={visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} aria-pressed={visible} onClick={() => setVisible(v => !v)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button></div><p className="field-error" id="password-error">{errors.password}</p></div>
       <div className="login-error" aria-live="polite">{formError && <p role="alert"><CircleAlert size={16} />{formError}</p>}</div><button className="login-submit" type="submit" disabled={busy}>{busy ? <LoaderCircle className="spin" size={18} /> : <ArrowRight size={18} />}<span>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</span></button>
     </form><div className="auth-security"><ShieldCheck size={16} /><span>Quyền truy cập được xác minh bởi hệ thống.</span></div>
-    </section><footer className="auth-footer">AI Tutor · Nền tảng học tập Toán 12</footer></div>
+    </section><footer className="auth-footer">AI Tutor · Nền tảng học tập thông minh</footer></div>
 }
 function Brand() { return <div className="auth-brand"><span className="brand-mark"><GraduationCap size={24} strokeWidth={1.8} /></span><span>AI TUTOR<small>Không gian học tập thông minh</small></span></div> }
