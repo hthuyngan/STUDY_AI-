@@ -4,8 +4,10 @@ import {
   ApiError,
   getSupportTicketDetail,
   listSupportTickets,
+  listUsers,
   patchSupportTicket,
   replySupportTicket,
+  type AdminUser,
   type SupportTicketDetail,
   type SupportTicketsResponse,
 } from './api'
@@ -46,8 +48,10 @@ export default function SupportManagement() {
   const [status, setStatus] = useState('')
   const [priority, setPriority] = useState('')
   const [category, setCategory] = useState('')
+  const [assignedTo, setAssignedTo] = useState('')
   const [page, setPage] = useState(1)
   const [reload, setReload] = useState(0)
+  const [assignees, setAssignees] = useState<AdminUser[]>([])
 
   const [list, setList] = useState<Resource<SupportTicketsResponse>>({ kind: 'loading' })
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -57,17 +61,27 @@ export default function SupportManagement() {
 
   const [replyBody, setReplyBody] = useState('')
   const [sending, setSending] = useState(false)
+  const pendingMessageIdRef = useRef<{ ticketId: string; body: string; id: string } | null>(null)
   const [editStatus, setEditStatus] = useState('')
   const [editPriority, setEditPriority] = useState('')
   const [editCategory, setEditCategory] = useState('')
+  const [editAssignedTo, setEditAssignedTo] = useState('')
   const [savingMeta, setSavingMeta] = useState(false)
   const [toast, setToast] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
+    listUsers({ role: 'admin', status: 'active', pageSize: 100 }, controller.signal)
+      .then(res => { if (!controller.signal.aborted && Array.isArray(res?.items)) setAssignees(res.items) })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
     const timeout = window.setTimeout(() => controller.abort('timeout'), 10000)
     setList({ kind: 'loading' })
-    listSupportTickets({ search, status, priority, category, page, pageSize: 15 }, controller.signal)
+    listSupportTickets({ search, status, priority, category, assignedTo, page, pageSize: 15 }, controller.signal)
       .then(data => { if (!controller.signal.aborted) setList({ kind: 'ready', data }) })
       .catch(e => {
         if (!controller.signal.aborted || controller.signal.reason === 'timeout') {
@@ -76,10 +90,11 @@ export default function SupportManagement() {
       })
       .finally(() => window.clearTimeout(timeout))
     return () => { controller.abort(); window.clearTimeout(timeout) }
-  }, [search, status, priority, category, page, reload])
+  }, [search, status, priority, category, assignedTo, page, reload])
 
   useEffect(() => {
     setReplyBody('')
+    pendingMessageIdRef.current = null
     if (!selectedId) { setDetail(null); return }
     const controller = new AbortController()
     setDetail({ kind: 'loading' })
@@ -90,6 +105,7 @@ export default function SupportManagement() {
         setEditStatus(data.status)
         setEditPriority(data.priority)
         setEditCategory(data.category)
+        setEditAssignedTo(data.assignedToUserId ?? '')
       })
       .catch(e => {
         if (!controller.signal.aborted && selectedIdRef.current === selectedId) {
@@ -110,8 +126,16 @@ export default function SupportManagement() {
     if (!targetId || savingMeta) return
     setSavingMeta(true)
     try {
-      const updated = await patchSupportTicket(targetId, { status: editStatus, priority: editPriority, category: editCategory })
-      if (selectedIdRef.current === targetId) setDetail({ kind: 'ready', data: updated })
+      const updated = await patchSupportTicket(targetId, {
+        status: editStatus,
+        priority: editPriority,
+        category: editCategory,
+        assignedToUserId: editAssignedTo || null,
+      })
+      if (selectedIdRef.current === targetId) {
+        setDetail({ kind: 'ready', data: updated })
+        setEditAssignedTo(updated.assignedToUserId ?? '')
+      }
       setReload(n => n + 1)
       setToast({ kind: 'success', text: 'Đã cập nhật thông tin ticket.' })
     } catch (e) {
@@ -123,11 +147,17 @@ export default function SupportManagement() {
 
   const handleSendReply = async () => {
     const targetId = selectedId
-    if (!targetId || !replyBody.trim() || sending) return
+    const trimmed = replyBody.trim()
+    if (!targetId || !trimmed || sending) return
     setSending(true)
-    const clientMessageId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`
+    const cached = pendingMessageIdRef.current
+    const clientMessageId = cached && cached.ticketId === targetId && cached.body === trimmed
+      ? cached.id
+      : (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`)
+    pendingMessageIdRef.current = { ticketId: targetId, body: trimmed, id: clientMessageId }
     try {
-      const updated = await replySupportTicket(targetId, { body: replyBody.trim(), clientMessageId })
+      const updated = await replySupportTicket(targetId, { body: trimmed, clientMessageId })
+      pendingMessageIdRef.current = null
       if (selectedIdRef.current === targetId) {
         setDetail({ kind: 'ready', data: updated })
         setReplyBody('')
@@ -141,7 +171,7 @@ export default function SupportManagement() {
     }
   }
 
-  const resetFilters = () => { setSearch(''); setStatus(''); setPriority(''); setCategory(''); setPage(1) }
+  const resetFilters = () => { setSearch(''); setStatus(''); setPriority(''); setCategory(''); setAssignedTo(''); setPage(1) }
   const data = list.kind === 'ready' ? list.data : null
   const totalPages = data ? Math.max(1, Math.ceil(data.total / Math.max(1, data.pageSize))) : 1
 
@@ -188,7 +218,11 @@ export default function SupportManagement() {
           <option value="">Tất cả danh mục</option>
           {Object.entries(CATEGORY_LABELS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
         </select>
-        {(search || status || priority || category) && (
+        <select className="um-select" aria-label="Lọc người phụ trách" value={assignedTo} onChange={e => { setAssignedTo(e.target.value); setPage(1) }}>
+          <option value="">Tất cả phụ trách</option>
+          {assignees.map(u => <option key={u.id} value={u.id}>{u.displayName || u.email}</option>)}
+        </select>
+        {(search || status || priority || category || assignedTo) && (
           <button className="um-btn-secondary" onClick={resetFilters}>Đặt lại</button>
         )}
       </div>
@@ -291,6 +325,13 @@ export default function SupportManagement() {
                         <span>Danh mục</span>
                         <select className="um-select" value={editCategory} onChange={e => setEditCategory(e.target.value)}>
                           {Object.entries(CATEGORY_LABELS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+                        </select>
+                      </label>
+                      <label>
+                        <span>Người phụ trách</span>
+                        <select className="um-select" value={editAssignedTo} onChange={e => setEditAssignedTo(e.target.value)}>
+                          <option value="">Chưa phân công</option>
+                          {assignees.map(u => <option key={u.id} value={u.id}>{u.displayName || u.email}</option>)}
                         </select>
                       </label>
                     </div>

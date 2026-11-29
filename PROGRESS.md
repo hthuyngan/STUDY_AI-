@@ -1,6 +1,7 @@
 # STUDY_AI — Tiến độ hiện hành (2026-11-29)
 
-- **Baseline Git**: `e66af215` (sau `4dc665bb` + `68d927a4`).
+- **Baseline Git**: `e7d29a18` (sau `e66af215`).
+- **Admin Final Remediation (`docs/handoff/REVIEW.md`)**: Đã sửa đủ 5 findings (2 P1, 3 P2): `roleDistribution` DTO (`name/key/count/percentage/color`), phân công & lọc `assignedTo` trong Support, bỏ fallback `activeUsers` ở biểu đồ hoạt động, giữ `clientMessageId` ổn định khi retry, và bổ sung runtime response validation cho các API Admin mới.
 - **Admin đã xong (giữ nguyên)**:
   - Authentication (`auth.ts`, `AuthGate.tsx`), Dashboard (`App.tsx`), Quản lý người dùng (`UserManagement.tsx`), Phân quyền Read-only RBAC (`PermissionsManagement.tsx`, `?view=permissions`).
 - **Admin mới triển khai theo `ROLE_MASTER_PLAN.md`**:

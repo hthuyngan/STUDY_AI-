@@ -59,8 +59,7 @@ export default function StatisticsManagement() {
   const rawTrends = anData?.trends?.length ? anData.trends : data?.activityTrend ?? []
   const trendPoints = rawTrends.map(p => {
     const learningCount =
-      (p.completedLessons ?? 0) + (p.practiceSessions ?? 0) + (p.assessmentAttempts ?? 0) ||
-      (p.activeUsers ?? 0)
+      (p.completedLessons ?? 0) + (p.practiceSessions ?? 0) + (p.assessmentAttempts ?? 0)
     return { date: p.date, value: Number.isFinite(learningCount) ? learningCount : 0 }
   })
 
@@ -196,13 +195,13 @@ export default function StatisticsManagement() {
           ) : (
             <div className="stat-bars">
               {roles.map(r => (
-                <div className="stat-bar-row" key={`role-${r.role}`}>
+                <div className="stat-bar-row" key={`role-${r.key}`}>
                   <div className="stat-bar-meta">
-                    <span>Vai trò: {r.role}</span>
+                    <span>Vai trò: {r.name}</span>
                     <strong>{num(r.count)}</strong>
                   </div>
                   <div className="stat-bar-track">
-                    <div className="stat-bar-fill" style={{ width: `${(r.count / maxRoleCount) * 100}%` }} />
+                    <div className="stat-bar-fill" style={{ width: `${(r.count / maxRoleCount) * 100}%`, backgroundColor: r.color || undefined }} />
                   </div>
                 </div>
               ))}

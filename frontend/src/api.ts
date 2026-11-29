@@ -16,7 +16,7 @@ export interface Analytics {
     date: string; aiRequests: number; aiErrors: number;
     completedLessons?: number; activeUsers?: number; practiceSessions?: number; assessmentAttempts?: number;
   }[];
-  roleDistribution?: { role: string; count: number }[];
+  roleDistribution?: { name: string; key: string; count: number; percentage: number; color: string }[];
 }
 export interface AdminUser { id:string; email:string; displayName:string; grade:string; role:string; status:string; isDeleted:boolean; deletedAt:string|null; createdAt:string; lastLoginAt:string|null }
 export interface AdminUserDetail extends AdminUser { totalCompletedLessons:number; averageScore:number; learningProgress:{completedLessons:number; totalLessons:number; streakDays:number; recentSubjects:{name:string; progress:number; lastStudied:string}[]} | null; activities:{id:string; action:string; actor:string; targetType:string; targetId:string; timestamp:string}[] }
@@ -139,10 +139,47 @@ export async function getDashboard(range: Range, signal: AbortSignal): Promise<D
   }
   return data
 }
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+const isStr = (v: unknown): v is string => typeof v === 'string'
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const isBool = (v: unknown): v is boolean => typeof v === 'boolean'
+const invalidApi = (msg = 'Dữ liệu API chưa đúng định dạng.') => new ApiError(502, msg)
+
+function assertTicketSummary(v: unknown): asserts v is SupportTicketSummary {
+  if (!isRecord(v) || !isStr(v.id) || !isStr(v.subject) || !isStr(v.status) || !isStr(v.priority) || !isStr(v.category) || !isStr(v.updatedAt)) {
+    throw invalidApi('Dữ liệu ticket hỗ trợ chưa đúng định dạng API.')
+  }
+}
+
+function assertTicketDetail(v: unknown): asserts v is SupportTicketDetail {
+  assertTicketSummary(v)
+  const msgs = (v as unknown as Record<string, unknown>).messages
+  if (!Array.isArray(msgs) || msgs.some(m => !isRecord(m) || !isStr(m.id) || !isStr(m.body) || !isStr(m.createdAt))) {
+    throw invalidApi('Chi tiết hội thoại ticket chưa đúng định dạng API.')
+  }
+}
+
+function assertAiStatus(v: unknown): asserts v is AiStatus {
+  if (!isRecord(v) || !isBool(v.enableTutor) || !isBool(v.enableHints) || !isBool(v.enableErrorAnalysis) || !isBool(v.enableLearningPath) || !isStr(v.providerName) || !isStr(v.modelName) || !isBool(v.isConfigured)) {
+    throw invalidApi('Dữ liệu cấu hình AI chưa đúng định dạng API.')
+  }
+}
+
+function assertOperationalSettings(v: unknown): asserts v is OperationalSettings {
+  if (!isRecord(v) || !isStr(v.systemName) || !isStr(v.language) || !isNum(v.passingScoreThreshold) || !isNum(v.lowScoreAlertThreshold) || !isNum(v.attentionProgressThreshold) || !isBool(v.requireApprovalBeforePublish) || !isBool(v.allowRevisionRequests) || !isBool(v.showArchivedContent) || !isNum(v.notificationDisplayDays) || !isBool(v.enableDemoAlerts)) {
+    throw invalidApi('Dữ liệu cài đặt hệ thống chưa đúng định dạng API.')
+  }
+}
+
 export async function getAnalytics(range: Range, signal: AbortSignal): Promise<Analytics> {
   const data = await get(`analytics?range=${range}`, signal) as Analytics
-  if (!Array.isArray(data?.trends) || data.trends.some(point => !Number.isFinite(point.aiRequests) || !Number.isFinite(point.aiErrors) || !Number.isFinite(Date.parse(point.date)))) {
+  if (!Array.isArray(data?.trends) || data.trends.some(point => !isNum(point.aiRequests) || !isNum(point.aiErrors) || !Number.isFinite(Date.parse(point.date)))) {
     throw new ApiError(502, 'Dữ liệu biểu đồ chưa đúng định dạng API.')
+  }
+  if (data.roleDistribution !== undefined) {
+    if (!Array.isArray(data.roleDistribution) || data.roleDistribution.some(r => !isRecord(r) || !isStr(r.name) || !isStr(r.key) || !isNum(r.count) || !isNum(r.percentage) || !isStr(r.color))) {
+      throw invalidApi('Dữ liệu phân bổ vai trò chưa đúng định dạng API.')
+    }
   }
   return data
 }
@@ -150,33 +187,94 @@ export async function getReports(timeframe: Range, subjectId: string, classId: s
   const q = new URLSearchParams({ timeframe })
   if (subjectId) q.set('subjectId', subjectId)
   if (classId) q.set('classId', classId)
-  return await get(`reports?${q}`, signal) as LearningReportsResponse
+  const data = await get(`reports?${q}`, signal) as LearningReportsResponse
+  if (!isRecord(data) || !isNum(data.totalLearners) || !isNum(data.activeLearners) || !isNum(data.completedLessons) || !isNum(data.completionRatePercent) || !isNum(data.averageAssessmentScore) || !Array.isArray(data.activityTrend) || !Array.isArray(data.subjectProgress) || !Array.isArray(data.scoreDistribution)) {
+    throw invalidApi('Dữ liệu báo cáo học tập chưa đúng định dạng API.')
+  }
+  return data
 }
-export const getAiStatus = (signal: AbortSignal) => get('ai/status', signal) as Promise<AiStatus>
-export const toggleAiFeature = (feature: AiFeatureKey, enabled: boolean) => mutate('ai/feature-toggle', 'POST', { feature, enabled }) as Promise<{ message: string; config: AiStatus }>
-export const getAiUsageStats = (from: string, to: string, signal: AbortSignal) => {
+export async function getAiStatus(signal: AbortSignal): Promise<AiStatus> {
+  const data = await get('ai/status', signal)
+  assertAiStatus(data)
+  return data
+}
+export async function toggleAiFeature(feature: AiFeatureKey, enabled: boolean): Promise<{ message: string; config: AiStatus }> {
+  const data = await mutate('ai/feature-toggle', 'POST', { feature, enabled })
+  if (!isRecord(data) || !isStr(data.message)) throw invalidApi('Phản hồi cập nhật tính năng AI chưa đúng định dạng API.')
+  assertAiStatus(data.config)
+  return data as { message: string; config: AiStatus }
+}
+export async function getAiUsageStats(from: string, to: string, signal: AbortSignal): Promise<AiUsageStats> {
   const q = new URLSearchParams()
   if (from) q.set('from', from)
   if (to) q.set('to', to)
   const qs = q.toString()
-  return get(`ai/usage-stats${qs ? `?${qs}` : ''}`, signal) as Promise<AiUsageStats>
+  const data = await get(`ai/usage-stats${qs ? `?${qs}` : ''}`, signal) as AiUsageStats
+  if (!isRecord(data) || !isNum(data.totalRequests) || !isNum(data.estimatedTotalCostUsd) || !isNum(data.averageLatencyMs) || !isNum(data.successCount) || !isNum(data.errorCount)) {
+    throw invalidApi('Dữ liệu thống kê sử dụng AI chưa đúng định dạng API.')
+  }
+  return data
 }
-export const getAiLogs = (limit: number, signal: AbortSignal) => get(`ai/logs?limit=${limit}`, signal) as Promise<AiUsageLogItem[]>
-export const getAiCost = (days: number, signal: AbortSignal) => get(`operations/ai-cost?days=${days}`, signal) as Promise<AiCostReport>
-export const listSupportTickets = (params: Record<string, string | number>, signal: AbortSignal) => {
+export async function getAiLogs(limit: number, signal: AbortSignal): Promise<AiUsageLogItem[]> {
+  const data = await get(`ai/logs?limit=${limit}`, signal)
+  if (!Array.isArray(data) || data.some(item => !isRecord(item) || !isStr(item.id) || !isStr(item.feature) || !isStr(item.status) || !isStr(item.createdAt))) {
+    throw invalidApi('Dữ liệu nhật ký AI chưa đúng định dạng API.')
+  }
+  return data as AiUsageLogItem[]
+}
+export async function getAiCost(days: number, signal: AbortSignal): Promise<AiCostReport> {
+  const data = await get(`operations/ai-cost?days=${days}`, signal) as AiCostReport
+  if (!isRecord(data) || !isNum(data.totalTokens) || !isNum(data.estimatedCostUsd) || !isNum(data.totalAiRequests) || !Array.isArray(data.usageByFeature) || !Array.isArray(data.optimizationRecommendations)) {
+    throw invalidApi('Dữ liệu chi phí AI chưa đúng định dạng API.')
+  }
+  return data
+}
+export async function listSupportTickets(params: Record<string, string | number>, signal: AbortSignal): Promise<SupportTicketsResponse> {
   const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined).map(([k, v]) => [k, String(v)]))
-  return get(`support/tickets?${q}`, signal) as Promise<SupportTicketsResponse>
+  const data = await get(`support/tickets?${q}`, signal) as SupportTicketsResponse
+  if (!isRecord(data) || !Array.isArray(data.items) || !isNum(data.page) || !isNum(data.pageSize) || !isNum(data.total)) {
+    throw invalidApi('Danh sách ticket hỗ trợ chưa đúng định dạng API.')
+  }
+  data.items.forEach(assertTicketSummary)
+  return data
 }
-export const getSupportTicketDetail = (id: string, signal: AbortSignal) =>
-  get(`support/tickets/${encodeURIComponent(id)}`, signal) as Promise<SupportTicketDetail>
-export const patchSupportTicket = (id: string, body: { status?: string; priority?: string; category?: string; assignedToUserId?: string | null }) =>
-  mutate(`support/tickets/${encodeURIComponent(id)}`, 'PATCH', body) as Promise<SupportTicketDetail>
-export const replySupportTicket = (id: string, body: { body: string; nextStatus?: string; clientMessageId?: string }) =>
-  mutate(`support/tickets/${encodeURIComponent(id)}/messages`, 'POST', body) as Promise<SupportTicketDetail>
-export const listAuditLogs = (params: Record<string, string | number>, signal: AbortSignal) => {
+export async function getSupportTicketDetail(id: string, signal: AbortSignal): Promise<SupportTicketDetail> {
+  const data = await get(`support/tickets/${encodeURIComponent(id)}`, signal)
+  assertTicketDetail(data)
+  return data
+}
+export async function patchSupportTicket(id: string, body: { status?: string; priority?: string; category?: string; assignedToUserId?: string | null }): Promise<SupportTicketDetail> {
+  const data = await mutate(`support/tickets/${encodeURIComponent(id)}`, 'PATCH', body)
+  assertTicketDetail(data)
+  return data
+}
+export async function replySupportTicket(id: string, body: { body: string; nextStatus?: string; clientMessageId?: string }): Promise<SupportTicketDetail> {
+  const data = await mutate(`support/tickets/${encodeURIComponent(id)}/messages`, 'POST', body)
+  assertTicketDetail(data)
+  return data
+}
+export async function listAuditLogs(params: Record<string, string | number>, signal: AbortSignal): Promise<AuditLogsResponse> {
   const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined).map(([k, v]) => [k, String(v)]))
-  return get(`audit-logs?${q}`, signal) as Promise<AuditLogsResponse>
+  const data = await get(`audit-logs?${q}`, signal) as AuditLogsResponse
+  if (!isRecord(data) || !Array.isArray(data.items) || !isNum(data.page) || !isNum(data.pageSize) || !isNum(data.total)) {
+    throw invalidApi('Dữ liệu nhật ký kiểm toán chưa đúng định dạng API.')
+  }
+  return data
 }
-export const getSystemSettings = (signal: AbortSignal) => get('settings', signal) as Promise<OperationalSettings>
-export const updateSystemSettings = (body: OperationalSettings) => mutate('settings', 'PUT', body) as Promise<OperationalSettings>
-export const getSystemHealth = (signal: AbortSignal) => get('system/health', signal) as Promise<SystemHealthStatus>
+export async function getSystemSettings(signal: AbortSignal): Promise<OperationalSettings> {
+  const data = await get('settings', signal)
+  assertOperationalSettings(data)
+  return data
+}
+export async function updateSystemSettings(body: OperationalSettings): Promise<OperationalSettings> {
+  const data = await mutate('settings', 'PUT', body)
+  assertOperationalSettings(data)
+  return data
+}
+export async function getSystemHealth(signal: AbortSignal): Promise<SystemHealthStatus> {
+  const data = await get('system/health', signal) as SystemHealthStatus
+  if (!isRecord(data) || !isStr(data.apiStatus) || !isRecord(data.database) || !isStr(data.database.status) || !isNum(data.database.latencyMs) || !isStr(data.environment)) {
+    throw invalidApi('Dữ liệu sức khỏe hệ thống chưa đúng định dạng API.')
+  }
+  return data
+}
