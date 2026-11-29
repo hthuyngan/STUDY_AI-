@@ -8,3 +8,7 @@
   - **Nhóm C (Import & Kiểm duyệt)**: `ContentImportReviewPage.tsx` (`multipart/form-data` `IFormFile` preview, `confirm` gửi `{ previewToken, auditNote, dryRun }`, bảng KPI tóm tắt, `approvals` & `publications`).
   - **Nhóm D (Tổng quan, Chương trình, Tri thức AI, Hỗ trợ)**: `ContentOverviewPage.tsx`, `ContentCurriculumPage.tsx` (chặn tạo `subjects`/`grades` ngoài phạm vi), `ContentKnowledgePage.tsx` (thêm nguồn, đồng bộ, xoá, bảng kết quả `retrieve-test`), `ContentSupportPage.tsx` (`SupportRequestForm.tsx`).
   - **MathEditor & MathRenderer**: `mathlive` + `katex` (cài qua `bun`, không CDN), bàn phím 7 nhóm công thức, LaTeX nâng cao, xem trước tức thời.
+
+- **Giai đoạn tiếp theo — Role Giáo viên (`teacher`)**:
+  - Đã hoàn thành Backend Audit trong `docs/handoff/TEACHER_AUDIT.md` (7 controllers, phân quyền `teacher,admin`, đề xuất 8 mục menu `/teacher`).
+  - Các nghiệp vụ ghi dữ liệu và bảo toàn công thức của role `content` được ghi nhận để kiểm thử ở giai đoạn tích hợp trên DB cô lập.
