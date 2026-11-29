@@ -1,0 +1,243 @@
+import { useEffect, useState } from 'react'
+import { Activity, BarChart3, BookOpen, CheckCircle2, CircleAlert, GraduationCap, RefreshCw, TrendingUp, Users } from 'lucide-react'
+import { ApiError, getAnalytics, getReports, type Analytics, type LearningReportsResponse, type Range } from './api'
+
+type Resource<T> = { kind: 'loading' } | { kind: 'error'; error: ApiError } | { kind: 'ready'; data: T }
+
+const num = (v: number) => new Intl.NumberFormat('vi-VN').format(v)
+const pct = (v: number) => `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(v)}%`
+const fmtDate = (v: string) =>
+  Number.isFinite(Date.parse(v))
+    ? new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit' }).format(new Date(v))
+    : '—'
+
+const RANGE_LABELS: Record<Range, string> = {
+  '7d': '7 ngày gần nhất',
+  '30d': '30 ngày gần nhất',
+  '90d': '90 ngày gần nhất',
+}
+
+export default function StatisticsManagement() {
+  const [range, setRange] = useState<Range>('30d')
+  const [reload, setReload] = useState(0)
+  const [reports, setReports] = useState<Resource<LearningReportsResponse>>({ kind: 'loading' })
+  const [analytics, setAnalytics] = useState<Resource<Analytics>>({ kind: 'loading' })
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const timeout = window.setTimeout(() => controller.abort('timeout'), 10000)
+    setReports({ kind: 'loading' })
+    setAnalytics({ kind: 'loading' })
+    const toErr = (e: unknown) =>
+      e instanceof ApiError ? e : new ApiError(0, 'Kết nối quá thời gian chờ. Vui lòng thử lại.')
+
+    const r1 = getReports(range, '', '', controller.signal)
+      .then(data => { if (!controller.signal.aborted) setReports({ kind: 'ready', data }) })
+      .catch(e => { if (!controller.signal.aborted || controller.signal.reason === 'timeout') setReports({ kind: 'error', error: toErr(e) }) })
+
+    const r2 = getAnalytics(range, controller.signal)
+      .then(data => { if (!controller.signal.aborted) setAnalytics({ kind: 'ready', data }) })
+      .catch(e => { if (!controller.signal.aborted || controller.signal.reason === 'timeout') setAnalytics({ kind: 'error', error: toErr(e) }) })
+
+    void Promise.allSettled([r1, r2]).finally(() => window.clearTimeout(timeout))
+    return () => { controller.abort(); window.clearTimeout(timeout) }
+  }, [range, reload])
+
+  const data = reports.kind === 'ready' ? reports.data : null
+  const isLoading = reports.kind === 'loading' || analytics.kind === 'loading'
+
+  const trendPoints = data?.activityTrend?.length
+    ? data.activityTrend
+    : analytics.kind === 'ready'
+      ? analytics.data.trends
+      : []
+
+  const maxTrend = Math.max(1, ...trendPoints.map(p => p.aiRequests))
+  const scoreDist = data?.scoreDistribution ?? []
+  const maxScoreCount = Math.max(1, ...scoreDist.map(s => s.count))
+  const subjects = data?.subjectProgress ?? []
+
+  return (
+    <div className="admin-page">
+      <div className="page-heading">
+        <div>
+          <div className="eyebrow">TỔNG QUAN HỆ THỐNG</div>
+          <h1>Thống kê</h1>
+          <p>Theo dõi tiến độ học tập, tỷ lệ hoàn thành và kết quả theo môn học.</p>
+        </div>
+        <div className="page-actions">
+          <select
+            className="um-select"
+            aria-label="Khoảng thời gian thống kê"
+            value={range}
+            onChange={e => setRange(e.target.value as Range)}
+          >
+            {(Object.entries(RANGE_LABELS) as [Range, string][]).map(([k, label]) => (
+              <option key={k} value={k}>{label}</option>
+            ))}
+          </select>
+          <button className="refresh-button" onClick={() => setReload(n => n + 1)} disabled={isLoading}>
+            <RefreshCw size={16} className={isLoading ? 'spin' : ''} aria-hidden="true" />
+            <span>Tải lại</span>
+          </button>
+        </div>
+      </div>
+
+      {reports.kind === 'error' && (
+        <div className="error-banner" role="alert">
+          <CircleAlert size={20} aria-hidden="true" />
+          <div style={{ flex: 1 }}>
+            <strong>Chưa tải được dữ liệu thống kê</strong>
+            <p>{reports.error.message}</p>
+          </div>
+          <button className="um-btn-secondary" onClick={() => setReload(n => n + 1)}>Thử lại</button>
+        </div>
+      )}
+
+      <section className="metrics" aria-label="Chỉ số học tập" aria-busy={reports.kind === 'loading'}>
+        {[
+          { label: 'Tổng người học', value: data ? num(data.totalLearners) : null, icon: Users, note: 'Tài khoản học sinh trên hệ thống' },
+          { label: 'Đang hoạt động', value: data ? num(data.activeLearners) : null, icon: Activity, note: `Trong ${RANGE_LABELS[range].toLowerCase()}` },
+          { label: 'Bài học hoàn tất', value: data ? num(data.completedLessons) : null, icon: BookOpen, note: data ? `Tỷ lệ hoàn thành ${pct(data.completionRatePercent)}` : 'Tổng lượt hoàn thành' },
+          { label: 'Điểm đánh giá TB', value: data ? new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(data.averageAssessmentScore) : null, icon: GraduationCap, note: 'Điểm trung bình các bài kiểm tra' },
+        ].map(card => (
+          <div className="metric" key={card.label}>
+            <div className="metric-label">{card.label}<card.icon size={19} aria-hidden="true" /></div>
+            {reports.kind === 'loading' ? (
+              <div className="metric-skeleton skeleton" />
+            ) : (
+              <div className={`metric-value ${card.value == null ? 'unknown' : ''}`}>
+                {card.value ?? <span aria-label="Chưa có dữ liệu">—</span>}
+              </div>
+            )}
+            <p>{card.note}</p>
+          </div>
+        ))}
+      </section>
+
+      <div className="dashboard-grid">
+        <section className="panel analytics-panel">
+          <header className="panel-header">
+            <div>
+              <h2><TrendingUp size={18} aria-hidden="true" />Hoạt động theo ngày</h2>
+              <p>Xu hướng tương tác học tập trong kỳ</p>
+            </div>
+          </header>
+          {isLoading ? (
+            <div className="chart-placeholder skeleton" aria-label="Đang tải biểu đồ" />
+          ) : !trendPoints.length ? (
+            <div className="empty">
+              <span className="empty-icon"><Activity size={24} aria-hidden="true" /></span>
+              <h3>Chưa có dữ liệu theo ngày</h3>
+              <p>Biểu đồ sẽ hiển thị khi có hoạt động được ghi nhận trong kỳ.</p>
+            </div>
+          ) : (
+            <div className="chart">
+              <div className="chart-scale">
+                {[maxTrend, maxTrend * 0.75, maxTrend * 0.5, maxTrend * 0.25, 0].map((n, i) => (
+                  <span key={i}>{num(Math.round(n))}</span>
+                ))}
+              </div>
+              <div className="plot">
+                <div className="grid-lines">{[0, 1, 2, 3, 4].map(n => <i key={n} />)}</div>
+                <div className="bars" style={{ minWidth: trendPoints.length > 14 ? trendPoints.length * 38 : undefined }}>
+                  {trendPoints.map(p => (
+                    <div className="bar-column" key={p.date}>
+                      <span className="bar-value">{num(p.aiRequests)}</span>
+                      <div
+                        className="bar"
+                        style={{ height: `${(p.aiRequests / maxTrend) * 100}%` }}
+                        title={`${fmtDate(p.date)}: ${num(p.aiRequests)} lượt`}
+                      />
+                      <span className="bar-date">{fmtDate(p.date)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </section>
+
+        <section className="panel attention-panel">
+          <header className="panel-header">
+            <div>
+              <h2><BarChart3 size={18} aria-hidden="true" />Phân bổ điểm số</h2>
+              <p>Tỷ lệ học sinh theo khoảng điểm</p>
+            </div>
+          </header>
+          {reports.kind === 'loading' ? (
+            <div className="loading-lines"><i className="skeleton" /><i className="skeleton" /><i className="skeleton" /></div>
+          ) : !scoreDist.length ? (
+            <div className="empty">
+              <span className="empty-icon"><BarChart3 size={24} aria-hidden="true" /></span>
+              <h3>Chưa có phân bổ điểm</h3>
+              <p>Chưa có dữ liệu bài kiểm tra trong khoảng thời gian này.</p>
+            </div>
+          ) : (
+            <div className="stat-bars">
+              {scoreDist.map(item => (
+                <div className="stat-bar-row" key={item.range}>
+                  <div className="stat-bar-meta">
+                    <span>{item.range}</span>
+                    <strong>{num(item.count)}</strong>
+                  </div>
+                  <div className="stat-bar-track">
+                    <div className="stat-bar-fill" style={{ width: `${(item.count / maxScoreCount) * 100}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      <section className="panel activity-panel">
+        <header className="panel-header">
+          <div>
+            <h2><CheckCircle2 size={18} aria-hidden="true" />Kết quả học tập theo môn</h2>
+            <p>Tiến độ hoàn thành và điểm trung bình từng môn</p>
+          </div>
+        </header>
+        {reports.kind === 'loading' ? (
+          <div className="loading-lines"><i className="skeleton" /><i className="skeleton" /><i className="skeleton" /></div>
+        ) : !subjects.length ? (
+          <div className="empty">
+            <span className="empty-icon"><BookOpen size={24} aria-hidden="true" /></span>
+            <h3>Chưa có báo cáo theo môn</h3>
+            <p>API chưa ghi nhận dữ liệu hoàn thành theo môn học.</p>
+          </div>
+        ) : (
+          <div className="um-table-wrap">
+            <table className="um-table">
+              <thead>
+                <tr>
+                  <th>Môn học</th>
+                  <th>Bài hoàn thành</th>
+                  <th>Tỷ lệ hoàn thành</th>
+                  <th>Điểm trung bình</th>
+                </tr>
+              </thead>
+              <tbody>
+                {subjects.map((sub, idx) => (
+                  <tr key={sub.subjectId || `${sub.subjectName}-${idx}`}>
+                    <td><strong>{sub.subjectName}</strong></td>
+                    <td>{num(sub.completedLessons)} / {num(sub.totalLessons)}</td>
+                    <td>
+                      <div className="inline-progress">
+                        <div className="stat-bar-track" style={{ width: 96 }}>
+                          <div className="stat-bar-fill" style={{ width: `${Math.min(100, Math.max(0, sub.completionRatePercent))}%` }} />
+                        </div>
+                        <span>{pct(sub.completionRatePercent)}</span>
+                      </div>
+                    </td>
+                    <td>{new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(sub.averageScore)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}

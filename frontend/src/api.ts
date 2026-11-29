@@ -17,6 +17,40 @@ export interface AdminUserDetail extends AdminUser { totalCompletedLessons:numbe
 export interface AdminUsersResponse { items:AdminUser[]; page:number; pageSize:number; total:number; totalPages:number }
 export interface AdminRole { role:string; name:string; policy:string; isCoreProtected:boolean; description:string; permissions:string[] }
 export interface AdminRolesResponse { roles:AdminRole[]; isDynamicConfigEnabled:boolean; message:string }
+export interface SubjectProgressReport { subjectId?: string; subjectName: string; completedLessons: number; totalLessons: number; completionRatePercent: number; averageScore: number }
+export interface ScoreDistributionItem { range: string; count: number; percent?: number }
+export interface LearningReportsResponse {
+  totalLearners: number; activeLearners: number; completedLessons: number;
+  completionRatePercent: number; averageAssessmentScore: number;
+  activityTrend: { date: string; aiRequests: number; aiErrors: number }[];
+  subjectProgress: SubjectProgressReport[];
+  scoreDistribution: ScoreDistributionItem[];
+}
+export interface AiStatus {
+  enableTutor: boolean; enableHints: boolean; enableErrorAnalysis: boolean; enableLearningPath: boolean;
+  providerName: string; modelName: string; reasoningModelName: string | null; fallbackModelName: string | null; isConfigured: boolean;
+}
+export type AiFeatureKey = 'tutor' | 'hints' | 'error_analysis' | 'learning_path'
+export interface AiUsageStats {
+  totalRequests: number; totalInputTokens: number; totalOutputTokens: number;
+  estimatedTotalCostUsd: number; averageLatencyMs: number;
+  successCount: number; errorCount: number; fallbackCount: number; rateLimitCount: number; timeoutCount: number;
+  dailyBudgetUsd: number | null; budgetWarning: boolean;
+  featureBreakdown: Record<string, { requests?: number; tokens?: number; costUsd?: number } | number>;
+  modelBreakdown: Record<string, { requests?: number; tokens?: number; costUsd?: number } | number>;
+  dailyCostBreakdown: { date: string; requests?: number; costUsd?: number; tokens?: number }[];
+}
+export interface AiUsageLogItem {
+  id: string; userId: string | null; feature: string; provider: string; model: string;
+  inputTokens: number; outputTokens: number; estimatedCostUsd: number; latencyMs: number;
+  status: string; errorMessage: string | null; createdAt: string;
+}
+export interface AiCostReport {
+  period: string; totalTokens: number; promptTokens: number; completionTokens: number;
+  estimatedCostUsd: number; averageLatencyMs: number; totalAiRequests: number; successRate: number;
+  usageByFeature: { feature: string; requests: number; tokens: number; estimatedCostUsd: number }[];
+  optimizationRecommendations: string[];
+}
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message) }
 }
@@ -68,3 +102,20 @@ export async function getAnalytics(range: Range, signal: AbortSignal): Promise<A
   }
   return data
 }
+export async function getReports(timeframe: Range, subjectId: string, classId: string, signal: AbortSignal): Promise<LearningReportsResponse> {
+  const q = new URLSearchParams({ timeframe })
+  if (subjectId) q.set('subjectId', subjectId)
+  if (classId) q.set('classId', classId)
+  return await get(`reports?${q}`, signal) as LearningReportsResponse
+}
+export const getAiStatus = (signal: AbortSignal) => get('ai/status', signal) as Promise<AiStatus>
+export const toggleAiFeature = (feature: AiFeatureKey, enabled: boolean) => mutate('ai/feature-toggle', 'POST', { feature, enabled }) as Promise<{ message: string; config: AiStatus }>
+export const getAiUsageStats = (from: string, to: string, signal: AbortSignal) => {
+  const q = new URLSearchParams()
+  if (from) q.set('from', from)
+  if (to) q.set('to', to)
+  const qs = q.toString()
+  return get(`ai/usage-stats${qs ? `?${qs}` : ''}`, signal) as Promise<AiUsageStats>
+}
+export const getAiLogs = (limit: number, signal: AbortSignal) => get(`ai/logs?limit=${limit}`, signal) as Promise<AiUsageLogItem[]>
+export const getAiCost = (days: number, signal: AbortSignal) => get(`operations/ai-cost?days=${days}`, signal) as Promise<AiCostReport>

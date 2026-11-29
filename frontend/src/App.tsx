@@ -1,9 +1,30 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Activity, ArrowDownLeft, ArrowUpRight, BookOpen, Bot, CalendarDays, Check, CheckCheck, ChevronDown, ChevronRight, CircleAlert, CircleHelp, GraduationCap, History, LayoutDashboard, LogOut, Menu, RefreshCw, ServerOff, Settings2, ShieldCheck, Users, X, KeyRound, type LucideIcon } from 'lucide-react'
+import { Activity, ArrowDownLeft, ArrowUpRight, BarChart3, BookOpen, Bot, CalendarDays, Check, CheckCheck, ChevronDown, ChevronRight, CircleAlert, CircleHelp, CreditCard, GraduationCap, History, LayoutDashboard, LifeBuoy, LogOut, Menu, RefreshCw, ServerOff, Settings2, ShieldCheck, Users, X, KeyRound, type LucideIcon } from 'lucide-react'
 import { ApiError, getAnalytics, getDashboard, type Analytics, type Dashboard, type Range } from './api'
 import type { AuthUser } from './auth'
 import UserManagement from './UserManagement'
 import PermissionsManagement from './PermissionsManagement'
+import StatisticsManagement from './StatisticsManagement'
+import AiManagement from './AiManagement'
+
+type AdminView = 'dashboard' | 'statistics' | 'users' | 'permissions' | 'subscriptions' | 'ai' | 'support' | 'audit' | 'settings'
+const VIEW_LABELS: Record<AdminView, string> = {
+  dashboard: 'Tổng quan',
+  statistics: 'Thống kê',
+  users: 'Người dùng',
+  permissions: 'Phân quyền',
+  subscriptions: 'Gói đăng ký',
+  ai: 'API & Model AI',
+  support: 'Hỗ trợ',
+  audit: 'Nhật ký',
+  settings: 'Cài đặt',
+}
+const NAV_GROUPS: { label: string; items: { view: AdminView; label: string; icon: LucideIcon }[] }[] = [
+  { label: 'TỔNG QUAN', items: [{ view: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard }, { view: 'statistics', label: 'Thống kê', icon: BarChart3 }] },
+  { label: 'QUẢN LÝ', items: [{ view: 'users', label: 'Người dùng', icon: Users }, { view: 'permissions', label: 'Phân quyền', icon: KeyRound }, { view: 'subscriptions', label: 'Gói đăng ký', icon: CreditCard }] },
+  { label: 'VẬN HÀNH', items: [{ view: 'ai', label: 'API & Model AI', icon: Bot }, { view: 'support', label: 'Hỗ trợ', icon: LifeBuoy }] },
+  { label: 'HỆ THỐNG', items: [{ view: 'audit', label: 'Nhật ký', icon: History }, { view: 'settings', label: 'Cài đặt', icon: Settings2 }] },
+]
 
 type Resource<T> = { kind: 'loading' } | { kind: 'error'; error: ApiError } | { kind: 'ready'; data: T }
 const number = (value: number) => new Intl.NumberFormat('vi-VN').format(value)
@@ -52,17 +73,29 @@ export default function App({ user, onLogout }: { user: AuthUser; onLogout: () =
   const [range, setRange] = useState<Range>('7d')
   const [reload, setReload] = useState(0)
   const [menu, setMenu] = useState(false)
-  const [activePage] = useState<'dashboard'|'users'|'permissions'>(() => {
-    const view = new URLSearchParams(window.location.search).get('view')
-    return view === 'permissions' || view === 'users' ? view : 'dashboard'
+  const [activePage, setActivePage] = useState<AdminView>(() => {
+    const view = new URLSearchParams(window.location.search).get('view') as AdminView | null
+    return view && view in VIEW_LABELS ? view : 'dashboard'
   })
-  const usersPage = activePage === 'users'
-  const setPage = (view: 'dashboard'|'users'|'permissions') => { window.location.href = view === 'dashboard' ? '/admin' : `/admin?view=${view}` }
+  const setPage = (view: AdminView) => {
+    setActivePage(view)
+    const nextUrl = view === 'dashboard' ? '/admin' : `/admin?view=${view}`
+    window.history.pushState({}, '', nextUrl)
+  }
+  useEffect(() => {
+    const onPop = () => {
+      const view = new URLSearchParams(window.location.search).get('view') as AdminView | null
+      setActivePage(view && view in VIEW_LABELS ? view : 'dashboard')
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
   const [dashboard, setDashboard] = useState<Resource<Dashboard>>({ kind: 'loading' })
   const [analytics, setAnalytics] = useState<Resource<Analytics>>({ kind: 'loading' })
   const [allActivities, setAllActivities] = useState(false)
   const [updated, setUpdated] = useState<string | null>(null)
   useEffect(() => {
+    if (activePage !== 'dashboard') return
     const controller = new AbortController()
     const timeout = window.setTimeout(() => controller.abort('timeout'), 10000)
     setDashboard({ kind: 'loading' }); setAnalytics({ kind: 'loading' }); setUpdated(null)
@@ -72,12 +105,11 @@ export default function App({ user, onLogout }: { user: AuthUser; onLogout: () =
     const chart = getAnalytics(range, controller.signal).then(data => { if (!controller.signal.aborted) setAnalytics({ kind: 'ready', data }) }).catch(e => { if (!controller.signal.aborted || controller.signal.reason === 'timeout') setAnalytics({ kind: 'error', error: error(e) }) })
     void Promise.allSettled([dash, chart]).finally(() => window.clearTimeout(timeout))
     return () => { controller.abort(); window.clearTimeout(timeout) }
-  }, [range, reload])
+  }, [activePage, range, reload])
   useEffect(() => { const escape = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false) }; window.addEventListener('keydown', escape); return () => window.removeEventListener('keydown', escape) }, [])
   const data = dashboard.kind === 'ready' ? dashboard.data : null
   const metrics = data?.metrics
   const isLoading = dashboard.kind === 'loading' || analytics.kind === 'loading'
-  const nav: [LucideIcon, string][] = [[BookOpen, 'Học liệu'], [Bot, 'AI & API'], [History, 'Nhật ký'], [Settings2, 'Cài đặt']]
   const cards: { label: string; value: number | null | undefined; icon: LucideIcon; note: string }[] = [
     { label: 'Tổng người dùng', value: metrics?.totalUsers, icon: Users, note: metrics ? `${number(metrics.newUsersInRange)} người dùng mới trong kỳ` : 'Toàn bộ tài khoản trên hệ thống' },
     { label: 'Lượt gọi AI Tutor', value: metrics?.aiRequestsInRange, icon: Bot, note: 'Tổng lượt yêu cầu trong kỳ đã chọn' },
@@ -89,9 +121,9 @@ export default function App({ user, onLogout }: { user: AuthUser; onLogout: () =
   return <div className="app-shell">
     <a className="skip-link" href="#main">Đến nội dung chính</a>
     {menu && <button className="sidebar-backdrop" aria-label="Đóng điều hướng" onClick={() => setMenu(false)} />}
-    <aside className={`sidebar ${menu ? 'open' : ''}`} aria-label="Điều hướng quản trị"><a className="brand" href="/admin"><span className="brand-mark"><Icon icon={GraduationCap} size={24} /></span><span>AI TUTOR<small>Không gian quản trị</small></span></a><button className="mobile-close icon-button" aria-label="Đóng menu" onClick={() => setMenu(false)}><Icon icon={X} /></button><div className="sidebar-content"><div className="workspace"><span className="workspace-icon"><Icon icon={ShieldCheck} /></span><div>Quản trị hệ thống<small>AI Tutor · Toán 12</small></div></div><p className="nav-label">KHÔNG GIAN LÀM VIỆC</p><nav><button className={`nav-item ${activePage==='dashboard'?'active':''}`} onClick={()=>{setPage('dashboard');setMenu(false)}} aria-current={activePage==='dashboard'?'page':undefined}><Icon icon={LayoutDashboard} /><span>Tổng quan</span>{activePage==='dashboard'&&<span className="active-dot" />}</button><button className={`nav-item ${usersPage?'active':''}`} onClick={()=>{setPage('users');setMenu(false)}} aria-current={usersPage?'page':undefined}><Icon icon={Users}/><span>Người dùng</span>{usersPage&&<span className="active-dot"/>}</button><button className={`nav-item ${activePage==='permissions'?'active':''}`} onClick={()=>{setPage('permissions');setMenu(false)}} aria-current={activePage==='permissions'?'page':undefined}><Icon icon={KeyRound}/><span>Phân quyền</span>{activePage==='permissions'&&<span className="active-dot"/>}</button><div className="future-nav" aria-label="Các phân hệ chưa triển khai trong bản này">{nav.slice(1).map(([icon, label]) => <div className="nav-item unavailable" key={label} title="Ngoài phạm vi phiên bản hiện tại"><Icon icon={icon} /><span>{label}</span></div>)}</div></nav></div><div className="sidebar-footer"><div className="footer-rule" /><span className="footer-brand">AI TUTOR <span>/</span> ADMIN</span><p>Không gian vận hành học tập</p></div></aside>
-    <div className="main-shell"><header className="topbar"><div className="breadcrumb"><button className="mobile-menu icon-button" aria-label="Mở menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon icon={Menu} /></button><span>Không gian quản trị</span><Icon icon={ChevronRight} size={14} /><strong>{activePage==='permissions'?'Phân quyền':usersPage?'Người dùng':'Tổng quan'}</strong></div><AccountMenu user={user} onLogout={onLogout} /></header>
-    <main id="main">{activePage==='permissions'?<PermissionsManagement/>:usersPage?<UserManagement/>:<><div className="page-heading"><div><div className="eyebrow">TỔNG QUAN HỆ THỐNG</div><h1>Trung tâm quản trị</h1><p>Theo dõi hoạt động, nắm bắt những điều cần quan tâm.</p></div><div className="page-actions"><RangePicker value={range} onChange={setRange} /><button className="refresh-button" onClick={() => setReload(n => n + 1)} disabled={isLoading}><Icon icon={RefreshCw} className={isLoading ? 'spin' : ''} size={16} /><span>Tải lại</span></button></div></div>
+    <aside className={`sidebar ${menu ? 'open' : ''}`} aria-label="Điều hướng quản trị"><a className="brand" href="/admin"><span className="brand-mark"><Icon icon={GraduationCap} size={24} /></span><span>AI TUTOR<small>Không gian quản trị</small></span></a><button className="mobile-close icon-button" aria-label="Đóng menu" onClick={() => setMenu(false)}><Icon icon={X} /></button><div className="sidebar-content"><div className="workspace"><span className="workspace-icon"><Icon icon={ShieldCheck} /></span><div>Quản trị hệ thống<small>AI Tutor · Toán 12</small></div></div><nav>{NAV_GROUPS.map(group => <div key={group.label}><p className="nav-label">{group.label}</p>{group.items.map(item => <button key={item.view} className={`nav-item ${activePage === item.view ? 'active' : ''}`} onClick={() => { setPage(item.view); setMenu(false) }} aria-current={activePage === item.view ? 'page' : undefined}><Icon icon={item.icon} /><span>{item.label}</span>{activePage === item.view && <span className="active-dot" />}</button>)}</div>)}</nav></div><div className="sidebar-footer"><div className="footer-rule" /><span className="footer-brand">AI TUTOR <span>/</span> ADMIN</span><p>Không gian vận hành học tập</p></div></aside>
+    <div className="main-shell"><header className="topbar"><div className="breadcrumb"><button className="mobile-menu icon-button" aria-label="Mở menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon icon={Menu} /></button><span>Không gian quản trị</span><Icon icon={ChevronRight} size={14} /><strong>{VIEW_LABELS[activePage]}</strong></div><AccountMenu user={user} onLogout={onLogout} /></header>
+    <main id="main">{activePage==='permissions'?<PermissionsManagement/>:activePage==='users'?<UserManagement/>:activePage==='statistics'?<StatisticsManagement/>:activePage==='ai'?<AiManagement/>:activePage==='dashboard'?<><div className="page-heading"><div><div className="eyebrow">TỔNG QUAN HỆ THỐNG</div><h1>Trung tâm quản trị</h1><p>Theo dõi hoạt động, nắm bắt những điều cần quan tâm.</p></div><div className="page-actions"><RangePicker value={range} onChange={setRange} /><button className="refresh-button" onClick={() => setReload(n => n + 1)} disabled={isLoading}><Icon icon={RefreshCw} className={isLoading ? 'spin' : ''} size={16} /><span>Tải lại</span></button></div></div>
     <div className="status-row"><span className={`status ${dashboard.kind === 'ready' && metrics?.systemStatus === 'healthy' ? 'healthy' : ''}`}><span className="status-dot" />{status}</span><span className="updated">{updated ? `Cập nhật lúc ${date(updated, true)}` : 'Nguồn dữ liệu · API hệ thống'}</span></div>
     {dashboard.kind === 'error' && <div className="error-banner" role="alert"><Icon icon={CircleAlert} size={20} /><div><strong>{dashboard.error.status === 401 ? 'Phiên đăng nhập chưa sẵn sàng' : dashboard.error.status === 403 ? 'Không có quyền truy cập' : 'Chưa kết nối được dữ liệu'}</strong><p>{dashboard.error.message} Các chỉ số chưa xác minh được giữ trống.</p></div></div>}
     <section className="metrics" aria-label="Chỉ số tổng quan" aria-busy={dashboard.kind === 'loading'}>{cards.map(card => <div className="metric" key={card.label}><div className="metric-label">{card.label}<Icon icon={card.icon} size={19} /></div>{dashboard.kind === 'loading' ? <div className="metric-skeleton skeleton" /> : <div className={`metric-value ${card.value == null ? 'unknown' : ''}`}>{card.value == null ? <span aria-label="Chưa có dữ liệu">—</span> : number(card.value)}</div>}<p>{card.note}</p></div>)}</section>
@@ -99,5 +131,5 @@ export default function App({ user, onLogout }: { user: AuthUser; onLogout: () =
     <Panel title="Cần quan tâm" subtitle="Các vấn đề cần bạn theo dõi" icon={CircleAlert} className="attention-panel" extra={data ? <span className="count">{number(data.attentionItems.length)}</span> : undefined}>{dashboard.kind === 'loading' ? <div className="loading-lines" aria-label="Đang tải cảnh báo"><i className="skeleton" /><i className="skeleton" /><i className="skeleton" /></div> : !data ? <Empty icon={CircleAlert} title="Chưa có thông tin xác minh" text="Danh sách sẽ được cập nhật khi kết nối dữ liệu thành công." /> : !data.attentionItems.length ? <Empty icon={CheckCheck} title="Không có mục cần chú ý" text="API không ghi nhận cảnh báo nào trong kỳ đang xem." /> : <ul className="attention-list">{data.attentionItems.map(item => <li key={item.id}><span className={`attention-icon ${item.severity === 'danger' ? 'danger' : item.severity === 'warning' ? 'warning' : ''}`}><Icon icon={CircleAlert} size={16} /></span><div><h3>{item.title}</h3><p>{item.description}</p><time>{date(item.timestamp, true)}</time></div></li>)}</ul>}</Panel></div>
     <Panel title="Hoạt động gần đây" subtitle="Những thay đổi mới nhất được ghi nhận trên hệ thống" icon={History} className="activity-panel" extra={activityRows.length > 5 ? <button className="text-button" onClick={() => setAllActivities(v => !v)}>{allActivities ? 'Thu gọn' : 'Xem tất cả'}<Icon icon={ArrowUpRight} size={15} /></button> : undefined}>{dashboard.kind === 'loading' ? <div className="loading-lines" aria-label="Đang tải hoạt động"><i className="skeleton" /><i className="skeleton" /></div> : !data ? <div className="activity-unavailable"><span className="empty-icon"><Icon icon={History} size={22} /></span><div><h3>Lịch sử hoạt động chưa sẵn sàng</h3><p>Kết nối API để xem các thao tác thực tế của quản trị viên.</p></div></div> : !activityRows.length ? <Empty icon={History} title="Chưa có hoạt động" text="API chưa ghi nhận thao tác nào trong kỳ này." /> : <div className="activity-table"><div className="activity-table-head"><span>NGƯỜI THỰC HIỆN / HOẠT ĐỘNG</span><span>ĐỐI TƯỢNG</span><span>THỜI GIAN</span></div>{activityRows.slice(0, allActivities ? undefined : 5).map(item => <div className="activity-row" key={item.id}><div className="actor"><span className="avatar">{(item.actor || '?').slice(0, 2).toLocaleUpperCase('vi-VN')}</span><div><strong>{item.actor || 'Không rõ người thực hiện'}</strong><p>{item.action}</p></div></div><span className="target" title={item.targetId}>{item.targetType || 'Không xác định'}</span><time>{date(item.timestamp, true)}</time></div>)}</div>}</Panel>
     <footer className="page-footer"><span>AI Tutor <span className="footer-dot">·</span> Quản trị học tập</span><span><Icon icon={Check} size={13} />Không gian dữ liệu thực</span></footer>
-    </>}</main></div></div>
+    </>:<div className="empty"><span className="empty-icon"><Icon icon={Settings2} size={24} /></span><h3>{VIEW_LABELS[activePage]}</h3><p>Phân hệ đang được triển khai ở nhóm tiếp theo.</p></div>}</main></div></div>
 }
