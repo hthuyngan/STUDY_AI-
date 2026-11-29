@@ -253,6 +253,25 @@ export async function replySupportTicket(id: string, body: { body: string; nextS
   assertTicketDetail(data)
   return data
 }
+export async function createSupportTicket(body: { subject: string; message: string; category?: string }): Promise<SupportTicketDetail> {
+  let response: Response
+  try {
+    response = await authenticatedFetch('/api/v1/support/tickets', new AbortController().signal, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subject: body.subject, message: body.message, category: body.category ?? 'OTHER' }),
+    })
+  } catch (e) {
+    if (e instanceof AuthError) throw new ApiError(401, e.message)
+    throw new ApiError(0, 'Không thể kết nối đến máy chủ.')
+  }
+  if (!response.ok) {
+    throw new ApiError(response.status, response.status === 403 ? 'Bạn không có quyền thực hiện thao tác này.' : 'Không thể gửi yêu cầu hỗ trợ.')
+  }
+  const data = await response.json()
+  assertTicketDetail(data)
+  return data
+}
 export async function listAuditLogs(params: Record<string, string | number>, signal: AbortSignal): Promise<AuditLogsResponse> {
   const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined).map(([k, v]) => [k, String(v)]))
   const data = await get(`audit-logs?${q}`, signal) as AuditLogsResponse

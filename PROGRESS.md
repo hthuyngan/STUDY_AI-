@@ -1,6 +1,7 @@
 # STUDY_AI — Tiến độ hiện hành (2026-11-29)
 
-- **Baseline Git**: `e7d29a18` (sau `e66af215`).
+- **Baseline Git**: `68399e1f` (sau `e7d29a18`).
+- **Simplify Support Module**: Tối giản `SupportManagement.tsx` (Tổng yêu cầu / Chưa phản hồi / Đã phản hồi, tìm kiếm, lọc trạng thái, phân trang, gửi email phản hồi); bổ sung `SupportRequestForm.tsx` dùng chung cho các role; tích hợp `SmtpSupportEmailService` ở Backend (chỉ đánh dấu đã phản hồi sau khi SMTP chấp nhận gửi, giữ `clientMessageId` chống gửi trùng).
 - **Admin Final Remediation (`docs/handoff/REVIEW.md`)**: Đã sửa đủ 5 findings (2 P1, 3 P2): `roleDistribution` DTO (`name/key/count/percentage/color`), phân công & lọc `assignedTo` trong Support, bỏ fallback `activeUsers` ở biểu đồ hoạt động, giữ `clientMessageId` ổn định khi retry, và bổ sung runtime response validation cho các API Admin mới.
 - **Admin đã xong (giữ nguyên)**:
   - Authentication (`auth.ts`, `AuthGate.tsx`), Dashboard (`App.tsx`), Quản lý người dùng (`UserManagement.tsx`), Phân quyền Read-only RBAC (`PermissionsManagement.tsx`, `?view=permissions`).

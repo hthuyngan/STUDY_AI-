@@ -10,6 +10,7 @@ public class SupportService : ISupportService
     private readonly IAuditWriter _auditWriter;
     private readonly IClock _clock;
     private readonly IIdGenerator _idGenerator;
+    private readonly ISupportEmailService _emailService;
 
     private static readonly HashSet<string> AllowedCategories = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -30,12 +31,14 @@ public class SupportService : ISupportService
         IApplicationDbContext db,
         IAuditWriter auditWriter,
         IClock clock,
-        IIdGenerator idGenerator)
+        IIdGenerator idGenerator,
+        ISupportEmailService emailService)
     {
         _db = db;
         _auditWriter = auditWriter;
         _clock = clock;
         _idGenerator = idGenerator;
+        _emailService = emailService;
     }
 
     public async Task<SupportTicketsPageDto> ListUserTicketsAsync(
@@ -396,6 +399,24 @@ public class SupportService : ISupportService
                 return await BuildDetailDtoAsync(ticket, ct);
             }
         }
+
+        var recipient = await _db.Users.AsNoTracking()
+            .Where(u => u.Id == ticket.UserId)
+            .Select(u => new { u.Email, u.DisplayName })
+            .FirstOrDefaultAsync(ct);
+
+        if (recipient == null || string.IsNullOrWhiteSpace(recipient.Email))
+        {
+            throw new ValidationException("UserEmail", "Người dùng không có địa chỉ email hợp lệ để gửi phản hồi.");
+        }
+
+        await _emailService.SendReplyAsync(
+            recipient.Email,
+            recipient.DisplayName ?? recipient.Email,
+            ticket.TicketCode,
+            ticket.Subject,
+            req.Body.Trim(),
+            ct);
 
         var message = new SupportTicketMessage
         {
