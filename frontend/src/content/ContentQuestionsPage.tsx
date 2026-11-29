@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, Check, Edit3, Plus, RefreshCw, ShieldCheck } from 'lucide-react'
-import { asArray, contentRequest } from './contentApi'
+import { contentRequest, expectPaged } from './contentApi'
 import MathEditor from './MathEditor'
 import MathRenderer from './MathRenderer'
 
@@ -18,6 +18,9 @@ interface QuestionItem {
 
 export default function ContentQuestionsPage() {
   const [questions, setQuestions] = useState<QuestionItem[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const pageSize = 20
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -37,25 +40,30 @@ export default function ContentQuestionsPage() {
   const [qDifficulty, setQDifficulty] = useState('medium')
   const [saving, setSaving] = useState(false)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)
     setError(null)
     try {
-      const qs = new URLSearchParams()
+      const qs = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
       if (search.trim()) qs.set('search', search.trim())
       if (difficulty) qs.set('difficulty', difficulty)
       if (status) qs.set('status', status)
-      const res = await contentRequest<unknown>(`/api/v1/content/questions?${qs.toString()}`)
-      setQuestions(asArray<QuestionItem>(res))
+      const res = await contentRequest<unknown>(`/api/v1/content/questions?${qs.toString()}`, { signal })
+      const paged = expectPaged<QuestionItem>(res, 'ngân hàng câu hỏi')
+      setQuestions(paged.items)
+      setTotal(paged.total)
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return
       setError(err instanceof Error ? err.message : 'Không tải được ngân hàng câu hỏi.')
     } finally {
       setLoading(false)
     }
-  }, [search, difficulty, status])
+  }, [page, search, difficulty, status])
 
   useEffect(() => {
-    void load()
+    const controller = new AbortController()
+    void load(controller.signal)
+    return () => controller.abort()
   }, [load])
 
   const openEditor = (q?: QuestionItem) => {
@@ -129,10 +137,14 @@ export default function ContentQuestionsPage() {
     setError(null)
     setNotice(null)
     try {
-      await contentRequest(`/api/v1/content/questions/${id}/quality-check`, { method: 'POST' })
-      setNotice('Đã hoàn tất kiểm tra chất lượng câu hỏi.')
+      await contentRequest(`/api/v1/content/governance/questions/${id}/flag`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: 'quality_review' }),
+      })
+      setNotice('Đã gửi đánh dấu kiểm tra chất lượng câu hỏi.')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể kiểm tra chất lượng.')
+      setError(err instanceof Error ? err.message : 'Không thể gửi đánh dấu chất lượng.')
     }
   }
 
@@ -276,7 +288,7 @@ export default function ContentQuestionsPage() {
                         <Edit3 size={14} /> Sửa
                       </button>
                       <button type="button" className="cm-btn cm-btn-sm" onClick={() => void checkQuality(q.id)}>
-                        <ShieldCheck size={14} /> Quality
+                        <ShieldCheck size={14} /> Đánh dấu QC
                       </button>
                     </div>
                   </td>
@@ -286,6 +298,14 @@ export default function ContentQuestionsPage() {
           </tbody>
         </table>
       </div>
+
+      {total > pageSize && (
+        <div className="cm-actions" style={{ marginTop: 12, justifyContent: 'flex-end' }}>
+          <button type="button" className="cm-btn cm-btn-sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>Trang trước</button>
+          <span style={{ fontSize: '0.85rem' }}>Trang {page} / {Math.ceil(total / pageSize)}</span>
+          <button type="button" className="cm-btn cm-btn-sm" disabled={page * pageSize >= total} onClick={() => setPage(p => p + 1)}>Trang sau</button>
+        </div>
+      )}
     </div>
   )
 }

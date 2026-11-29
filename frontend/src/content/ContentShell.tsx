@@ -234,11 +234,21 @@ export default function ContentShell({ user, onLogout }: { user: AuthUser; onLog
 
         <main className="content-workspace">
           {activeView === 'overview' && <ContentOverviewPage onNavigate={v => navigate(v)} />}
-          {activeView === 'curriculum' && <ContentCurriculumPage isAdmin={user.role === 'admin'} />}
+          {activeView === 'curriculum' && (
+            <ContentCurriculumPage
+              canManageCatalog={user.role === 'admin' || user.role === 'content' || user.role === 'content_admin'}
+              canPublish={user.role === 'admin' || user.role === 'content_admin'}
+            />
+          )}
           {activeView === 'lessons' && <ContentLessonsPage />}
           {activeView === 'questions' && <ContentQuestionsPage />}
           {activeView === 'assessments' && <ContentAssessmentsPage />}
-          {activeView === 'import-review' && <ContentImportReviewPage isAdmin={user.role === 'admin'} />}
+          {activeView === 'import-review' && (
+            <ContentImportReviewPage
+              canReview={user.role === 'admin' || user.role === 'content' || user.role === 'content_admin'}
+              canPublish={user.role === 'admin' || user.role === 'content_admin'}
+            />
+          )}
           {activeView === 'knowledge-sources' && <ContentKnowledgePage />}
           {activeView === 'support' && <ContentSupportPage userEmail={user.email ?? ''} />}
         </main>

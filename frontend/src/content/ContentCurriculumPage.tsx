@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, Archive, Check, FolderTree, Plus, RefreshCw } from 'lucide-react'
-import { asArray, contentRequest } from './contentApi'
+import { contentRequest, expectArray } from './contentApi'
 
 type CatalogTab = 'curricula' | 'subjects' | 'chapters' | 'topics' | 'grades' | 'editions'
 
@@ -23,11 +23,18 @@ const TABS: { id: CatalogTab; label: string; endpoint: string }[] = [
   { id: 'editions', label: 'Bộ sách / Phiên bản', endpoint: '/api/v1/content/catalog/editions' },
 ]
 
-export default function ContentCurriculumPage({ isAdmin }: { isAdmin: boolean }) {
+export default function ContentCurriculumPage({
+  canManageCatalog,
+  canPublish,
+}: {
+  canManageCatalog: boolean
+  canPublish: boolean
+}) {
   const [tab, setTab] = useState<CatalogTab>('curricula')
   const [items, setItems] = useState<CatalogNode[]>([])
   const [selected, setSelected] = useState<CatalogNode | null>(null)
   const [loading, setLoading] = useState(true)
+  const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
@@ -36,29 +43,33 @@ export default function ContentCurriculumPage({ isAdmin }: { isAdmin: boolean })
 
   const currentTab = TABS.find(t => t.id === tab) ?? TABS[0]
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)
     setError(null)
     try {
-      const res = await contentRequest<unknown>(currentTab.endpoint)
-      const list = asArray<CatalogNode>(res)
+      const res = await contentRequest<unknown>(currentTab.endpoint, { signal })
+      const list = expectArray<CatalogNode>(res, currentTab.label)
       setItems(list)
       setSelected(list[0] ?? null)
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return
       setError(err instanceof Error ? err.message : 'Không tải được danh mục chương trình.')
       setItems([])
       setSelected(null)
     } finally {
       setLoading(false)
     }
-  }, [currentTab.endpoint])
+  }, [currentTab.endpoint, currentTab.label])
 
   useEffect(() => {
-    void load()
+    const controller = new AbortController()
+    void load(controller.signal)
+    return () => controller.abort()
   }, [load])
 
   const handleCreate = async () => {
-    if (!newTitle.trim()) return
+    if (!newTitle.trim() || pending) return
+    setPending(true)
     setError(null)
     setNotice(null)
     try {
@@ -78,10 +89,14 @@ export default function ContentCurriculumPage({ isAdmin }: { isAdmin: boolean })
       await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể tạo mục mới.')
+    } finally {
+      setPending(false)
     }
   }
 
   const handleLifecycle = async (id: string, action: 'publish' | 'archive') => {
+    if (pending) return
+    setPending(true)
     setError(null)
     setNotice(null)
     try {
@@ -90,6 +105,8 @@ export default function ContentCurriculumPage({ isAdmin }: { isAdmin: boolean })
       await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể cập nhật trạng thái.')
+    } finally {
+      setPending(false)
     }
   }
 
@@ -105,7 +122,7 @@ export default function ContentCurriculumPage({ isAdmin }: { isAdmin: boolean })
             <RefreshCw size={16} className={loading ? 'spin' : ''} />
             Làm mới
           </button>
-          {isAdmin && (
+          {canManageCatalog && (
             <button type="button" className="cm-btn cm-btn-primary" onClick={() => setCreating(v => !v)}>
               <Plus size={16} />
               Thêm mới
@@ -142,7 +159,7 @@ export default function ContentCurriculumPage({ isAdmin }: { isAdmin: boolean })
         </div>
       )}
 
-      {creating && isAdmin && (
+      {creating && canManageCatalog && (
         <div className="cm-card" style={{ marginBottom: 16 }}>
           <div className="cm-toolbar" style={{ marginBottom: 0 }}>
             <input
@@ -204,11 +221,12 @@ export default function ContentCurriculumPage({ isAdmin }: { isAdmin: boolean })
               <p><strong>Mã:</strong> {selected.code || selected.id}</p>
               <p><strong>Trạng thái:</strong> <span className="cm-badge">{selected.status || 'active'}</span></p>
               {selected.description && <p><strong>Mô tả:</strong> {selected.description}</p>}
-              {isAdmin && (tab === 'curricula' || tab === 'editions') && (
+              {canPublish && (tab === 'curricula' || tab === 'editions') && (
                 <div className="cm-actions" style={{ marginTop: 14 }}>
                   <button
                     type="button"
                     className="cm-btn cm-btn-primary cm-btn-sm"
+                    disabled={pending}
                     onClick={() => void handleLifecycle(selected.id, 'publish')}
                   >
                     <Check size={14} /> Xuất bản
@@ -216,6 +234,7 @@ export default function ContentCurriculumPage({ isAdmin }: { isAdmin: boolean })
                   <button
                     type="button"
                     className="cm-btn cm-btn-sm"
+                    disabled={pending}
                     onClick={() => void handleLifecycle(selected.id, 'archive')}
                   >
                     <Archive size={14} /> Lưu trữ

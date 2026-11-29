@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, Check, RefreshCw, UploadCloud } from 'lucide-react'
-import { asArray, contentRequest } from './contentApi'
+import { contentRequest, expectArray, expectObject, expectPaged } from './contentApi'
 
 interface ErrorReportItem {
   id: string
@@ -17,64 +17,78 @@ interface ReviewItem {
   status?: string
 }
 
-export default function ContentImportReviewPage({ isAdmin }: { isAdmin: boolean }) {
+export default function ContentImportReviewPage({
+  canReview,
+  canPublish,
+}: {
+  canReview: boolean
+  canPublish: boolean
+}) {
   const [tab, setTab] = useState<'import' | 'review' | 'errors'>('import')
-  const [importJson, setImportJson] = useState('')
-  const [previewResult, setPreviewResult] = useState<unknown>(null)
-  const [reviews, setReviews] = useState<ReviewItem[]>([])
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [previewResult, setPreviewResult] = useState<Record<string, unknown> | null>(null)
+  const [approvals, setApprovals] = useState<ReviewItem[]>([])
+  const [publications, setPublications] = useState<ReviewItem[]>([])
   const [errorsList, setErrorsList] = useState<ErrorReportItem[]>([])
   const [loading, setLoading] = useState(false)
+  const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  const loadTab = useCallback(async () => {
+  const loadTab = useCallback(async (signal?: AbortSignal) => {
     if (tab === 'import') return
     setLoading(true)
     setError(null)
     try {
       if (tab === 'review') {
-        const res = await contentRequest<unknown>('/api/v1/content/review/queue')
-        setReviews(asArray<ReviewItem>(res))
+        const [appRes, pubRes] = await Promise.all([
+          canReview ? contentRequest<unknown>('/api/v1/content/approvals', { signal }) : Promise.resolve([]),
+          contentRequest<unknown>('/api/v1/content/publications', { signal }),
+        ])
+        setApprovals(expectArray<ReviewItem>(appRes, 'approvals'))
+        setPublications(expectArray<ReviewItem>(pubRes, 'publications'))
       } else {
-        const res = await contentRequest<unknown>('/api/v1/content/workspace/error-reports')
-        setErrorsList(asArray<ErrorReportItem>(res))
+        const res = await contentRequest<unknown>('/api/v1/content/workspace/error-reports', { signal })
+        setErrorsList(expectPaged<ErrorReportItem>(res, 'error-reports').items)
       }
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return
       setError(err instanceof Error ? err.message : 'Không tải được dữ liệu.')
     } finally {
       setLoading(false)
     }
-  }, [tab])
+  }, [tab, canReview])
 
   useEffect(() => {
-    void loadTab()
+    const controller = new AbortController()
+    void loadTab(controller.signal)
+    return () => controller.abort()
   }, [loadTab])
 
   const handlePreview = async () => {
+    if (!selectedFile || pending) return
+    setPending(true)
     setError(null)
     setNotice(null)
-    let parsed: unknown
     try {
-      parsed = JSON.parse(importJson)
-    } catch {
-      setError('Dữ liệu JSON chưa hợp lệ.')
-      return
-    }
-    try {
-      const res = await contentRequest('/api/v1/content/import/preview', {
+      const formData = new FormData()
+      formData.append('file', selectedFile)
+      const res = await contentRequest<unknown>('/api/v1/content/import/preview', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(parsed),
+        body: formData,
       })
-      setPreviewResult(res)
-      setNotice('Đã kiểm tra dữ liệu (Preview). Vui lòng xác nhận để ghi vào hệ thống.')
+      setPreviewResult(expectObject(res, 'import preview'))
+      setNotice('Đã kiểm tra tệp (Preview). Vui lòng xác nhận để ghi vào hệ thống.')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể preview dữ liệu import.')
+      setError(err instanceof Error ? err.message : 'Không thể preview tệp import.')
+    } finally {
+      setPending(false)
     }
   }
 
   const handleConfirm = async () => {
-    if (!previewResult) return
+    if (!previewResult || pending) return
+    setPending(true)
     setError(null)
     setNotice(null)
     try {
@@ -84,14 +98,18 @@ export default function ContentImportReviewPage({ isAdmin }: { isAdmin: boolean 
         body: JSON.stringify(previewResult),
       })
       setPreviewResult(null)
-      setImportJson('')
+      setSelectedFile(null)
       setNotice('Đã xác nhận import dữ liệu thành công.')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể xác nhận import.')
+    } finally {
+      setPending(false)
     }
   }
 
   const resolveErrorReport = async (id: string) => {
+    if (pending) return
+    setPending(true)
     setError(null)
     setNotice(null)
     try {
@@ -104,6 +122,8 @@ export default function ContentImportReviewPage({ isAdmin }: { isAdmin: boolean 
       await loadTab()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể cập nhật báo lỗi.')
+    } finally {
+      setPending(false)
     }
   }
 
@@ -139,51 +159,83 @@ export default function ContentImportReviewPage({ isAdmin }: { isAdmin: boolean 
       {tab === 'import' && (
         <div className="cm-card">
           <div className="cm-form-group">
-            <label>Dữ liệu JSON cần nhập</label>
-            <textarea
-              className="cm-textarea"
-              rows={8}
-              value={importJson}
-              onChange={e => setImportJson(e.target.value)}
-              placeholder='{"items": [...]}'
+            <label htmlFor="import-file">Chọn tệp dữ liệu (.json, .csv, .xlsx)</label>
+            <input
+              id="import-file"
+              type="file"
+              accept=".json,.csv,.xlsx"
+              className="cm-input"
+              onChange={e => {
+                setSelectedFile(e.target.files?.[0] ?? null)
+                setPreviewResult(null)
+              }}
             />
           </div>
           <div className="cm-actions">
-            <button type="button" className="cm-btn cm-btn-primary" onClick={() => void handlePreview()} disabled={!importJson.trim()}>
+            <button type="button" className="cm-btn cm-btn-primary" onClick={() => void handlePreview()} disabled={!selectedFile || pending}>
               <UploadCloud size={16} /> 1. Kiểm tra (Preview)
             </button>
-            {Boolean(previewResult) && (
-              <button type="button" className="cm-btn cm-btn-primary" onClick={() => void handleConfirm()}>
+            {previewResult && (
+              <button type="button" className="cm-btn cm-btn-primary" onClick={() => void handleConfirm()} disabled={pending}>
                 <Check size={16} /> 2. Xác nhận ghi dữ liệu (Confirm)
               </button>
             )}
           </div>
+          {previewResult && (
+            <pre style={{ marginTop: 14, padding: 12, background: '#f8f9f5', borderRadius: 8, overflowX: 'auto', fontSize: '0.8rem' }}>
+              {JSON.stringify(previewResult, null, 2)}
+            </pre>
+          )}
         </div>
       )}
 
       {tab === 'review' && (
-        <div className="cm-table-wrap">
-          <table className="cm-table">
-            <thead>
-              <tr><th>Mục</th><th>Loại</th><th>Trạng thái</th><th>Quyền</th></tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr><td colSpan={4}>Đang tải hàng đợi kiểm duyệt…</td></tr>
-              ) : !reviews.length ? (
-                <tr><td colSpan={4}>Không có mục nào đang chờ kiểm duyệt.</td></tr>
-              ) : (
-                reviews.map(r => (
-                  <tr key={r.id}>
-                    <td>{r.title || r.id}</td>
-                    <td>{r.type || 'content'}</td>
-                    <td><span className="cm-badge cm-badge-warn">{r.status || 'pending'}</span></td>
-                    <td>{isAdmin ? 'Có quyền xuất bản' : 'Chỉ xem'}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+        <div className="cm-grid-2">
+          <div className="cm-table-wrap">
+            <table className="cm-table">
+              <thead>
+                <tr><th>Hàng đợi duyệt</th><th>Loại</th><th>Trạng thái</th></tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr><td colSpan={3}>Đang tải…</td></tr>
+                ) : !approvals.length ? (
+                  <tr><td colSpan={3}>Không có mục chờ duyệt.</td></tr>
+                ) : (
+                  approvals.map(r => (
+                    <tr key={r.id}>
+                      <td>{r.title || r.id}</td>
+                      <td>{r.type || 'content'}</td>
+                      <td><span className="cm-badge cm-badge-warn">{r.status || 'pending'}</span></td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="cm-table-wrap">
+            <table className="cm-table">
+              <thead>
+                <tr><th>Xuất bản ({canPublish ? 'Có quyền' : 'Chỉ xem'})</th><th>Loại</th><th>Trạng thái</th></tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr><td colSpan={3}>Đang tải…</td></tr>
+                ) : !publications.length ? (
+                  <tr><td colSpan={3}>Chưa có mục xuất bản.</td></tr>
+                ) : (
+                  publications.map(p => (
+                    <tr key={p.id}>
+                      <td>{p.title || p.id}</td>
+                      <td>{p.type || 'content'}</td>
+                      <td><span className="cm-badge cm-badge-success">{p.status || 'published'}</span></td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -205,7 +257,7 @@ export default function ContentImportReviewPage({ isAdmin }: { isAdmin: boolean 
                     <td>{errItem.description || '—'}</td>
                     <td><span className="cm-badge">{errItem.status || 'open'}</span></td>
                     <td>
-                      <button type="button" className="cm-btn cm-btn-sm" onClick={() => void resolveErrorReport(errItem.id)}>
+                      <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void resolveErrorReport(errItem.id)}>
                         Đánh dấu đã xử lý
                       </button>
                     </td>

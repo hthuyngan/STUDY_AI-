@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, Check, Plus, RefreshCw } from 'lucide-react'
-import { asArray, contentRequest } from './contentApi'
+import { contentRequest, expectPaged } from './contentApi'
 import MathEditor from './MathEditor'
 import MathRenderer from './MathRenderer'
 
@@ -23,13 +23,14 @@ export default function ContentAssessmentsPage() {
   const [description, setDescription] = useState('')
   const [duration, setDuration] = useState(45)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)
     setError(null)
     try {
-      const res = await contentRequest<unknown>('/api/v1/content/assessments')
-      setItems(asArray<AssessmentItem>(res))
+      const res = await contentRequest<unknown>('/api/v1/content/assessments', { signal })
+      setItems(expectPaged<AssessmentItem>(res, 'đề kiểm tra').items)
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return
       setError(err instanceof Error ? err.message : 'Không tải được danh sách đề kiểm tra.')
     } finally {
       setLoading(false)
@@ -37,7 +38,9 @@ export default function ContentAssessmentsPage() {
   }, [])
 
   useEffect(() => {
-    void load()
+    const controller = new AbortController()
+    void load(controller.signal)
+    return () => controller.abort()
   }, [load])
 
   const createAssessment = async () => {

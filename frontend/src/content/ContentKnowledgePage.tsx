@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, Check, RefreshCw, Search, Trash2 } from 'lucide-react'
-import { asArray, contentRequest } from './contentApi'
+import { contentRequest, expectArray } from './contentApi'
 
 interface KnowledgeSource {
   id: string
@@ -18,13 +18,14 @@ export default function ContentKnowledgePage() {
   const [query, setQuery] = useState('')
   const [retrieveResult, setRetrieveResult] = useState<unknown>(null)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)
     setError(null)
     try {
-      const res = await contentRequest<unknown>('/api/v1/content/workspace/knowledge-sources')
-      setSources(asArray<KnowledgeSource>(res))
+      const res = await contentRequest<unknown>('/api/v1/content/workspace/knowledge-sources', { signal })
+      setSources(expectArray<KnowledgeSource>(res, 'knowledge sources'))
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return
       setError(err instanceof Error ? err.message : 'Không tải được nguồn tri thức AI.')
     } finally {
       setLoading(false)
@@ -32,7 +33,9 @@ export default function ContentKnowledgePage() {
   }, [])
 
   useEffect(() => {
-    void load()
+    const controller = new AbortController()
+    void load(controller.signal)
+    return () => controller.abort()
   }, [load])
 
   const syncSource = async (id: string) => {

@@ -7,7 +7,7 @@ import {
   FolderTree,
   RefreshCw,
 } from 'lucide-react'
-import { contentRequest } from './contentApi'
+import { contentRequest, expectObject } from './contentApi'
 import type { ContentView } from './ContentShell'
 
 interface WorkspaceDashboard {
@@ -28,13 +28,14 @@ export default function ContentOverviewPage({ onNavigate }: { onNavigate: (view:
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)
     setError(null)
     try {
-      const res = await contentRequest<WorkspaceDashboard>('/api/v1/content/workspace/dashboard')
-      setData(res ?? {})
+      const res = await contentRequest<unknown>('/api/v1/content/workspace/dashboard', { signal })
+      setData(expectObject(res, 'workspace dashboard') as WorkspaceDashboard)
     } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return
       setError(err instanceof Error ? err.message : 'Không tải được dữ liệu tổng quan.')
     } finally {
       setLoading(false)
@@ -42,7 +43,9 @@ export default function ContentOverviewPage({ onNavigate }: { onNavigate: (view:
   }, [])
 
   useEffect(() => {
-    void load()
+    const controller = new AbortController()
+    void load(controller.signal)
+    return () => controller.abort()
   }, [load])
 
   return (
@@ -73,23 +76,23 @@ export default function ContentOverviewPage({ onNavigate }: { onNavigate: (view:
       <div className="cm-grid-4">
         <div className="cm-kpi">
           <div className="cm-kpi-label"><BookOpen size={15} /> Tổng bài học</div>
-          <div className="cm-kpi-value">{loading ? '—' : (data?.totalLessons ?? 0)}</div>
-          <div className="cm-kpi-sub">Đã xuất bản: {loading ? '—' : (data?.publishedLessons ?? 0)}</div>
+          <div className="cm-kpi-value">{loading ? '—' : (data?.totalLessons ?? '—')}</div>
+          <div className="cm-kpi-sub">Đã xuất bản: {loading ? '—' : (data?.publishedLessons ?? '—')}</div>
         </div>
         <div className="cm-kpi">
           <div className="cm-kpi-label"><FolderTree size={15} /> Bài học nháp</div>
-          <div className="cm-kpi-value">{loading ? '—' : (data?.draftLessons ?? 0)}</div>
+          <div className="cm-kpi-value">{loading ? '—' : (data?.draftLessons ?? '—')}</div>
           <div className="cm-kpi-sub">Chờ hoàn thiện hoặc gửi duyệt</div>
         </div>
         <div className="cm-kpi">
           <div className="cm-kpi-label"><FileQuestion size={15} /> Ngân hàng câu hỏi</div>
-          <div className="cm-kpi-value">{loading ? '—' : (data?.totalQuestions ?? 0)}</div>
-          <div className="cm-kpi-sub">Chờ xử lý: {loading ? '—' : (data?.pendingQuestions ?? 0)}</div>
+          <div className="cm-kpi-value">{loading ? '—' : (data?.totalQuestions ?? '—')}</div>
+          <div className="cm-kpi-sub">Chờ xử lý: {loading ? '—' : (data?.pendingQuestions ?? '—')}</div>
         </div>
         <div className="cm-kpi">
           <div className="cm-kpi-label"><AlertTriangle size={15} /> Báo lỗi & Kiểm duyệt</div>
-          <div className="cm-kpi-value">{loading ? '—' : (data?.openErrorReports ?? 0)}</div>
-          <div className="cm-kpi-sub">Hàng đợi duyệt: {loading ? '—' : (data?.pendingReviews ?? 0)}</div>
+          <div className="cm-kpi-value">{loading ? '—' : (data?.openErrorReports ?? '—')}</div>
+          <div className="cm-kpi-sub">Hàng đợi duyệt: {loading ? '—' : (data?.pendingReviews ?? '—')}</div>
         </div>
       </div>
 
