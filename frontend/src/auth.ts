@@ -101,11 +101,11 @@ export async function logout() {
     publish({ kind: 'guest', message: 'Đã xóa phiên trên trình duyệt này, nhưng chưa xác nhận đăng xuất trên máy chủ. Vui lòng thử lại khi có kết nối.' })
   }
 }
-export async function authenticatedFetch(url: string, signal: AbortSignal): Promise<Response> {
+export async function authenticatedFetch(url: string, signal: AbortSignal, init: RequestInit = {}): Promise<Response> {
   const current = generation
   const usedToken = token
   if (!usedToken) throw new AuthError(401, 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.')
-  const send = () => fetch(url, { credentials: 'include', headers: { Accept: 'application/json', Authorization: `Bearer ${token}` }, signal })
+  const send = () => fetch(url, { ...init, credentials: 'include', headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, ...(init.headers || {}) }, signal })
   let response = await send()
   if (response.status === 401 && !signal.aborted && current === generation) {
     const refreshed = token !== usedToken || await refreshSession()
