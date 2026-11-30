@@ -75,3 +75,59 @@ The responsive shell routes only authenticated `learner` users to Student UI. Ad
 - **S25 consistency finding (intentional population difference):** `StudentPracticeService.GetDashboardStatsAsync` reads `AssessmentResponses` joined to attempts for the current user. The aggregate does not filter attempt completion status or subject, so dashboard total/correct/accuracy include every recorded response across the user's subjects and include responses on unfinished attempts. By contrast, `StudentMasteryService.GetStudentKnowledgeProfileAsync` resolves one effective subject (the requested subject, or the product's Math 12 subject when omitted), then selects only that user's attempts whose subject matches that ID or is null for legacy attempts and whose `CompletionStatus` is `completed`. Its total/correct/accuracy count response rows from that filtered set; its difficulty buckets further require a linked `ContentQuestion` with a recognized difficulty. Thus dashboard 10/9 and profile 1/1 can both be valid. The dashboard labels now disclose all attempts and subjects; the profile labels disclose completed Math 12 attempts. No backend aggregation or historical data was changed.
 - **S26 navigation:** learning-path controls now use the API's `actionType` and identifiers. `review_lesson`/`next_lesson` open the returned lesson ID; `practice_skill` starts a five-question practice session filtered to the returned lesson when available; and `diagnostic_practice` opens the supported timed exam-practice flow (50 questions, 90-minute server session). Completed steps are disabled, and unsupported informational step types remain without a fabricated action. Exam blueprints remain informational because no endpoint starts an assessment from a blueprint.
 - **Validation/Local follow-up:** `git diff --check` passed and the frontend production build (`npm run build`, including TypeScript checking) passed; Vite emitted only the existing large-chunk advisory. No backend source changes, migrations, seeds, or database writes were made. Local Windows acceptance should compare dashboard all-response totals with completed Math 12 profile totals and exercise lesson practice and timed practice from the learning path. Full test suites and SQL Server checks were not run.
+
+## S27–S29 remediation (2026-11-30)
+
+- **S27 lifecycle findings and fixes:** the shared `useResource` hook already aborts superseded reads and ignores their results; that behavior is retained. Lesson answer checks now ignore results for a changed selection, and lesson mutations avoid state updates after their reader unmounts. Practice answer saves for the same question are coalesced in order so a slower prior choice cannot overwrite a newer one; pending saves finish before submission. Existing session creation and submission locks remain, the expiry timer still calls the latest submit handler through a ref, and mutation completion no longer updates an unmounted practice page. AI conversation detail reads remain abortable, send cancellation is preserved, stale conversation responses remain gated by the active ID, and deletion avoids post-unmount updates. The shared support form now guards completion state after unmount as well as duplicate submits. React StrictMode and API cancellation remain enabled.
+- **S28 architecture:** reduced `StudentWorkspace.tsx` to route composition and shared state for active lesson, resumable practice session/configuration, and AI conversation. Extracted overview, lesson reader, practice, learning-path/progress, and account pages into their own modules. Kept related assessment, classroom, assignments, review, notes, and support views together in `StudentSelfServicePages.tsx`; shared resource/loading and presentation utilities remain in `studentShared.tsx`. This separates the largest responsibilities without introducing dependencies or duplicating legacy components.
+- **S29 routing/parity:** restored the profile and settings destinations to the Student sidebar and account menu. Authenticated learner visits to legacy profile/settings, subject/course/lesson, quiz, AI conversation, exercise, library, achievement, and learning-path URLs now map to current Student destinations. Subject-specific lesson URLs preserve their lesson IDs. Route changes clear stale lesson-reader state while path recommendations and direct lesson URLs retain their selected lesson. Added real conversation deletion using the ownership-protected AI API; stop uses request cancellation. Provider readiness, history, create, detail, send, Markdown response rendering, and server-side entitlement/error handling remain in the current AI workflow.
+
+### Legacy feature parity
+
+The comparison used the former route map and components at commit `13b0c17`, plus the current Student API and backend controllers. The former profile/settings, exercise, library, achievement, and quiz flows relied on static mock data or browser-only state; these are not treated as live account or assessment services.
+
+| Legacy feature | Current route or component | Status | Notes |
+| --- | --- | --- | --- |
+| Diagnostic assessment / quiz | `/student/practice`, `/student/assessments` | Preserved | Real practice, adaptive, and timed sessions use server scoring and owned attempt history. The former quiz implementation used mock questions/results. |
+| Published curriculum and lesson reader | `/student/learn` | Preserved | Legacy subject, course, and lesson URLs redirect here; selected lesson IDs are retained. Math 12 published content remains the supported scope. |
+| Practice and adaptive practice | `/student/practice` | Preserved | Uses the existing practice session API and keeps unfinished session resume. |
+| Timed practice and assessment results | `/student/practice`, `/student/assessments` | Preserved | Server-timed practice and owned attempt details are supported. Blueprint-to-exam launch remains unsupported because no start endpoint exists. |
+| AI Tutor and conversation history | `/student/ai-tutor`, `/student/ai-tutor/:conversationId` | Restored | Current authenticated APIs support history, create, read, delete, and message submission; simulated/unready providers stay blocked. Mock streaming/retry behavior from the old client was not carried forward. |
+| Learning path and knowledge profile | `/student/path`, `/student/progress` | Preserved | Reads current recommendation/mastery endpoints and uses returned identifiers for actions. |
+| Mistake notebook and saved notes | `/student/review`, `/student/notes` | Preserved | Reads learner-owned APIs; answer release remains controlled by the server. |
+| Classroom enrollment and teacher assignments | `/student/classrooms`, `/student/assignments` | Preserved | Uses learner classroom and assignment endpoints, not Admin routes. |
+| Learning resources | `/student/learn`, `/student/classrooms` | Preserved | Published lesson resources and enrolled-class materials remain reachable. The former general library was static mock content. |
+| Profile | `/student/profile` | Restored | Shows authenticated identity and live dashboard statistics. Former profile edits were component-local and had no profile update API. |
+| Account settings | `/student/settings` | Restored | Route is reachable and reports current AI provider state and any old browser preference data. Editing legacy theme/reminder/AI-style preferences is unsupported: the old values were local mock settings and are not consumed by current services. |
+| Subscription plans and payment | `/student/settings` | Unsupported | No learner plans, purchase, or entitlement-management endpoint is exposed. Admin dashboard reports the subscriptions module unavailable; no prices or purchase actions were invented. |
+| Usage limits | AI Tutor API errors/provider status | Preserved | Server authorization and entitlement checks remain authoritative. A learner quota dashboard is not available. |
+| Support | `/student/support` | Preserved | Uses self-service ticket endpoints for create, list, view, and reply; closed tickets remain read-only. |
+| Achievements | `/student/progress` | Unsupported | The former screen used static mock achievements. The redirect lands on real learning analytics rather than presenting fabricated awards. |
+| Design-system demo | No learner route | Unsupported | This was a legacy demo route, not a learner workflow. |
+
+### Final Student route inventory
+
+- `/student/overview`
+- `/student/learn` and `/student/learn?lessonId=…`
+- `/student/practice`
+- `/student/assessments`
+- `/student/assignments`
+- `/student/path`
+- `/student/progress`
+- `/student/ai-tutor` and `/student/ai-tutor/:conversationId`
+- `/student/classrooms`
+- `/student/review`
+- `/student/notes`
+- `/student/support`
+- `/student/profile`
+- `/student/settings`
+
+### S18–S29 status and remaining Local verification
+
+- **S18–S21:** React effect cleanup, structured lesson/Markdown/KaTeX rendering, compact question navigation, curriculum lesson navigation, and score unit formatting are preserved from prior rounds.
+- **S22–S23:** filtered practice, resumable sessions, timed sessions, owned attempt history/details, and informational-only exam blueprints are preserved.
+- **S24–S26:** knowledge-profile analytics, correctly scoped statistic labels, and identifier-based learning-path actions are preserved.
+- **S27–S29:** lifecycle protections, page extraction, legacy route redirects, profile/settings navigation, and genuine AI history deletion are included in this round.
+- **Remaining capability limits:** no blueprint assessment-start endpoint, learner subscription/purchase API, live profile-edit endpoint, learner quota dashboard, or current achievement service. The former mock-only quiz/exercise/library/achievement content was not recreated as production data. AI stop cancels the browser request; whether a provider stops generation immediately depends on server/provider cancellation support.
+- **Local Windows checklist:** navigate directly and through SPA history among all routes; verify a legacy lesson URL and back/forward state; select answers rapidly and submit once; resume and time out an unfinished practice session; create/select/delete/send/stop an AI conversation with a configured provider and check entitlement errors; confirm profile/settings routing and support ticket workflows; verify Admin, Content, and Teacher routes remain unchanged.
+- **Cloud validation:** `git diff --check` and the frontend production build (which includes TypeScript checking) are the requested checks. No backend files, migrations, seed data, or database records are changed. No full test suite, SQL Server check, or Local runtime validation is claimed.

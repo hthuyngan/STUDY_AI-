@@ -10,6 +10,30 @@ import './auth.css'
 function replacePath(path: string) {
   if (location.pathname !== path) history.replaceState(null, '', path)
 }
+function learnerDestination(pathname: string, search: string) {
+  if (pathname.startsWith('/student')) return `${pathname}${search}`
+  if (pathname === '/profile') return '/student/profile'
+  if (pathname === '/settings') return '/student/settings'
+  if (pathname === '/dashboard' || pathname === '/') return '/student/overview'
+  const lesson = pathname.match(/^\/subjects\/[^/]+\/lessons\/([^/]+)$/) ?? pathname.match(/^\/learn\/[^/]+\/([^/]+)$/)
+  if (lesson) return `/student/learn?lessonId=${encodeURIComponent(decodeURIComponent(lesson[1]))}`
+  if (pathname === '/subjects' || pathname.startsWith('/subjects/') || pathname === '/courses' || pathname.startsWith('/courses/')) return '/student/learn'
+  if (pathname === '/learning-path') return '/student/path'
+  if (pathname === '/achievements') return '/student/progress'
+  if (pathname === '/ai-tutor') {
+    const context = new URLSearchParams(search)
+    const retained = new URLSearchParams()
+    for (const key of ['topic', 'lesson']) { const value = context.get(key); if (value) retained.set(key, value) }
+    const query = retained.toString()
+    return `/student/ai-tutor${query ? `?${query}` : ''}`
+  }
+  const conversation = pathname.match(/^\/ai-tutor\/([^/]+)$/)
+  if (conversation) return `/student/ai-tutor/${encodeURIComponent(decodeURIComponent(conversation[1]))}${search}`
+  if (pathname === '/quiz' || pathname.startsWith('/quiz/')) return pathname.endsWith('/result') ? '/student/assessments' : '/student/practice'
+  if (pathname === '/exercises' || pathname.startsWith('/exercises/')) return '/student/practice'
+  if (pathname === '/library') return '/student/learn'
+  return '/student/overview'
+}
 export default function AuthGate() {
   const session = useSession()
   const [busy, setBusy] = useState(false)
@@ -32,7 +56,8 @@ export default function AuthGate() {
         if (!location.pathname.startsWith('/teacher')) replacePath('/teacher/overview')
       } else if (role === 'learner') {
         document.title = 'Không gian học tập · AI Tutor'
-        if (!location.pathname.startsWith('/student')) replacePath('/student/overview')
+        const destination = learnerDestination(location.pathname, location.search)
+        if (destination !== `${location.pathname}${location.search}`) replacePath(destination)
       } else if (role === 'admin') {
         if (location.pathname.startsWith('/content')) {
           document.title = 'Quản trị nội dung · AI Tutor'

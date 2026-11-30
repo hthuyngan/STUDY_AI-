@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { CheckCircle2, CircleAlert, Send } from 'lucide-react'
 import { ApiError, createSupportTicket } from './api'
 
@@ -14,10 +14,17 @@ export default function SupportRequestForm({ userEmail, onSuccess, subjectPlaceh
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
+  const submitLock = useRef(false)
+  const mounted = useRef(false)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
-    if (submitting) return
+    if (submitting || submitLock.current) return
     const trimmedSubject = subject.trim()
     const trimmedMessage = message.trim()
     if (trimmedSubject.length < 3) {
@@ -29,19 +36,23 @@ export default function SupportRequestForm({ userEmail, onSuccess, subjectPlaceh
       return
     }
 
+    submitLock.current = true
     setSubmitting(true)
     setError(null)
     setSuccess(false)
     try {
       await createSupportTicket({ subject: trimmedSubject, message: trimmedMessage })
-      setSubject('')
-      setMessage('')
-      setSuccess(true)
-      onSuccess?.()
+      if (mounted.current) {
+        setSubject('')
+        setMessage('')
+        setSuccess(true)
+        onSuccess?.()
+      }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không thể gửi yêu cầu hỗ trợ.')
+      if (mounted.current) setError(err instanceof ApiError ? err.message : 'Không thể gửi yêu cầu hỗ trợ.')
     } finally {
-      setSubmitting(false)
+      submitLock.current = false
+      if (mounted.current) setSubmitting(false)
     }
   }
 
