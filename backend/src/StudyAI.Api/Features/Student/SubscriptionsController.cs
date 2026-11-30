@@ -63,10 +63,14 @@ public sealed class SubscriptionsController(StudyAIDbContext db) : ControllerBas
             .OrderByDescending(x => x.StartsAt).ThenByDescending(x => x.Id).Take(500).ToListAsync(ct);
         var requests = await db.SubscriptionRequests.AsNoTracking().Where(x => x.Status == "pending")
             .OrderBy(x => x.CreatedAt).ToListAsync(ct);
-        var activePaid = await db.UserSubscriptions.CountAsync(s => s.Status == "active" && s.StartsAt <= now &&
-            (s.ExpiresAt == null || s.ExpiresAt > now) && db.SubscriptionPlans.Any(p => p.Id == s.PlanId && p.Id != "free" && p.IsActive), ct);
+        var activePaid = await db.UserSubscriptions.Where(s => s.Status == "active" && s.StartsAt <= now &&
+                (s.ExpiresAt == null || s.ExpiresAt > now) &&
+                db.SubscriptionPlans.Any(p => p.Id == s.PlanId && p.Id != "free" && p.IsActive))
+            .Select(s => s.UserId).Distinct().CountAsync(ct);
+        var history = await db.SubscriptionHistories.AsNoTracking().OrderByDescending(x => x.CreatedAt)
+            .ThenByDescending(x => x.Id).Take(50).ToListAsync(ct);
         var usageToday = await db.AiUsageLogs.CountAsync(x => x.CreatedAt >= dayStart && x.Status == "success", ct);
-        return Ok(new { plans, subscriptions, requests, usageToday, activePaid });
+        return Ok(new { plans, subscriptions, requests, history, usageToday, activePaid });
     }
 
     [HttpPut("admin/plans/{id}")]
@@ -132,7 +136,7 @@ public sealed class SubscriptionsController(StudyAIDbContext db) : ControllerBas
         var active = await db.UserSubscriptions.Where(x => x.UserId == userId && x.Status == "active")
             .OrderByDescending(x => x.StartsAt).ThenByDescending(x => x.Id).ToListAsync(ct);
         var current = active.FirstOrDefault(x => x.StartsAt <= now && (x.ExpiresAt == null || x.ExpiresAt > now));
-        if (action != "grant" && (current == null || rowVersion == null || !current.RowVersion.SequenceEqual(rowVersion)))
+        if (action != "grant" && (current?.RowVersion == null || rowVersion == null || !current.RowVersion.SequenceEqual(rowVersion)))
             return null;
         if (action == "grant" && current != null && current.PlanId == planId) return current;
         if (action == "renew" && (current?.ExpiresAt == null || !await IsActivePlanAsync(current.PlanId, ct)))

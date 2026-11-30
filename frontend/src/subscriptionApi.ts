@@ -19,8 +19,8 @@ export type Subscription = {
 }
 
 export type PlanRequest = { id: string; userId: string; planId: string; status: string; createdAt: string }
-export type PlanHistory = { id: number; action: string; fromPlanId: string; toPlanId: string; createdAt: string }
-export type AdminSubscriptions = { plans: Plan[]; subscriptions: Subscription[]; requests: PlanRequest[]; usageToday: number; activePaid: number }
+export type PlanHistory = { id: number; userId: string; action: string; fromPlanId: string; toPlanId: string; createdAt: string }
+export type AdminSubscriptions = { plans: Plan[]; subscriptions: Subscription[]; requests: PlanRequest[]; history: PlanHistory[]; usageToday: number; activePaid: number }
 export type StudentSubscription = {
   plan: Plan
   used: number

@@ -26,7 +26,7 @@ export default function TeacherProfilePage({ user }: { user: AuthUser }) {
   }
 
   return <section className="teacher-page">
-    <header className="teacher-page-heading"><h1>Hồ sơ tài khoản</h1></header>
+    <header className="cm-header"><h1>Hồ sơ tài khoản</h1></header>
     <form className="teacher-section cm-form-group" onSubmit={save}>
       <p>{user.email}</p>
       <label htmlFor="teacher-profile-name">Tên hiển thị</label>

@@ -17,7 +17,7 @@ export default function TeacherQuestionBankPage() {
   const data = state.kind === 'ready' ? state.data : null
 
   return <section className="teacher-page">
-    <header className="teacher-page-heading"><h1>Ngân hàng câu hỏi Toán 12</h1></header>
+    <header className="cm-header"><h1>Ngân hàng câu hỏi Toán 12</h1></header>
     <form className="teacher-filter-row" onSubmit={event => {
       event.preventDefault()
       setSearch(term.trim())

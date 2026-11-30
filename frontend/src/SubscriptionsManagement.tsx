@@ -105,6 +105,20 @@ export default function SubscriptionsManagement() {
           </div>
         </div>)}
       </section>
+      <section className="panel">
+        <h2>Lịch sử thay đổi gói</h2>
+        <div className="cm-table-wrap"><table className="cm-table">
+          <thead><tr><th scope="col">Học sinh</th><th scope="col">Thao tác</th><th scope="col">Gói mới</th><th scope="col">Ngày</th></tr></thead>
+          <tbody>
+            {!data.history.length && <tr><td colSpan={4}>Chưa có thay đổi gói.</td></tr>}
+            {data.history.map(item => <tr key={item.id}>
+              <td>{item.userId}</td><td>{subscriptionStatus[item.action] ?? item.action}</td>
+              <td>{data.plans.find(plan => plan.id === item.toPlanId)?.name ?? item.toPlanId}</td>
+              <td>{fmtDate(item.createdAt)}</td>
+            </tr>)}
+          </tbody>
+        </table></div>
+      </section>
     </>}
   </div>
 }
