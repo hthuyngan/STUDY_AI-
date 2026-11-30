@@ -3,6 +3,7 @@ import { ArrowRight, CircleAlert, Eye, EyeOff, GraduationCap, LoaderCircle, LogO
 import Dashboard from './App'
 import ContentShell from './content/ContentShell'
 import TeacherShell from './teacher/TeacherShell'
+import StudentShell from './student/StudentShell'
 import { AuthError, login, logout, refreshSession, restoreSession, useSession } from './auth'
 import './auth.css'
 
@@ -29,6 +30,9 @@ export default function AuthGate() {
       } else if (role === 'teacher') {
         document.title = 'Không gian giáo viên · AI Tutor'
         if (!location.pathname.startsWith('/teacher')) replacePath('/teacher/overview')
+      } else if (role === 'learner') {
+        document.title = 'Không gian học tập · AI Tutor'
+        if (!location.pathname.startsWith('/student')) replacePath('/student/overview')
       } else if (role === 'admin') {
         if (location.pathname.startsWith('/content')) {
           document.title = 'Quản trị nội dung · AI Tutor'
@@ -70,6 +74,7 @@ export default function AuthGate() {
   if (session.kind === 'checking') return <div className="auth-page"><div className="session-check" role="status"><LoaderCircle size={24} className="spin" /><p>Đang xác minh phiên đăng nhập…</p></div></div>
   if (session.kind === 'authenticated' && session.user.role === 'content') return <ContentShell user={session.user} onLogout={logout} />
   if (session.kind === 'authenticated' && session.user.role === 'teacher') return <TeacherShell user={session.user} onLogout={logout} />
+  if (session.kind === 'authenticated' && session.user.role === 'learner') return <StudentShell user={session.user} onLogout={logout} />
   if (session.kind === 'authenticated' && session.user.role === 'admin') {
     if (location.pathname.startsWith('/content')) return <ContentShell user={session.user} onLogout={logout} />
     if (location.pathname.startsWith('/teacher')) return <TeacherShell user={session.user} onLogout={logout} />
