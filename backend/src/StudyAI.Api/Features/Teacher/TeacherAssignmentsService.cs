@@ -63,7 +63,7 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
                 .Select(cs => cs.ClassroomId)
                 .ToListAsync(cancellationToken);
 
-            query = query.Where(a => enrolledClassIds.Contains(a.ClassroomId));
+            query = query.Where(a => a.Status != "draft" && enrolledClassIds.Contains(a.ClassroomId));
         }
 
         var assignments = await query
@@ -110,7 +110,7 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
                 Status = a.Status,
                 CreatedByTeacherId = a.CreatedByTeacherId,
                 CreatedByTeacherName = a.CreatedByTeacher?.DisplayName ?? "Giáo viên",
-                SubmissionsCount = a.Submissions.Count,
+                SubmissionsCount = a.Submissions.Count(s => s.Status != "draft"),
                 TotalStudents = a.Classroom?.Students.Count ?? 0,
                 CreatedAt = a.CreatedAt,
                 UpdatedAt = a.UpdatedAt,
@@ -151,6 +151,8 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
             }
         }
 
+        if (!IsTeacherRole(userRole) && assignment.Status == "draft") throw new NotFoundException("Không tìm thấy bài tập");
+
         SubmissionDto? mySubmissionDto = null;
         if (!IsTeacherRole(userRole))
         {
@@ -189,7 +191,7 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
             Status = assignment.Status,
             CreatedByTeacherId = assignment.CreatedByTeacherId,
             CreatedByTeacherName = assignment.CreatedByTeacher?.DisplayName ?? "Giáo viên",
-            SubmissionsCount = assignment.Submissions.Count,
+            SubmissionsCount = assignment.Submissions.Count(s => s.Status != "draft"),
             TotalStudents = assignment.Classroom?.Students.Count ?? 0,
             CreatedAt = assignment.CreatedAt,
             UpdatedAt = assignment.UpdatedAt,
@@ -311,7 +313,7 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
             MaxScore = assignment.MaxScore,
             Status = assignment.Status,
             CreatedByTeacherId = assignment.CreatedByTeacherId,
-            SubmissionsCount = assignment.Submissions.Count,
+            SubmissionsCount = assignment.Submissions.Count(s => s.Status != "draft"),
             TotalStudents = assignment.Classroom?.Students.Count ?? 0,
             CreatedAt = assignment.CreatedAt,
             UpdatedAt = assignment.UpdatedAt,
@@ -377,8 +379,9 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
                 throw new ForbiddenException("Bạn không phải học sinh của lớp học này.");
         }
 
+        var canViewDrafts = IsTeacherRole(userRole);
         var assignments = await _db.Assignments
-            .Where(a => a.ClassroomId == classroomId)
+            .Where(a => a.ClassroomId == classroomId && (canViewDrafts || a.Status != "draft"))
             .Include(a => a.CreatedByTeacher)
             .Include(a => a.Submissions)
             .OrderByDescending(a => a.CreatedAt)
@@ -424,7 +427,7 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
                 Status = a.Status,
                 CreatedByTeacherId = a.CreatedByTeacherId,
                 CreatedByTeacherName = a.CreatedByTeacher?.DisplayName ?? "Giáo viên",
-                SubmissionsCount = a.Submissions.Count,
+                SubmissionsCount = a.Submissions.Count(s => s.Status != "draft"),
                 TotalStudents = totalStudents,
                 CreatedAt = a.CreatedAt,
                 UpdatedAt = a.UpdatedAt,

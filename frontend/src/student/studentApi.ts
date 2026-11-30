@@ -61,7 +61,7 @@ export const sendAiMessage = (id: string, message: string, lessonId?: string | n
 export const getClassrooms = (signal: AbortSignal) => request<Classroom[]>('learner/workspace/classrooms', signal)
 export const getAssignments = (signal: AbortSignal) => request<Assignment[]>('assignments', signal)
 export const getAssignment = (id: string, signal: AbortSignal) => request<Assignment>(`assignments/${encodeURIComponent(id)}`, signal)
-export const submitAssignment = (id: string, content: string) => request<unknown>(`assignments/${encodeURIComponent(id)}/submissions`, AbortSignal.timeout(20000), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content }) })
+export const submitAssignment = (id: string, content: string, saveAsDraft = false) => request<unknown>(`assignments/${encodeURIComponent(id)}/submissions`, AbortSignal.timeout(20000), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content, saveAsDraft }) })
 export const joinClassroom = (code: string) => request<Classroom>('learner/workspace/classrooms/join', AbortSignal.timeout(15000), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) })
 export const getNotes = (signal: AbortSignal) => request<Note[]>('me/notes', signal)
 export const saveNote = (body: Partial<Note> & { lessonId: string; content: string }) => request<Note>('me/notes', AbortSignal.timeout(15000), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })

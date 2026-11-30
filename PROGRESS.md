@@ -2,6 +2,8 @@
 
 - **P05C Subscription (checkpoint Cloud)**: Kết nối trang gói Admin/Student với API. Bổ sung cấp/chuyển gói, gia hạn, hủy và lịch sử; dùng cùng quy tắc entitlement và quota cho chat, gợi ý, phân tích lỗi sai và báo cáo LLM. Hoàn thành build API và frontend. API health qua Vite và yêu cầu xác thực subscription đã được smoke-test. SQL Server chưa tải được do miền chuyển hướng MCR bị chặn; migration, giao dịch đồng thời trên SQL Server và luồng đăng nhập đầy đủ còn chờ nghiệm thu.
 
+- **P05D Teacher–Student (checkpoint Cloud)**: Học sinh có thể lưu và mở lại bản nháp qua API nộp bài hiện có. Bản nháp không xuất hiện bên giáo viên hoặc trong số bài đã nộp. API kiểm tra vai trò, thành viên lớp, hạn nộp và xung đột giữa nộp bài với chấm điểm. Luồng bài kiểm tra của giáo viên chưa được xác minh end-to-end.
+
 - **Checkpoint Content Lessons (2026-11-30)**: Hoàn thiện trạng thái accessibility/loading và empty state cho bảng bài học; giữ nguyên API, DTO, lifecycle, revision và `rowVersion`.
 - **Checkpoint Math (2026-11-30)**: MathRenderer giữ thứ tự hook ổn định cả khi `content` rỗng; MathEditor được rà soát, giữ nguyên nhập/chèn vùng chọn, inline/display và raw LaTeX.
 - **Checkpoint ContentShell (2026-11-30)**: Đối chiếu cấu trúc shell cùng Admin/Teacher; giữ nguyên route, breadcrumb và role gating hiện có, không cần thay đổi nghiệp vụ.

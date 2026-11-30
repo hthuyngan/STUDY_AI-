@@ -422,7 +422,7 @@ public class TeacherManagementService : ITeacherManagementService
 
             if (asgn.Submissions.Count > 0)
             {
-                foreach (var sub in asgn.Submissions)
+                foreach (var sub in asgn.Submissions.Where(s => s.Status != "draft"))
                 {
                     var mastery = await _context.StudentTopicMasteries.AsNoTracking()
                         .FirstOrDefaultAsync(m => m.UserId == sub.StudentId && (m.TopicName.Contains(targetTopic) || targetTopic.Contains(m.TopicName)), cancellationToken);

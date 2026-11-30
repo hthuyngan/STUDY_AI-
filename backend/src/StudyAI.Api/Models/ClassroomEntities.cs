@@ -58,7 +58,7 @@ public class AssignmentSubmission
     public string StudentId { get; set; } = string.Empty;
     public string Content { get; set; } = string.Empty;
     public DateTimeOffset SubmittedAt { get; set; } = DateTimeOffset.UtcNow;
-    public string Status { get; set; } = "submitted"; // "submitted", "graded", "late"
+    public string Status { get; set; } = "submitted"; // "draft", "submitted", "graded", "late"
     public double? Score { get; set; }
     public string? Feedback { get; set; }
     public DateTimeOffset? GradedAt { get; set; }

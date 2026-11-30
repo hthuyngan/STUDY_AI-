@@ -126,6 +126,7 @@ public class SubmissionDto
 public class CreateSubmissionRequestDto
 {
     public string Content { get; set; } = string.Empty;
+    public bool SaveAsDraft { get; set; }
 }
 
 public class GradeSubmissionRequestDto

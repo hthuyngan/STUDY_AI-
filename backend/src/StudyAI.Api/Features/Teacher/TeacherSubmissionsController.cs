@@ -19,12 +19,13 @@ public class TeacherSubmissionsController : ControllerBase
     private string CurrentUserRole => User.FindFirstValue(ClaimTypes.Role) ?? "learner";
 
     [HttpPost("api/v1/assignments/{id}/submissions")]
-    [Authorize(Roles = "learner,admin")]
+    [Authorize(Roles = "learner")]
     public async Task<IActionResult> SubmitAssignment(string id, [FromBody] CreateSubmissionRequestDto dto, CancellationToken cancellationToken = default)
     {
         try
         {
             var result = await _submissionsService.SubmitAssignmentAsync(CurrentUserId, CurrentUserRole, id, dto, cancellationToken);
+            if (dto.SaveAsDraft) return Ok(result);
             return CreatedAtAction(nameof(GetMySubmission), new { id }, result);
         }
         catch (UnauthorizedException) { return Unauthorized(); }
@@ -35,7 +36,7 @@ public class TeacherSubmissionsController : ControllerBase
     }
 
     [HttpGet("api/v1/assignments/{id}/my-submission")]
-    [Authorize]
+    [Authorize(Roles = "learner")]
     public async Task<IActionResult> GetMySubmission(string id, CancellationToken cancellationToken = default)
     {
         try

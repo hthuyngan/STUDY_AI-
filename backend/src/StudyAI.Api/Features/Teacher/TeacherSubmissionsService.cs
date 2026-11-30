@@ -38,9 +38,9 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
     {
         if (string.IsNullOrEmpty(userId)) throw new UnauthorizedException();
 
-        if (string.IsNullOrWhiteSpace(dto.Content))
+        if (string.IsNullOrWhiteSpace(dto.Content) || dto.Content.Length > 20000)
         {
-            throw new ValidationException("Nội dung bài làm không được để trống");
+            throw new ValidationException("Nội dung bài làm phải có từ 1 đến 20.000 ký tự");
         }
 
         var assignment = await _db.Assignments
@@ -52,31 +52,23 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             throw new NotFoundException("Không tìm thấy bài tập");
         }
 
-        if (assignment.Status == "draft" || assignment.Status == "closed" || assignment.Status == "archived")
-        {
-            throw new ValidationException(assignment.Status == "draft"
-                ? "Bài tập đang ở trạng thái bản nháp, chưa được phát hành"
-                : "Bài tập đã đóng hoặc được lưu trữ, không nhận thêm bài nộp");
-        }
+        if (!string.Equals(userRole, "learner", StringComparison.OrdinalIgnoreCase))
+            throw new ForbiddenException("Chỉ học sinh mới có thể nộp bài.");
+
+        var isEnrolled = await _db.ClassroomStudents.AnyAsync(
+            cs => cs.ClassroomId == assignment.ClassroomId && cs.StudentId == userId,
+            cancellationToken);
+        if (!isEnrolled || assignment.Status == "draft")
+            throw new NotFoundException("Không tìm thấy bài tập");
+
+        if (assignment.Status is not ("active" or "published") || assignment.Classroom?.Status != "active")
+            throw new ValidationException("Bài tập hoặc lớp đã đóng, không nhận thêm bài nộp");
 
         var now = _clock.UtcNow;
-        if (now > assignment.DueDate)
-        {
+        if (now >= assignment.DueDate)
             throw new ValidationException("Hạn nộp bài tập đã kết thúc");
-        }
 
-        if (!IsAdminRole(userRole))
-        {
-            var isEnrolled = await _db.ClassroomStudents.AnyAsync(
-                cs => cs.ClassroomId == assignment.ClassroomId && cs.StudentId == userId,
-                cancellationToken);
-
-            if (!isEnrolled)
-            {
-                throw new ForbiddenException("Bạn không phải học sinh của lớp học này.");
-            }
-        }
-
+        var status = dto.SaveAsDraft ? "draft" : "submitted";
         var existingSubmission = await _db.AssignmentSubmissions
             .FirstOrDefaultAsync(s => s.AssignmentId == assignmentId && s.StudentId == userId, cancellationToken);
 
@@ -87,11 +79,21 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
                 throw new ValidationException("Bài tập đã được giáo viên chấm điểm, không thể nộp lại");
             }
 
+            if (dto.SaveAsDraft && existingSubmission.Status != "draft")
+                throw new ConflictException("Bài đã nộp. Hãy nộp lại để cập nhật bài làm.");
+
             existingSubmission.Content = dto.Content.Trim();
             existingSubmission.SubmittedAt = now;
-            existingSubmission.Status = "submitted";
+            existingSubmission.Status = status;
 
-            await _db.SaveChangesAsync(cancellationToken);
+            try
+            {
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new ConflictException("Bài làm vừa thay đổi. Hãy tải lại trước khi lưu.");
+            }
 
             return new SubmissionDto
             {
@@ -118,7 +120,7 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             StudentId = userId,
             Content = dto.Content.Trim(),
             SubmittedAt = now,
-            Status = "submitted",
+            Status = status,
         };
 
         _db.AssignmentSubmissions.Add(submission);
@@ -155,7 +157,9 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
         if (string.IsNullOrEmpty(userId)) throw new UnauthorizedException();
 
         var assignment = await _db.Assignments.FindAsync(new object[] { assignmentId }, cancellationToken);
-        if (assignment == null) throw new NotFoundException("Không tìm thấy bài tập");
+        if (assignment == null || assignment.Status == "draft") throw new NotFoundException("Không tìm thấy bài tập");
+        if (!await _db.ClassroomStudents.AnyAsync(s => s.ClassroomId == assignment.ClassroomId && s.StudentId == userId, cancellationToken))
+            throw new NotFoundException("Không tìm thấy bài tập");
 
         var submission = await _db.AssignmentSubmissions
             .Include(s => s.Student)
@@ -204,7 +208,7 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
         }
 
         var submissions = await _db.AssignmentSubmissions
-            .Where(s => s.AssignmentId == assignmentId)
+            .Where(s => s.AssignmentId == assignmentId && s.Status != "draft")
             .Include(s => s.Student)
             .OrderByDescending(s => s.SubmittedAt)
             .ToListAsync(cancellationToken);
@@ -253,14 +257,14 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             throw new ValidationException("Bài tập đã được lưu trữ, không thể chấm điểm.");
         }
 
-        if (dto.Score < 0 || dto.Score > assignment.MaxScore)
+        if (!double.IsFinite(dto.Score) || dto.Score < 0 || dto.Score > assignment.MaxScore)
         {
             throw new ValidationException($"Điểm số phải nằm trong khoảng từ 0 đến {assignment.MaxScore}");
         }
 
         var submission = await _db.AssignmentSubmissions
             .Include(s => s.Student)
-            .FirstOrDefaultAsync(s => s.Id == submissionId && s.AssignmentId == assignmentId, cancellationToken);
+            .FirstOrDefaultAsync(s => s.Id == submissionId && s.AssignmentId == assignmentId && s.Status != "draft", cancellationToken);
 
         if (submission == null)
         {
@@ -297,7 +301,6 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
                     IsActive = true,
                     CreatedAt = now
                 });
-                await _db.SaveChangesAsync(cancellationToken);
             }
 
             var mastery = await _db.StudentTopicMasteries
@@ -420,7 +423,7 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             .Include(s => s.Student)
             .Include(s => s.Assignment)
                 .ThenInclude(a => a!.Classroom)
-            .Where(s => s.Assignment != null && classroomIds.Contains(s.Assignment.ClassroomId))
+            .Where(s => s.Status != "draft" && s.Assignment != null && classroomIds.Contains(s.Assignment.ClassroomId))
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(assignmentId) && assignmentId != "all")

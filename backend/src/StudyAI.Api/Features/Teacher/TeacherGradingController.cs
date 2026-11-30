@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace StudyAI.Features.Teacher;
 
@@ -33,6 +34,7 @@ public class TeacherGradingController : ControllerBase
         catch (UnauthorizedException) { return Unauthorized(); }
         catch (NotFoundException ex) { return NotFound(new { message = ex.Message }); }
         catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message }); }
+        catch (DbUpdateConcurrencyException) { return Conflict(new { message = "Bài làm vừa thay đổi. Hãy tải lại trước khi chấm." }); }
         catch (ValidationException ex) { return BadRequest(new { message = ex.Message }); }
     }
 

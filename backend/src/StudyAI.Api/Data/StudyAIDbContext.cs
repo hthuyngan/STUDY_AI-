@@ -1029,11 +1029,11 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
             entity.Property(e => e.AssignmentId).HasMaxLength(64).IsRequired();
             entity.Property(e => e.StudentId).HasMaxLength(64).IsRequired();
             entity.Property(e => e.Content).HasColumnType("nvarchar(max)").IsRequired();
-            entity.Property(e => e.SubmittedAt).IsRequired();
-            entity.Property(e => e.Status).HasMaxLength(32).HasDefaultValue("submitted");
+            entity.Property(e => e.SubmittedAt).IsRequired().IsConcurrencyToken();
+            entity.Property(e => e.Status).HasMaxLength(32).HasDefaultValue("submitted").IsConcurrencyToken();
             entity.Property(e => e.Score);
             entity.Property(e => e.Feedback).HasColumnType("nvarchar(max)");
-            entity.Property(e => e.GradedAt);
+            entity.Property(e => e.GradedAt).IsConcurrencyToken();
             entity.Property(e => e.GradedByTeacherId).HasMaxLength(64);
 
             entity.HasIndex(e => new { e.AssignmentId, e.StudentId }).IsUnique();

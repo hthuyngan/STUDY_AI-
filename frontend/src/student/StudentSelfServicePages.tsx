@@ -13,13 +13,62 @@ export function Assignments() {
   const selected = useResource<Assignment | null>(signal => selectedId ? studentGet<Assignment>(`assignments/${encodeURIComponent(selectedId)}`, signal) : Promise.resolve(null), [selectedId]);
   return <div className="student-page"><PageHeader title="Bài tập được giao" description="Bài tập từ các lớp bạn đã tham gia, cùng hạn nộp và phản hồi của giáo viên." action={<button className="cm-btn" onClick={assignments.reload} disabled={assignments.state.kind === 'loading'}><RefreshCw size={15} /> Làm mới</button>} />
     {assignments.state.kind === 'loading' && <div className="student-surface student-loading">Đang tải bài tập…</div>}{assignments.state.kind === 'error' && <ErrorState message={assignments.state.message} retry={assignments.reload} />}
-    {assignments.state.kind === 'ready' && (() => { const published = assignments.state.data.filter(item => item.status.toLowerCase() === 'active'); return published.length === 0 ? <div className="student-surface"><EmptyState icon={ClipboardCheck} title="Chưa có bài tập được giao" description="Bài tập sẽ xuất hiện ở đây khi giáo viên phát hành cho lớp bạn tham gia." /></div> : <div className="student-assignment-list">{published.map(item => { const due = Date.parse(item.dueDate); const expired = Number.isFinite(due) && due < Date.now(); const submitted = item.mySubmission; return <article className="student-surface student-assignment" key={item.id}><div className="student-assignment-heading"><div><small>{item.classroomName || 'Lớp học'} · {item.createdByTeacherName || 'Giáo viên'}</small><h2>{item.title}</h2></div><span className={`student-assignment-status ${submitted?.status === 'graded' ? 'graded' : submitted ? 'submitted' : expired ? 'expired' : ''}`}>{submitted?.status === 'graded' ? 'Đã chấm' : submitted ? 'Đã nộp' : expired ? 'Hết hạn' : 'Chưa nộp'}</span></div>{item.description && <div className="student-assignment-description"><MathRenderer content={item.description} /></div>}<div className="student-assignment-meta"><span>Hạn nộp: {fmtDate(item.dueDate)}</span><span>Điểm tối đa: {fmt(item.maxScore, 1)}</span></div>{submitted?.score != null && <p className="student-assignment-score">Điểm: <strong>{fmt(submitted.score, 1)} / {fmt(item.maxScore, 1)}</strong>{submitted.gradedAt && <small> · Đã chấm {fmtDate(submitted.gradedAt)}</small>}</p>}{submitted?.feedback && <div className="student-assignment-feedback"><strong>Phản hồi giáo viên</strong><p>{submitted.feedback}</p></div>}<button className="cm-btn cm-btn-sm" onClick={() => setSelectedId(item.id)}>{submitted ? 'Xem bài đã nộp' : 'Xem và làm bài'} <ArrowRight size={14} /></button></article>})}</div> })()}
+    {assignments.state.kind === 'ready' && (() => { const published = assignments.state.data.filter(item => ['active', 'published', 'closed', 'archived'].includes(item.status.toLowerCase())); return published.length === 0 ? <div className="student-surface"><EmptyState icon={ClipboardCheck} title="Chưa có bài tập được giao" description="Bài tập sẽ xuất hiện ở đây khi giáo viên phát hành cho lớp bạn tham gia." /></div> : <div className="student-assignment-list">{published.map(item => { const due = Date.parse(item.dueDate); const expired = Number.isFinite(due) && due < Date.now(); const submitted = item.mySubmission?.status === 'draft' ? null : item.mySubmission; return <article className="student-surface student-assignment" key={item.id}><div className="student-assignment-heading"><div><small>{item.classroomName || 'Lớp học'} · {item.createdByTeacherName || 'Giáo viên'}</small><h2>{item.title}</h2></div><span className={`student-assignment-status ${submitted?.status === 'graded' ? 'graded' : submitted ? 'submitted' : expired ? 'expired' : ''}`}>{submitted?.status === 'graded' ? 'Đã chấm' : submitted ? 'Đã nộp' : expired ? 'Hết hạn' : 'Chưa nộp'}</span></div>{item.description && <div className="student-assignment-description"><MathRenderer content={item.description} /></div>}<div className="student-assignment-meta"><span>Hạn nộp: {fmtDate(item.dueDate)}</span><span>Điểm tối đa: {fmt(item.maxScore, 1)}</span></div>{submitted?.score != null && <p className="student-assignment-score">Điểm: <strong>{fmt(submitted.score, 1)} / {fmt(item.maxScore, 1)}</strong>{submitted.gradedAt && <small> · Đã chấm {fmtDate(submitted.gradedAt)}</small>}</p>}{submitted?.feedback && <div className="student-assignment-feedback"><strong>Phản hồi giáo viên</strong><p>{submitted.feedback}</p></div>}<button className="cm-btn cm-btn-sm" onClick={() => setSelectedId(item.id)}>{submitted ? 'Xem bài đã nộp' : item.mySubmission?.status === 'draft' ? 'Tiếp tục bài làm' : 'Xem và làm bài'} <ArrowRight size={14} /></button></article>})}</div> })()}
     {selectedId && <div className="student-modal-backdrop" role="presentation" onClick={event => { if (event.target === event.currentTarget) setSelectedId(null) }}><section className="student-surface student-ticket-detail" role="dialog" aria-modal="true" aria-labelledby="assignment-title"><header><div><h2 id="assignment-title">{selected.state.kind === 'ready' ? selected.state.data?.title : 'Bài tập'}</h2><p>{selected.state.kind === 'ready' ? `${selected.state.data?.classroomName || 'Lớp học'} · Hạn ${fmtDate(selected.state.data?.dueDate)}` : 'Chi tiết bài tập'}</p></div><button className="cm-btn cm-btn-sm" onClick={() => setSelectedId(null)}><X size={16} /> Đóng</button></header>{selected.state.kind === 'loading' && <p className="student-muted">Đang tải đề bài…</p>}{selected.state.kind === 'error' && <ErrorState message={selected.state.message} retry={selected.reload} />}{selected.state.kind === 'ready' && selected.state.data && <AssignmentEditor assignment={selected.state.data} onSubmitted={() => { selected.reload(); assignments.reload() }} />}</section></div>}
   </div>
 }
-function AssignmentEditor({ assignment, onSubmitted }: { assignment: Assignment; onSubmitted: () => void }) { const [draft, setDraft] = useState(assignment.mySubmission?.content ?? ''); const [busy, setBusy] = useState(false); const submitLock = useRef(false); const [error, setError] = useState(''); const graded = assignment.mySubmission?.status === 'graded'; const expired = Date.parse(assignment.dueDate) < Date.now();
-  const submit = async (event: FormEvent) => { event.preventDefault(); if (busy || submitLock.current || !draft.trim()) return; submitLock.current = true; setBusy(true); setError(''); try { await submitAssignment(assignment.id, draft.trim()); onSubmitted() } catch (e) { setError(errorText(e)) } finally { submitLock.current = false; setBusy(false) } };
-  return <><div className="student-assignment-instructions">{assignment.instructions ? <MathRenderer content={assignment.instructions} /> : <p>Giáo viên chưa thêm hướng dẫn riêng cho bài này.</p>}</div>{assignment.mySubmission && <div className="student-assignment-submitted"><strong>Bài làm đã lưu</strong><small>{supportStatus(assignment.mySubmission.status)} · {fmtDate(assignment.mySubmission.submittedAt)}</small><div><MathRenderer content={assignment.mySubmission.content} /></div></div>}{error && <p className="student-inline-error" role="alert">{error}</p>}{graded ? <p className="student-muted">Bài đã được chấm. Nội dung nộp không thể thay đổi.</p> : expired ? <p className="student-muted">Đã quá hạn nộp bài; máy chủ không nhận thêm bài nộp.</p> : <form className="student-ticket-reply" onSubmit={submit}><label htmlFor="assignment-answer">{assignment.mySubmission ? 'Cập nhật bài làm trước khi được chấm' : 'Bài làm của bạn'}</label><textarea id="assignment-answer" rows={7} maxLength={20000} value={draft} onChange={event => setDraft(event.target.value)} placeholder="Viết lời giải. Có thể nhập công thức LaTeX." /><button className="cm-btn cm-btn-primary" disabled={busy || !draft.trim()}>{busy ? 'Đang nộp…' : assignment.mySubmission ? 'Cập nhật bài nộp' : 'Nộp bài'} <Send size={15} /></button></form>}</>
+function AssignmentEditor({ assignment, onSubmitted }: { assignment: Assignment; onSubmitted: () => void }) {
+  const [draft, setDraft] = useState(assignment.mySubmission?.content ?? '')
+  const [busy, setBusy] = useState(false)
+  const submitLock = useRef(false)
+  const [error, setError] = useState('')
+  const saved = assignment.mySubmission
+  const graded = saved?.status === 'graded'
+  const expired = Date.parse(assignment.dueDate) <= Date.now()
+  const closed = !['active', 'published'].includes(assignment.status.toLowerCase())
+  const alreadySubmitted = Boolean(saved && saved.status !== 'draft')
+
+  async function save(saveAsDraft: boolean) {
+    if (submitLock.current || !draft.trim()) return
+    submitLock.current = true
+    setBusy(true)
+    setError('')
+    try {
+      await submitAssignment(assignment.id, draft.trim(), saveAsDraft)
+      onSubmitted()
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      submitLock.current = false
+      setBusy(false)
+    }
+  }
+
+  return <>
+    <div className="student-assignment-instructions">{assignment.instructions
+      ? <MathRenderer content={assignment.instructions} />
+      : <p>Giáo viên chưa thêm hướng dẫn riêng cho bài này.</p>}</div>
+    {saved && <div className="student-assignment-submitted">
+      <strong>{saved.status === 'draft' ? 'Bản nháp đã lưu' : 'Bài làm đã nộp'}</strong>
+      <small>{fmtDate(saved.submittedAt)}</small>
+      <MathRenderer content={saved.content} />
+    </div>}
+    {error && <p className="student-inline-error" role="alert">{error}</p>}
+    {graded ? <p className="student-muted">Bài đã được chấm. Nội dung nộp không thể thay đổi.</p>
+      : closed ? <p className="student-muted">Bài tập đã đóng.</p>
+      : expired ? <p className="student-muted">Đã quá hạn nộp bài.</p>
+      : <form className="student-ticket-reply" onSubmit={event => { event.preventDefault(); void save(false) }}>
+        <label htmlFor="assignment-answer">Bài làm của bạn</label>
+        <textarea id="assignment-answer" rows={7} maxLength={20000} value={draft} disabled={busy}
+          onChange={event => setDraft(event.target.value)} placeholder="Viết lời giải. Có thể nhập công thức LaTeX." />
+        {!alreadySubmitted && <button type="button" className="cm-btn" disabled={busy || !draft.trim()} onClick={() => void save(true)}>
+          Lưu bản nháp
+        </button>}
+        <button className="cm-btn cm-btn-primary" disabled={busy || !draft.trim()}>
+          {busy ? 'Đang lưu…' : alreadySubmitted ? 'Cập nhật bài nộp' : 'Nộp bài'} <Send size={15} />
+        </button>
+      </form>}
+  </>
 }
 
 export function Classrooms() { const { state, reload } = useResource(signal => getClassrooms(signal)); const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const joinLock = useRef(false); const [error, setError] = useState('')

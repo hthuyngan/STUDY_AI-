@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace StudyAI.Features.Teacher;
 
-[Authorize]
+[Authorize(Roles = "teacher,admin,learner")]
 [ApiController]
 public class TeacherAssignmentsController : ControllerBase
 {
