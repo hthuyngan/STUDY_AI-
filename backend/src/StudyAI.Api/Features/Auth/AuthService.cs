@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
+using System.Net.Mail;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using StudyAI.Common.Validation;
 
 namespace StudyAI.Features.Auth;
 
@@ -34,7 +36,18 @@ public class AuthService : IAuthService
 
     public async Task<AuthSessionResultDto> RegisterAsync(UserRegisterRequestDto req, string? userAgent, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(req.Email) || !req.Email.Contains('@'))
+        if (string.IsNullOrWhiteSpace(req.Email) || req.Email.Trim().Length > 254)
+        {
+            throw new ValidationException("Email", "Định dạng email không hợp lệ.");
+        }
+
+        var email = req.Email.Trim();
+        try
+        {
+            if (!string.Equals(new MailAddress(email).Address, email, StringComparison.OrdinalIgnoreCase))
+                throw new ValidationException("Email", "Định dạng email không hợp lệ.");
+        }
+        catch (FormatException)
         {
             throw new ValidationException("Email", "Định dạng email không hợp lệ.");
         }
@@ -44,10 +57,7 @@ public class AuthService : IAuthService
             throw new ValidationException("DisplayName", "Vui lòng nhập tên hiển thị.");
         }
 
-        if (string.IsNullOrWhiteSpace(req.Password) || req.Password.Trim().Length < 8 || req.Password.Length > 128)
-        {
-            throw new ValidationException("Password", "Mật khẩu phải chứa ít nhất 8 ký tự và không vượt quá 128 ký tự.");
-        }
+        PasswordPolicyValidator.Validate(req.Password);
 
         var normalizedEmail = req.Email.Trim().ToLowerInvariant();
         var existing = await _db.Users.AnyAsync(u => u.EmailNormalized == normalizedEmail, ct);
@@ -60,7 +70,7 @@ public class AuthService : IAuthService
         var user = new User
         {
             Id = userId,
-            Email = req.Email.Trim(),
+            Email = email,
             EmailNormalized = normalizedEmail,
             PasswordHash = _passwordHasher.HashPassword(req.Password),
             DisplayName = req.DisplayName.Trim(),
@@ -304,6 +314,42 @@ public class AuthService : IAuthService
         }
 
         return FormatUser(user);
+    }
+
+    public async Task<UserResponseDto> UpdateProfileAsync(string userId, UpdateProfileRequestDto req, CancellationToken ct = default)
+    {
+        var displayName = req.DisplayName?.Trim();
+        if (string.IsNullOrWhiteSpace(displayName) || displayName.Length > 128)
+            throw new ValidationException("DisplayName", "Họ tên cần có từ 1 đến 128 ký tự.");
+
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId && !u.IsDeleted, ct);
+        if (user == null) throw new NotFoundException("Người dùng không tồn tại.");
+        if (user.Status is "suspended" or "disabled") throw new ForbiddenException("Tài khoản đã bị khóa hoặc vô hiệu hóa.");
+
+        user.DisplayName = displayName;
+        user.UpdatedAt = _clock.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        return FormatUser(user);
+    }
+
+    public async Task ChangePasswordAsync(string userId, ChangePasswordRequestDto req, string? currentRefreshToken, CancellationToken ct = default)
+    {
+        PasswordPolicyValidator.Validate(req.NewPassword, "NewPassword");
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId && !u.IsDeleted, ct);
+        if (user == null || user.Status is "suspended" or "disabled") throw new UnauthorizedAccessException("Phiên đăng nhập không còn hợp lệ.");
+        if (string.IsNullOrEmpty(user.PasswordHash) || !_passwordHasher.VerifyPassword(req.CurrentPassword, user.PasswordHash))
+            throw new ValidationException("CurrentPassword", "Mật khẩu hiện tại không chính xác.");
+        if (_passwordHasher.VerifyPassword(req.NewPassword, user.PasswordHash))
+            throw new ValidationException("NewPassword", "Mật khẩu mới phải khác mật khẩu hiện tại.");
+
+        user.PasswordHash = _passwordHasher.HashPassword(req.NewPassword);
+        user.UpdatedAt = _clock.UtcNow;
+        var currentTokenHash = string.IsNullOrWhiteSpace(currentRefreshToken) ? null : _jwtTokenService.HashRefreshToken(currentRefreshToken);
+        var otherSessions = await _db.RefreshSessions
+            .Where(s => s.UserId == userId && s.RevokedAt == null && (currentTokenHash == null || s.TokenHash != currentTokenHash))
+            .ToListAsync(ct);
+        foreach (var session in otherSessions) session.RevokedAt = _clock.UtcNow;
+        await _db.SaveChangesAsync(ct);
     }
 
     private static UserResponseDto FormatUser(User user)

@@ -120,4 +120,24 @@ public class AuthController : ControllerBase
         var user = await _authService.GetMeAsync(userId, ct);
         return Ok(user);
     }
+
+    [Authorize]
+    [HttpPut("me")]
+    public async Task<IActionResult> UpdateMe([FromBody] UpdateProfileRequestDto req, CancellationToken ct)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+        return Ok(await _authService.UpdateProfileAsync(userId, req, ct));
+    }
+
+    [Authorize]
+    [HttpPost("change-password")]
+    public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequestDto req, CancellationToken ct)
+    {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (string.IsNullOrEmpty(userId)) return Unauthorized();
+        Request.Cookies.TryGetValue(RefreshCookieName, out var rawRefreshToken);
+        await _authService.ChangePasswordAsync(userId, req, rawRefreshToken, ct);
+        return Ok(new { message = "Đã đổi mật khẩu và thu hồi refresh token trên các thiết bị khác." });
+    }
 }

@@ -14,6 +14,7 @@ type Session =
   | { kind: 'error'; message: string }
   | { kind: 'authenticated'; user: AuthUser }
 interface AuthResponse { accessToken: string; tokenType: string; expiresIn: number; user: AuthUser }
+interface UserResponse extends AuthUser { grade?: string | null; createdAt?: string }
 export class AuthError extends Error {
   constructor(public status: number, message: string) { super(message) }
 }
@@ -58,6 +59,24 @@ export async function login(email: string, password: string) {
   const current = ++generation
   token = null
   const result = await readSession(await authRequest('login', { email: email.trim(), password }))
+  if (current !== generation) throw new AuthError(409, 'Phiên đăng nhập đã thay đổi. Vui lòng thử lại.')
+  accept(result)
+}
+async function apiError(response: Response, fallback: string): Promise<AuthError> {
+  const payload = await response.json().catch(() => null) as { detail?: unknown; errors?: Record<string, unknown> } | null
+  const detail = typeof payload?.detail === 'string' ? payload.detail : Object.values(payload?.errors ?? {}).flatMap(value => Array.isArray(value) ? value : [value]).find(value => typeof value === 'string')
+  if (response.status === 409) return new AuthError(409, typeof detail === 'string' ? detail : 'Email này đã được sử dụng.')
+  if (response.status === 400 && typeof detail === 'string') return new AuthError(400, detail)
+  if (response.status === 401) return new AuthError(401, 'Thông tin xác thực không hợp lệ hoặc phiên đã hết hạn.')
+  if (response.status === 429) return new AuthError(429, 'Bạn đã thử quá nhiều lần. Vui lòng chờ rồi thử lại.')
+  return new AuthError(response.status, fallback)
+}
+export async function register(displayName: string, email: string, password: string) {
+  const current = ++generation
+  token = null
+  const response = await authRequest('register', { displayName: displayName.trim(), email: email.trim(), password })
+  if (!response.ok) throw await apiError(response, 'Chưa tạo được tài khoản. Vui lòng kiểm tra thông tin rồi thử lại.')
+  const result = await readSession(response)
   if (current !== generation) throw new AuthError(409, 'Phiên đăng nhập đã thay đổi. Vui lòng thử lại.')
   accept(result)
 }
@@ -117,4 +136,21 @@ export async function authenticatedFetch(url: string, signal: AbortSignal, init:
     }
   }
   return response
+}
+
+export async function updateProfile(displayName: string): Promise<UserResponse> {
+  const response = await authenticatedFetch('/api/v1/auth/me', AbortSignal.timeout(12000), {
+    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ displayName: displayName.trim() }),
+  })
+  if (!response.ok) throw await apiError(response, 'Chưa cập nhật được hồ sơ. Vui lòng thử lại.')
+  const user = await response.json() as UserResponse
+  if (state.kind === 'authenticated' && state.user.id === user.id) publish({ kind: 'authenticated', user })
+  return user
+}
+
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  const response = await authenticatedFetch('/api/v1/auth/change-password', AbortSignal.timeout(12000), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ currentPassword, newPassword }),
+  })
+  if (!response.ok) throw await apiError(response, 'Chưa đổi được mật khẩu. Vui lòng thử lại.')
 }

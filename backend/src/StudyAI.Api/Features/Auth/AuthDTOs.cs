@@ -1,11 +1,30 @@
 namespace StudyAI.Features.Auth;
 
+using System.ComponentModel.DataAnnotations;
+
 public class UserRegisterRequestDto
 {
+    [Required, EmailAddress, StringLength(254)]
     public string Email { get; set; } = string.Empty;
+    [Required, StringLength(128, MinimumLength = 8)]
     public string Password { get; set; } = string.Empty;
+    [Required, StringLength(128)]
     public string DisplayName { get; set; } = string.Empty;
     public string? Grade { get; set; }
+}
+
+public class UpdateProfileRequestDto
+{
+    [Required, StringLength(128)]
+    public string DisplayName { get; set; } = string.Empty;
+}
+
+public class ChangePasswordRequestDto
+{
+    [Required, StringLength(128)]
+    public string CurrentPassword { get; set; } = string.Empty;
+    [Required, StringLength(128, MinimumLength = 8)]
+    public string NewPassword { get; set; } = string.Empty;
 }
 
 public class UserLoginRequestDto

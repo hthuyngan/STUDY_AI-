@@ -17,4 +17,6 @@ public interface IAuthService
     Task<AuthSessionResultDto> RefreshAsync(string rawRefreshToken, string? userAgent, CancellationToken ct = default);
     Task LogoutAsync(string? rawRefreshToken, CancellationToken ct = default);
     Task<UserResponseDto> GetMeAsync(string userId, CancellationToken ct = default);
+    Task<UserResponseDto> UpdateProfileAsync(string userId, UpdateProfileRequestDto req, CancellationToken ct = default);
+    Task ChangePasswordAsync(string userId, ChangePasswordRequestDto req, string? currentRefreshToken, CancellationToken ct = default);
 }
