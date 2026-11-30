@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Check, RefreshCw, Send } from 'lucide-react'
 import { contentRequest, expectArray, expectObject } from '../content/contentApi'
 import { teacherStatusClass, teacherStatusLabel } from './teacherStatus'
+import { useTeacherModalLock } from './useTeacherModalLock'
 
 interface ClassroomRef { classroomId: string; name: string; studentCount: number; activeAssignmentsCount: number; averageMasteryPercent: number; atRiskStudentCount: number }
 interface AtRiskStudent { studentId: string; fullName: string; email: string; overallMasteryPercent: number; riskLevel: string; primaryWeakTopic: string; consecutiveMistakesCount: number; interventionStatus: string }
@@ -34,6 +35,7 @@ export default function TeacherAnalyticsPage() {
   const [interventionTopic, setInterventionTopic] = useState('')
   const [interventionInstructions, setInterventionInstructions] = useState('')
   const [interventionDueDate, setInterventionDueDate] = useState('')
+  useTeacherModalLock(interventionStudent !== null)
 
   const loadClassrooms = useCallback(async (signal?: AbortSignal) => {
     setLoadingClasses(true)

@@ -4,6 +4,7 @@ import { contentRequest, expectArray } from '../content/contentApi'
 import MathEditor from '../content/MathEditor'
 import MathRenderer from '../content/MathRenderer'
 import { teacherStatusClass, teacherStatusLabel } from './teacherStatus'
+import { useTeacherModalLock } from './useTeacherModalLock'
 
 interface AssignmentItem {
   id: string; title: string; description?: string; instructions?: string; classroomId: string; classroomName?: string
@@ -51,6 +52,7 @@ export default function TeacherAssignmentsPage() {
   const [openAt, setOpenAt] = useState('')
   const [closeAt, setCloseAt] = useState('')
   const [shuffleQuestions, setShuffleQuestions] = useState(true)
+  useTeacherModalLock(formOpen || preview !== null)
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)

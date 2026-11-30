@@ -1,6 +1,8 @@
+.teacher-shell .sidebar { height:100dvh; min-height:0; overflow:hidden; }
 .teacher-shell .sidebar-content { display:flex; flex:1 1 auto; min-height:0; flex-direction:column; overflow:hidden; }
 .teacher-shell .sidebar-content nav { flex:1 1 auto; min-height:0; overflow-x:hidden; overflow-y:auto; }
 .teacher-shell .sidebar-content nav > div { min-width:0; }
+.teacher-shell .sidebar-content nav > div:first-child { position:sticky; top:0; z-index:1; padding-bottom:4px; background:var(--surface); }
 .teacher-shell .nav-label { text-align:left; }
 .teacher-shell .nav-item { display:flex; width:100%; min-width:0; justify-content:flex-start; gap:12px; text-align:left; white-space:normal; }
 .teacher-shell .nav-item > svg { flex:0 0 18px; }
@@ -11,6 +13,7 @@
 .teacher-main > * { min-width:0; }
 .teacher-main .cm-card { min-width:0; }
 .teacher-main .cm-table-wrap { max-width:100%; }
+.teacher-main .cm-table-wrap { min-width:0; overflow-x:auto; overscroll-behavior-x:contain; }
 .teacher-main .cm-table { min-width:620px; }
 .teacher-main .teacher-inner-table .cm-table { min-width:640px; }
 .teacher-page { width:100%; min-width:0; }
@@ -18,7 +21,7 @@
 .teacher-search:focus-within { outline:2px solid #bfcdb7; outline-offset:1px; }
 .teacher-search input { min-width:0; width:100%; border:0; outline:0; color:var(--foreground); background:transparent; font:inherit; font-size:12px; }
 .teacher-result-count { color:var(--muted); font-size:11px; }
-.teacher-class-table { min-width:840px !important; }
+.teacher-class-table { min-width:760px !important; }
 .teacher-class-summary { margin-bottom:18px; }
 .teacher-class-description { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 22px; margin:0 0 22px; }
 .teacher-class-description > div { min-width:0; }
@@ -37,8 +40,8 @@
 .teacher-student-modal { max-height:min(88vh,760px); overflow-y:auto; }
 .teacher-detail-row { display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-top:1px solid var(--border); font-size:12px; }
 .teacher-detail-row span { font-variant-numeric:tabular-nums; }
-.teacher-assignment-table { min-width:1040px !important; }
-.teacher-exam-table { min-width:920px !important; }
+.teacher-assignment-table { min-width:900px !important; }
+.teacher-exam-table { min-width:820px !important; }
 .teacher-assignment-modal,.teacher-assignment-preview { max-height:min(90vh,820px); overflow-y:auto; }
 .teacher-assignment-modal .cm-form-group { margin-bottom:13px; }
 .teacher-assignment-modal .cm-select,.teacher-assignment-modal .cm-input { width:100%; }
@@ -52,8 +55,8 @@
 .teacher-material-upload .cm-grid-2 { gap:12px 16px; }
 .teacher-file-input { width:100%; }
 .teacher-file-meta { margin-top:8px; color:var(--muted); font-size:11px; overflow-wrap:anywhere; }
-.teacher-material-table { min-width:1050px !important; }
-.teacher-submission-table,.teacher-grade-table { min-width:1120px !important; }
+.teacher-material-table { min-width:880px !important; }
+.teacher-submission-table,.teacher-grade-table { min-width:980px !important; }
 .teacher-grading-panel { margin-bottom:18px; }
 .teacher-grading-panel .cm-header { margin-bottom:14px; }
 .teacher-answer-block { padding:14px; margin-bottom:14px; border:1px solid var(--border); border-radius:7px; background:#fbfcfa; white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -108,6 +111,36 @@
 .teacher-ticket-message time { display:block; margin-top:6px; color:var(--muted); font-size:10px; }
 .teacher-ticket-reply { padding-top:12px; border-top:1px solid var(--border); }
 .teacher-ticket-reply > label { display:block; margin-bottom:6px; font-size:12px; font-weight:500; }
+.teacher-shell .cm-select { box-sizing:border-box; height:40px; min-height:40px; padding:0 32px 0 11px; line-height:normal; vertical-align:middle; }
+.teacher-shell .cm-select:disabled { color:var(--muted); opacity:1; background-color:#f3f4f1; cursor:not-allowed; }
+.teacher-shell .cm-table-wrap th:last-child,.teacher-shell .cm-table-wrap td:last-child { position:sticky; right:0; z-index:1; background:#fff; box-shadow:-5px 0 8px -7px #252d2560; }
+.teacher-shell .cm-table-wrap th:last-child { z-index:2; background:#fafbf8; }
+.teacher-shell .cm-table td,.teacher-shell .cm-table th { padding-left:12px; padding-right:12px; }
+.teacher-class-modal,.teacher-assignment-modal,.teacher-assignment-preview,.teacher-intervention-modal,.teacher-ticket-modal,.teacher-student-modal { display:flex; flex-direction:column; max-height:calc(100dvh - 32px); overscroll-behavior:contain; }
+.teacher-shell .cm-modal-header { position:sticky; top:-22px; z-index:3; flex:0 0 auto; padding:4px 0 14px; margin:0 0 14px; background:var(--surface); border-bottom:1px solid var(--border); }
+.teacher-shell .teacher-modal-actions { position:sticky; bottom:-22px; z-index:3; flex:0 0 auto; padding:12px 0 0; margin:10px 0 0; border-top:1px solid var(--border); background:var(--surface); }
+.teacher-class-modal .teacher-inline-note { flex:0 0 auto; }
+.teacher-ticket-modal .teacher-ticket-reply { position:sticky; bottom:-22px; z-index:3; margin-top:auto; padding:12px 0 0; background:var(--surface); }
+.teacher-modal-lock { overscroll-behavior:contain; }
+.teacher-file-label { display:block; color:var(--muted); font-size:11px; font-weight:500; }
+.teacher-file-picker { position:relative; display:flex; min-width:0; min-height:40px; align-items:center; gap:10px; overflow:hidden; }
+.teacher-file-picker > .cm-btn { flex:0 0 auto; }
+.teacher-file-picker:focus-within { outline:2px solid #bfcdb7; outline-offset:2px; border-radius:7px; }
+.teacher-file-native { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.teacher-file-native:disabled { cursor:not-allowed; }
+.teacher-file-name { min-width:0; overflow:hidden; color:var(--muted); font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+.teacher-support-form-panel,.teacher-support-form-panel .content-support-form,.teacher-support-form-panel .content-support-form label { min-width:0; width:100%; }
+.teacher-support-form-panel .content-support-form input,.teacher-support-form-panel .content-support-form textarea { box-sizing:border-box; min-width:0; max-width:100%; }
+.teacher-support-form-panel .content-support-form input:not([type="checkbox"]) { padding-left:9px; padding-right:9px; }
+.teacher-ai-no-class { align-items:flex-start; }
+.teacher-ai-no-class p { margin:4px 0 10px; }
+.teacher-support-layout { grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr); }
+.teacher-support-form-panel { overflow:hidden; }
+.teacher-support-form-panel .content-support-form > label { display:block; }
+.teacher-support-form-panel .content-support-form > label + label { margin-top:10px !important; }
+.teacher-support-form-panel .content-support-form textarea { resize:vertical; }
+.teacher-support-form-panel .content-support-form .um-btn-primary:disabled { opacity:1; }
+.teacher-shell .cm-modal-backdrop { overscroll-behavior:contain; }
 @media (max-width:900px) { .teacher-ai-layout { grid-template-columns:1fr; } .teacher-ai-guidance { position:static; } }
 @media (max-width:767px) { .teacher-ai-context-controls { grid-template-columns:1fr; } .teacher-ai-composer { padding:14px; } }
 .teacher-kpi-link { cursor:pointer; text-align:left; color:inherit; font:inherit; }
@@ -170,4 +203,9 @@
   .teacher-class-description { grid-template-columns:1fr; }
   .teacher-class-description-field { grid-column:auto; }
   .teacher-class-modal .cm-grid-2 { grid-template-columns:1fr; }
+  .teacher-shell .cm-modal-backdrop { padding:8px; }
+  .teacher-shell .cm-modal { width:100%; max-height:calc(100dvh - 16px); padding:18px; }
+  .teacher-shell .cm-modal-header { top:-18px; }
+  .teacher-shell .teacher-modal-actions,.teacher-ticket-modal .teacher-ticket-reply { bottom:-18px; }
+  .teacher-file-picker { flex-wrap:wrap; }
 }

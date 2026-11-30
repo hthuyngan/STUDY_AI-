@@ -267,6 +267,44 @@ export async function replySupportTicket(id: string, body: { body: string; nextS
   assertTicketDetail(data)
   return data
 }
+// Self-service support endpoints. Keep these separate from the Admin API used by SupportManagement.
+async function requestMySupportTicket<T>(path: string, signal: AbortSignal, init?: RequestInit): Promise<T> {
+  let response: Response
+  try {
+    response = await authenticatedFetch(`/api/v1/support/tickets${path}`, signal, init)
+  } catch (error) {
+    if (signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) throw error
+    if (error instanceof AuthError) throw new ApiError(error.status, error.message)
+    throw new ApiError(0, 'Không thể kết nối đến máy chủ hỗ trợ.')
+  }
+  const payload = await response.json().catch(() => null)
+  if (!response.ok) {
+    const detail = isRecord(payload) ? (isStr(payload.detail) ? payload.detail : isStr(payload.message) ? payload.message : null) : null
+    throw new ApiError(response.status, detail ?? (response.status === 403 ? 'Bạn không có quyền truy cập yêu cầu hỗ trợ này.' : 'Máy chủ chưa xử lý được yêu cầu hỗ trợ.'))
+  }
+  return payload as T
+}
+export async function listMySupportTickets(params: Record<string, string | number>, signal: AbortSignal): Promise<SupportTicketsResponse> {
+  const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v !== undefined).map(([k, v]) => [k, String(v)]))
+  const data = await requestMySupportTicket<SupportTicketsResponse>(`?${q}`, signal)
+  if (!isRecord(data) || !Array.isArray(data.items) || !isNum(data.page) || !isNum(data.pageSize) || !isNum(data.total)) {
+    throw invalidApi('Danh sách yêu cầu hỗ trợ chưa đúng định dạng API.')
+  }
+  data.items.forEach(assertTicketSummary)
+  return data
+}
+export async function getMySupportTicketDetail(id: string, signal: AbortSignal): Promise<SupportTicketDetail> {
+  const data = await requestMySupportTicket<unknown>(`/${encodeURIComponent(id)}`, signal)
+  assertTicketDetail(data)
+  return data
+}
+export async function replyToMySupportTicket(id: string, body: { body: string; clientMessageId?: string }, signal: AbortSignal = AbortSignal.timeout(12000)): Promise<SupportTicketDetail> {
+  const data = await requestMySupportTicket<unknown>(`/${encodeURIComponent(id)}/messages`, signal, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  })
+  assertTicketDetail(data)
+  return data
+}
 export async function createSupportTicket(body: { subject: string; message: string; category?: string }): Promise<SupportTicketDetail> {
   let response: Response
   try {

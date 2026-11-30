@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, ChevronLeft, ChevronRight, MessageCircle, Send } from 'lucide-react'
-import { getSupportTicketDetail, listSupportTickets, replySupportTicket, type SupportTicketDetail, type SupportTicketSummary } from '../api'
+import { getMySupportTicketDetail, listMySupportTickets, replyToMySupportTicket, type SupportTicketDetail, type SupportTicketSummary } from '../api'
 import SupportRequestForm from '../SupportRequestForm'
 import { teacherStatusClass, teacherStatusLabel } from './teacherStatus'
+import { useTeacherModalLock } from './useTeacherModalLock'
 
 const dateTime = (value: string) => Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—'
 const ticketCategory = (value: string) => ({ ACCOUNT: 'Tài khoản', TECHNICAL: 'Kỹ thuật', AI_TUTOR: 'Trợ lý AI', LEARNING_CONTENT: 'Nội dung học tập', SUBSCRIPTION: 'Gói dịch vụ', OTHER: 'Khác' }[value.toUpperCase()] ?? value)
@@ -18,13 +19,16 @@ export default function TeacherSupportPage({ userEmail }: { userEmail: string })
   const [detailLoading, setDetailLoading] = useState(false)
   const [pending, setPending] = useState(false)
   const [reload, setReload] = useState(0)
+  const detailController = useRef<AbortController | null>(null)
+  const detailSequence = useRef(0)
+  useTeacherModalLock(detailLoading || selected !== null)
   const pageSize = 10
 
   const loadTickets = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)
     setError(null)
     try {
-      const result = await listSupportTickets({ page, pageSize }, signal ?? new AbortController().signal)
+      const result = await listMySupportTickets({ page, pageSize }, signal ?? new AbortController().signal)
       setTickets(result.items)
       setTotal(result.total)
     } catch (err) {
@@ -41,17 +45,28 @@ export default function TeacherSupportPage({ userEmail }: { userEmail: string })
     return () => controller.abort()
   }, [loadTickets, reload])
 
+  useEffect(() => () => {
+    detailController.current?.abort()
+    detailSequence.current += 1
+  }, [])
+
   const openTicket = async (ticketId: string) => {
+    detailController.current?.abort()
+    const controller = new AbortController()
+    detailController.current = controller
+    const sequence = ++detailSequence.current
     setSelected(null)
     setDetailLoading(true)
     setError(null)
     try {
-      setSelected(await getSupportTicketDetail(ticketId, new AbortController().signal))
+      setSelected(await getMySupportTicketDetail(ticketId, controller.signal))
       setReply('')
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không tải được nội dung yêu cầu.')
+      if (!(err instanceof DOMException && err.name === 'AbortError') && sequence === detailSequence.current) {
+        setError(err instanceof Error ? err.message : 'Không tải được nội dung yêu cầu.')
+      }
     } finally {
-      setDetailLoading(false)
+      if (sequence === detailSequence.current) setDetailLoading(false)
     }
   }
 
@@ -60,7 +75,7 @@ export default function TeacherSupportPage({ userEmail }: { userEmail: string })
     setPending(true)
     setError(null)
     try {
-      const detail = await replySupportTicket(selected.id, { body: reply.trim() })
+      const detail = await replyToMySupportTicket(selected.id, { body: reply.trim() })
       setSelected(detail)
       setReply('')
       setReload(value => value + 1)
@@ -76,7 +91,7 @@ export default function TeacherSupportPage({ userEmail }: { userEmail: string })
     <header className="cm-header"><div><h1>Hỗ trợ</h1><p>Gửi yêu cầu mới và theo dõi trao đổi với đội ngũ hỗ trợ.</p></div><button type="button" className="cm-btn" onClick={() => setReload(value => value + 1)} disabled={loading}>Làm mới</button></header>
     {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={18} /><div><strong>Không thể hoàn tất thao tác</strong><div>{error}</div></div></div>}
     <div className="teacher-support-layout">
-      <section className="cm-card teacher-support-form-panel"><h2 className="cm-card-title">Gửi yêu cầu hỗ trợ</h2><SupportRequestForm userEmail={userEmail} onSuccess={() => setReload(value => value + 1)} /></section>
+      <section className="cm-card teacher-support-form-panel"><h2 className="cm-card-title">Gửi yêu cầu hỗ trợ</h2><SupportRequestForm userEmail={userEmail} subjectPlaceholder="Nhập tiêu đề…" onSuccess={() => setReload(value => value + 1)} /></section>
       <section className="cm-card teacher-support-tickets"><div className="teacher-section-title"><h2>Yêu cầu của tôi</h2><span className="teacher-result-count">{loading ? 'Đang tải…' : `${total} yêu cầu`}</span></div>
         {loading ? <p className="content-inline-state">Đang tải yêu cầu hỗ trợ…</p> : tickets.length === 0 ? <div className="teacher-support-empty"><MessageCircle size={20} /><strong>Chưa có yêu cầu hỗ trợ</strong><p>Yêu cầu bạn gửi sẽ xuất hiện tại đây.</p></div> : <><div className="teacher-support-list">{tickets.map(ticket => <button type="button" className="teacher-support-ticket" key={ticket.id} onClick={() => void openTicket(ticket.id)}><div className="teacher-ticket-heading"><strong>{ticket.subject}</strong><span className={`cm-badge ${teacherStatusClass(ticket.status)}`}>{teacherStatusLabel(ticket.status)}</span></div><small>{ticket.ticketCode} · {ticketCategory(ticket.category)} · {dateTime(ticket.updatedAt)}</small></button>)}</div><div className="teacher-support-pagination"><span>{(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)} / {total}</span><div className="cm-actions"><button type="button" className="cm-btn cm-btn-sm" aria-label="Trang trước" disabled={page <= 1} onClick={() => setPage(value => Math.max(1, value - 1))}><ChevronLeft size={15} /></button><span>{page} / {pages}</span><button type="button" className="cm-btn cm-btn-sm" aria-label="Trang tiếp" disabled={page >= pages} onClick={() => setPage(value => Math.min(pages, value + 1))}><ChevronRight size={15} /></button></div></div></>}
       </section>

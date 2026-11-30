@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Bell, BookOpen, Check, Edit3, Plus, RefreshCw, School, Search, Users, X } from 'lucide-react'
 import { contentRequest, expectArray } from '../content/contentApi'
 import { teacherStatusClass, teacherStatusLabel } from './teacherStatus'
+import { useTeacherModalLock } from './useTeacherModalLock'
 
 interface ClassroomItem {
   id: string; name: string; description?: string; code?: string; grade?: string; subject?: string
@@ -46,6 +47,18 @@ export default function TeacherClassroomsPage() {
   const [annBody, setAnnBody] = useState('')
   const [studentDetail, setStudentDetail] = useState<StudentDetail | null>(null)
   const [studentDetailLoading, setStudentDetailLoading] = useState(false)
+  const detailRequest = useRef<AbortController | null>(null)
+  const studentRequest = useRef<AbortController | null>(null)
+  const detailSequence = useRef(0)
+  const studentSequence = useRef(0)
+  useTeacherModalLock(editOpen || studentDetailLoading || studentDetail !== null)
+
+  useEffect(() => () => {
+    detailRequest.current?.abort()
+    studentRequest.current?.abort()
+    detailSequence.current += 1
+    studentSequence.current += 1
+  }, [])
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)
@@ -67,6 +80,10 @@ export default function TeacherClassroomsPage() {
   }, [load])
 
   const loadClassroomDetail = async (cls: ClassroomItem) => {
+    detailRequest.current?.abort()
+    const controller = new AbortController()
+    detailRequest.current = controller
+    const sequence = ++detailSequence.current
     setDetailsLoading(true)
     setError(null)
     setStudents([])
@@ -76,19 +93,20 @@ export default function TeacherClassroomsPage() {
     try {
       const queryString = new URLSearchParams({ classroomId: cls.id }).toString()
       const [studentRes, assignmentRes, announcementRes, activityRes] = await Promise.all([
-        contentRequest<unknown>(`/api/v1/classrooms/${encodeURIComponent(cls.id)}/students`),
-        contentRequest<unknown>(`/api/v1/classrooms/${encodeURIComponent(cls.id)}/assignments`),
-        contentRequest<unknown>(`/api/v1/teacher/workspace/announcements?${queryString}`),
-        contentRequest<unknown>(`/api/v1/classrooms/${encodeURIComponent(cls.id)}/activities`),
+        contentRequest<unknown>(`/api/v1/classrooms/${encodeURIComponent(cls.id)}/students`, { signal: controller.signal }),
+        contentRequest<unknown>(`/api/v1/classrooms/${encodeURIComponent(cls.id)}/assignments`, { signal: controller.signal }),
+        contentRequest<unknown>(`/api/v1/teacher/workspace/announcements?${queryString}`, { signal: controller.signal }),
+        contentRequest<unknown>(`/api/v1/classrooms/${encodeURIComponent(cls.id)}/activities`, { signal: controller.signal }),
       ])
+      if (controller.signal.aborted || sequence !== detailSequence.current) return
       setStudents(expectArray<StudentItem>(studentRes, 'danh sách học sinh'))
       setAssignments(expectArray<AssignmentItem>(assignmentRes, 'bài tập trong lớp'))
       setAnnouncements(expectArray<AnnouncementItem>(announcementRes, 'thông báo lớp'))
       setActivities(expectArray<ActivityItem>(activityRes, 'hoạt động lớp'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không tải được chi tiết lớp học.')
+      if (!(err instanceof DOMException && err.name === 'AbortError') && sequence === detailSequence.current) setError(err instanceof Error ? err.message : 'Không tải được chi tiết lớp học.')
     } finally {
-      setDetailsLoading(false)
+      if (sequence === detailSequence.current) setDetailsLoading(false)
     }
   }
 
@@ -162,15 +180,20 @@ export default function TeacherClassroomsPage() {
   }
 
   const openStudentDetail = async (studentId: string) => {
+    studentRequest.current?.abort()
+    const controller = new AbortController()
+    studentRequest.current = controller
+    const sequence = ++studentSequence.current
     setStudentDetail(null)
     setStudentDetailLoading(true)
     setError(null)
     try {
-      setStudentDetail(await contentRequest<StudentDetail>(`/api/v1/teacher/students/${encodeURIComponent(studentId)}/academic-detail`))
+      const detail = await contentRequest<StudentDetail>(`/api/v1/teacher/students/${encodeURIComponent(studentId)}/academic-detail`, { signal: controller.signal })
+      if (!controller.signal.aborted && sequence === studentSequence.current) setStudentDetail(detail)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không tải được thông tin học tập của học sinh.')
+      if (!(err instanceof DOMException && err.name === 'AbortError') && sequence === studentSequence.current) setError(err instanceof Error ? err.message : 'Không tải được thông tin học tập của học sinh.')
     } finally {
-      setStudentDetailLoading(false)
+      if (sequence === studentSequence.current) setStudentDetailLoading(false)
     }
   }
 
@@ -206,7 +229,7 @@ export default function TeacherClassroomsPage() {
       </>}
     </>}
 
-    {editOpen && <div className="cm-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setEditOpen(false) }}><section className="cm-modal teacher-class-modal" role="dialog" aria-modal="true" aria-labelledby="teacher-class-form-title"><div className="cm-modal-header"><h2 id="teacher-class-form-title">{editingId ? 'Chỉnh sửa lớp học' : 'Tạo lớp học'}</h2><button type="button" className="cm-btn cm-btn-sm" aria-label="Đóng" onClick={() => setEditOpen(false)}><X size={16} /></button></div><div className="cm-grid-2"><div className="cm-form-group"><label htmlFor="class-name">Tên lớp <span aria-hidden="true">*</span></label><input id="class-name" className="cm-input" maxLength={160} value={classForm.name} onChange={event => setClassForm(current => ({ ...current, name: event.target.value }))} /></div><div className="cm-form-group"><label htmlFor="class-code">Mã lớp</label><input id="class-code" className="cm-input" maxLength={64} value={classForm.code} onChange={event => setClassForm(current => ({ ...current, code: event.target.value }))} /></div><div className="cm-form-group"><label htmlFor="class-subject">Môn học</label><input id="class-subject" className="cm-input" maxLength={100} value={classForm.subject} onChange={event => setClassForm(current => ({ ...current, subject: event.target.value }))} /></div><div className="cm-form-group"><label htmlFor="class-grade">Khối</label><input id="class-grade" className="cm-input" maxLength={32} value={classForm.grade} onChange={event => setClassForm(current => ({ ...current, grade: event.target.value }))} /></div><div className="cm-form-group"><label htmlFor="class-room">Phòng học</label><input id="class-room" className="cm-input" maxLength={80} value={classForm.room} onChange={event => setClassForm(current => ({ ...current, room: event.target.value }))} /></div><div className="cm-form-group"><label htmlFor="class-year">Năm học</label><input id="class-year" className="cm-input" maxLength={32} value={classForm.academicYear} onChange={event => setClassForm(current => ({ ...current, academicYear: event.target.value }))} /></div><div className="cm-form-group teacher-class-description-field"><label htmlFor="class-description">Mô tả</label><textarea id="class-description" className="cm-textarea" rows={3} maxLength={1000} value={classForm.description} onChange={event => setClassForm(current => ({ ...current, description: event.target.value }))} /></div></div><p className="teacher-inline-note">Học sinh tham gia lớp theo quy trình ghi danh hiện có.</p><div className="teacher-modal-actions"><button type="button" className="cm-btn" disabled={pending} onClick={() => setEditOpen(false)}>Huỷ</button><button type="button" className="cm-btn cm-btn-primary" disabled={pending || !classForm.name.trim()} onClick={() => void saveClassroom()}>{pending ? 'Đang lưu…' : 'Lưu'}</button></div></section></div>}
+    {editOpen && <div className="cm-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setEditOpen(false) }}><section className="cm-modal teacher-class-modal" role="dialog" aria-modal="true" aria-labelledby="teacher-class-form-title"><div className="cm-modal-header"><h2 id="teacher-class-form-title">{editingId ? 'Chỉnh sửa lớp học' : 'Tạo lớp học'}</h2><button type="button" className="cm-btn cm-btn-sm" aria-label="Đóng" onClick={() => setEditOpen(false)}><X size={16} /></button></div><div className="teacher-modal-body"><div className="cm-grid-2"><div className="cm-form-group"><label htmlFor="class-name">Tên lớp <span aria-hidden="true">*</span></label><input id="class-name" className="cm-input" maxLength={160} value={classForm.name} onChange={event => setClassForm(current => ({ ...current, name: event.target.value }))} /></div><div className="cm-form-group"><label htmlFor="class-code">Mã lớp</label><input id="class-code" className="cm-input" maxLength={64} value={classForm.code} onChange={event => setClassForm(current => ({ ...current, code: event.target.value }))} /></div><div className="cm-form-group"><label htmlFor="class-subject">Môn học</label><input id="class-subject" className="cm-input" maxLength={100} value={classForm.subject} onChange={event => setClassForm(current => ({ ...current, subject: event.target.value }))} /></div><div className="cm-form-group"><label htmlFor="class-grade">Khối</label><input id="class-grade" className="cm-input" maxLength={32} value={classForm.grade} onChange={event => setClassForm(current => ({ ...current, grade: event.target.value }))} /></div><div className="cm-form-group"><label htmlFor="class-room">Phòng học</label><input id="class-room" className="cm-input" maxLength={80} value={classForm.room} onChange={event => setClassForm(current => ({ ...current, room: event.target.value }))} /></div><div className="cm-form-group"><label htmlFor="class-year">Năm học</label><input id="class-year" className="cm-input" maxLength={32} value={classForm.academicYear} onChange={event => setClassForm(current => ({ ...current, academicYear: event.target.value }))} /></div><div className="cm-form-group teacher-class-description-field"><label htmlFor="class-description">Mô tả</label><textarea id="class-description" className="cm-textarea" rows={3} maxLength={1000} value={classForm.description} onChange={event => setClassForm(current => ({ ...current, description: event.target.value }))} /></div></div><p className="teacher-inline-note">Học sinh tham gia lớp theo quy trình ghi danh hiện có.</p></div><footer className="teacher-modal-footer"><button type="button" className="cm-btn" disabled={pending} onClick={() => setEditOpen(false)}>Huỷ</button><button type="button" className="cm-btn cm-btn-primary" disabled={pending || !classForm.name.trim()} onClick={() => void saveClassroom()}>{pending ? 'Đang lưu…' : 'Lưu'}</button></footer></section></div>}
 
     {(studentDetailLoading || studentDetail) && (
       <div className="cm-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !studentDetailLoading) setStudentDetail(null) }}>

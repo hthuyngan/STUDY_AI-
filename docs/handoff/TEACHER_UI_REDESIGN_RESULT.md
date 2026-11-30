@@ -60,3 +60,13 @@ No Admin, Content, Student, authorization gate, schema, migration, or database r
 - Schedule exposes only `GET /api/v1/teacher/workspace/schedule`; schedule event CRUD is not implemented because the backend has no supported contract.
 - SQL Server-backed runtime behavior and real-data authorization flows require Local validation; Cloud did not perform those checks.
 - The Vite production build reports the existing large JavaScript chunk advisory (>500 kB).
+
+## T11–T20 final polish
+
+- **T11 Support:** Teacher support now calls the existing authenticated self-service routes for list, detail, and replies. The server scopes detail/reply to the current user, and the existing closed-ticket UI restriction remains. Admin support functions were left unchanged. The API response fields match the existing support DTOs.
+- **T12 Refresh:** Source review confirms a missing refresh cookie returns 401 before calling the service; invalid or expired sessions are also translated to 401. The reported startup 500 could not be reproduced or attributed from source, so auth behavior was not changed to mask it. If it recurs on Local, inspect the API exception/log trace.
+- **T13–T18 UI polish:** Dialogs scroll within the viewport, keep headers/actions available, and lock background scrolling. Teacher navigation retains its first link group while the rest scrolls independently. Select alignment, internal table scrolling, sticky action columns, native accessible Vietnamese file selection, and support subject clipping were corrected.
+- **T19 AI scope:** The no-class state explains why AI is unavailable and offers navigation to Classrooms. Existing AI modes already require a teacher-owned classroom in the backend.
+- **T20 async/source validation:** Classroom and support detail requests abort prior requests and ignore stale results; route effects already abort on unmount. Existing DTOs and endpoint paths were reviewed without fake data.
+- **Validation:** Frontend production build passed; `git diff --check` passed. No test suites, API smoke tests, SQL Server checks, or database integration tests were run. The earlier backend build result remains in the Validation section; this polish changes no backend source.
+- **Local follow-up:** Verify the final UI and support ownership/reply behavior against the existing local SQL Server data. If the refresh 500 appears, inspect its API log/exception trace. Keep Admin, Content, and Student route behavior unchanged.

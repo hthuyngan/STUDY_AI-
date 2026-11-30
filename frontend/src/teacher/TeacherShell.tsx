@@ -152,7 +152,7 @@ export default function TeacherShell({ user, onLogout }: { user: AuthUser; onLog
         {activeView === 'materials' && <TeacherMaterialsPage />}
         {activeView === 'grading' && <TeacherGradingPage />}
         {activeView === 'analytics' && <TeacherAnalyticsPage />}
-        {activeView === 'ai-assistant' && <TeacherAiAssistantPage />}
+        {activeView === 'ai-assistant' && <TeacherAiAssistantPage onNavigate={navigate} />}
         {activeView === 'support' && <TeacherSupportPage userEmail={user.email ?? ''} />}
       </main>
     </div>

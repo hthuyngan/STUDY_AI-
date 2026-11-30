@@ -5,9 +5,10 @@ import { ApiError, createSupportTicket } from './api'
 interface SupportRequestFormProps {
   userEmail: string
   onSuccess?: () => void
+  subjectPlaceholder?: string
 }
 
-export default function SupportRequestForm({ userEmail, onSuccess }: SupportRequestFormProps) {
+export default function SupportRequestForm({ userEmail, onSuccess, subjectPlaceholder = 'Nhập tiêu đề yêu cầu hỗ trợ…' }: SupportRequestFormProps) {
   const [subject, setSubject] = useState('')
   const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -66,7 +67,7 @@ export default function SupportRequestForm({ userEmail, onSuccess }: SupportRequ
         <span>Tiêu đề</span>
         <input
           type="text"
-          placeholder="Nhập tiêu đề yêu cầu hỗ trợ…"
+          placeholder={subjectPlaceholder}
           value={subject}
           maxLength={200}
           onChange={e => setSubject(e.target.value)}
