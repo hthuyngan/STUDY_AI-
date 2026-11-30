@@ -22,7 +22,8 @@ const STATUS_LABEL: Record<string, string> = {
 interface AssessmentItem {
   id: string
   lessonId?: string
-  title: string
+  title?: string
+  lessonTitle?: string
   passingScore?: number
   durationMinutes?: number
   questionCount?: number
@@ -40,6 +41,10 @@ interface BankQuestion {
   id: string
   prompt?: string
   content?: string
+}
+
+function assessmentTitle(item: AssessmentItem) {
+  return item.title?.trim() || item.lessonTitle?.trim() || ''
 }
 
 export default function ContentAssessmentsPage() {
@@ -186,7 +191,7 @@ export default function ContentAssessmentsPage() {
         body: JSON.stringify({ status: 'published' }),
       })
       setNotice('Đã xuất bản đề kiểm tra.')
-      await load()
+      setItems(current => current.map(item => item.id === id ? { ...item, status: 'published' } : item))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể xuất bản đề kiểm tra.')
     } finally {
@@ -199,7 +204,7 @@ export default function ContentAssessmentsPage() {
     <div className="content-page content-assessments">
         <div className="cm-header">
           <div>
-            <h1>Gắn câu hỏi: {editingAssessment.title}</h1>
+            <h1>Gắn câu hỏi: {assessmentTitle(editingAssessment) || 'Chưa có tiêu đề'}</h1>
             <p>Đã chọn {selectedItems.length} câu hỏi</p>
           </div>
           <div className="cm-actions">
@@ -268,9 +273,9 @@ export default function ContentAssessmentsPage() {
   }
 
   return (
-      <div className="content-page content-assessments">
+      <div className="content-page content-assessments content-assessment-editor">
       <div className="cm-header">
-        <div>
+    <div className="content-page content-assessments">
           <h1>Đề kiểm tra</h1>
         </div>
         <div className="cm-actions">
@@ -287,7 +292,9 @@ export default function ContentAssessmentsPage() {
       {notice && <div className="cm-alert cm-alert-success" role="status"><Check size={16} /><div>{notice}</div></div>}
 
       {creating && (
-        <div className="cm-card assessment-create-form" style={{ marginBottom: 16 }}>
+        <section className="cm-card assessment-create-form content-create-panel">
+          <header className="content-section-heading"><h2>Tạo đề kiểm tra</h2><p>Chọn bài học, đặt yêu cầu và thời lượng.</p></header>
+          <div className="content-assessment-form-body">
           <div className="cm-grid-2">
             <div className="cm-form-group">
               <label htmlFor="assessment-lesson">Bài học liên kết</label>
@@ -315,11 +322,13 @@ export default function ContentAssessmentsPage() {
             <button type="button" className="cm-btn cm-btn-primary" disabled={pending} onClick={() => void createAssessment()}>Lưu đề kiểm tra</button>
             <button type="button" className="cm-btn" onClick={() => setCreating(false)}>Huỷ</button>
           </div>
-        </div>
+          </div>
+        </section>
       )}
 
-      <div className="cm-table-wrap">
-        <table className="cm-table">
+      <section className="cm-card content-assessment-list">
+        <header className="content-section-heading"><h2>Danh sách đề kiểm tra</h2><p>{loading ? 'Đang tải dữ liệu…' : `${items.length} đề trong kết quả`}</p></header>
+        <div className="cm-table-wrap"><table className="cm-table content-assessment-table">
           <thead>
             <tr><th>Tên đề</th><th>Thời lượng</th><th>Số câu</th><th>Trạng thái</th><th>Thao tác</th></tr>
           </thead>
@@ -331,7 +340,7 @@ export default function ContentAssessmentsPage() {
             ) : (
               items.map(item => (
                 <tr key={item.id}>
-                  <td><strong>{item.title}</strong></td>
+                  <td><strong>{assessmentTitle(item) || 'Chưa có tiêu đề'}</strong></td>
                   <td>{item.durationMinutes ?? 45} phút</td>
                   <td>{item.questionCount ?? 0}</td>
                   <td>
@@ -345,17 +354,15 @@ export default function ContentAssessmentsPage() {
                       <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void openQuestionPicker(item)}>
                         <Edit3 size={14} /> Gắn câu hỏi
                       </button>
-                      <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void publishAssessment(item.id)}>
-                        Xuất bản
-                      </button>
+                      {item.status !== 'published' && <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void publishAssessment(item.id)}>Xuất bản</button>}
                     </div>
                   </td>
                 </tr>
               ))
             )}
           </tbody>
-        </table>
-      </div>
+        </table></div>
+      </section>
     </div>
   )
 }

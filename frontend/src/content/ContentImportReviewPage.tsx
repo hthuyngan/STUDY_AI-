@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, Check, RefreshCw, UploadCloud } from 'lucide-react'
 import { contentRequest, expectArray, expectObject, expectPaged } from './contentApi'
+import MathRenderer from './MathRenderer'
+import { contentStatusClass, contentStatusLabel } from './contentStatus'
 
 interface ErrorReportItem {
   id: string
@@ -15,6 +17,7 @@ interface ReviewItem {
   title?: string
   type?: string
   status?: string
+  contentPreview?: { introduction?: string; prompt?: string; formulas?: string; summary?: string; definitions?: string }
 }
 
 interface PreviewSummary {
@@ -155,7 +158,7 @@ export default function ContentImportReviewPage({
   }
 
   return (
-    <div>
+    <div className="content-import-review">
       <div className="cm-header">
         <div>
           <h1>Import & Kiểm duyệt</h1>
@@ -168,7 +171,7 @@ export default function ContentImportReviewPage({
         )}
       </div>
 
-      <div className="cm-tabs" role="tablist">
+      <div className="cm-tabs content-review-tabs" role="tablist" aria-label="Quy trình nội dung">
         <button type="button" className={`cm-tab ${tab === 'import' ? 'active' : ''}`} onClick={() => setTab('import')}>
           Nhập dữ liệu
         </button>
@@ -184,8 +187,9 @@ export default function ContentImportReviewPage({
       {notice && <div className="cm-alert cm-alert-success" role="status"><Check size={18} /><div>{notice}</div></div>}
 
       {tab === 'import' && (
-        <div className="cm-card">
-          <div className="cm-form-group">
+        <section className="cm-card content-import-panel">
+          <header className="content-section-heading"><h2>Nhập dữ liệu</h2><p>Xem trước, rà soát lỗi rồi mới xác nhận ghi dữ liệu.</p></header>
+          <div className="content-import-body"><div className="cm-form-group">
             <label htmlFor="import-file">Chọn tệp dữ liệu (.json, .csv, .xlsx)</label>
             <input
               id="import-file"
@@ -226,7 +230,8 @@ export default function ContentImportReviewPage({
               </button>
             )}
           </div>
-        </div>
+          </div>
+        </section>
       )}
 
       {tab === 'review' && (
@@ -244,9 +249,9 @@ export default function ContentImportReviewPage({
                 ) : (
                   approvals.map(r => (
                     <tr key={r.id}>
-                      <td>{r.title || r.id}</td>
+                      <td><div className="content-review-entry"><strong>{r.title || r.id}</strong>{(r.contentPreview?.prompt || r.contentPreview?.introduction) && <MathRenderer content={r.contentPreview.prompt || r.contentPreview.introduction} className="content-review-preview" />}</div></td>
                       <td>{r.type || 'content'}</td>
-                      <td><span className="cm-badge cm-badge-warn">{r.status || 'pending'}</span></td>
+                      <td><span className={`cm-badge ${contentStatusClass(r.status || 'pending')}`}>{contentStatusLabel(r.status || 'pending')}</span></td>
                     </tr>
                   ))
                 )}
@@ -269,7 +274,7 @@ export default function ContentImportReviewPage({
                     <tr key={p.id}>
                       <td>{p.title || p.id}</td>
                       <td>{p.type || 'content'}</td>
-                      <td><span className="cm-badge cm-badge-success">{p.status || 'published'}</span></td>
+                      <td><span className={`cm-badge ${contentStatusClass(p.status || 'published')}`}>{contentStatusLabel(p.status || 'published')}</span></td>
                     </tr>
                   ))
                 )}
@@ -295,7 +300,7 @@ export default function ContentImportReviewPage({
                   <tr key={errItem.id}>
                     <td>{errItem.title || errItem.id}</td>
                     <td>{errItem.description || '—'}</td>
-                    <td><span className="cm-badge">{errItem.status || 'open'}</span></td>
+                    <td><span className={`cm-badge ${contentStatusClass(errItem.status || 'open')}`}>{contentStatusLabel(errItem.status || 'open')}</span></td>
                     <td>
                       <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void resolveErrorReport(errItem.id)}>
                         Đánh dấu đã xử lý

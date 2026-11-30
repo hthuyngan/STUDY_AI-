@@ -20,6 +20,18 @@ interface QuestionItem {
   rowVersion?: string | null
 }
 
+function questionTypeLabel(value?: string) {
+  return ({ 'multiple-choice': 'Trắc nghiệm', multiple_choice: 'Trắc nghiệm', 'true-false': 'Đúng / sai', short_answer: 'Trả lời ngắn', 'short-answer': 'Trả lời ngắn', essay: 'Tự luận' } as Record<string, string>)[value || ''] || 'Chưa phân loại'
+}
+
+function difficultyLabel(value?: string) {
+  return ({ easy: 'Nhận biết', medium: 'Thông hiểu', hard: 'Vận dụng' } as Record<string, string>)[value || ''] || 'Chưa xác định'
+}
+
+function statusLabel(value?: string) {
+  return ({ draft: 'Bản nháp', pending: 'Chờ duyệt', pending_review: 'Chờ duyệt', published: 'Đã xuất bản', rejected: 'Cần chỉnh sửa' } as Record<string, string>)[value || ''] || value || 'Chưa xác định'
+}
+
 export default function ContentQuestionsPage() {
   const [questions, setQuestions] = useState<QuestionItem[]>([])
   const [total, setTotal] = useState(0)
@@ -166,7 +178,7 @@ export default function ContentQuestionsPage() {
 
   if (editing) {
     return (
-      <div>
+      <div className="content-question-editor">
         <div className="cm-header">
           <div>
             <h1>{editing.id ? 'Chỉnh sửa câu hỏi' : 'Tạo câu hỏi mới'}</h1>
@@ -182,8 +194,9 @@ export default function ContentQuestionsPage() {
 
         {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={18} /><div>{error}</div></div>}
 
-        <div className="cm-grid-2">
-          <div className="cm-card">
+        <div className="content-editor-layout">
+          <section className="cm-card content-editor-fields" aria-label="Thông tin câu hỏi">
+            <header className="content-section-heading"><h2>Nội dung câu hỏi</h2><p>Phân loại và soạn nội dung với công thức toán.</p></header>
             <div className="cm-grid-2">
               <div className="cm-form-group">
                 <label>Loại câu hỏi</label>
@@ -239,10 +252,10 @@ export default function ContentQuestionsPage() {
             </div>
 
             <MathEditor label="Lời giải chi tiết" value={explanation} onChange={setExplanation} rows={4} />
-          </div>
+          </section>
 
-          <div className="cm-card">
-            <h2 style={{ margin: '0 0 12px', fontSize: '1rem' }}>Xem trước hiển thị người học</h2>
+          <section className="cm-card content-question-preview">
+            <header className="content-section-heading"><h2>Xem trước</h2><p>Hiển thị theo cách người học sẽ thấy.</p></header>
             <div style={{ marginBottom: 14 }}>
               <MathRenderer content={prompt || 'Chưa có nội dung câu hỏi.'} />
             </div>
@@ -262,14 +275,14 @@ export default function ContentQuestionsPage() {
                 <MathRenderer content={explanation} />
               </div>
             )}
-          </div>
+          </section>
         </div>
       </div>
     )
   }
 
   return (
-    <div>
+    <div className="content-question-bank">
       <div className="cm-header">
         <div>
           <h1>Ngân hàng câu hỏi</h1>
@@ -288,8 +301,8 @@ export default function ContentQuestionsPage() {
       {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={18} /><div>{error}</div></div>}
       {notice && <div className="cm-alert cm-alert-success" role="status"><Check size={18} /><div>{notice}</div></div>}
 
-      <div className="cm-toolbar">
-        <input className="cm-input" placeholder="Tìm câu hỏi…" value={search} onChange={e => { setPage(1); setSearch(e.target.value) }} />
+      <div className="cm-toolbar content-question-filters" role="search">
+        <input className="cm-input content-question-search" aria-label="Tìm câu hỏi" placeholder="Tìm theo nội dung câu hỏi…" value={search} onChange={e => { setPage(1); setSearch(e.target.value) }} />
         <select className="cm-select" value={difficulty} onChange={e => { setPage(1); setDifficulty(e.target.value) }}>
           <option value="">Tất cả độ khó</option>
           <option value="easy">Dễ</option>
@@ -303,30 +316,30 @@ export default function ContentQuestionsPage() {
         </select>
       </div>
 
-      <div className="cm-table-wrap">
-        <table className="cm-table">
+      <div className="cm-table-wrap content-question-table-wrap">
+        <table className="cm-table content-question-table">
           <thead>
             <tr><th>Nội dung</th><th>Loại</th><th>Độ khó</th><th>Trạng thái</th><th>Thao tác</th></tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={5}>Đang tải danh sách câu hỏi…</td></tr>
+              <tr><td className="content-table-state" colSpan={5}>Đang tải danh sách câu hỏi…</td></tr>
             ) : !questions.length ? (
-              <tr><td colSpan={5}>Chưa có câu hỏi nào.</td></tr>
+              <tr><td className="content-table-state" colSpan={5}>{search || difficulty || status ? 'Không tìm thấy câu hỏi phù hợp.' : 'Chưa có câu hỏi nào.'}</td></tr>
             ) : (
               questions.map(q => (
                 <tr key={q.id}>
-                  <td style={{ maxWidth: 440 }}><MathRenderer content={q.prompt || q.content} inline /></td>
-                  <td><span className="cm-badge">{q.type || 'multiple_choice'}</span></td>
-                  <td><span className="cm-badge">{q.difficulty || 'medium'}</span></td>
-                  <td><span className="cm-badge">{q.status || 'draft'}</span></td>
+                  <td className="content-question-prompt"><MathRenderer content={q.prompt || q.content} inline /></td>
+                  <td><span className="cm-badge">{questionTypeLabel(q.type)}</span></td>
+                  <td><span className={`cm-badge ${q.difficulty === 'hard' ? 'cm-badge-danger' : q.difficulty === 'easy' ? 'cm-badge-success' : ''}`}>{difficultyLabel(q.difficulty)}</span></td>
+                  <td><span className={`cm-badge ${q.status === 'published' ? 'cm-badge-success' : q.status === 'rejected' ? 'cm-badge-danger' : 'cm-badge-warn'}`}>{statusLabel(q.status)}</span></td>
                   <td>
                     <div className="cm-actions">
                       <button type="button" className="cm-btn cm-btn-sm" onClick={() => void openEditor(q)}>
                         <Edit3 size={14} /> Sửa
                       </button>
                       <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void flagForReview(q.id)}>
-                        <Flag size={14} /> Đánh dấu cần kiểm duyệt
+                        <Flag size={14} /> Đánh dấu kiểm duyệt
                       </button>
                     </div>
                   </td>
