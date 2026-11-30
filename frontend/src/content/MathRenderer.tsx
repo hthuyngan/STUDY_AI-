@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react'
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
 
@@ -34,7 +35,7 @@ export function parseMathSegments(input: string): Segment[] {
   return segments
 }
 
-export default function MathRenderer({
+function MathRenderer({
   content,
   className = '',
   inline = false,
@@ -43,8 +44,8 @@ export default function MathRenderer({
   className?: string
   inline?: boolean
 }) {
+  const segments = useMemo(() => (content ? parseMathSegments(content) : []), [content])
   if (!content) return null
-  const segments = parseMathSegments(content)
   const Tag = inline ? 'span' : 'div'
 
   return (
@@ -83,3 +84,5 @@ export default function MathRenderer({
     </Tag>
   )
 }
+
+export default memo(MathRenderer)

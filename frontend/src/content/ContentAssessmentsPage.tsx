@@ -3,6 +3,22 @@ import { AlertTriangle, Check, Edit3, Plus, RefreshCw } from 'lucide-react'
 import { contentRequest, expectObject, expectPaged } from './contentApi'
 import MathRenderer from './MathRenderer'
 
+const STATUS_BADGE: Record<string, string> = {
+  published: 'cm-badge-success',
+  active: 'cm-badge-success',
+  draft: '',
+  pending: 'cm-badge-warn',
+  archived: 'cm-badge-danger',
+}
+
+const STATUS_LABEL: Record<string, string> = {
+  published: 'Đã xuất bản',
+  active: 'Đang hoạt động',
+  draft: 'Bản nháp',
+  pending: 'Chờ duyệt',
+  archived: 'Đã lưu trữ',
+}
+
 interface AssessmentItem {
   id: string
   lessonId?: string
@@ -180,11 +196,11 @@ export default function ContentAssessmentsPage() {
 
   if (editingAssessment) {
     return (
-      <div>
+    <div className="content-page content-assessments">
         <div className="cm-header">
           <div>
             <h1>Gắn câu hỏi: {editingAssessment.title}</h1>
-            <p>Chọn câu hỏi từ ngân hàng và thiết lập điểm số cho từng câu.</p>
+            <p>Đã chọn {selectedItems.length} câu hỏi</p>
           </div>
           <div className="cm-actions">
             <button type="button" className="cm-btn" onClick={() => setEditingAssessment(null)}>Quay lại</button>
@@ -198,18 +214,23 @@ export default function ContentAssessmentsPage() {
             </button>
           </div>
         </div>
-        {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={18} /><div>{error}</div></div>}
+        {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={16} /><div>{error}</div></div>}
         <div className="cm-table-wrap">
           <table className="cm-table">
-            <thead><tr><th>Chọn</th><th>Nội dung câu hỏi</th><th>Điểm</th></tr></thead>
+            <thead><tr><th style={{ width: 72 }}>Chọn</th><th>Nội dung câu hỏi</th><th style={{ width: 112 }}>Điểm</th></tr></thead>
             <tbody>
-              {bankQuestions.map(q => {
+              {!detailLoaded ? (
+                <tr><td colSpan={3} className="cm-empty">Đang tải câu hỏi…</td></tr>
+              ) : !bankQuestions.length ? (
+                <tr><td colSpan={3} className="cm-empty">Ngân hàng chưa có câu hỏi.</td></tr>
+              ) : bankQuestions.map(q => {
                 const found = selectedItems.find(item => item.questionId === q.id)
                 return (
                   <tr key={q.id}>
                     <td>
                       <input
                         type="checkbox"
+                        aria-label={`Chọn câu hỏi ${q.id}`}
                         checked={Boolean(found)}
                         onChange={() =>
                           setSelectedItems(prev =>
@@ -225,7 +246,8 @@ export default function ContentAssessmentsPage() {
                           type="number"
                           min={1}
                           className="cm-input"
-                          style={{ width: 70 }}
+                          style={{ width: 76 }}
+                          aria-label={`Điểm câu hỏi ${q.id}`}
                           value={found.points}
                           onChange={e =>
                             setSelectedItems(prev =>
@@ -246,11 +268,10 @@ export default function ContentAssessmentsPage() {
   }
 
   return (
-    <div>
+      <div className="content-page content-assessments">
       <div className="cm-header">
         <div>
           <h1>Đề kiểm tra</h1>
-          <p>Tạo, chỉnh sửa đề kiểm tra, gắn câu hỏi và quản lý trạng thái xuất bản.</p>
         </div>
         <div className="cm-actions">
           <button type="button" className="cm-btn" onClick={() => void load()} disabled={loading}>
@@ -262,32 +283,32 @@ export default function ContentAssessmentsPage() {
         </div>
       </div>
 
-      {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={18} /><div>{error}</div></div>}
-      {notice && <div className="cm-alert cm-alert-success" role="status"><Check size={18} /><div>{notice}</div></div>}
+      {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={16} /><div>{error}</div></div>}
+      {notice && <div className="cm-alert cm-alert-success" role="status"><Check size={16} /><div>{notice}</div></div>}
 
       {creating && (
-        <div className="cm-card" style={{ marginBottom: 16 }}>
+        <div className="cm-card assessment-create-form" style={{ marginBottom: 16 }}>
           <div className="cm-grid-2">
             <div className="cm-form-group">
-              <label>Bài học liên kết</label>
-              <select className="cm-select" value={lessonId} onChange={e => setLessonId(e.target.value)}>
+              <label htmlFor="assessment-lesson">Bài học liên kết</label>
+              <select id="assessment-lesson" className="cm-select" value={lessonId} onChange={e => setLessonId(e.target.value)}>
                 <option value="">-- Chọn bài học --</option>
                 {lessons.map(l => <option key={l.id} value={l.id}>{l.title}</option>)}
               </select>
             </div>
             <div className="cm-form-group">
-              <label>Tên đề kiểm tra</label>
-              <input className="cm-input" value={title} onChange={e => setTitle(e.target.value)} placeholder="Nhập tên đề…" />
+              <label htmlFor="assessment-title">Tên đề kiểm tra</label>
+              <input id="assessment-title" className="cm-input" value={title} onChange={e => setTitle(e.target.value)} placeholder="Nhập tên đề…" />
             </div>
           </div>
           <div className="cm-grid-2">
             <div className="cm-form-group">
-              <label>Điểm đạt (%)</label>
-              <input className="cm-input" type="number" min={0} max={100} value={passingScore} onChange={e => setPassingScore(Number(e.target.value))} />
+              <label htmlFor="assessment-passing-score">Điểm đạt (%)</label>
+              <input id="assessment-passing-score" className="cm-input" type="number" min={0} max={100} value={passingScore} onChange={e => setPassingScore(Number(e.target.value))} />
             </div>
             <div className="cm-form-group">
-              <label>Thời lượng (phút)</label>
-              <input className="cm-input" type="number" min={5} value={duration} onChange={e => setDuration(Number(e.target.value))} />
+              <label htmlFor="assessment-duration">Thời lượng (phút)</label>
+              <input id="assessment-duration" className="cm-input" type="number" min={5} value={duration} onChange={e => setDuration(Number(e.target.value))} />
             </div>
           </div>
           <div className="cm-actions" style={{ marginTop: 12 }}>
@@ -304,19 +325,24 @@ export default function ContentAssessmentsPage() {
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={5}>Đang tải danh sách đề kiểm tra…</td></tr>
+              <tr><td colSpan={5} className="cm-empty">Đang tải danh sách đề kiểm tra…</td></tr>
             ) : !items.length ? (
-              <tr><td colSpan={5}>Chưa có đề kiểm tra nào.</td></tr>
+              <tr><td colSpan={5} className="cm-empty">Chưa có đề kiểm tra nào.</td></tr>
             ) : (
               items.map(item => (
                 <tr key={item.id}>
                   <td><strong>{item.title}</strong></td>
                   <td>{item.durationMinutes ?? 45} phút</td>
                   <td>{item.questionCount ?? 0}</td>
-                  <td><span className="cm-badge">{item.status || 'draft'}</span></td>
+                  <td>
+                    {(() => {
+                      const status = item.status || 'draft'
+                      return <span className={`cm-badge ${STATUS_BADGE[status] ?? ''}`}>{STATUS_LABEL[status] ?? status}</span>
+                    })()}
+                  </td>
                   <td>
                     <div className="cm-actions">
-                      <button type="button" className="cm-btn cm-btn-sm" onClick={() => void openQuestionPicker(item)}>
+                      <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void openQuestionPicker(item)}>
                         <Edit3 size={14} /> Gắn câu hỏi
                       </button>
                       <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void publishAssessment(item.id)}>

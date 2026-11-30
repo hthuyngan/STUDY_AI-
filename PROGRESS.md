@@ -1,5 +1,10 @@
 # STUDY_AI — Tiến độ hiện hành (2026-11-29)
 
+- **Checkpoint Content Lessons (2026-11-30)**: Hoàn thiện trạng thái accessibility/loading và empty state cho bảng bài học; giữ nguyên API, DTO, lifecycle, revision và `rowVersion`.
+- **Checkpoint Math (2026-11-30)**: MathRenderer giữ thứ tự hook ổn định cả khi `content` rỗng; MathEditor được rà soát, giữ nguyên nhập/chèn vùng chọn, inline/display và raw LaTeX.
+- **Checkpoint ContentShell (2026-11-30)**: Đối chiếu cấu trúc shell cùng Admin/Teacher; giữ nguyên route, breadcrumb và role gating hiện có, không cần thay đổi nghiệp vụ.
+- **Checkpoint Build/Review (2026-11-30)**: Frontend build PASS (`tsc --noEmit && vite build`); `git diff --check` sạch sau khi bỏ dòng trắng cuối CSS. Rà soát diff xác nhận endpoint, DTO, composition metadata, revision, `rowVersion`, thao tác vòng đời và role gating không bị sửa; chỉ UI/accessibility và memoization. Chưa chạy test diện rộng; visual QA thủ công chưa thực hiện theo phạm vi không dùng Computer Use/Playwright.
+
 - **Baseline Git**: `ac90d6fe`
 - **Trạng thái Admin**: DONE (giữ nguyên toàn bộ Admin, Authentication và RBAC).
 - **Trạng thái Content Manager (`/content`)**: DONE (đã bàn giao ở commit `844865a3`).

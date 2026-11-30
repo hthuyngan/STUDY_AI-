@@ -411,7 +411,7 @@ export default function ContentLessonsPage() {
 
   if (editing && selected) {
     return (
-      <div>
+      <div className="cm-lessons-page">
         <div className="cm-header">
           <div>
             <h1>Soạn bài: {selected.title}</h1>
@@ -442,7 +442,7 @@ export default function ContentLessonsPage() {
         {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={18} /><div>{error}</div></div>}
         {notice && <div className="cm-alert cm-alert-success" role="status"><Check size={18} /><div>{notice}</div></div>}
 
-        <div className="cm-tabs" role="tablist">
+        <div className="cm-tabs cm-lessons-tabs" role="tablist" aria-label="Nội dung bài học">
           <button type="button" className={`cm-tab ${editorTab === 'composition' ? 'active' : ''}`} onClick={() => setEditorTab('composition')}>
             <BookOpen size={14} /> Composition ({blocks.length})
           </button>
@@ -458,7 +458,7 @@ export default function ContentLessonsPage() {
         </div>
 
         {editorTab === 'composition' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="cm-lessons-composition">
             <div className="cm-card">
               <div className="cm-form-group" style={{ marginBottom: 0 }}>
                 <label>Ghi chú phiên bản (tuỳ chọn)</label>
@@ -641,7 +641,7 @@ export default function ContentLessonsPage() {
   }
 
   return (
-    <div>
+    <div className="cm-lessons-page">
       <div className="cm-header">
         <div>
           <h1>Bài học & Học liệu</h1>
@@ -661,7 +661,7 @@ export default function ContentLessonsPage() {
       {notice && <div className="cm-alert cm-alert-success" role="status"><Check size={18} /><div>{notice}</div></div>}
 
       {creating && (
-        <div className="cm-card" style={{ marginBottom: 16 }}>
+        <div className="cm-card cm-lesson-create">
           <div className="cm-grid-2">
             <div className="cm-form-group">
               <label>Chương</label>
@@ -704,7 +704,7 @@ export default function ContentLessonsPage() {
         </div>
       )}
 
-      <div className="cm-toolbar">
+      <div className="cm-toolbar cm-lessons-filters">
         <input className="cm-input" placeholder="Tìm bài học…" value={search} onChange={e => { setPage(1); setSearch(e.target.value) }} />
         <select className="cm-select" value={statusFilter} onChange={e => { setPage(1); setStatusFilter(e.target.value) }}>
           <option value="">Tất cả trạng thái</option>
@@ -714,33 +714,35 @@ export default function ContentLessonsPage() {
         </select>
       </div>
 
-      <div className="cm-table-wrap">
-        <table className="cm-table">
-          <thead>
-            <tr><th>Tên bài học</th><th>Giới thiệu</th><th>Trạng thái</th><th>Thao tác</th></tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr><td colSpan={4}>Đang tải danh sách bài học…</td></tr>
-            ) : !lessons.length ? (
-              <tr><td colSpan={4}>Chưa có bài học nào.</td></tr>
-            ) : (
-              lessons.map(lesson => (
-                <tr key={lesson.id}>
-                  <td><strong>{lesson.title}</strong></td>
-                  <td><MathRenderer content={lesson.introduction || lesson.summary} inline /></td>
-                  <td><span className="cm-badge">{lesson.status || 'draft'}</span></td>
-                  <td>
-                    <button type="button" className="cm-btn cm-btn-sm" onClick={() => void openEditor(lesson)}>
-                      <Edit3 size={14} /> Soạn bài
-                    </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+      <section className="cm-card cm-lessons-list" aria-label="Danh sách bài học" aria-busy={loading}>
+        <div className="cm-table-wrap">
+          <table className="cm-table">
+            <thead>
+              <tr><th>Tên bài học</th><th>Giới thiệu</th><th>Trạng thái</th><th>Thao tác</th></tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td colSpan={4} className="cm-table-empty">Đang tải danh sách bài học…</td></tr>
+              ) : !lessons.length ? (
+                <tr><td colSpan={4} className="cm-table-empty">Chưa có bài học nào phù hợp với bộ lọc hiện tại.</td></tr>
+              ) : (
+                lessons.map(lesson => (
+                  <tr key={lesson.id}>
+                    <td><strong>{lesson.title}</strong></td>
+                    <td><MathRenderer content={lesson.introduction || lesson.summary} inline /></td>
+                    <td><span className="cm-badge">{lesson.status || 'draft'}</span></td>
+                    <td>
+                      <button type="button" className="cm-btn cm-btn-sm" onClick={() => void openEditor(lesson)}>
+                        <Edit3 size={14} /> Soạn bài
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
 
       {total > pageSize && (
         <div className="cm-actions" style={{ marginTop: 12, justifyContent: 'flex-end' }}>
