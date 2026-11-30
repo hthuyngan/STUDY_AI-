@@ -45,7 +45,7 @@ export default function SupportRequestForm({ userEmail, onSuccess }: SupportRequ
   }
 
   return (
-    <form className="um-form" onSubmit={handleSubmit} noValidate>
+    <form className="um-form content-support-form" onSubmit={handleSubmit} noValidate>
       {error && (
         <div className="error-banner" role="alert" style={{ marginBottom: 12 }}>
           <CircleAlert size={16} aria-hidden="true" />

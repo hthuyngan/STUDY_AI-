@@ -175,7 +175,7 @@ export default function ContentShell({ user, onLogout }: { user: AuthUser; onLog
         <button className="mobile-close icon-button" aria-label="Đóng menu" onClick={() => setMenuOpen(false)}>
           <X size={18} />
         </button>
-        <div className="sidebar-content">
+        <div className="sidebar-content content-sidebar-content">
           <div className="workspace">
             <span className="workspace-icon"><ShieldCheck size={18} /></span>
             <div>Quản trị nội dung<small>AI Tutor · Toán 12</small></div>
@@ -193,7 +193,7 @@ export default function ContentShell({ user, onLogout }: { user: AuthUser; onLog
             ))}
           </nav>
         </div>
-        <div className="sidebar-footer">
+        <div className="sidebar-footer content-sidebar-footer">
           <div className="footer-rule" />
           <span className="footer-brand">AI TUTOR <span>/</span> CONTENT</span>
           <p>Không gian vận hành học tập</p>

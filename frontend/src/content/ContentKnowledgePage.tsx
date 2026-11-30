@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, Check, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { contentRequest, expectArray } from './contentApi'
+import { contentStatusClass, contentStatusLabel } from './contentStatus'
 
 interface KnowledgeSource {
   id: string
@@ -221,7 +222,7 @@ export default function ContentKnowledgePage() {
               sources.map(src => (
                 <tr key={src.id}>
                   <td>{src.name || src.title || src.id}</td>
-                  <td><span className="cm-badge">{src.status || 'ready'}</span></td>
+                  <td><span className={`cm-badge ${contentStatusClass(src.status)}`}>{contentStatusLabel(src.status || 'ready')}</span></td>
                   <td>
                     <div className="cm-actions">
                       <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void syncSource(src.id)}>

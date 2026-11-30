@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, Archive, Check, FolderTree, Plus, RefreshCw, Search } from 'lucide-react'
 import { contentRequest, expectArray } from './contentApi'
+import { contentStatusClass, contentStatusLabel } from './contentStatus'
 
 type CatalogTab = 'curricula' | 'subjects' | 'chapters' | 'topics' | 'grades' | 'editions'
 
@@ -208,7 +209,7 @@ export default function ContentCurriculumPage({
                   onClick={() => setSelected(item)}
                 >
                   <span>{item.title || item.name || item.id}</span>
-                  <span className={`cm-badge ${item.status === 'published' ? 'cm-badge-success' : 'cm-badge-warn'}`}>{item.status || 'active'}</span>
+                  <span className={`cm-badge ${contentStatusClass(item.status)}`}>{contentStatusLabel(item.status || 'active')}</span>
                 </button>
               ))}
             </div>
@@ -224,7 +225,7 @@ export default function ContentCurriculumPage({
               <dl className="cm-detail-list">
                 <div className="cm-detail-row"><dt>Tên</dt><dd>{selected.title || selected.name || '—'}</dd></div>
                 <div className="cm-detail-row"><dt>Mã</dt><dd>{selected.code || selected.id}</dd></div>
-                <div className="cm-detail-row"><dt>Trạng thái</dt><dd><span className={`cm-badge ${selected.status === 'published' ? 'cm-badge-success' : 'cm-badge-warn'}`}>{selected.status || 'active'}</span></dd></div>
+                <div className="cm-detail-row"><dt>Trạng thái</dt><dd><span className={`cm-badge ${contentStatusClass(selected.status)}`}>{contentStatusLabel(selected.status || 'active')}</span></dd></div>
                 {selected.description && <div className="cm-detail-row"><dt>Mô tả</dt><dd>{selected.description}</dd></div>}
               </dl>
               {canPublish && (tab === 'curricula' || tab === 'editions') && (

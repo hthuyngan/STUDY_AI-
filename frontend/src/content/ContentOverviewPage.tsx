@@ -12,14 +12,21 @@ import type { ContentView } from './ContentShell'
 
 interface WorkspaceDashboard {
   totalLessons?: number
-  draftLessons?: number
-  publishedLessons?: number
+  publishedCount?: number
+  draftCount?: number
+  pendingReviewCount?: number
+  openErrorReportsCount?: number
   totalQuestions?: number
-  pendingQuestions?: number
+  totalExams?: number
+  totalMaterials?: number
+  aiSourcesIndexedCount?: number
+  aiSourcesFailedCount?: number
+  questionsByChapter?: { chapterCode: string; chapterTitle: string; questionCount: number; lessonCount: number }[]
+  recentEdits?: { id: string; entityType: string; title: string; action: string; actor: string; timestamp: string }[]
+  /* Optional older fields are normalized for deployments during rollout. */
+  publishedLessons?: number
   openErrorReports?: number
   pendingReviews?: number
-  chapterProgress?: { id: string; title: string; lessonCount?: number; publishedCount?: number; status?: string }[]
-  recentActivities?: { id: string; actor?: string; action?: string; targetTitle?: string; timestamp?: string }[]
   queueItems?: { id: string; type?: string; title?: string; status?: string; createdAt?: string }[]
 }
 
@@ -27,6 +34,9 @@ export default function ContentOverviewPage({ onNavigate }: { onNavigate: (view:
   const [data, setData] = useState<WorkspaceDashboard | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const chapterStats = data?.questionsByChapter ?? []
+  const activityItems = data?.recentEdits ?? []
+  const number = (value: number | null | undefined) => value == null ? '—' : new Intl.NumberFormat('vi-VN').format(value)
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)
@@ -74,17 +84,17 @@ export default function ContentOverviewPage({ onNavigate }: { onNavigate: (view:
       )}
 
       <section className="metrics content-metrics" aria-label="Chỉ số nội dung" aria-busy={loading}>
-        <div className="metric"><div className="metric-label">Bài học<BookOpen size={18} /></div><div className="metric-value">{loading ? '—' : (data?.totalLessons ?? '—')}</div><p>Đã xuất bản: {loading ? '—' : (data?.publishedLessons ?? '—')}</p></div>
-        <div className="metric"><div className="metric-label">Bài học nháp<FolderTree size={18} /></div><div className="metric-value">{loading ? '—' : (data?.draftLessons ?? '—')}</div><p>Chờ hoàn thiện hoặc gửi duyệt</p></div>
-        <div className="metric"><div className="metric-label">Ngân hàng câu hỏi<FileQuestion size={18} /></div><div className="metric-value">{loading ? '—' : (data?.totalQuestions ?? '—')}</div><p>Chờ xử lý: {loading ? '—' : (data?.pendingQuestions ?? '—')}</p></div>
-        <div className="metric"><div className="metric-label">Báo lỗi & kiểm duyệt<AlertTriangle size={18} /></div><div className="metric-value">{loading ? '—' : (data?.openErrorReports ?? '—')}</div><p>Hàng đợi duyệt: {loading ? '—' : (data?.pendingReviews ?? '—')}</p></div>
+        <div className="metric"><div className="metric-label">Bài học<BookOpen size={18} /></div><div className="metric-value">{loading ? '—' : number(data?.totalLessons)}</div><p>Đã xuất bản: {loading ? '—' : number(data?.publishedCount ?? data?.publishedLessons)}</p></div>
+        <div className="metric"><div className="metric-label">Bài học nháp<FolderTree size={18} /></div><div className="metric-value">{loading ? '—' : number(data?.draftCount)}</div><p>Chờ kiểm duyệt: {loading ? '—' : number(data?.pendingReviewCount ?? data?.pendingReviews)}</p></div>
+        <div className="metric"><div className="metric-label">Ngân hàng câu hỏi<FileQuestion size={18} /></div><div className="metric-value">{loading ? '—' : number(data?.totalQuestions)}</div><p>Tổng số câu hỏi trong hệ thống</p></div>
+        <div className="metric"><div className="metric-label">Báo lỗi nội dung<AlertTriangle size={18} /></div><div className="metric-value">{loading ? '—' : number(data?.openErrorReportsCount ?? data?.openErrorReports)}</div><p>Nguồn AI đã lập chỉ mục: {loading ? '—' : number(data?.aiSourcesIndexedCount)}</p></div>
       </section>
 
       <div className="cm-grid-2">
-        <section className="cm-card">
+        <section className="cm-card content-chapter-chart">
           <div className="cm-header" style={{ marginBottom: 12 }}>
             <div>
-              <h2 style={{ margin: 0, fontSize: '1rem' }}>Tiến độ theo chương</h2>
+              <h2 style={{ margin: 0, fontSize: '1rem' }}>Câu hỏi theo chương</h2>
             </div>
             <button type="button" className="cm-btn cm-btn-sm" onClick={() => onNavigate('curriculum')}>
               Mở chương trình
@@ -92,28 +102,14 @@ export default function ContentOverviewPage({ onNavigate }: { onNavigate: (view:
           </div>
           {loading ? (
             <p style={{ color: '#5c665f', fontSize: '0.875rem' }}>Đang tải tiến độ…</p>
-          ) : !data?.chapterProgress?.length ? (
-            <p style={{ color: '#5c665f', fontSize: '0.875rem' }}>Chưa có dữ liệu tiến độ theo chương.</p>
+          ) : !chapterStats.length ? (
+            <p className="content-inline-state">Chưa có dữ liệu câu hỏi theo chương.</p>
           ) : (
-            <div className="cm-table-wrap">
-              <table className="cm-table">
-                <thead>
-                  <tr>
-                    <th>Chương</th>
-                    <th>Bài học</th>
-                    <th>Trạng thái</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.chapterProgress.map(ch => (
-                    <tr key={ch.id}>
-                      <td>{ch.title}</td>
-                      <td>{ch.publishedCount ?? 0} / {ch.lessonCount ?? 0}</td>
-                      <td><span className="cm-badge">{ch.status || 'active'}</span></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="content-chapter-bars" role="list" aria-label="Số câu hỏi theo chương">
+              {chapterStats.map(ch => {
+                const max = Math.max(1, ...chapterStats.map(item => item.questionCount))
+                return <div className="content-chapter-bar" role="listitem" key={ch.chapterCode}><div className="content-chapter-bar-label"><strong>{ch.chapterTitle}</strong><span>{number(ch.questionCount)} câu hỏi · {number(ch.lessonCount)} bài học</span></div><div className="content-chapter-track"><span style={{ width: `${ch.questionCount / max * 100}%` }} /></div></div>
+              })}
             </div>
           )}
         </section>
@@ -121,7 +117,7 @@ export default function ContentOverviewPage({ onNavigate }: { onNavigate: (view:
         <section className="cm-card">
           <div className="cm-header" style={{ marginBottom: 12 }}>
             <div>
-              <h2 style={{ margin: 0, fontSize: '1rem' }}>Hàng đợi cần xử lý</h2>
+              <h2 style={{ margin: 0, fontSize: '1rem' }}>Hoạt động nội dung gần đây</h2>
             </div>
             <button type="button" className="cm-btn cm-btn-sm" onClick={() => onNavigate('import-review')}>
               Mở kiểm duyệt
@@ -129,9 +125,9 @@ export default function ContentOverviewPage({ onNavigate }: { onNavigate: (view:
           </div>
           {loading ? (
             <p style={{ color: '#5c665f', fontSize: '0.875rem' }}>Đang tải hàng đợi…</p>
-          ) : !data?.queueItems?.length ? (
+          ) : !activityItems.length ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#5c665f', fontSize: '0.875rem' }}>
-              <CheckCircle2 size={16} /> Không có mục tồn đọng cần xử lý.
+              <CheckCircle2 size={16} /> Chưa có hoạt động nội dung gần đây.
             </div>
           ) : (
             <div className="cm-table-wrap">
@@ -140,15 +136,15 @@ export default function ContentOverviewPage({ onNavigate }: { onNavigate: (view:
                   <tr>
                     <th>Mục</th>
                     <th>Loại</th>
-                    <th>Trạng thái</th>
+                    <th>Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {data.queueItems.map(item => (
+                  {activityItems.map(item => (
                     <tr key={item.id}>
-                      <td>{item.title || item.id}</td>
-                      <td>{item.type || 'content'}</td>
-                      <td><span className="cm-badge cm-badge-warn">{item.status || 'pending'}</span></td>
+                      <td>{item.title || item.id}<small className="content-activity-actor">{item.actor}</small></td>
+                      <td>{item.entityType}</td>
+                      <td><span>{item.action}</span><small className="content-activity-actor">{item.timestamp ? new Date(item.timestamp).toLocaleString('vi-VN') : ''}</small></td>
                     </tr>
                   ))}
                 </tbody>

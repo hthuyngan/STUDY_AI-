@@ -4,9 +4,9 @@
 
 - Base: `baseline/content-redesign`
 - Baseline: `13f97063582a15ad05d8fe76d2ba2c1ab29066f6`
-- Implementation branch: `baseline/content-redesign` (provided task checkout)
-- Final SHA: pending commit
-- Pull request: pending creation
+- Implementation branch: `feature/content-role-vibe-redesign`
+- Final SHA: pending final polish commit
+- Pull request: pending creation; the GitHub API previously denied PR creation from this environment.
 
 ## Routes
 
@@ -36,10 +36,18 @@
 ## Checks
 
 - Baseline full frontend/backend suites were not rerun.
-- `bun run build` passed, including TypeScript and Vite production build.
-- `git diff --check` passed before the final small responsive CSS addition. Re-run before PR creation.
+- `npm run build` passed, including TypeScript and Vite production build. Bun was not on the execution PATH, so the equivalent package script ran through npm with the existing dependencies.
+- `git diff --check` passed after the final changes.
 - No backend build was needed because backend files are unchanged.
 - Browser visual review is outstanding.
+
+## Final polish (C11–C18)
+
+- The overview now reads the backend dashboard DTO fields directly, distinguishes zero values from unavailable values, and renders question counts by chapter plus recent edit activity. Loading and error states remain visible.
+- Assessment rows use the backend-provided lesson title, published assessments no longer offer a publish action, and a successful publish updates the visible row immediately.
+- Content sidebar spacing and question actions were adjusted for short desktop viewports and narrow table widths. Lesson previews render safe text/inline formatting and math through the existing math renderer; raw HTML is never injected.
+- Content lifecycle states are localized across curriculum, lessons, knowledge sources, import review, publications, approvals, and error reports. Approval previews render math, and the support form receives Content-scoped styling.
+- SQL Server runtime validation remains deferred to Local Windows. The full frontend, backend, and database test suites were not rerun for this polish pass.
 
 ## Antigravity Local handoff
 

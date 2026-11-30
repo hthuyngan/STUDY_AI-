@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, Check, RefreshCw, UploadCloud } from 'lucide-react'
 import { contentRequest, expectArray, expectObject, expectPaged } from './contentApi'
+import MathRenderer from './MathRenderer'
+import { contentStatusClass, contentStatusLabel } from './contentStatus'
 
 interface ErrorReportItem {
   id: string
@@ -15,6 +17,7 @@ interface ReviewItem {
   title?: string
   type?: string
   status?: string
+  contentPreview?: { introduction?: string; prompt?: string; formulas?: string; summary?: string; definitions?: string }
 }
 
 interface PreviewSummary {
@@ -246,9 +249,9 @@ export default function ContentImportReviewPage({
                 ) : (
                   approvals.map(r => (
                     <tr key={r.id}>
-                      <td>{r.title || r.id}</td>
+                      <td><div className="content-review-entry"><strong>{r.title || r.id}</strong>{(r.contentPreview?.prompt || r.contentPreview?.introduction) && <MathRenderer content={r.contentPreview.prompt || r.contentPreview.introduction} className="content-review-preview" />}</div></td>
                       <td>{r.type || 'content'}</td>
-                      <td><span className="cm-badge cm-badge-warn">{r.status || 'pending'}</span></td>
+                      <td><span className={`cm-badge ${contentStatusClass(r.status || 'pending')}`}>{contentStatusLabel(r.status || 'pending')}</span></td>
                     </tr>
                   ))
                 )}
@@ -271,7 +274,7 @@ export default function ContentImportReviewPage({
                     <tr key={p.id}>
                       <td>{p.title || p.id}</td>
                       <td>{p.type || 'content'}</td>
-                      <td><span className="cm-badge cm-badge-success">{p.status || 'published'}</span></td>
+                      <td><span className={`cm-badge ${contentStatusClass(p.status || 'published')}`}>{contentStatusLabel(p.status || 'published')}</span></td>
                     </tr>
                   ))
                 )}
@@ -297,7 +300,7 @@ export default function ContentImportReviewPage({
                   <tr key={errItem.id}>
                     <td>{errItem.title || errItem.id}</td>
                     <td>{errItem.description || '—'}</td>
-                    <td><span className="cm-badge">{errItem.status || 'open'}</span></td>
+                    <td><span className={`cm-badge ${contentStatusClass(errItem.status || 'open')}`}>{contentStatusLabel(errItem.status || 'open')}</span></td>
                     <td>
                       <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void resolveErrorReport(errItem.id)}>
                         Đánh dấu đã xử lý

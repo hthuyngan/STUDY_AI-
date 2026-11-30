@@ -22,7 +22,8 @@ const STATUS_LABEL: Record<string, string> = {
 interface AssessmentItem {
   id: string
   lessonId?: string
-  title: string
+  title?: string
+  lessonTitle?: string
   passingScore?: number
   durationMinutes?: number
   questionCount?: number
@@ -40,6 +41,10 @@ interface BankQuestion {
   id: string
   prompt?: string
   content?: string
+}
+
+function assessmentTitle(item: AssessmentItem) {
+  return item.title?.trim() || item.lessonTitle?.trim() || ''
 }
 
 export default function ContentAssessmentsPage() {
@@ -186,7 +191,7 @@ export default function ContentAssessmentsPage() {
         body: JSON.stringify({ status: 'published' }),
       })
       setNotice('Đã xuất bản đề kiểm tra.')
-      await load()
+      setItems(current => current.map(item => item.id === id ? { ...item, status: 'published' } : item))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể xuất bản đề kiểm tra.')
     } finally {
@@ -199,7 +204,7 @@ export default function ContentAssessmentsPage() {
     <div className="content-page content-assessments">
         <div className="cm-header">
           <div>
-            <h1>Gắn câu hỏi: {editingAssessment.title}</h1>
+            <h1>Gắn câu hỏi: {assessmentTitle(editingAssessment) || 'Chưa có tiêu đề'}</h1>
             <p>Đã chọn {selectedItems.length} câu hỏi</p>
           </div>
           <div className="cm-actions">
@@ -335,7 +340,7 @@ export default function ContentAssessmentsPage() {
             ) : (
               items.map(item => (
                 <tr key={item.id}>
-                  <td><strong>{item.title}</strong></td>
+                  <td><strong>{assessmentTitle(item) || 'Chưa có tiêu đề'}</strong></td>
                   <td>{item.durationMinutes ?? 45} phút</td>
                   <td>{item.questionCount ?? 0}</td>
                   <td>
@@ -349,9 +354,7 @@ export default function ContentAssessmentsPage() {
                       <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void openQuestionPicker(item)}>
                         <Edit3 size={14} /> Gắn câu hỏi
                       </button>
-                      <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void publishAssessment(item.id)}>
-                        Xuất bản
-                      </button>
+                      {item.status !== 'published' && <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void publishAssessment(item.id)}>Xuất bản</button>}
                     </div>
                   </td>
                 </tr>

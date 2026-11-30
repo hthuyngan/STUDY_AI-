@@ -16,6 +16,8 @@ import {
 import { contentRequest, expectArray, expectObject, expectPaged } from './contentApi'
 import MathEditor from './MathEditor'
 import MathRenderer from './MathRenderer'
+import ContentMarkdownPreview from './ContentMarkdownPreview'
+import { contentStatusClass, contentStatusLabel } from './contentStatus'
 
 interface LessonItem {
   id: string
@@ -520,6 +522,14 @@ export default function ContentLessonsPage() {
                   }
                   rows={5}
                 />
+                <details className="content-block-preview">
+                  <summary>Xem trước bài học</summary>
+                  <div className="content-block-preview-body">
+                    {String(block.payload?.content ?? block.payload?.markdown ?? block.payload?.text ?? '').trim()
+                      ? <ContentMarkdownPreview content={String(block.payload?.content ?? block.payload?.markdown ?? block.payload?.text ?? '')} />
+                      : <span className="cm-muted-text">Chưa có nội dung xem trước.</span>}
+                  </div>
+                </details>
               </div>
             ))}
             <div>
@@ -558,7 +568,7 @@ export default function ContentLessonsPage() {
                     {videos.map(v => (
                       <tr key={v.id}>
                         <td>{v.title}</td>
-                        <td><span className="cm-badge">{v.status || 'draft'}</span></td>
+                        <td><span className={`cm-badge ${contentStatusClass(v.status)}`}>{contentStatusLabel(v.status || 'draft')}</span></td>
                         <td>
                           <div className="cm-actions">
                             <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void handleVideoAction(v.id, 'verify')}>Duyệt</button>
@@ -594,7 +604,7 @@ export default function ContentLessonsPage() {
                       <tr key={r.id}>
                         <td>{r.title}</td>
                         <td>{r.type || 'file'}</td>
-                        <td><span className="cm-badge">{r.status || 'draft'}</span></td>
+                        <td><span className={`cm-badge ${contentStatusClass(r.status)}`}>{contentStatusLabel(r.status || 'draft')}</span></td>
                         <td>
                           <div className="cm-actions">
                             <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void handleResourceAction(r.id, 'verify')}>Duyệt</button>
@@ -730,7 +740,7 @@ export default function ContentLessonsPage() {
                   <tr key={lesson.id}>
                     <td><strong>{lesson.title}</strong></td>
                     <td><MathRenderer content={lesson.introduction || lesson.summary} inline /></td>
-                    <td><span className="cm-badge">{lesson.status || 'draft'}</span></td>
+                    <td><span className={`cm-badge ${contentStatusClass(lesson.status)}`}>{contentStatusLabel(lesson.status || 'draft')}</span></td>
                     <td>
                       <button type="button" className="cm-btn cm-btn-sm" onClick={() => void openEditor(lesson)}>
                         <Edit3 size={14} /> Soạn bài
