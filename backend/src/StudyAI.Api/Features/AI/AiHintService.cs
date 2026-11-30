@@ -166,6 +166,10 @@ public class AiHintService : IAiHintService
         string lessonTitle = question.Lesson?.Title ?? "Bài học liên quan";
         string chapterTitle = question.Lesson?.Chapter?.Title ?? "Toán lớp 12";
 
+        var reservation = await _usageService.TryReserveStudentQuotaAsync(
+            userId, $"hint_level_{level}", _llmProvider.ProviderName, _llmProvider.DefaultModel, cancellationToken);
+        if (reservation == null) throw new StudentAiQuotaExceededException();
+
         // Try Live LLM Generation if configured
         bool generatedViaLlm = false;
         if (_llmProvider.IsConfigured && !(_llmProvider is FakeLlmProvider))
@@ -216,6 +220,11 @@ public class AiHintService : IAiHintService
                         if (!mathFormulas.Contains(m.Value)) mathFormulas.Add(m.Value);
                     }
                 }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                await _usageService.ReleaseUsageReservationAsync(reservation, CancellationToken.None);
+                throw;
             }
             catch (Exception ex)
             {
@@ -288,16 +297,8 @@ public class AiHintService : IAiHintService
         sw.Stop();
 
         // Log AI usage
-        await _usageService.LogUsageAsync(
-            userId: userId,
-            feature: $"hint_level_{level}",
-            provider: activeProvider,
-            model: isFallback ? "rule-based-socratic-v1" : "gpt-4o-mini",
-            inputTokens: 60,
-            outputTokens: hintText.Length / 4,
-            latencyMs: (int)sw.ElapsedMilliseconds,
-            status: "success",
-            cancellationToken: cancellationToken);
+        await _usageService.FinalizeUsageReservationAsync(
+            reservation, 60, hintText.Length / 4, (int)sw.ElapsedMilliseconds, "success");
 
         return new HintResponseDto
         {

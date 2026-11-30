@@ -17,7 +17,38 @@ public class AiIntelligenceUnitTests
         var options = new DbContextOptionsBuilder<StudyAIDbContext>()
             .UseInMemoryDatabase(databaseName: dbName)
             .Options;
-        return new StudyAIDbContext(options);
+        var db = new StudyAIDbContext(options);
+        db.SubscriptionPlans.Add(new SubscriptionPlan { Id = "free", Name = "Free", DailyAiRequestLimit = 10 });
+        db.SaveChanges();
+        return db;
+    }
+
+    [Fact]
+    public async Task StudentQuota_IsSharedAcrossFeatures_AndReleasesFailedReservations()
+    {
+        using var db = CreateInMemoryDb(nameof(StudentQuota_IsSharedAcrossFeatures_AndReleasesFailedReservations));
+        var free = await db.SubscriptionPlans.SingleAsync();
+        free.DailyAiRequestLimit = 1;
+        db.SubscriptionPlans.Add(new SubscriptionPlan { Id = "plus", Name = "Plus", DailyAiRequestLimit = 50 });
+        db.UserSubscriptions.Add(new UserSubscription
+        {
+            Id = "expired", UserId = "learner", PlanId = "plus", StartsAt = DateTimeOffset.UtcNow.AddDays(-2),
+            ExpiresAt = DateTimeOffset.UtcNow.AddDays(-1)
+        });
+        await db.SaveChangesAsync();
+        var usage = new AiUsageService(db, new FakeLlmProvider(), new ConfigurationBuilder().Build(),
+            NullLogger<AiUsageService>.Instance);
+
+        var chat = await usage.TryReserveStudentQuotaAsync("learner", "tutor_chat", "test", "test");
+        Assert.NotNull(chat);
+        Assert.Null(await usage.TryReserveStudentQuotaAsync("learner", "hint_level_1", "test", "test"));
+
+        await usage.ReleaseUsageReservationAsync(chat);
+        var analysis = await usage.TryReserveStudentQuotaAsync("learner", "error_analysis", "test", "test");
+        Assert.NotNull(analysis);
+        await usage.FinalizeUsageReservationAsync(analysis, 0, 0, 1, "success");
+        Assert.Null(await usage.TryReserveStudentQuotaAsync("learner", "tutor_chat", "test", "test"));
+        Assert.NotNull(await usage.TryReserveStudentQuotaAsync("other_learner", "tutor_chat", "test", "test"));
     }
 
     [Fact]

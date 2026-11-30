@@ -546,19 +546,19 @@ public class AiTutorService : IAiTutorService
             if (learnerCall && _usageService != null)
             {
                 quotaReservation = await _usageService.TryReserveStudentQuotaAsync(userId, "tutor_chat", _llmProvider.ProviderName, _llmProvider.DefaultModel, cancellationToken);
-                if (quotaReservation == null) throw new InvalidOperationException("Bạn đã dùng hết lượt AI hôm nay. Xem gói học tập để biết hạn mức của mình.");
+                if (quotaReservation == null) throw new StudentAiQuotaExceededException();
             }
             if (_llmProvider is FakeLlmProvider)
             {
                 completionResponse = GenerateAdaptiveCoachingFallback(rawMessage, profile, lesson, mode);
-                if (quotaReservation != null) await _usageService!.ReleaseUsageReservationAsync(quotaReservation, cancellationToken);
+                if (quotaReservation != null) await _usageService!.FinalizeUsageReservationAsync(quotaReservation, 0, 0, 0, "success");
             }
             else
             {
                 try
                 {
                     completionResponse = await _llmProvider.GenerateCompletionAsync(completionRequest);
-                    if (quotaReservation != null) await _usageService!.FinalizeUsageReservationAsync(quotaReservation, completionResponse.PromptTokens ?? 0, completionResponse.CompletionTokens ?? 0, completionResponse.LatencyMs, "success", cancellationToken: cancellationToken);
+                    if (quotaReservation != null) await _usageService!.FinalizeUsageReservationAsync(quotaReservation, completionResponse.PromptTokens ?? 0, completionResponse.CompletionTokens ?? 0, completionResponse.LatencyMs, "success", cancellationToken: CancellationToken.None);
                 }
                 catch
                 {
@@ -566,6 +566,10 @@ public class AiTutorService : IAiTutorService
                     throw;
                 }
             }
+        }
+        catch (StudentAiQuotaExceededException)
+        {
+            throw;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

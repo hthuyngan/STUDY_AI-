@@ -57,10 +57,12 @@ public class LearningAnalyticsController : ControllerBase
     // ─────────────────────────────────────────────────────────────────────────────
 
     [HttpGet("analytics/report")]
+    [Authorize(Roles = "learner")]
     public async Task<IActionResult> GetAiLearningReport(
         [FromQuery] string? subjectId = null,
         CancellationToken cancellationToken = default)
     {
+        if (CurrentUserId == "guest_student") return Unauthorized();
         var result = await _analyticsService.GetAiLearningReportAsync(CurrentUserId, subjectId, cancellationToken);
         return Ok(result);
     }

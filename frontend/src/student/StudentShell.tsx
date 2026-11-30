@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { Activity, BookOpen, Bot, CalendarDays, ChevronDown, ChevronRight, ClipboardCheck, GraduationCap, LayoutDashboard, LifeBuoy, LogOut, Menu, NotebookPen, School, Settings2, Target, Trophy, UserRound, X, type LucideIcon } from 'lucide-react'
+import { Activity, BookOpen, Bot, CalendarDays, ChevronDown, ChevronRight, ClipboardCheck, CreditCard, GraduationCap, LayoutDashboard, LifeBuoy, LogOut, Menu, NotebookPen, School, Settings2, Target, Trophy, UserRound, X, type LucideIcon } from 'lucide-react'
 import type { AuthUser } from '../auth'
 import StudentWorkspace from './StudentWorkspace'
 import '../content/content.css'
 import './student.css'
 
-export type StudentView = 'overview' | 'learn' | 'practice' | 'assessments' | 'assignments' | 'path' | 'ai-tutor' | 'classrooms' | 'progress' | 'review' | 'notes' | 'support' | 'profile' | 'settings'
-export const STUDENT_LABELS: Record<StudentView, string> = { overview: 'Tổng quan', learn: 'Học Toán 12', practice: 'Luyện tập', assessments: 'Bài đánh giá', assignments: 'Bài tập được giao', path: 'Lộ trình học tập', 'ai-tutor': 'Gia sư AI', classrooms: 'Lớp học', progress: 'Kết quả học tập', review: 'Ôn lỗi sai', notes: 'Ghi chú', support: 'Hỗ trợ', profile: 'Hồ sơ học tập', settings: 'Cài đặt tài khoản' }
+export type StudentView = 'overview' | 'learn' | 'practice' | 'assessments' | 'assignments' | 'path' | 'ai-tutor' | 'classrooms' | 'progress' | 'review' | 'notes' | 'support' | 'profile' | 'subscription' | 'settings'
+export const STUDENT_LABELS: Record<StudentView, string> = { overview: 'Tổng quan', learn: 'Học Toán 12', practice: 'Luyện tập', assessments: 'Bài đánh giá', assignments: 'Bài tập được giao', path: 'Lộ trình học tập', 'ai-tutor': 'Gia sư AI', classrooms: 'Lớp học', progress: 'Kết quả học tập', review: 'Ôn lỗi sai', notes: 'Ghi chú', support: 'Hỗ trợ', profile: 'Hồ sơ học tập', subscription: 'Gói học tập', settings: 'Cài đặt tài khoản' }
 const groups: { label: string; items: { view: StudentView; icon: LucideIcon }[] }[] = [
   { label: 'HỌC TẬP', items: [{ view: 'overview', icon: LayoutDashboard }, { view: 'learn', icon: BookOpen }, { view: 'path', icon: Target }] },
   { label: 'LUYỆN TẬP & ĐÁNH GIÁ', items: [{ view: 'practice', icon: ClipboardCheck }, { view: 'assessments', icon: CalendarDays }, { view: 'assignments', icon: ClipboardCheck }, { view: 'review', icon: Activity }, { view: 'progress', icon: Trophy }] },
   { label: 'KHÔNG GIAN CỦA TÔI', items: [{ view: 'ai-tutor', icon: Bot }, { view: 'classrooms', icon: School }, { view: 'notes', icon: NotebookPen }, { view: 'support', icon: LifeBuoy }] },
-  { label: 'TÀI KHOẢN', items: [{ view: 'profile', icon: UserRound }, { view: 'settings', icon: Settings2 }] },
+  { label: 'TÀI KHOẢN', items: [{ view: 'profile', icon: UserRound }, { view: 'subscription', icon: CreditCard }, { view: 'settings', icon: Settings2 }] },
 ]
 function routeView(): StudentView {
   const pathname = location.pathname

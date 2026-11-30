@@ -66,6 +66,8 @@ public class Math12BenchmarkSuite
             .UseInMemoryDatabase(databaseName: nameof(Benchmark_HintGeneration_AndAntiLeakEvaluation_AcrossAll100Items))
             .Options;
         using var db = new StudyAIDbContext(options);
+        db.SubscriptionPlans.Add(new SubscriptionPlan { Id = "free", Name = "Free", DailyAiRequestLimit = 10000 });
+        db.SaveChanges();
 
         var config = new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build();
         var fakeLlm = new FakeLlmProvider();

@@ -1,118 +1,110 @@
-import { useState } from 'react'
-import { CreditCard, Info, Layers, Receipt, Users } from 'lucide-react'
-
-type SubTab = 'plans' | 'subscriptions' | 'transactions'
-
-const PROPOSED_PLANS = [
-  {
-    name: 'Free — Đề xuất',
-    goal: 'Trải nghiệm cơ bản cho học sinh mới',
-    benefits: ['Giới hạn lượt hỏi AI Tutor mỗi ngày', 'Truy cập bài học công khai', 'Theo dõi tiến độ cơ bản'],
-  },
-  {
-    name: 'Plus — Đề xuất',
-    goal: 'Học tập thường xuyên theo chương trình',
-    benefits: ['Tăng hạn mức AI Tutor và gợi ý thông minh', 'Phân tích lỗi sai chi tiết', 'Lộ trình ôn tập cá nhân hóa'],
-  },
-  {
-    name: 'Premium — Đề xuất',
-    goal: 'Ôn thi chuyên sâu và hỗ trợ ưu tiên',
-    benefits: ['Hạn mức AI mở rộng toàn diện', 'Báo cáo đánh giá năng lực định kỳ', 'Hỗ trợ kỹ thuật ưu tiên'],
-  },
-]
+import { useState, type FormEvent } from 'react'
+import { planBenefits, subscriptionRequest, subscriptionStatus, type AdminSubscriptions, type Plan } from './subscriptionApi'
+import { errorText, fmt, fmtDate, useResource } from './student/studentShared'
 
 export default function SubscriptionsManagement() {
-  const [tab, setTab] = useState<SubTab>('plans')
+  const { state, reload } = useResource(signal => subscriptionRequest<AdminSubscriptions>('admin', signal))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+  const [userId, setUserId] = useState('')
+  const [planId, setPlanId] = useState('')
+  const [days, setDays] = useState(30)
+  const [editing, setEditing] = useState<Plan | null>(null)
 
-  return (
-    <div className="admin-page">
-      <div className="page-heading">
-        <div>
-          <div className="eyebrow">QUẢN LÝ GÓI DỊCH VỤ</div>
-          <h1>Gói đăng ký</h1>
-          <p>Khung đề xuất cấu trúc gói dịch vụ, đăng ký và giao dịch (chờ phê duyệt Backend).</p>
-        </div>
-      </div>
+  async function write(path: string, body: unknown, method = 'POST') {
+    setBusy(true)
+    setError('')
+    setSuccess('')
+    try {
+      await subscriptionRequest(path, AbortSignal.timeout(12000), body, method)
+      setSuccess('Đã lưu thay đổi.')
+      setEditing(null)
+      reload()
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
 
-      <div className="error-banner" role="status" style={{ marginBottom: 20 }}>
-        <Info size={20} aria-hidden="true" />
-        <div>
-          <strong>Backend chưa hỗ trợ — Đề xuất chờ duyệt</strong>
-          <p>
-            Module Subscription &amp; Billing chưa có API/Database. Giao diện chỉ hiển thị bố cục đề xuất,
-            không chứa giá, doanh thu hoặc dữ liệu giao dịch giả.
-          </p>
-        </div>
-      </div>
+  function savePlan(event: FormEvent<HTMLFormElement>, plan: Plan) {
+    event.preventDefault()
+    const values = new FormData(event.currentTarget)
+    void write('admin/plans/' + encodeURIComponent(plan.id), {
+      priceVndMonthly: plan.id === 'free' ? 0 : Number(values.get('price')),
+      dailyAiRequestLimit: Number(values.get('limit')),
+      benefits: String(values.get('benefits')).split('\n').map(line => line.trim()).filter(Boolean),
+      isActive: plan.id === 'free' || values.has('active'),
+    }, 'PUT')
+  }
 
-      <div className="um-toolbar" role="tablist" aria-label="Phân mục gói đăng ký">
-        <button
-          role="tab"
-          aria-selected={tab === 'plans'}
-          className={tab === 'plans' ? 'um-btn-primary' : 'um-btn-secondary'}
-          onClick={() => setTab('plans')}
-        >
-          <Layers size={15} aria-hidden="true" />
-          <span>Gói dịch vụ</span>
-        </button>
-        <button
-          role="tab"
-          aria-selected={tab === 'subscriptions'}
-          className={tab === 'subscriptions' ? 'um-btn-primary' : 'um-btn-secondary'}
-          onClick={() => setTab('subscriptions')}
-        >
-          <Users size={15} aria-hidden="true" />
-          <span>Đăng ký</span>
-        </button>
-        <button
-          role="tab"
-          aria-selected={tab === 'transactions'}
-          className={tab === 'transactions' ? 'um-btn-primary' : 'um-btn-secondary'}
-          onClick={() => setTab('transactions')}
-        >
-          <Receipt size={15} aria-hidden="true" />
-          <span>Giao dịch</span>
-        </button>
-      </div>
-
-      {tab === 'plans' && (
-        <div className="kv-grid">
-          {PROPOSED_PLANS.map(plan => (
-            <section className="panel" key={plan.name}>
-              <header className="panel-header">
-                <div>
-                  <h2><CreditCard size={18} aria-hidden="true" />{plan.name}</h2>
-                  <p>{plan.goal}</p>
-                </div>
-                <span className="um-badge">Chờ duyệt</span>
-              </header>
-              <ul style={{ margin: 0, paddingLeft: 18, color: 'var(--ink)', fontSize: 13.5, lineHeight: 1.7 }}>
-                {plan.benefits.map(b => <li key={b}>{b}</li>)}
-              </ul>
-            </section>
-          ))}
-        </div>
-      )}
-
-      {tab === 'subscriptions' && (
-        <section className="panel">
-          <div className="empty">
-            <span className="empty-icon"><Users size={24} aria-hidden="true" /></span>
-            <h3>Chưa có API/backend cho danh sách đăng ký</h3>
-            <p>Chỉ hiển thị bố cục và trạng thái chờ Backend; không tạo dữ liệu giả.</p>
+  const data = state.kind === 'ready' ? state.data : null
+  const learnerPath = (id: string) => 'admin/users/' + encodeURIComponent(id) + '/subscription'
+  return <div className="admin-page">
+    <div className="page-heading"><h1>Gói đăng ký</h1><button className="um-btn-secondary" onClick={reload} disabled={busy}>Tải lại</button></div>
+    {state.kind === 'loading' && <p role="status">Đang tải gói đăng ký…</p>}
+    {state.kind === 'error' && <p className="error-banner" role="alert">{state.message}</p>}
+    {error && <p className="error-banner" role="alert">{error}</p>}
+    {success && <p role="status">{success}</p>}
+    {data && <>
+      <section className="panel">
+        <h2>Danh mục gói</h2><p>{fmt(data.activePaid)} gói trả phí đang áp dụng · {fmt(data.usageToday)} lượt AI thành công hôm nay (UTC)</p>
+        {data.plans.map(plan => <div key={plan.id}>
+          <p>{plan.name} · {fmt(plan.priceVndMonthly)} ₫/tháng · {fmt(plan.dailyAiRequestLimit)} lượt/ngày · {plan.isActive ? 'Đang mở' : 'Đã ngừng'}</p>
+          <button className="um-btn-secondary" disabled={busy} onClick={() => setEditing(plan)}>Sửa gói {plan.name}</button>
+        </div>)}
+        {editing && <form className="cm-form-group" key={editing.id} onSubmit={event => savePlan(event, editing)}>
+          <h3>Sửa gói {editing.name}</h3>
+          <label>Giá tháng (₫)<input className="cm-input" name="price" type="number" min={0} defaultValue={editing.priceVndMonthly} disabled={editing.id === 'free'} required /></label>
+          <label>Lượt AI mỗi ngày<input className="cm-input" name="limit" type="number" min={1} max={10000} defaultValue={editing.dailyAiRequestLimit} required /></label>
+          <label>Quyền lợi (mỗi dòng một mục)<textarea className="cm-textarea" name="benefits" defaultValue={planBenefits(editing).join('\n')} /></label>
+          <label><input type="checkbox" name="active" defaultChecked={editing.isActive} disabled={editing.id === 'free'} /> Đang mở đăng ký</label>
+          <div className="um-toolbar">
+            <button className="um-btn-primary" disabled={busy}>Lưu gói</button>
+            <button className="um-btn-secondary" type="button" disabled={busy} onClick={() => setEditing(null)}>Đóng</button>
           </div>
-        </section>
-      )}
-
-      {tab === 'transactions' && (
-        <section className="panel">
-          <div className="empty">
-            <span className="empty-icon"><Receipt size={24} aria-hidden="true" /></span>
-            <h3>Chưa có API/backend cho lịch sử giao dịch</h3>
-            <p>Chỉ hiển thị bố cục và trạng thái chờ Backend; không tạo dữ liệu giả.</p>
+        </form>}
+      </section>
+      <section className="panel">
+        <h2>Cấp hoặc chuyển gói học sinh</h2>
+        <form className="cm-form-group" onSubmit={event => {
+          event.preventDefault()
+          void write(learnerPath(userId.trim()), { action: 'grant', planId, days })
+        }}>
+          <label>Mã học sinh<input className="cm-input" value={userId} onChange={event => setUserId(event.target.value)} required /></label>
+          <label>Gói<select className="cm-select" value={planId} onChange={event => setPlanId(event.target.value)} required>
+            <option value="">Chọn gói</option>
+            {data.plans.filter(plan => plan.id !== 'free' && plan.isActive).map(plan => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
+          </select></label>
+          <label>Số ngày cấp hoặc gia hạn<input className="cm-input" type="number" min={1} max={366} value={days} onChange={event => setDays(event.target.valueAsNumber)} required /></label>
+          <button className="um-btn-primary" disabled={busy || !userId.trim() || !planId}>Cấp gói</button>
+        </form>
+        <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Học sinh</th><th>Gói</th><th>Hết hạn</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
+          {!data.subscriptions.length && <tr><td colSpan={5}>Chưa có đăng ký.</td></tr>}
+          {data.subscriptions.map(item => {
+            const status = item.status === 'active' && item.expiresAt && Date.parse(item.expiresAt) <= Date.now() ? 'expired' : item.status
+            return <tr key={item.id}><td>{item.userId}</td><td>{data.plans.find(plan => plan.id === item.planId)?.name ?? item.planId}</td><td>{fmtDate(item.expiresAt)}</td><td>{subscriptionStatus[status] ?? status}</td>
+              <td>{status === 'active' && <>
+                <button className="um-btn-secondary" disabled={busy || !Number.isInteger(days) || days < 1 || days > 366} onClick={() => void write(learnerPath(item.userId), { action: 'renew', days, rowVersion: item.rowVersion })}>Gia hạn {days} ngày</button>
+                <button className="um-btn-secondary" disabled={busy} onClick={() => {
+                  if (window.confirm('Hủy gói đang áp dụng cho học sinh này?')) void write(learnerPath(item.userId), { action: 'cancel', rowVersion: item.rowVersion })
+                }}>Hủy gói</button>
+              </>}</td></tr>
+          })}
+        </tbody></table></div>
+      </section>
+      <section className="panel">
+        <h2>Yêu cầu chờ duyệt</h2>
+        {!data.requests.length && <p>Không có yêu cầu chờ duyệt.</p>}
+        {data.requests.map(request => <div key={request.id}>
+          <p>{request.userId} · {data.plans.find(plan => plan.id === request.planId)?.name ?? request.planId} · {fmtDate(request.createdAt)}</p>
+          <div className="um-toolbar">
+            <button className="um-btn-primary" disabled={busy} onClick={() => void write('admin/requests/' + encodeURIComponent(request.id) + '/review', { approve: true })}>Duyệt</button>
+            <button className="um-btn-secondary" disabled={busy} onClick={() => void write('admin/requests/' + encodeURIComponent(request.id) + '/review', { approve: false })}>Từ chối</button>
           </div>
-        </section>
-      )}
-    </div>
-  )
+        </div>)}
+      </section>
+    </>}
+  </div>
 }

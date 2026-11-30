@@ -194,6 +194,10 @@ public class AiChatController : ControllerBase
             _logger.LogError(ex, "AI Provider network error for user {UserId}: StatusCode={StatusCode}, Message={Message}", userId, ex.StatusCode, ex.Message);
             return StatusCode(StatusCodes.Status502BadGateway, new { detail = ex.Message });
         }
+        catch (StudentAiQuotaExceededException ex)
+        {
+            return StatusCode(StatusCodes.Status429TooManyRequests, new { detail = ex.Message });
+        }
         catch (InvalidOperationException ex)
         {
             _logger.LogWarning("AI Tutor invalid operation: {Message}", ex.Message);
@@ -289,6 +293,10 @@ public class AiChatController : ControllerBase
         {
             _logger.LogError(ex, "AI Provider network error for quick chat user {UserId}: StatusCode={StatusCode}, Message={Message}", userId, ex.StatusCode, ex.Message);
             return StatusCode(StatusCodes.Status502BadGateway, new { detail = ex.Message });
+        }
+        catch (StudentAiQuotaExceededException ex)
+        {
+            return StatusCode(StatusCodes.Status429TooManyRequests, new { detail = ex.Message });
         }
         catch (InvalidOperationException ex)
         {

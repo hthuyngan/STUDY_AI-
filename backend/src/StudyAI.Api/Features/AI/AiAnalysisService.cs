@@ -163,19 +163,15 @@ public class AiAnalysisService : IAiAnalysisService
             practiceSuggestions.Add("Thử sức với các bài toán vận dụng cao");
         }
 
+        var reservation = await _usageService.TryReserveStudentQuotaAsync(
+            userId, "error_analysis", "DiagnosticPedagogicalEngine", "pedagogical-evaluator-v1", cancellationToken);
+        if (reservation == null) throw new StudentAiQuotaExceededException();
+
         sw.Stop();
 
         // Log usage
-        await _usageService.LogUsageAsync(
-            userId: userId,
-            feature: "error_analysis",
-            provider: "DiagnosticPedagogicalEngine",
-            model: "pedagogical-evaluator-v1",
-            inputTokens: totalCount * 40,
-            outputTokens: errorDetails.Count * 60 + 100,
-            latencyMs: (int)sw.ElapsedMilliseconds,
-            status: "success",
-            cancellationToken: cancellationToken);
+        await _usageService.FinalizeUsageReservationAsync(
+            reservation, totalCount * 40, errorDetails.Count * 60 + 100, (int)sw.ElapsedMilliseconds, "success");
 
         return new AiErrorAnalysisResultDto
         {

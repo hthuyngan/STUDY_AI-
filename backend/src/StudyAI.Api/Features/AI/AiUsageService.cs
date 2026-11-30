@@ -1,3 +1,4 @@
+using StudyAI.Features.Student;
 using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -76,14 +77,18 @@ public class AiUsageService : IAiUsageService
         }
     }
 
-    public async Task<string?> TryReserveQuotaAsync(
+    public Task<string?> TryReserveQuotaAsync(
         string userId,
         string feature,
         string provider,
         string model,
         int dailyLimit,
         int monthlyLimit,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        ReserveAsync(userId, feature, provider, model, dailyLimit, monthlyLimit, false, cancellationToken);
+
+    private async Task<string?> ReserveAsync(string userId, string feature, string provider, string model,
+        int dailyLimit, int monthlyLimit, bool useSubscription, CancellationToken cancellationToken)
     {
         var key = string.IsNullOrWhiteSpace(userId) ? "anonymous" : userId;
         var userLock = UserQuotaLocks.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
@@ -92,6 +97,7 @@ public class AiUsageService : IAiUsageService
         {
             var now = DateTimeOffset.UtcNow;
             var dayStart = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
+            var reservationId = $"usg_{Guid.NewGuid():N}";
             var monthStart = new DateTimeOffset(new DateTime(now.UtcDateTime.Year, now.UtcDateTime.Month, 1, 0, 0, 0, DateTimeKind.Utc), TimeSpan.Zero);
 
             async Task<string?> ExecuteReserveAsync()
@@ -104,25 +110,26 @@ public class AiUsageService : IAiUsageService
 
                 try
                 {
-                    var dailyCount = await _context.AiUsageLogs
-                        .Where(l => l.UserId == key && l.CreatedAt >= dayStart)
-                        .CountAsync(cancellationToken);
-                    if (dailyLimit > 0 && dailyCount >= dailyLimit)
+                    var usage = _context.AiUsageLogs.Where(l => l.UserId == key);
+                    if (await usage.AnyAsync(l => l.Id == reservationId, cancellationToken))
+                        return reservationId;
+
+                    var limit = dailyLimit;
+                    if (useSubscription)
                     {
-                        if (tx != null) await tx.RollbackAsync(cancellationToken);
-                        return null;
+                        var planId = await StudentSubscriptionEntitlement.Current(_context, key, now)
+                            .Select(s => s.PlanId).FirstOrDefaultAsync(cancellationToken);
+                        var plan = await StudentSubscriptionEntitlement.GetPlanAsync(_context, planId, cancellationToken);
+                        limit = plan.DailyAiRequestLimit;
+                        usage = StudentSubscriptionEntitlement.CountedUsage(usage);
                     }
 
-                    var monthlyCount = await _context.AiUsageLogs
-                        .Where(l => l.UserId == key && l.CreatedAt >= monthStart)
-                        .CountAsync(cancellationToken);
-                    if (monthlyLimit > 0 && monthlyCount >= monthlyLimit)
-                    {
-                        if (tx != null) await tx.RollbackAsync(cancellationToken);
+                    if (limit > 0 && await usage.CountAsync(l => l.CreatedAt >= dayStart, cancellationToken) >= limit)
                         return null;
-                    }
 
-                    var reservationId = $"usg_{Guid.NewGuid():N}";
+                    if (monthlyLimit > 0 && await usage.CountAsync(l => l.CreatedAt >= monthStart, cancellationToken) >= monthlyLimit)
+                        return null;
+
                     _context.AiUsageLogs.Add(new AiUsageLog
                     {
                         Id = reservationId,
@@ -143,7 +150,12 @@ public class AiUsageService : IAiUsageService
                 }
                 catch
                 {
-                    if (tx != null) await tx.RollbackAsync(CancellationToken.None);
+                    if (_context is DbContext failedContext)
+                    {
+                        var entry = failedContext.ChangeTracker.Entries<AiUsageLog>()
+                            .FirstOrDefault(e => e.Entity.Id == reservationId);
+                        if (entry != null) entry.State = EntityState.Detached;
+                    }
                     throw;
                 }
                 finally
@@ -166,13 +178,9 @@ public class AiUsageService : IAiUsageService
         }
     }
 
-    public async Task<string?> TryReserveStudentQuotaAsync(string userId, string feature, string provider, string model, CancellationToken cancellationToken = default)
-    {
-        var now = DateTimeOffset.UtcNow;
-        var planId = await _context.UserSubscriptions.AsNoTracking().Where(s => s.UserId == userId && s.Status == "active" && s.StartsAt <= now && (s.ExpiresAt == null || s.ExpiresAt > now)).OrderByDescending(s => s.StartsAt).Select(s => s.PlanId).FirstOrDefaultAsync(cancellationToken) ?? "free";
-        var limit = await _context.SubscriptionPlans.AsNoTracking().Where(p => p.Id == planId && p.IsActive).Select(p => (int?)p.DailyAiRequestLimit).FirstOrDefaultAsync(cancellationToken) ?? 10;
-        return await TryReserveQuotaAsync(userId, feature, provider, model, limit, 0, cancellationToken);
-    }
+    public Task<string?> TryReserveStudentQuotaAsync(string userId, string feature, string provider, string model,
+        CancellationToken cancellationToken = default) =>
+        ReserveAsync(userId, feature, provider, model, 0, 0, true, cancellationToken);
 
     public async Task FinalizeUsageReservationAsync(
         string? reservationId,

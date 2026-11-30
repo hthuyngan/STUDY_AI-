@@ -1,3 +1,4 @@
+using StudyAI.Features.AI;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -29,19 +30,21 @@ public class AdaptiveLearningController : ControllerBase
     private string CurrentUserId =>
         User.FindFirstValue(ClaimTypes.NameIdentifier) ??
         User.FindFirstValue("sub") ??
-        "guest_student";
+        string.Empty;
 
     // ─────────────────────────────────────────────────────────────────────────────
     // 1. MULTI-LEVEL HINT LADDER (3 CẤP ĐỘ GỢI Ý SOCRATIC)
     // ─────────────────────────────────────────────────────────────────────────────
 
     [HttpPost("hints")]
+    [Authorize(Roles = "learner")]
     public async Task<IActionResult> GetHint(
         [FromBody] HintRequestDto request,
         [FromQuery] string? sessionId = null,
         [FromQuery] string? mode = null,
         CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(CurrentUserId)) return Unauthorized();
         try
         {
             var hint = await _hintService.GetHintAsync(
@@ -66,6 +69,10 @@ public class AdaptiveLearningController : ControllerBase
         {
             return StatusCode(StatusCodes.Status403Forbidden, new { detail = ex.Message });
         }
+        catch (StudentAiQuotaExceededException ex)
+        {
+            return StatusCode(StatusCodes.Status429TooManyRequests, new { detail = ex.Message });
+        }
         catch (InvalidOperationException ex)
         {
             return StatusCode(StatusCodes.Status503ServiceUnavailable, new { detail = ex.Message });
@@ -77,10 +84,12 @@ public class AdaptiveLearningController : ControllerBase
     // ─────────────────────────────────────────────────────────────────────────────
 
     [HttpPost("error-analysis")]
+    [Authorize(Roles = "learner")]
     public async Task<IActionResult> AnalyzeErrors(
         [FromBody] AiErrorAnalysisRequestDto request,
         CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(CurrentUserId)) return Unauthorized();
         try
         {
             var result = await _analysisService.AnalyzeSessionErrorsAsync(
@@ -101,6 +110,10 @@ public class AdaptiveLearningController : ControllerBase
         catch (UnauthorizedAccessException ex)
         {
             return StatusCode(StatusCodes.Status403Forbidden, new { detail = ex.Message });
+        }
+        catch (StudentAiQuotaExceededException ex)
+        {
+            return StatusCode(StatusCodes.Status429TooManyRequests, new { detail = ex.Message });
         }
         catch (InvalidOperationException ex)
         {

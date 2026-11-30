@@ -7,6 +7,7 @@ import { StudentPracticePage } from './StudentPracticePage'
 import { StudentLearningProgressPage } from './StudentLearningProgressPage'
 import { StudentAiTutorPage } from './StudentAiTutorPage'
 import { Assignments, Classrooms, Mistakes, Notes, Support } from './StudentSelfServicePages'
+import StudentSubscriptionPage from './StudentSubscriptionPage'
 import StudentExamWorkspace from './StudentExamWorkspace'
 import { StudentProfilePage, StudentSettingsPage } from './StudentAccountPages'
 
@@ -47,6 +48,7 @@ export default function StudentWorkspace({ view, user, navigate, routeKey }: { v
   if (view === 'review') return <Mistakes navigate={navigate} />
   if (view === 'notes') return <Notes />
   if (view === 'profile') return <StudentProfilePage user={user} navigate={navigate} />
+  if (view === 'subscription') return <StudentSubscriptionPage />
   if (view === 'settings') return <StudentSettingsPage navigate={navigate} />
   if (view === 'assessments') return <StudentExamWorkspace navigate={navigate} resume={setPracticeSessionId} />
   if (view === 'assignments') return <Assignments />

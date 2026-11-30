@@ -1,6 +1,6 @@
 # STUDY_AI — Tiến độ hiện hành (2026-11-29)
 
-- **P05C Subscription (implementation incomplete)**: Bắt đầu persistence với các bảng gói, đăng ký, yêu cầu và lịch sử; API khởi đầu cho xem gói/usage, gửi yêu cầu, sửa gói và review yêu cầu; thêm reservation quota theo gói tại AI Tutor cho learner. Chưa có giao diện Admin/Student, lifecycle Admin đầy đủ (cấp/gia hạn/hủy), chưa tích hợp entitlement cho AI hints/error analysis, chưa có kiểm thử/build. Migration chưa áp dụng. Xem `docs/handoff/P05C_LOCAL_HANDOFF.md`; cần hoàn thiện và xác minh trước khi nghiệm thu.
+- **P05C Subscription (checkpoint Cloud)**: Kết nối trang gói Admin/Student với API. Bổ sung cấp/chuyển gói, gia hạn, hủy và lịch sử; dùng cùng quy tắc entitlement và quota cho chat, gợi ý, phân tích lỗi sai và báo cáo LLM. Hoàn thành build API và frontend. API health qua Vite và yêu cầu xác thực subscription đã được smoke-test. SQL Server chưa tải được do miền chuyển hướng MCR bị chặn; migration, giao dịch đồng thời trên SQL Server và luồng đăng nhập đầy đủ còn chờ nghiệm thu.
 
 - **Checkpoint Content Lessons (2026-11-30)**: Hoàn thiện trạng thái accessibility/loading và empty state cho bảng bài học; giữ nguyên API, DTO, lifecycle, revision và `rowVersion`.
 - **Checkpoint Math (2026-11-30)**: MathRenderer giữ thứ tự hook ổn định cả khi `content` rỗng; MathEditor được rà soát, giữ nguyên nhập/chèn vùng chọn, inline/display và raw LaTeX.

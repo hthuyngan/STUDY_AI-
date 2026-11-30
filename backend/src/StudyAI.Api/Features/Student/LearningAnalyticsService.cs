@@ -9,6 +9,7 @@ public class LearningAnalyticsService : ILearningAnalyticsService
     private readonly StudyAIDbContext _context;
     private readonly IStudentMasteryService _masteryService;
     private readonly ISubjectGradeResolver? _subjectResolver;
+    private readonly IAiUsageService? _usageService;
     private readonly ILlmProvider _llmProvider;
     private readonly ILogger<LearningAnalyticsService> _logger;
 
@@ -17,13 +18,15 @@ public class LearningAnalyticsService : ILearningAnalyticsService
         IStudentMasteryService masteryService,
         ILlmProvider llmProvider,
         ILogger<LearningAnalyticsService> logger,
-        ISubjectGradeResolver? subjectResolver = null)
+        ISubjectGradeResolver? subjectResolver = null,
+        IAiUsageService? usageService = null)
     {
         _context = context;
         _masteryService = masteryService;
         _llmProvider = llmProvider;
         _logger = logger;
         _subjectResolver = subjectResolver;
+        _usageService = usageService;
     }
 
     private async Task<string> ResolveEffectiveSubjectIdAsync(string userId, string? subjectId, CancellationToken cancellationToken)
@@ -482,22 +485,36 @@ public class LearningAnalyticsService : ILearningAnalyticsService
             $"- Số phiên thi thử: {overview.ExamSummary.ExamsCompletedCount} đề (Điểm TB: {overview.ExamSummary.AverageExamScoreScaled}/10)\n" +
             $"Yêu cầu: Không bịa đặt số liệu, tập trung vào giải pháp hành động cụ thể cho kỳ thi tốt nghiệp THPT.";
 
-        try
+        if (_llmProvider.IsConfigured && _llmProvider is not FakeLlmProvider && _usageService != null)
         {
-            var llmReq = new LlmCompletionRequest(
-                new[] { new LlmChatMessage("user", prompt) },
-                CancellationToken: cancellationToken);
-            var llmResponse = await _llmProvider.GenerateCompletionAsync(llmReq);
-            if (!string.IsNullOrWhiteSpace(llmResponse.Content) && !llmResponse.Content.Contains("mock", StringComparison.OrdinalIgnoreCase))
+            var reservation = await _usageService.TryReserveStudentQuotaAsync(
+                userId, "learning_report", _llmProvider.ProviderName, _llmProvider.DefaultModel, cancellationToken);
+            if (reservation != null)
             {
-                narrative = llmResponse.Content.Trim();
-                provider = !string.IsNullOrWhiteSpace(llmResponse.Provider) ? llmResponse.Provider : _llmProvider.ProviderName;
-                isFallback = llmResponse.IsFallback;
+                try
+                {
+                    var llmRequest = new LlmCompletionRequest(
+                        new[] { new LlmChatMessage("user", prompt) },
+                        CancellationToken: cancellationToken);
+                    var response = await _llmProvider.GenerateCompletionAsync(llmRequest);
+                    if (!string.IsNullOrWhiteSpace(response.Content) && !response.IsFallback)
+                    {
+                        narrative = response.Content.Trim();
+                        provider = string.IsNullOrWhiteSpace(response.Provider) ? _llmProvider.ProviderName : response.Provider;
+                        isFallback = false;
+                        await _usageService.FinalizeUsageReservationAsync(reservation, response.PromptTokens ?? 0,
+                            response.CompletionTokens ?? 0, response.LatencyMs, "success");
+                    }
+                }
+                catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+                {
+                    _logger.LogWarning(ex, "LLM provider failed for learning report narrative, using local pedagogical engine.");
+                }
+                finally
+                {
+                    if (isFallback) await _usageService.ReleaseUsageReservationAsync(reservation);
+                }
             }
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "LLM provider failed for learning report narrative, using local pedagogical engine.");
         }
 
         if (string.IsNullOrWhiteSpace(narrative))
