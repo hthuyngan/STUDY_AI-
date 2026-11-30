@@ -47,3 +47,9 @@ The responsive shell routes only authenticated `learner` users to Student UI. Ad
 4. Confirm enrolled-class active assignments only; submit a response and verify Teacher feedback appears after grading.
 5. Verify AI status with the configured provider; when unavailable or simulated, confirm the composer remains disabled with its actual status explained.
 6. Join a classroom only with its supplied code and confirm private ticket replies/closed-ticket restrictions.
+
+## Pull request handoff
+
+- Implementation commit: `e58c8bd` (`feat(student): add classroom assignment workflow`), following `fdf7604` (`feat(student): build Math 12 learning workspace`).
+- GitHub rejected `gh pr create` with `Forbidden`. No PR was created and no retry was made.
+- Manual compare/create link: https://github.com/hthuyngan/STUDY_AI-/compare/feature/teacher-role-vibe-redesign...feature/student-role-vibe-redesign?expand=1
