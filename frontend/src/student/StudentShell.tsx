@@ -5,11 +5,11 @@ import StudentWorkspace from './StudentWorkspace'
 import '../content/content.css'
 import './student.css'
 
-export type StudentView = 'overview' | 'learn' | 'practice' | 'assessments' | 'path' | 'ai-tutor' | 'classrooms' | 'progress' | 'review' | 'notes' | 'support'
-export const STUDENT_LABELS: Record<StudentView, string> = { overview: 'Tổng quan', learn: 'Học Toán 12', practice: 'Luyện tập', assessments: 'Bài đánh giá', path: 'Lộ trình học tập', 'ai-tutor': 'Gia sư AI', classrooms: 'Lớp học', progress: 'Kết quả học tập', review: 'Ôn lỗi sai', notes: 'Ghi chú', support: 'Hỗ trợ' }
+export type StudentView = 'overview' | 'learn' | 'practice' | 'assessments' | 'assignments' | 'path' | 'ai-tutor' | 'classrooms' | 'progress' | 'review' | 'notes' | 'support'
+export const STUDENT_LABELS: Record<StudentView, string> = { overview: 'Tổng quan', learn: 'Học Toán 12', practice: 'Luyện tập', assessments: 'Bài đánh giá', assignments: 'Bài tập được giao', path: 'Lộ trình học tập', 'ai-tutor': 'Gia sư AI', classrooms: 'Lớp học', progress: 'Kết quả học tập', review: 'Ôn lỗi sai', notes: 'Ghi chú', support: 'Hỗ trợ' }
 const groups: { label: string; items: { view: StudentView; icon: LucideIcon }[] }[] = [
   { label: 'HỌC TẬP', items: [{ view: 'overview', icon: LayoutDashboard }, { view: 'learn', icon: BookOpen }, { view: 'path', icon: Target }] },
-  { label: 'LUYỆN TẬP & ĐÁNH GIÁ', items: [{ view: 'practice', icon: ClipboardCheck }, { view: 'assessments', icon: CalendarDays }, { view: 'review', icon: Activity }, { view: 'progress', icon: Trophy }] },
+  { label: 'LUYỆN TẬP & ĐÁNH GIÁ', items: [{ view: 'practice', icon: ClipboardCheck }, { view: 'assessments', icon: CalendarDays }, { view: 'assignments', icon: ClipboardCheck }, { view: 'review', icon: Activity }, { view: 'progress', icon: Trophy }] },
   { label: 'KHÔNG GIAN CỦA TÔI', items: [{ view: 'ai-tutor', icon: Bot }, { view: 'classrooms', icon: School }, { view: 'notes', icon: NotebookPen }, { view: 'support', icon: LifeBuoy }] },
 ]
 function routeView(): StudentView { const path = location.pathname.replace(/^\/student\/?/, '').split('/')[0] as StudentView; return path in STUDENT_LABELS ? path : 'overview' }

@@ -1,23 +1,49 @@
 # Student Role Redesign Result
 
-## Scope
+## Source and delivery
 
-- Branch: `feature/student-role-vibe-redesign`
-- Base branch and checkpoint: `feature/teacher-role-vibe-redesign` at `f09be46476d54af38e5c9e736e6d999c809d3551`
+- Base: `feature/teacher-role-vibe-redesign` at `f09be46476d54af38e5c9e736e6d999c809d3551`
+- Implementation branch: `feature/student-role-vibe-redesign`
+- Consolidated PR target: `feature/teacher-role-vibe-redesign` (not merged)
 - Product scope: authenticated learner role; published Math 12 curriculum only.
-- UI source of truth: existing Admin workspace shell, components, and shared design tokens.
+- UI reference: accepted Admin, Content, and Teacher shells, tokens, and shared controls.
 
-## Implementation
+## Route inventory and changes
 
-- Added a responsive Student workspace with overview, published lessons, practice and timed exams, assessment history, learning path, progress, AI tutor, classrooms, mistake review, personal notes, and support.
-- Connected pages to existing learner APIs. Lesson checks, saved practice answers, scores, assessment ownership, class membership, notes, and ticket conversations remain server-backed.
-- Restored interrupted practice from the server session endpoint, using a browser-stored session ID only. Timed sessions use the server expiry timestamp and score results from the server.
-- AI sending is disabled when the status API reports a simulated provider or unavailable configuration. The UI labels those states.
-- Student rendering is routed only for the `learner` role. Admin, Content, and Teacher route handling remains unchanged.
-- No backend schema, database, or application service changes were made.
+- `/student/overview`: actual dashboard statistics, recent attempts, curriculum entry, and next learning-path lesson.
+- `/student/learn`: published subject/chapter/lesson browser and lesson reader with safe Markdown/math rendering, server-checked lesson questions, resources, and student-authored notes.
+- `/student/practice`: practice, adaptive, and timed sessions; server-owned session persistence, timing, scoring, and result review.
+- `/student/assessments`: owned attempt history, resumable practice sessions, and published exam blueprint information.
+- `/student/assignments`: active assignments for enrolled classes, deadline/state, Math content, existing submissions, teacher feedback, and submit/update flow through Teacher assignment APIs.
+- `/student/path`, `/student/progress`: actual learning-path steps, mastery, accuracy, topic progress, and meaningful no-history states.
+- `/student/ai-tutor`: real conversation/history APIs; simulated or unavailable providers are identified and sending is disabled.
+- `/student/classrooms`: joined classrooms, teacher, announcements, materials, and join-by-code.
+- `/student/review`: owned incorrect attempts and review/resolve actions, respecting withheld answer keys.
+- `/student/notes`: saved learner notes.
+- `/student/support`: self-service support request creation, ticket details, replies, pagination, and closed-ticket handling.
 
-## Verification
+The responsive shell routes only authenticated `learner` users to Student UI. Admin, Content, and Teacher route handling was preserved.
 
-- `npm run build` in `frontend` passed (`tsc --noEmit` and Vite production build).
-- Vite reported its existing large JavaScript chunk advisory.
-- Full frontend, backend, and database suites were not rerun per request. SQL Server runtime/integration validation remains deferred to Local.
+## Contract and workflow notes
+
+- Practice attempts use the existing `/api/v1/practice` lifecycle; answers are recoverable by session ID and the server response remains authoritative for results.
+- Teacher assignment APIs filter by classroom enrollment, expose the learner's own submission, and enforce due dates/submission rules. The Student UI lists only active published assignments.
+- Support uses authenticated self-service endpoints, not Admin support routes.
+- AI responses are not fabricated by the UI. Provider readiness is read from `/api/v1/ai/status`.
+- No backend source, schema, migration, or database content was changed. ProductScope, authorization, assessment integrity, and ownership checks remain server controlled.
+
+## Validation
+
+- `git diff --check`: passed.
+- Frontend production build (`npm run build`, including `tsc --noEmit`): passed.
+- Vite reports the existing large JavaScript chunk advisory.
+- Full frontend/backend/database suites were not rerun per request. No SQL Server or external AI runtime validation was performed; those checks remain for Local Windows.
+
+## Local verification checklist
+
+1. Sign in as a learner and visit each listed `/student/*` route at desktop and narrow mobile widths.
+2. Confirm published curriculum/lesson access, check a lesson question, save a note, and verify it appears in Notes.
+3. Start and refresh an active practice session, then submit and review the server result.
+4. Confirm enrolled-class active assignments only; submit a response and verify Teacher feedback appears after grading.
+5. Verify AI status with the configured provider; when unavailable or simulated, confirm the composer remains disabled with its actual status explained.
+6. Join a classroom only with its supplied code and confirm private ticket replies/closed-ticket restrictions.
