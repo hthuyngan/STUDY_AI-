@@ -49,6 +49,9 @@ public class ExamBlueprintDto
     public bool IsOfficialStandard => VerificationStatus == "verified_official";
 
     public string Description { get; set; } = string.Empty;
+    public bool IsAvailable { get; set; }
+    public int AvailableQuestions { get; set; }
+    public string AvailabilityReason { get; set; } = string.Empty;
     public List<ExamBlueprintSectionDto> Sections { get; set; } = new();
 }
 

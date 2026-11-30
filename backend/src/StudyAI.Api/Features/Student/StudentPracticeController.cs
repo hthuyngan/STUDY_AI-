@@ -28,6 +28,39 @@ public class StudentPracticeController : ControllerBase
     private string CurrentUserRole =>
         User.FindFirstValue(ClaimTypes.Role) ?? "student";
 
+    [HttpGet("blueprints")]
+    public async Task<IActionResult> GetBlueprints([FromQuery] string subjectId, CancellationToken ct = default)
+    {
+        try { return Ok(await _practiceService.GetExamBlueprintsAsync(subjectId, ct)); }
+        catch (ValidationException ex) { return BadRequest(new { detail = ex.Message }); }
+    }
+
+    [HttpGet("published-assessments")]
+    public async Task<IActionResult> GetPublishedAssessments([FromQuery] string subjectId, CancellationToken ct = default)
+    {
+        try { return Ok(await _practiceService.GetPublishedAssessmentsAsync(subjectId, ct)); }
+        catch (ValidationException ex) { return BadRequest(new { detail = ex.Message }); }
+    }
+
+    [HttpPost("sessions/blueprints/{blueprintId}")]
+    public async Task<IActionResult> CreateBlueprintExam(string blueprintId, [FromQuery] string? chapterId = null, CancellationToken ct = default)
+    {
+        try { return Ok(await _practiceService.CreateBlueprintExamAsync(CurrentUserId, CurrentUserGrade, blueprintId, chapterId, ct)); }
+        catch (NotFoundException ex) { return NotFound(new { detail = ex.Message }); }
+        catch (ConflictException ex) { return Conflict(new { detail = ex.Message }); }
+        catch (ValidationException ex) { return BadRequest(new { detail = ex.Message }); }
+    }
+
+    [HttpPost("sessions/assessments/{assessmentId}")]
+    public async Task<IActionResult> CreatePublishedAssessmentSession(string assessmentId, CancellationToken ct = default)
+    {
+        try { return Ok(await _practiceService.CreatePublishedAssessmentSessionAsync(CurrentUserId, CurrentUserGrade, assessmentId, ct)); }
+        catch (NotFoundException ex) { return NotFound(new { detail = ex.Message }); }
+        catch (ConflictException ex) { return Conflict(new { detail = ex.Message }); }
+        catch (ValidationException ex) { return BadRequest(new { detail = ex.Message }); }
+        catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { detail = ex.Message }); }
+    }
+
     [HttpGet("question-count")]
     public async Task<IActionResult> GetQuestionCount(
         [FromQuery] string subjectId,
@@ -75,6 +108,7 @@ public class StudentPracticeController : ControllerBase
         }
         catch (NotFoundException ex) { return NotFound(new { detail = ex.Message }); }
         catch (ValidationException ex) { return BadRequest(new { detail = ex.Message }); }
+        catch (ConflictException ex) { return Conflict(new { detail = ex.Message }); }
         catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { detail = ex.Message }); }
     }
 

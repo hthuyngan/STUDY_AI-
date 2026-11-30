@@ -75,6 +75,8 @@ public class StudentAssessmentService : ILearnerAssessmentService
     {
         if (!CanAccess(requestingUserId, targetUserId, isAdmin))
             throw new ForbiddenException("Bạn không có quyền tạo phiên làm bài cho người dùng này.");
+        if (!string.IsNullOrWhiteSpace(dto.Id) && dto.Id.StartsWith("sess_", StringComparison.OrdinalIgnoreCase))
+            throw new ConflictException("Phiên practice/thi thử phải được tạo qua API phiên làm bài.");
 
         var attempt = await SaveAttemptInternal(targetUserId, dto, allowCreate: true, existingAttempt: null, cancellationToken);
         var unreleased = await GetUnreleasedAssessmentIdsAsync(targetUserId, [attempt.AssessmentId], cancellationToken);
@@ -91,6 +93,8 @@ public class StudentAssessmentService : ILearnerAssessmentService
     {
         if (!CanAccess(requestingUserId, targetUserId, isAdmin))
             throw new ForbiddenException("Bạn không có quyền cập nhật phiên làm bài của người dùng này.");
+        if (attemptId.StartsWith("sess_", StringComparison.OrdinalIgnoreCase))
+            throw new ConflictException("Phiên practice/thi thử phải được cập nhật qua API phiên làm bài.");
 
         var existing = await _db.AssessmentAttempts
             .Include(a => a.Responses)
@@ -617,7 +621,7 @@ public class StudentAssessmentService : ILearnerAssessmentService
                 LastAnsweredAt = r.LastAnsweredAt,
                 ChangeCount = r.ChangeCount,
                 TimeSpentMs = r.TimeSpentMs,
-                IsCorrect = maskAnswers ? null : r.IsCorrect
+                IsCorrect = maskAnswers || !string.Equals(a.CompletionStatus, "completed", StringComparison.OrdinalIgnoreCase) ? null : r.IsCorrect
             };
         }
 
@@ -627,9 +631,10 @@ public class StudentAssessmentService : ILearnerAssessmentService
             try
             {
                 suspendNode = JsonNode.Parse(a.SuspendDataJson);
-                if (maskAnswers && suspendNode is JsonObject obj)
+                if (suspendNode is JsonObject obj)
                 {
                     obj.Remove("questionSnapshots");
+                    obj.Remove("QuestionSnapshots");
                 }
             }
             catch { }
@@ -674,6 +679,8 @@ public class StudentAssessmentService : ILearnerAssessmentService
     {
         if (!string.Equals(requestingUserId, targetUserId, StringComparison.OrdinalIgnoreCase))
             throw new ForbiddenException("Chỉ học sinh sở hữu phiên làm bài mới có quyền nộp và chốt điểm.");
+        if (attemptId.StartsWith("sess_", StringComparison.OrdinalIgnoreCase))
+            throw new ConflictException("Phiên practice/thi thử phải được nộp qua API phiên làm bài.");
 
         var attempt = await _db.AssessmentAttempts
             .Include(a => a.Responses)

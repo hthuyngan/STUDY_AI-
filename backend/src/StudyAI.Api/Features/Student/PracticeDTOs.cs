@@ -39,6 +39,8 @@ public class PracticeSessionResponseDto
     public string? ChapterId { get; set; }
     public string? LessonId { get; set; }
     public string Mode { get; set; } = "practice";
+    public string? Title { get; set; }
+    public string? SourceLabel { get; set; }
     public int QuestionCount { get; set; }
     public int? TimeLimitMinutes { get; set; }
     public DateTimeOffset StartedAt { get; set; }
@@ -46,6 +48,20 @@ public class PracticeSessionResponseDto
     public string Status { get; set; } = "in_progress"; // in_progress, completed, expired, abandoned
     public List<PracticeQuestionDto> Questions { get; set; } = new();
     public Dictionary<string, string> SavedAnswers { get; set; } = new();
+    public List<string> MarkedQuestionIds { get; set; } = new();
+}
+
+public class PublishedAssessmentSummaryDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string LessonTitle { get; set; } = string.Empty;
+    public string SubjectId { get; set; } = string.Empty;
+    public string? ChapterId { get; set; }
+    public string? ChapterTitle { get; set; }
+    public int QuestionCount { get; set; }
+    public int DurationMinutes { get; set; }
+    public int PassingScore { get; set; }
 }
 
 public class SaveAnswerRequest
@@ -53,6 +69,7 @@ public class SaveAnswerRequest
     public string QuestionId { get; set; } = string.Empty;
     public string Answer { get; set; } = string.Empty;
     public int TimeSpentMs { get; set; } = 0;
+    public bool? IsMarkedForReview { get; set; }
 }
 
 public class CheckQuestionRequest
@@ -108,6 +125,8 @@ public class QuestionResultItemDto
     }
     public List<string> SkillIds { get; set; } = new();
     public string? CognitiveLevel { get; set; }
+    public double PointsEarned { get; set; }
+    public double MaxPoints { get; set; }
 }
 
 public class PracticeResultDto
@@ -124,6 +143,7 @@ public class PracticeResultDto
     public int UnansweredCount { get; set; }
     public double ScoreRaw { get; set; }
     public double ScoreScaled { get; set; } // Out of 10.0
+    public double ScoreMax { get; set; } = 10.0;
     public bool Passed { get; set; }
     public int TimeSpentSeconds { get; set; }
     public DateTimeOffset? StartedAt { get; set; }

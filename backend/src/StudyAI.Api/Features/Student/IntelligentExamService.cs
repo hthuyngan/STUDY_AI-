@@ -12,18 +12,21 @@ public class IntelligentExamService : IIntelligentExamService
     private readonly StudyAIDbContext _context;
     private readonly IExamBlueprintService _blueprintService;
     private readonly ISubjectGradeResolver? _subjectResolver;
+    private readonly IStudentPracticeService? _practiceService;
     private readonly ILogger<IntelligentExamService> _logger;
 
     public IntelligentExamService(
         StudyAIDbContext context,
         ILogger<IntelligentExamService> logger,
         IExamBlueprintService? blueprintService = null,
-        ISubjectGradeResolver? subjectResolver = null)
+        ISubjectGradeResolver? subjectResolver = null,
+        IStudentPracticeService? practiceService = null)
     {
         _context = context;
         _logger = logger;
         _blueprintService = blueprintService ?? new ExamBlueprintService();
         _subjectResolver = subjectResolver;
+        _practiceService = practiceService;
     }
 
     public async Task<PracticeSessionResponseDto> GenerateMatrixExamAsync(
@@ -31,6 +34,17 @@ public class IntelligentExamService : IIntelligentExamService
         ExamMatrixRequestDto request,
         CancellationToken cancellationToken = default)
     {
+        if (!string.IsNullOrWhiteSpace(request.SubjectId) && !ProductScope.IsSupportedSubjectId(request.SubjectId))
+            throw new ValidationException("SubjectId", "Hệ thống chỉ hỗ trợ phạm vi môn Toán lớp 12.");
+        var requestUser = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+        if (requestUser != null && !ProductScope.IsSupportedGrade(requestUser.Grade))
+            throw new ValidationException("Grade", "Hệ thống chỉ hỗ trợ phạm vi môn Toán lớp 12.");
+        if (_practiceService != null)
+        {
+            var blueprintId = string.IsNullOrWhiteSpace(request.BlueprintId) ? "moet_thpt_2025_official" : request.BlueprintId;
+            return await _practiceService.CreateBlueprintExamAsync(userId, null, blueprintId!, request.ChapterId, cancellationToken);
+        }
+
         // Enforce ProductScope on explicitly requested SubjectId (fail-closed)
         if (!string.IsNullOrWhiteSpace(request.SubjectId) && !ProductScope.IsSupportedSubjectId(request.SubjectId))
         {

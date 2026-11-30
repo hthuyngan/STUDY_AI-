@@ -157,9 +157,9 @@ public class ExamBlueprintService : IExamBlueprintService
                     Title = "15 câu khảo sát phân hóa năng lực",
                     QuestionType = "multiple_choice",
                     QuestionCount = 15,
-                    PointsPerQuestion = 0.67,
+                    PointsPerQuestion = 10.0 / 15.0,
                     MaxSectionScore = 10.0,
-                    ScoringRuleDescription = "Tính theo tỷ lệ phần trăm câu đúng quy đổi thang 10",
+                    ScoringRuleDescription = "Mỗi câu được quy đổi theo trọng số 10/15 điểm, tổng đề tối đa 10 điểm",
                     TargetCognitiveDistribution = new() { ["nhan_biet"] = 6, ["thong_hieu"] = 6, ["van_dung"] = 3 }
                 }
             }
@@ -187,7 +187,7 @@ public class ExamBlueprintService : IExamBlueprintService
         CancellationToken cancellationToken = default)
     {
         var found = DefaultBlueprints.FirstOrDefault(b => b.BlueprintId == blueprintId)
-            ?? DefaultBlueprints.First(b => b.BlueprintId == "moet_thpt_2025_official");
+            ?? throw new KeyNotFoundException($"Không tìm thấy cấu trúc đề '{blueprintId}'.");
 
         return Task.FromResult(found);
     }
