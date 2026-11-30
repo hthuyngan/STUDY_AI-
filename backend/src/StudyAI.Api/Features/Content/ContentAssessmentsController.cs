@@ -43,6 +43,15 @@ public class ContentAssessmentsController : ControllerBase
         return Ok(result);
     }
 
+    [HttpGet("{id}/readiness")]
+    public async Task<IActionResult> GetAssessmentReadiness(string id, CancellationToken ct = default)
+    {
+        if (!IsContentStaffOrAdmin)
+            return StatusCode(StatusCodes.Status403Forbidden, new { detail = "Chỉ Content staff hoặc quản trị viên được kiểm tra điều kiện xuất bản." });
+
+        return Ok(await _assessmentsService.GetAssessmentReadinessAsync(id, ct));
+    }
+
     [HttpPost]
     public async Task<IActionResult> CreateAssessment([FromBody] CreateAssessmentRequestDto req, CancellationToken ct = default)
     {

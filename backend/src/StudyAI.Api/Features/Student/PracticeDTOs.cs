@@ -62,6 +62,8 @@ public class PublishedAssessmentSummaryDto
     public int QuestionCount { get; set; }
     public int DurationMinutes { get; set; }
     public int PassingScore { get; set; }
+    public bool IsAvailable { get; set; }
+    public string AvailabilityReason { get; set; } = string.Empty;
 }
 
 public class SaveAnswerRequest

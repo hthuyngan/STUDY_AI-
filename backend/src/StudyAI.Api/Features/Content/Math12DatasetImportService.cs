@@ -439,6 +439,7 @@ public sealed class Math12DatasetImportService
                             PinnedVersion = 1,
                             PinnedFingerprint = QuestionIdentityHelper.ComputeFingerprint(q.Type, q.Prompt, q.Options, q.CorrectAnswer),
                             PinnedQuestionType = q.Type,
+                            PinnedOptionsJson = optionsJson,
                             PinnedCorrectAnswer = q.CorrectAnswer,
                             CreatedAt = now
                         });

@@ -213,6 +213,20 @@ public class ContentAssessmentsService : IContentAssessmentsService
         return FormatAssessmentDetail(a);
     }
 
+    public async Task<AssessmentReadinessDto> GetAssessmentReadinessAsync(string id, CancellationToken ct = default)
+    {
+        var assessment = await _db.ContentAssessments.AsNoTracking()
+            .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum)
+            .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
+            .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
+            .Include(a => a.Questions)
+            .Include(a => a.AssessmentQuestions).ThenInclude(link => link.Question)
+            .FirstOrDefaultAsync(a => a.Id == id, ct)
+            ?? throw new NotFoundException("Bài kiểm tra / đánh giá không tồn tại.");
+        var issues = AssessmentPublicationReadiness.Evaluate(assessment);
+        return new AssessmentReadinessDto { AssessmentId = assessment.Id, IsReady = issues.Count == 0, Issues = issues };
+    }
+
     public async Task<ContentAssessmentItemDto> CreateAssessmentAsync(CreateAssessmentRequestDto req, string currentUserId, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(req.LessonId))
@@ -223,6 +237,8 @@ public class ContentAssessmentsService : IContentAssessmentsService
             throw new ValidationException("DurationMinutes", "Thời lượng phải nằm trong khoảng 1 đến 480 phút.");
         if (!string.IsNullOrWhiteSpace(req.Status) && !IsValidAssessmentStatus(req.Status))
             throw new ValidationException("Status", "Trạng thái bài đánh giá không hợp lệ.");
+        if (string.Equals(req.Status?.Trim(), "published", StringComparison.OrdinalIgnoreCase))
+            throw new ConflictException("Không thể tạo đề ở trạng thái đã xuất bản. Hãy tạo bản nháp, gắn câu hỏi và kiểm tra điều kiện trước khi xuất bản.");
 
         var lesson = await _db.ContentLessons
             .Include(l => l.Chapter)
@@ -276,13 +292,18 @@ public class ContentAssessmentsService : IContentAssessmentsService
 
         var assessment = await _db.ContentAssessments
             .Include(a => a.Lesson)
-                .ThenInclude(l => l!.Chapter)
-                    .ThenInclude(c => c!.Subject)
+                .ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum)
+            .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
+            .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
             .Include(a => a.Questions.Where(q => !q.IsDeleted))
+            .Include(a => a.AssessmentQuestions).ThenInclude(link => link.Question)
             .FirstOrDefaultAsync(a => a.Id == id, ct);
 
         if (assessment == null)
             throw new NotFoundException("Bài kiểm tra / đánh giá không tồn tại.");
+
+        if (string.Equals(req.Status?.Trim(), "published", StringComparison.OrdinalIgnoreCase))
+            EnsurePublicationReady(assessment);
 
         if (!string.IsNullOrWhiteSpace(req.Title))
             assessment.Title = req.Title.Trim();
@@ -341,8 +362,9 @@ public class ContentAssessmentsService : IContentAssessmentsService
 
         var assessment = await _db.ContentAssessments
             .Include(a => a.Lesson)
-                .ThenInclude(l => l!.Chapter)
-                    .ThenInclude(c => c!.Subject)
+                .ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum)
+            .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
+            .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
             .Include(a => a.Questions.Where(q => !q.IsDeleted))
             .Include(a => a.AssessmentQuestions)
                 .ThenInclude(aq => aq.Question)
@@ -352,14 +374,8 @@ public class ContentAssessmentsService : IContentAssessmentsService
             throw new NotFoundException("Bài kiểm tra / đánh giá không tồn tại.");
 
         var normalizedStatus = status.Trim();
-        if (string.Equals(normalizedStatus, "published", StringComparison.OrdinalIgnoreCase) &&
-            assessment.AssessmentQuestions.Count > 0)
-        {
-            foreach (var link in assessment.AssessmentQuestions)
-            {
-                ValidateMappedQuestionEligibility(assessment, link.Question, link.QuestionId);
-            }
-        }
+        if (string.Equals(normalizedStatus, "published", StringComparison.OrdinalIgnoreCase))
+            EnsurePublicationReady(assessment);
 
         assessment.Status = normalizedStatus;
         assessment.UpdatedAt = _clock.UtcNow;
@@ -390,6 +406,9 @@ public class ContentAssessmentsService : IContentAssessmentsService
 
         if (assessment == null)
             throw new NotFoundException("Bài kiểm tra / đánh giá không tồn tại.");
+
+        if (assessment.Status == "published")
+            throw new ConflictException("Không thể thêm câu hỏi vào đề đang xuất bản. Hãy gỡ xuất bản, cập nhật cấu trúc và kiểm tra lại điều kiện trước khi xuất bản.");
 
         var optStrings = req.Options?.Select(o => o.Text).ToList() ?? new List<string>();
         var optJson = req.Options != null ? JsonSerializer.Serialize(req.Options) : JsonSerializer.Serialize(optStrings);
@@ -550,5 +569,12 @@ public class ContentAssessmentsService : IContentAssessmentsService
                 throw new ValidationException("Items", $"Câu hỏi '{questionId}' thiếu SubjectId hoặc không thuộc môn học của bài đánh giá này.");
             }
         }
+    }
+
+    private static void EnsurePublicationReady(ContentAssessment assessment)
+    {
+        var issues = AssessmentPublicationReadiness.Evaluate(assessment);
+        if (issues.Count > 0)
+            throw new ConflictException("Chưa thể xuất bản đề: " + string.Join(" ", issues.Select(issue => issue.Message)));
     }
 }

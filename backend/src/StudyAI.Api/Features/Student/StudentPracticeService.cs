@@ -68,7 +68,12 @@ public class StudentPracticeService : ILearnerPracticeService
                 {
                     var available = sectionCandidates.Count(q => CognitiveLevel(q) == target.Key);
                     selectableCount += Math.Min(available, target.Value);
-                    if (available < target.Value) shortages.Add($"{target.Key}: cần {target.Value}, hiện có {available}");
+                    if (available < target.Value)
+                    {
+                        var unclassified = sectionCandidates.Count(q => CognitiveLevel(q) == "unclassified");
+                        shortages.Add($"{section.Title} ({target.Key}): cần {target.Value}, hiện có {available}" +
+                            (unclassified > 0 ? $"; {unclassified} câu cùng dạng chưa phân loại mức độ" : string.Empty));
+                    }
                 }
             }
             var requiresChapter = blueprint.BlueprintId == "chapter_mastery_revision";
@@ -94,10 +99,12 @@ public class StudentPracticeService : ILearnerPracticeService
         ProductScope.EnforceScope(subjectId, "12");
         var rows = await _db.ContentAssessments.AsNoTracking()
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum)
-            .Include(a => a.AssessmentQuestions)
+            .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
+            .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
+            .Include(a => a.AssessmentQuestions).ThenInclude(link => link.Question)
+            .Include(a => a.Questions)
             .Where(a => a.Status == "published" && a.Lesson != null && a.Lesson.Status == "published" &&
-                        a.Lesson.Chapter != null && a.Lesson.Chapter.IsActive && a.Lesson.Chapter.Status == "published" &&
-                        (a.AssessmentQuestions.Count > 0 || a.Questions.Count > 0))
+                        a.Lesson.Chapter != null && a.Lesson.Chapter.IsActive && a.Lesson.Chapter.Status == "published")
             .OrderBy(a => a.Title)
             .ToListAsync(cancellationToken);
         return rows.Where(a => IsPublishedAssessmentScope(a))
@@ -109,9 +116,13 @@ public class StudentPracticeService : ILearnerPracticeService
             SubjectId = a.Lesson?.Chapter?.SubjectId ?? a.Lesson?.Chapter?.CurriculumEdition?.Curriculum?.SubjectId ?? subjectId,
             ChapterId = a.Lesson?.ChapterId,
             ChapterTitle = a.Lesson?.Chapter?.Title,
-            QuestionCount = a.AssessmentQuestions.Count > 0 ? a.AssessmentQuestions.Count : a.Questions.Count,
+            QuestionCount = a.AssessmentQuestions.Count > 0 ? a.AssessmentQuestions.Count : a.Questions.Count(q => !q.IsDeleted),
             DurationMinutes = Math.Clamp(a.DurationMinutes, 1, 240),
-            PassingScore = a.PassScore
+            PassingScore = a.PassScore,
+            IsAvailable = Features.Content.AssessmentPublicationReadiness.Evaluate(a).Count == 0,
+            AvailabilityReason = Features.Content.AssessmentPublicationReadiness.Evaluate(a).Count == 0
+                ? "Sẵn sàng bắt đầu bài đánh giá."
+                : "Bài đánh giá đang được Content kiểm tra nội dung; vui lòng chọn đề khác hoặc quay lại sau."
         }).Where(a => ProductScope.IsSupportedSubjectId(a.SubjectId)).ToList();
     }
 
@@ -171,6 +182,8 @@ public class StudentPracticeService : ILearnerPracticeService
     {
         var assessment = await _db.ContentAssessments.AsNoTracking()
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum)
+            .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
+            .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
             .Include(a => a.AssessmentQuestions).ThenInclude(aq => aq.Question)
             .Include(a => a.Questions)
             .FirstOrDefaultAsync(a => a.Id == assessmentId, cancellationToken)
@@ -178,6 +191,9 @@ public class StudentPracticeService : ILearnerPracticeService
         var chapter = assessment.Lesson?.Chapter;
         if (assessment.Status != "published" || assessment.Lesson?.Status != "published" || chapter == null || !chapter.IsActive || chapter.Status != "published" || !IsPublishedAssessmentScope(assessment))
             throw new ConflictException("Bài đánh giá, bài học hoặc chương liên kết chưa được xuất bản.");
+        var readinessIssues = Features.Content.AssessmentPublicationReadiness.Evaluate(assessment);
+        if (readinessIssues.Count > 0)
+            throw new ConflictException("Bài đánh giá hiện chưa khả dụng. Content cần xử lý điều kiện xuất bản trước khi học sinh có thể bắt đầu.");
         var subjectId = chapter.SubjectId ?? chapter.CurriculumEdition?.Curriculum?.SubjectId ?? string.Empty;
         ProductScope.EnforceScope(subjectId, "12");
         var linked = assessment.AssessmentQuestions.OrderBy(aq => aq.OrderIndex).ToList();
@@ -186,8 +202,6 @@ public class StudentPracticeService : ILearnerPracticeService
         {
             foreach (var link in linked)
             {
-                try { Features.Content.ContentAssessmentsService.ValidateMappedQuestionEligibility(assessment, link.Question, link.QuestionId); }
-                catch (ValidationException ex) { throw new ConflictException(ex.Message); }
                 if (link.Question == null) throw new ConflictException("Bài đánh giá có câu hỏi không còn khả dụng.");
                 var snapshot = new ContentQuestion
                 {
@@ -354,25 +368,33 @@ public class StudentPracticeService : ILearnerPracticeService
                         .Where(x => !string.IsNullOrEmpty(x))
                         .ToList()!;
                 }
-                if (root.TryGetProperty("cognitiveLevel", out var cog) && cog.ValueKind == JsonValueKind.String)
+                var cog = root.EnumerateObject().FirstOrDefault(p => string.Equals(p.Name, "cognitiveLevel", StringComparison.OrdinalIgnoreCase)).Value;
+                if (cog.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(cog.GetString()))
                 {
-                    cognitiveLevel = cog.GetString() ?? string.Empty;
+                    cognitiveLevel = NormalizeCognitiveLevel(cog.GetString());
                 }
             }
             catch { }
         }
 
-        if (string.IsNullOrEmpty(cognitiveLevel))
+        if (string.IsNullOrEmpty(cognitiveLevel)) cognitiveLevel = NormalizeCognitiveLevel(q.Difficulty);
+    }
+
+    private static string NormalizeCognitiveLevel(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return "unclassified";
+        var normalized = value.Trim().ToLowerInvariant().Replace('_', '-').Replace(' ', '-');
+        var ascii = string.Concat(normalized.Normalize(System.Text.NormalizationForm.FormD)
+            .Where(c => System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark))
+            .Normalize(System.Text.NormalizationForm.FormC);
+        return ascii switch
         {
-            cognitiveLevel = q.Difficulty switch
-            {
-                "easy" or "nhan_biet" => "nhan_biet",
-                "medium" or "thong_hieu" => "thong_hieu",
-                "hard" or "van_dung" => "van_dung",
-                "very-hard" or "very_hard" or "van_dung_cao" => "van_dung_cao",
-                _ => "thong_hieu"
-            };
-        }
+            "easy" or "nhan-biet" => "nhan_biet",
+            "medium" or "thong-hieu" => "thong_hieu",
+            "hard" or "van-dung" => "van_dung",
+            "very-hard" or "van-dung-cao" => "van_dung_cao",
+            _ => "unclassified"
+        };
     }
 
     private static void ExtractAttemptContext(AssessmentAttempt attempt, out string? chapterId, out string? lessonId)

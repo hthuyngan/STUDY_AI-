@@ -32,6 +32,12 @@ interface AssessmentItem {
   questions?: { id?: string; questionId?: string; points?: number }[]
 }
 
+interface AssessmentReadiness {
+  assessmentId: string
+  isReady: boolean
+  issues: { code: string; questionId?: string | null; message: string }[]
+}
+
 interface LessonRef {
   id: string
   title: string
@@ -66,6 +72,8 @@ export default function ContentAssessmentsPage() {
   const [detailLoaded, setDetailLoaded] = useState(false)
   const [bankQuestions, setBankQuestions] = useState<BankQuestion[]>([])
   const [selectedItems, setSelectedItems] = useState<{ questionId: string; points: number }[]>([])
+  const [readiness, setReadiness] = useState<AssessmentReadiness | null>(null)
+  const [checkingReadinessId, setCheckingReadinessId] = useState<string | null>(null)
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)
@@ -185,6 +193,13 @@ export default function ContentAssessmentsPage() {
     setPending(true)
     setError(null)
     try {
+      const readinessRes = await contentRequest<unknown>(`/api/v1/content/assessments/${id}/readiness`)
+      const checked = expectObject(readinessRes, 'điều kiện xuất bản') as unknown as AssessmentReadiness
+      setReadiness(checked)
+      if (!checked.isReady) {
+        setError('Chưa thể xuất bản. Xem danh sách điều kiện cần xử lý trong hàng của đề kiểm tra.')
+        return
+      }
       await contentRequest(`/api/v1/content/assessments/${id}/status`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -196,6 +211,19 @@ export default function ContentAssessmentsPage() {
       setError(err instanceof Error ? err.message : 'Không thể xuất bản đề kiểm tra.')
     } finally {
       setPending(false)
+    }
+  }
+
+  const checkReadiness = async (id: string) => {
+    setCheckingReadinessId(id)
+    setError(null)
+    try {
+      const res = await contentRequest<unknown>(`/api/v1/content/assessments/${id}/readiness`)
+      setReadiness(expectObject(res, 'điều kiện xuất bản') as unknown as AssessmentReadiness)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không kiểm tra được điều kiện xuất bản.')
+    } finally {
+      setCheckingReadinessId(null)
     }
   }
 
@@ -354,8 +382,19 @@ export default function ContentAssessmentsPage() {
                       <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void openQuestionPicker(item)}>
                         <Edit3 size={14} /> Gắn câu hỏi
                       </button>
-                      {item.status !== 'published' && <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void publishAssessment(item.id)}>Xuất bản</button>}
+                      {item.status !== 'published' && <>
+                        <button type="button" className="cm-btn cm-btn-sm" disabled={pending || checkingReadinessId === item.id} onClick={() => void checkReadiness(item.id)}>
+                          {checkingReadinessId === item.id ? 'Đang kiểm tra…' : 'Kiểm tra điều kiện'}
+                        </button>
+                        <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void publishAssessment(item.id)}>Xuất bản</button>
+                      </>}
                     </div>
+                    {readiness?.assessmentId === item.id && <div className="cm-alert" role="status" style={{ marginTop: 8, display: 'block' }}>
+                      <strong>{readiness.isReady ? 'Đề đã sẵn sàng xuất bản.' : `Còn ${readiness.issues.length} điều kiện cần xử lý:`}</strong>
+                      {!readiness.isReady && <ul style={{ margin: '6px 0 0', paddingLeft: 20 }}>{readiness.issues.map((issue, index) => <li key={`${issue.code}-${issue.questionId ?? index}`}>
+                        {issue.message}{issue.questionId && <> <a href={`/content/questions?search=${encodeURIComponent(issue.questionId)}`}>Mở câu hỏi trong ngân hàng</a></>}
+                      </li>)}</ul>}
+                    </div>}
                   </td>
                 </tr>
               ))

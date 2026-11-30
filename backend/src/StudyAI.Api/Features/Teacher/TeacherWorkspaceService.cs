@@ -61,25 +61,22 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
     public async Task<List<TeacherAssessmentSourceDto>> GetPublishedAssessmentSourcesAsync(CancellationToken ct = default)
     {
         var assessments = await _db.ContentAssessments.AsNoTracking()
-            .Include(a => a.Lesson)
-            .Where(a => a.Status == "published" && (a.Questions.Any() || a.AssessmentQuestions.Any()))
+            .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum)
+            .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
+            .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
+            .Include(a => a.AssessmentQuestions).ThenInclude(link => link.Question)
+            .Include(a => a.Questions)
+            .Where(a => a.Status == "published")
             .OrderBy(a => a.Title)
             .ThenBy(a => a.Id)
-            .Select(a => new
-            {
-                Id = a.Id,
-                a.Title,
-                LessonTitle = a.Lesson != null ? a.Lesson.Title : string.Empty,
-                QuestionCount = a.Questions.Count + a.AssessmentQuestions.Count,
-                DurationMinutes = a.DurationMinutes,
-            })
             .ToListAsync(ct);
-        return assessments.Select(a => new TeacherAssessmentSourceDto
+        return assessments.Where(a => Features.Content.AssessmentPublicationReadiness.Evaluate(a).Count == 0)
+            .Select(a => new TeacherAssessmentSourceDto
         {
             Id = a.Id,
-            Title = string.IsNullOrWhiteSpace(a.Title) ? (string.IsNullOrWhiteSpace(a.LessonTitle) ? $"Đề {a.Id}" : a.LessonTitle) : a.Title,
-            LessonTitle = a.LessonTitle,
-            QuestionCount = a.QuestionCount,
+            Title = string.IsNullOrWhiteSpace(a.Title) ? (string.IsNullOrWhiteSpace(a.Lesson?.Title) ? $"Đề {a.Id}" : a.Lesson?.Title ?? $"Đề {a.Id}") : a.Title,
+            LessonTitle = a.Lesson?.Title ?? string.Empty,
+            QuestionCount = a.AssessmentQuestions.Count > 0 ? a.AssessmentQuestions.Count : a.Questions.Count(q => !q.IsDeleted),
             DurationMinutes = a.DurationMinutes,
         }).ToList();
     }
@@ -112,13 +109,19 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             throw new ValidationException("SourceAssessmentId", "Đề kiểm tra bắt buộc phải gắn với một đề mẫu Content đã xuất bản.");
 
         var sourceId = req.SourceAssessmentId.Trim();
-        var src = await _db.ContentAssessments.AsNoTracking().FirstOrDefaultAsync(a => a.Id == sourceId, ct)
+        var src = await _db.ContentAssessments.AsNoTracking()
+            .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum)
+            .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
+            .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
+            .Include(a => a.AssessmentQuestions).ThenInclude(link => link.Question)
+            .Include(a => a.Questions)
+            .FirstOrDefaultAsync(a => a.Id == sourceId, ct)
             ?? throw new NotFoundException("Không tìm thấy đề mẫu Content.");
         if (src.Status != "published")
             throw new ValidationException("SourceAssessmentId", "Chỉ được sao chép đề mẫu đã xuất bản.");
-        var qCount = await _db.ContentQuestions.AsNoTracking().CountAsync(q => q.AssessmentId == src.Id, ct);
-        if (qCount == 0)
-            throw new ValidationException("SourceAssessmentId", "Đề mẫu nguồn chưa có câu hỏi nào.");
+        var readiness = Features.Content.AssessmentPublicationReadiness.Evaluate(src);
+        if (readiness.Count > 0)
+            throw new ValidationException("SourceAssessmentId", "Đề mẫu chưa sẵn sàng sử dụng: " + string.Join(" ", readiness.Select(x => x.Message)));
 
         var now = DateTimeOffset.UtcNow;
         var entity = new TeacherExam
@@ -166,13 +169,17 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             if (string.IsNullOrWhiteSpace(entity.SourceAssessmentId))
                 throw new ValidationException("SourceAssessmentId", "Không thể phát hành đề kiểm tra khi chưa gắn đề mẫu có câu hỏi.");
             var src = await _db.ContentAssessments.AsNoTracking()
+                .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum)
+                .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
+                .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
+                .Include(a => a.AssessmentQuestions).ThenInclude(link => link.Question)
+                .Include(a => a.Questions)
                 .FirstOrDefaultAsync(a => a.Id == entity.SourceAssessmentId, ct);
             if (src == null || src.Status != "published")
                 throw new ValidationException("SourceAssessmentId", "Đề mẫu nguồn chưa được xuất bản.");
-            var questionCount = await _db.ContentQuestions.AsNoTracking()
-                .CountAsync(q => q.AssessmentId == src.Id, ct);
-            if (questionCount == 0)
-                throw new ValidationException("SourceAssessmentId", "Đề mẫu nguồn chưa có câu hỏi nào.");
+            var readiness = Features.Content.AssessmentPublicationReadiness.Evaluate(src);
+            if (readiness.Count > 0)
+                throw new ValidationException("SourceAssessmentId", "Đề mẫu chưa sẵn sàng sử dụng: " + string.Join(" ", readiness.Select(x => x.Message)));
         }
 
         entity.Status = nextStatus;

@@ -41,7 +41,7 @@ export default function ContentQuestionsPage() {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get('search') ?? '')
   const [difficulty, setDifficulty] = useState('')
   const [status, setStatus] = useState('')
 

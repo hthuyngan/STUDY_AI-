@@ -11,6 +11,7 @@ public interface IContentAssessmentsService
         CancellationToken ct = default);
 
     Task<ContentAssessmentItemDto> GetAssessmentDetailAsync(string id, CancellationToken ct = default);
+    Task<AssessmentReadinessDto> GetAssessmentReadinessAsync(string id, CancellationToken ct = default);
     Task<ContentAssessmentItemDto> CreateAssessmentAsync(CreateAssessmentRequestDto req, string currentUserId, CancellationToken ct = default);
     Task<ContentAssessmentItemDto> UpdateAssessmentAsync(string id, UpdateAssessmentRequestDto req, string currentUserId, CancellationToken ct = default);
     Task<bool> DeleteAssessmentAsync(string id, string currentUserId, CancellationToken ct = default);
