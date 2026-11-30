@@ -268,9 +268,9 @@ export default function ContentAssessmentsPage() {
   }
 
   return (
-      <div className="content-page content-assessments">
+      <div className="content-page content-assessments content-assessment-editor">
       <div className="cm-header">
-        <div>
+    <div className="content-page content-assessments">
           <h1>Đề kiểm tra</h1>
         </div>
         <div className="cm-actions">
@@ -287,7 +287,9 @@ export default function ContentAssessmentsPage() {
       {notice && <div className="cm-alert cm-alert-success" role="status"><Check size={16} /><div>{notice}</div></div>}
 
       {creating && (
-        <div className="cm-card assessment-create-form" style={{ marginBottom: 16 }}>
+        <section className="cm-card assessment-create-form content-create-panel">
+          <header className="content-section-heading"><h2>Tạo đề kiểm tra</h2><p>Chọn bài học, đặt yêu cầu và thời lượng.</p></header>
+          <div className="content-assessment-form-body">
           <div className="cm-grid-2">
             <div className="cm-form-group">
               <label htmlFor="assessment-lesson">Bài học liên kết</label>
@@ -315,11 +317,13 @@ export default function ContentAssessmentsPage() {
             <button type="button" className="cm-btn cm-btn-primary" disabled={pending} onClick={() => void createAssessment()}>Lưu đề kiểm tra</button>
             <button type="button" className="cm-btn" onClick={() => setCreating(false)}>Huỷ</button>
           </div>
-        </div>
+          </div>
+        </section>
       )}
 
-      <div className="cm-table-wrap">
-        <table className="cm-table">
+      <section className="cm-card content-assessment-list">
+        <header className="content-section-heading"><h2>Danh sách đề kiểm tra</h2><p>{loading ? 'Đang tải dữ liệu…' : `${items.length} đề trong kết quả`}</p></header>
+        <div className="cm-table-wrap"><table className="cm-table content-assessment-table">
           <thead>
             <tr><th>Tên đề</th><th>Thời lượng</th><th>Số câu</th><th>Trạng thái</th><th>Thao tác</th></tr>
           </thead>
@@ -354,8 +358,8 @@ export default function ContentAssessmentsPage() {
               ))
             )}
           </tbody>
-        </table>
-      </div>
+        </table></div>
+      </section>
     </div>
   )
 }

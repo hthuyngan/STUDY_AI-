@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AlertTriangle, Archive, Check, FolderTree, Plus, RefreshCw } from 'lucide-react'
+import { AlertTriangle, Archive, Check, FolderTree, Plus, RefreshCw, Search } from 'lucide-react'
 import { contentRequest, expectArray } from './contentApi'
 
 type CatalogTab = 'curricula' | 'subjects' | 'chapters' | 'topics' | 'grades' | 'editions'
@@ -40,8 +40,10 @@ export default function ContentCurriculumPage({
   const [creating, setCreating] = useState(false)
   const [newTitle, setNewTitle] = useState('')
   const [newCode, setNewCode] = useState('')
+  const [search, setSearch] = useState('')
 
   const currentTab = TABS.find(t => t.id === tab) ?? TABS[0]
+  const visibleItems = items.filter(item => `${item.title || ''} ${item.name || ''} ${item.code || ''}`.toLocaleLowerCase('vi-VN').includes(search.trim().toLocaleLowerCase('vi-VN')))
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)
@@ -111,7 +113,7 @@ export default function ContentCurriculumPage({
   }
 
   return (
-    <div>
+    <div className="content-curriculum">
       <div className="cm-header">
         <div>
           <h1>Chương trình học</h1>
@@ -131,7 +133,7 @@ export default function ContentCurriculumPage({
         </div>
       </div>
 
-      <div className="cm-tabs" role="tablist">
+      <div className="cm-tabs content-catalog-tabs" role="tablist" aria-label="Loại danh mục">
         {TABS.map(t => (
           <button
             key={t.id}
@@ -160,16 +162,19 @@ export default function ContentCurriculumPage({
       )}
 
       {creating && canManageCatalog && (
-        <div className="cm-card" style={{ marginBottom: 16 }}>
+        <section className="cm-card content-create-panel">
+          <header className="content-section-heading"><h2>Thêm {currentTab.label.toLocaleLowerCase('vi-VN')}</h2><p>Thông tin được gửi đến danh mục hiện tại.</p></header>
           <div className="cm-toolbar" style={{ marginBottom: 0 }}>
             <input
               className="cm-input"
+              aria-label={`Tên ${currentTab.label.toLocaleLowerCase('vi-VN')}`}
               placeholder={`Tên ${currentTab.label.toLowerCase()}…`}
               value={newTitle}
               onChange={e => setNewTitle(e.target.value)}
             />
             <input
               className="cm-input"
+              aria-label="Mã danh mục"
               placeholder="Mã (tuỳ chọn)…"
               value={newCode}
               onChange={e => setNewCode(e.target.value)}
@@ -181,46 +186,47 @@ export default function ContentCurriculumPage({
               Huỷ
             </button>
           </div>
-        </div>
+        </section>
       )}
 
-      <div className="cm-split">
-        <div className="cm-card">
-          <h2 style={{ margin: '0 0 12px', fontSize: '0.95rem', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <FolderTree size={16} /> Danh sách {currentTab.label}
-          </h2>
+      <div className="cm-split content-catalog-layout">
+        <section className="cm-card content-catalog-list">
+          <header className="content-section-heading"><h2><FolderTree size={16} /> {currentTab.label}</h2><p>{loading ? 'Đang tải danh mục…' : `${visibleItems.length} mục${search ? ' phù hợp' : ''}`}</p></header>
+          <div className="cm-toolbar content-catalog-search"><label className="content-search-field"><Search size={16} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder={`Tìm ${currentTab.label.toLocaleLowerCase('vi-VN')}…`} aria-label={`Tìm ${currentTab.label.toLocaleLowerCase('vi-VN')}`} /></label></div>
           {loading ? (
-            <p style={{ color: '#5c665f', fontSize: '0.875rem' }}>Đang tải…</p>
-          ) : !items.length ? (
-            <p style={{ color: '#5c665f', fontSize: '0.875rem' }}>Chưa có dữ liệu trong mục này.</p>
+            <p className="content-inline-state">Đang tải danh mục…</p>
+          ) : !visibleItems.length ? (
+            <p className="content-inline-state">{search ? 'Không tìm thấy mục phù hợp.' : 'Chưa có dữ liệu trong mục này.'}</p>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {items.map(item => (
+            <div className="cm-list">
+              {visibleItems.map(item => (
                 <button
                   key={item.id}
                   type="button"
-                  className={`cm-btn ${selected?.id === item.id ? 'cm-btn-primary' : ''}`}
-                  style={{ justifyContent: 'space-between', width: '100%', textAlign: 'left' }}
+                  className={`cm-list-item ${selected?.id === item.id ? 'selected' : ''}`}
+                  aria-pressed={selected?.id === item.id}
                   onClick={() => setSelected(item)}
                 >
                   <span>{item.title || item.name || item.id}</span>
-                  <span className="cm-badge">{item.status || 'active'}</span>
+                  <span className={`cm-badge ${item.status === 'published' ? 'cm-badge-success' : 'cm-badge-warn'}`}>{item.status || 'active'}</span>
                 </button>
               ))}
             </div>
           )}
-        </div>
+        </section>
 
-        <div className="cm-card">
-          <h2 style={{ margin: '0 0 12px', fontSize: '0.95rem' }}>Chi tiết mục đã chọn</h2>
+        <section className="cm-card content-catalog-detail">
+          <header className="content-section-heading"><h2>Chi tiết danh mục</h2><p>Thông tin và thao tác theo quyền hiện tại.</p></header>
           {!selected ? (
-            <p style={{ color: '#5c665f', fontSize: '0.875rem' }}>Chọn một mục bên trái để xem chi tiết.</p>
+            <p className="content-inline-state">Chọn một mục trong danh sách để xem chi tiết.</p>
           ) : (
-            <div>
-              <p><strong>Tên:</strong> {selected.title || selected.name || '—'}</p>
-              <p><strong>Mã:</strong> {selected.code || selected.id}</p>
-              <p><strong>Trạng thái:</strong> <span className="cm-badge">{selected.status || 'active'}</span></p>
-              {selected.description && <p><strong>Mô tả:</strong> {selected.description}</p>}
+            <div className="content-catalog-detail-body">
+              <dl className="cm-detail-list">
+                <div className="cm-detail-row"><dt>Tên</dt><dd>{selected.title || selected.name || '—'}</dd></div>
+                <div className="cm-detail-row"><dt>Mã</dt><dd>{selected.code || selected.id}</dd></div>
+                <div className="cm-detail-row"><dt>Trạng thái</dt><dd><span className={`cm-badge ${selected.status === 'published' ? 'cm-badge-success' : 'cm-badge-warn'}`}>{selected.status || 'active'}</span></dd></div>
+                {selected.description && <div className="cm-detail-row"><dt>Mô tả</dt><dd>{selected.description}</dd></div>}
+              </dl>
               {canPublish && (tab === 'curricula' || tab === 'editions') && (
                 <div className="cm-actions" style={{ marginTop: 14 }}>
                   <button
@@ -243,7 +249,7 @@ export default function ContentCurriculumPage({
               )}
             </div>
           )}
-        </div>
+        </section>
       </div>
     </div>
   )

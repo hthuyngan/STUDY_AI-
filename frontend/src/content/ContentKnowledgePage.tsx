@@ -135,7 +135,7 @@ export default function ContentKnowledgePage() {
   }
 
   return (
-    <div>
+    <div className="content-knowledge">
       <div className="cm-header">
         <div>
           <h1>Nguồn tri thức AI</h1>
@@ -155,18 +155,20 @@ export default function ContentKnowledgePage() {
       {notice && <div className="cm-alert cm-alert-success" role="status"><Check size={18} /><div>{notice}</div></div>}
 
       {adding && (
-        <div className="cm-card" style={{ marginBottom: 16 }}>
+        <section className="cm-card content-knowledge-add">
+          <header className="content-section-heading"><h2>Thêm nguồn tri thức</h2><p>Kết nối tài liệu thuộc phạm vi nội dung Toán 12.</p></header>
           <div className="cm-toolbar" style={{ marginBottom: 0 }}>
             <input className="cm-input" placeholder="Tên nguồn tri thức…" value={newName} onChange={e => setNewName(e.target.value)} />
             <input className="cm-input" placeholder="Đường dẫn / URL (tuỳ chọn)…" value={newUrl} onChange={e => setNewUrl(e.target.value)} />
             <button type="button" className="cm-btn cm-btn-primary" disabled={pending} onClick={() => void addSource()}>Lưu</button>
             <button type="button" className="cm-btn" onClick={() => setAdding(false)}>Huỷ</button>
           </div>
-        </div>
+        </section>
       )}
 
-      <div className="cm-card" style={{ marginBottom: 16 }}>
-        <h2 style={{ margin: '0 0 10px', fontSize: '0.95rem' }}>Kiểm thử truy xuất (Retrieve Test)</h2>
+      <section className="cm-card content-retrieve-panel">
+        <header className="content-section-heading"><h2>Kiểm thử truy xuất</h2><p>Kiểm tra đoạn tài liệu liên quan bằng dữ liệu nguồn hiện có.</p></header>
+        <div className="content-retrieve-body">
         <div className="cm-toolbar" style={{ marginBottom: 0 }}>
           <input
             className="cm-input"
@@ -201,10 +203,12 @@ export default function ContentKnowledgePage() {
             )}
           </div>
         )}
-      </div>
+        </div>
+      </section>
 
-      <div className="cm-table-wrap">
-        <table className="cm-table">
+      <section className="cm-card content-source-list">
+        <header className="content-section-heading"><h2>Nguồn tri thức</h2><p>{loading ? 'Đang tải nguồn…' : `${sources.length} nguồn`}</p></header>
+        <div className="cm-table-wrap"><table className="cm-table content-source-table">
           <thead>
             <tr><th>Tên nguồn</th><th>Trạng thái</th><th>Thao tác</th></tr>
           </thead>
@@ -232,8 +236,8 @@ export default function ContentKnowledgePage() {
               ))
             )}
           </tbody>
-        </table>
-      </div>
+        </table></div>
+      </section>
     </div>
   )
 }

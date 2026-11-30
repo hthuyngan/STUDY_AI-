@@ -49,7 +49,7 @@ export default function ContentOverviewPage({ onNavigate }: { onNavigate: (view:
   }, [load])
 
   return (
-    <div>
+    <div className="content-overview">
       <div className="cm-header">
         <div>
           <h1>Tổng quan nội dung</h1>
@@ -73,28 +73,12 @@ export default function ContentOverviewPage({ onNavigate }: { onNavigate: (view:
         </div>
       )}
 
-      <div className="cm-grid-4">
-        <div className="cm-kpi">
-          <div className="cm-kpi-label"><BookOpen size={15} /> Tổng bài học</div>
-          <div className="cm-kpi-value">{loading ? '—' : (data?.totalLessons ?? '—')}</div>
-          <div className="cm-kpi-sub">Đã xuất bản: {loading ? '—' : (data?.publishedLessons ?? '—')}</div>
-        </div>
-        <div className="cm-kpi">
-          <div className="cm-kpi-label"><FolderTree size={15} /> Bài học nháp</div>
-          <div className="cm-kpi-value">{loading ? '—' : (data?.draftLessons ?? '—')}</div>
-          <div className="cm-kpi-sub">Chờ hoàn thiện hoặc gửi duyệt</div>
-        </div>
-        <div className="cm-kpi">
-          <div className="cm-kpi-label"><FileQuestion size={15} /> Ngân hàng câu hỏi</div>
-          <div className="cm-kpi-value">{loading ? '—' : (data?.totalQuestions ?? '—')}</div>
-          <div className="cm-kpi-sub">Chờ xử lý: {loading ? '—' : (data?.pendingQuestions ?? '—')}</div>
-        </div>
-        <div className="cm-kpi">
-          <div className="cm-kpi-label"><AlertTriangle size={15} /> Báo lỗi & Kiểm duyệt</div>
-          <div className="cm-kpi-value">{loading ? '—' : (data?.openErrorReports ?? '—')}</div>
-          <div className="cm-kpi-sub">Hàng đợi duyệt: {loading ? '—' : (data?.pendingReviews ?? '—')}</div>
-        </div>
-      </div>
+      <section className="metrics content-metrics" aria-label="Chỉ số nội dung" aria-busy={loading}>
+        <div className="metric"><div className="metric-label">Bài học<BookOpen size={18} /></div><div className="metric-value">{loading ? '—' : (data?.totalLessons ?? '—')}</div><p>Đã xuất bản: {loading ? '—' : (data?.publishedLessons ?? '—')}</p></div>
+        <div className="metric"><div className="metric-label">Bài học nháp<FolderTree size={18} /></div><div className="metric-value">{loading ? '—' : (data?.draftLessons ?? '—')}</div><p>Chờ hoàn thiện hoặc gửi duyệt</p></div>
+        <div className="metric"><div className="metric-label">Ngân hàng câu hỏi<FileQuestion size={18} /></div><div className="metric-value">{loading ? '—' : (data?.totalQuestions ?? '—')}</div><p>Chờ xử lý: {loading ? '—' : (data?.pendingQuestions ?? '—')}</p></div>
+        <div className="metric"><div className="metric-label">Báo lỗi & kiểm duyệt<AlertTriangle size={18} /></div><div className="metric-value">{loading ? '—' : (data?.openErrorReports ?? '—')}</div><p>Hàng đợi duyệt: {loading ? '—' : (data?.pendingReviews ?? '—')}</p></div>
+      </section>
 
       <div className="cm-grid-2">
         <section className="cm-card">

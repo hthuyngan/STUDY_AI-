@@ -1,7 +1,6 @@
-/* Content Workspace - isolated styles (scoped to .admin-shell, loaded only by ContentShell) */
-.admin-shell .content-workspace {
-  padding: 28px 36px 40px;
-  max-width: 1320px;
+/* Content pages share the Admin shell and tokens. Page-specific rules stay scoped here. */
+.content-shell .content-workspace {
+  max-width: 1560px;
 }
 /* Page header */
 .cm-header {
@@ -373,21 +372,21 @@
 }
 
 /* Lessons workspace: keep the catalogue and composition editor easy to scan. */
-.admin-shell .content-workspace .cm-lessons-page { min-width: 0; }
-.admin-shell .content-workspace .cm-lessons-filters .cm-input { flex: 1 1 260px; max-width: 420px; }
-.admin-shell .content-workspace .cm-lessons-filters .cm-select { min-width: 190px; }
-.admin-shell .content-workspace .cm-lessons-list { padding: 0; overflow: hidden; }
-.admin-shell .content-workspace .cm-lessons-list .cm-table-wrap { border: 0; border-radius: inherit; }
-.admin-shell .content-workspace .cm-lessons-list .cm-table th:first-child,
-.admin-shell .content-workspace .cm-lessons-list .cm-table td:first-child { min-width: 220px; }
-.admin-shell .content-workspace .cm-lessons-list .cm-table td:nth-child(2) { max-width: 420px; }
-.admin-shell .content-workspace .cm-lesson-create { margin-bottom: 16px; }
-.admin-shell .content-workspace .cm-lessons-tabs { margin-bottom: 16px; }
-.admin-shell .content-workspace .cm-lessons-composition { display: grid; gap: 14px; }
-.admin-shell .content-workspace .cm-lessons-composition > .cm-card { min-width: 0; }
-.admin-shell .content-workspace .cm-lessons-composition .cm-toolbar > .cm-actions { min-width: 0; flex: 1 1 auto; }
-.admin-shell .content-workspace .cm-lessons-composition .cm-toolbar .cm-input { flex: 1 1 180px; }
-.admin-shell .content-workspace .cm-lessons-page .cm-table td .cm-actions { flex-wrap: wrap; }
+.content-shell .content-workspace .cm-lessons-page { min-width: 0; }
+.content-shell .content-workspace .cm-lessons-filters .cm-input { flex: 1 1 260px; max-width: 420px; }
+.content-shell .content-workspace .cm-lessons-filters .cm-select { min-width: 190px; }
+.content-shell .content-workspace .cm-lessons-list { padding: 0; overflow: hidden; }
+.content-shell .content-workspace .cm-lessons-list .cm-table-wrap { border: 0; border-radius: inherit; }
+.content-shell .content-workspace .cm-lessons-list .cm-table th:first-child,
+.content-shell .content-workspace .cm-lessons-list .cm-table td:first-child { min-width: 220px; }
+.content-shell .content-workspace .cm-lessons-list .cm-table td:nth-child(2) { max-width: 420px; }
+.content-shell .content-workspace .cm-lesson-create { margin-bottom: 16px; }
+.content-shell .content-workspace .cm-lessons-tabs { margin-bottom: 16px; }
+.content-shell .content-workspace .cm-lessons-composition { display: grid; gap: 14px; }
+.content-shell .content-workspace .cm-lessons-composition > .cm-card { min-width: 0; }
+.content-shell .content-workspace .cm-lessons-composition .cm-toolbar > .cm-actions { min-width: 0; flex: 1 1 auto; }
+.content-shell .content-workspace .cm-lessons-composition .cm-toolbar .cm-input { flex: 1 1 180px; }
+.content-shell .content-workspace .cm-lessons-page .cm-table td .cm-actions { flex-wrap: wrap; }
 
 /* Math editor and renderer */
 .math-editor { display: flex; flex-direction: column; gap: 8px; }
@@ -449,7 +448,6 @@
 
 /* Responsive */
 @media (max-width: 1100px) {
-  .admin-shell .content-workspace { padding: 24px 28px 32px; }
   .cm-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cm-split { grid-template-columns: 1fr; }
   .cm-grid-2 { grid-template-columns: 1fr; }
@@ -457,13 +455,85 @@
   .cm-kpi:nth-child(2) { border-right: 0; }
 }
 @media (max-width: 720px) {
-  .admin-shell .content-workspace { padding: 18px 16px 28px; }
   .cm-kpis, .cm-grid-2, .cm-grid-4 { grid-template-columns: 1fr; }
   .cm-kpi { border-right: 0; padding: 0 16px; }
   .cm-header h1 { font-size: 19px; }
-  .admin-shell .content-workspace .cm-lessons-list { padding: 0; }
-  .admin-shell .content-workspace .cm-lessons-composition .cm-toolbar { align-items: stretch; }
-  .admin-shell .content-workspace .cm-lessons-composition .cm-toolbar > .cm-actions { width: 100%; }
-  .admin-shell .content-workspace .cm-lessons-composition .cm-toolbar .cm-select,
-  .admin-shell .content-workspace .cm-lessons-composition .cm-toolbar .cm-input { flex: 1 1 100%; width: 100%; }
+  .content-shell .content-workspace .cm-lessons-list { padding: 0; }
+  .content-shell .content-workspace .cm-lessons-composition .cm-toolbar { align-items: stretch; }
+  .content-shell .content-workspace .cm-lessons-composition .cm-toolbar > .cm-actions { width: 100%; }
+  .content-shell .content-workspace .cm-lessons-composition .cm-toolbar .cm-select,
+  .content-shell .content-workspace .cm-lessons-composition .cm-toolbar .cm-input { flex: 1 1 100%; width: 100%; }
+}
+
+.content-overview .content-metrics .metric { min-height: 112px; }
+.content-overview .cm-grid-2 { gap: 22px; }
+.content-overview .cm-card { padding: 0; overflow: hidden; }
+.content-overview .cm-card > .cm-header { margin: 0 !important; padding: 20px 22px 14px; border-bottom: 1px solid var(--border); }
+.content-overview .cm-card > .cm-header h2 { font-size: 13px !important; font-weight: 600; }
+.content-overview .cm-card > .cm-table-wrap { border: 0; border-radius: 0; }
+.content-overview .cm-card > .cm-table-wrap .cm-table th,
+.content-overview .cm-card > .cm-table-wrap .cm-table td { padding-left: 22px; padding-right: 22px; }
+.content-overview .cm-card > p,
+.content-overview .cm-card > div:not(.cm-header):not(.cm-table-wrap) { padding: 18px 22px; }
+
+.content-question-search { flex: 1 1 300px; max-width: 500px; }
+.content-question-filters .cm-select { min-width: 170px; }
+.content-question-table { min-width: 760px; }
+.content-question-table-wrap { border-radius: 10px; }
+.content-question-prompt { max-width: 440px; color: var(--foreground) !important; }
+.content-question-prompt > * { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.content-question-table td .cm-actions { flex-wrap: wrap; }
+.content-table-state { height: 120px; text-align: center; }
+.content-editor-layout { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(280px, .85fr); gap: 22px; align-items: start; }
+.content-editor-layout > .cm-card { min-width: 0; padding: 0; overflow: hidden; }
+.content-section-heading { padding: 18px 22px; margin-bottom: 18px; border-bottom: 1px solid var(--border); }
+.content-section-heading h2 { font-size: 13px; font-weight: 600; }
+.content-section-heading p { margin-top: 4px; color: var(--muted); font-size: 11px; }
+.content-editor-fields > .cm-grid-2,
+.content-editor-fields > .math-editor,
+.content-editor-fields > .cm-form-group { margin-left: 22px; margin-right: 22px; }
+.content-editor-fields > .cm-grid-2 { margin-bottom: 14px; }
+.content-editor-fields > .math-editor { margin-bottom: 14px; }
+.content-editor-fields > .cm-form-group { margin-bottom: 14px; }
+.content-question-preview > :not(.content-section-heading) { margin-left: 22px; margin-right: 22px; }
+.content-question-preview > :last-child { margin-bottom: 22px; }
+.content-create-panel { padding: 0; margin-bottom: 16px; overflow: hidden; }
+.content-create-panel .cm-toolbar { padding: 0 22px 20px; }
+.content-catalog-tabs { overflow-x: auto; flex-wrap: nowrap; }
+.content-catalog-layout { grid-template-columns: minmax(270px, .8fr) minmax(0, 1.4fr); gap: 22px; }
+.content-catalog-layout > .cm-card { min-width: 0; padding: 0; overflow: hidden; }
+.content-catalog-search { padding: 0 16px; margin: 0 0 8px; }
+.content-search-field { display: flex; flex: 1; align-items: center; gap: 8px; min-height: 38px; padding: 0 10px; border: 1px solid #d7dcd1; border-radius: 7px; color: var(--muted); }
+.content-search-field input { width: 100%; min-width: 0; border: 0; outline: 0; color: var(--foreground); font: inherit; font-size: 12px; }
+.content-search-field:focus-within { outline: 2px solid #bfcdb7; outline-offset: 1px; }
+.content-inline-state { padding: 18px 20px; color: var(--muted); font-size: 12px; }
+.content-catalog-detail-body { padding: 8px 22px 22px; }
+.content-catalog-list .content-section-heading h2 { display: flex; align-items: center; gap: 8px; }
+.content-catalog-list .content-section-heading svg { color: var(--primary); }
+.content-page .cm-table-wrap { max-width: 100%; }
+.content-page .cm-table { min-width: 620px; }
+.content-page .cm-empty { text-align: center; }
+.content-import-panel, .content-assessment-list, .content-knowledge-add, .content-retrieve-panel, .content-source-list, .content-support-panel { padding: 0; overflow: hidden; margin-bottom: 18px; }
+.content-import-body, .content-assessment-form-body, .content-retrieve-body, .content-support-body { padding: 20px 22px; }
+.content-import-body > .cm-form-group { margin-bottom: 18px; }
+.content-review-tabs { overflow-x: auto; flex-wrap: nowrap; }
+.content-assessment-list .cm-table-wrap, .content-source-list .cm-table-wrap { border: 0; border-radius: 0; }
+.content-assessment-table, .content-source-table { min-width: 680px; }
+.content-knowledge-add .cm-toolbar { padding: 0 22px 20px; }
+.content-knowledge-add .cm-toolbar .cm-input:first-child { flex: 1 1 220px; }
+.content-retrieve-body > .cm-toolbar .cm-input { flex: 1 1 280px; }
+.content-retrieve-panel .cm-table-wrap { margin-top: 14px; }
+.content-support-panel { max-width: 960px; }
+.content-support-body > :first-child { margin: 0; }
+@media (max-width: 720px) {
+  .content-import-body, .content-assessment-form-body, .content-retrieve-body, .content-support-body { padding: 16px; }
+  .content-assessment-form-body .cm-grid-2 { grid-template-columns: 1fr; }
+  .content-knowledge-add .cm-toolbar { padding: 0 16px 16px; }
+}
+@media (max-width: 900px) { .content-editor-layout { grid-template-columns: 1fr; } }
+@media (max-width: 720px) {
+  .content-question-filters .cm-select { flex: 1 1 145px; min-width: 0; }
+  .content-editor-fields > .cm-grid-2 { grid-template-columns: 1fr; }
+  .content-question-table td .cm-actions .cm-btn { flex: 1 1 auto; }
+  .content-catalog-layout { grid-template-columns: 1fr; }
 }

@@ -163,76 +163,57 @@ export default function ContentShell({ user, onLogout }: { user: AuthUser; onLog
   }, [])
 
   return (
-    <div className={`admin-shell ${menuOpen ? 'menu-open' : ''}`}>
-      <aside className="sidebar" aria-label="Điều hướng quản trị nội dung">
-        <div className="sidebar-brand">
+    <div className="app-shell content-shell">
+      {menuOpen && <button className="sidebar-backdrop" aria-label="Đóng điều hướng" onClick={() => setMenuOpen(false)} />}
+      <aside className={`sidebar ${menuOpen ? 'open' : ''}`} aria-label="Điều hướng quản trị nội dung">
+        <a className="brand" href="/content/overview">
           <span className="brand-mark">
             <GraduationCap size={20} strokeWidth={1.8} aria-hidden="true" />
           </span>
-          <div>
-            <strong>AI TUTOR</strong>
-            <small>Quản trị nội dung</small>
+          <span>AI TUTOR<small>Không gian nội dung</small></span>
+        </a>
+        <button className="mobile-close icon-button" aria-label="Đóng menu" onClick={() => setMenuOpen(false)}>
+          <X size={18} />
+        </button>
+        <div className="sidebar-content">
+          <div className="workspace">
+            <span className="workspace-icon"><ShieldCheck size={18} /></span>
+            <div>Quản trị nội dung<small>AI Tutor · Toán 12</small></div>
           </div>
-          <button className="sidebar-close" aria-label="Đóng menu" onClick={() => setMenuOpen(false)}>
-            <X size={18} />
-          </button>
+          <nav>
+            {NAV_GROUPS.map(group => (
+              <div key={group.label}>
+                <p className="nav-label">{group.label}</p>
+                {group.items.map(item => {
+                  const Icon = item.icon
+                  const active = activeView === item.view
+                  return <button key={item.view} type="button" className={`nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => navigate(item.view)}><Icon size={18} strokeWidth={1.8} aria-hidden="true" /><span>{item.label}</span>{active && <span className="active-dot" />}</button>
+                })}
+              </div>
+            ))}
+          </nav>
         </div>
-
-        <nav className="sidebar-nav">
-          {NAV_GROUPS.map(group => (
-            <div className="nav-group" key={group.label}>
-              <span className="nav-group-label">{group.label}</span>
-              {group.items.map(item => {
-                const Icon = item.icon
-                const active = activeView === item.view
-                return (
-                  <button
-                    key={item.view}
-                    type="button"
-                    className={`nav-item ${active ? 'active' : ''}`}
-                    aria-current={active ? 'page' : undefined}
-                    onClick={() => navigate(item.view)}
-                  >
-                    <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </button>
-                )
-              })}
-            </div>
-          ))}
-        </nav>
-
         <div className="sidebar-footer">
-          <span>AI Tutor · Không gian nội dung</span>
+          <div className="footer-rule" />
+          <span className="footer-brand">AI TUTOR <span>/</span> CONTENT</span>
+          <p>Không gian vận hành học tập</p>
         </div>
       </aside>
-
-      {menuOpen && <div className="sidebar-backdrop" onClick={() => setMenuOpen(false)} />}
-
-      <div className="main-area">
+      <div className="main-shell">
         <header className="topbar">
-          <div className="topbar-left">
-            <button className="menu-toggle" aria-label="Mở menu" onClick={() => setMenuOpen(true)}>
-              <Menu size={20} />
+          <div className="breadcrumb">
+            <button className="mobile-menu icon-button" aria-label="Mở menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}>
+              <Menu size={18} />
             </button>
-            <nav className="breadcrumb" aria-label="Đường dẫn">
-              <span>Nội dung</span>
-              <ChevronRight size={14} aria-hidden="true" />
-              <strong>{CONTENT_VIEW_LABELS[activeView]}</strong>
-              {subBreadcrumb && (
-                <>
-                  <ChevronRight size={14} aria-hidden="true" />
-                  <span>{subBreadcrumb}</span>
-                </>
-              )}
-            </nav>
+            <span>Không gian nội dung</span>
+            <ChevronRight size={14} aria-hidden="true" />
+            <strong>{CONTENT_VIEW_LABELS[activeView]}</strong>
+            {subBreadcrumb && <><ChevronRight size={14} aria-hidden="true" /><span>{subBreadcrumb}</span></>}
           </div>
-          <div className="topbar-right">
-            <AccountMenu user={user} onLogout={onLogout} />
-          </div>
+          <AccountMenu user={user} onLogout={onLogout} />
         </header>
 
-        <main className="content-workspace">
+        <main id="main" className="content-workspace">
           {activeView === 'overview' && <ContentOverviewPage onNavigate={v => navigate(v)} />}
           {activeView === 'curriculum' && (
             <ContentCurriculumPage

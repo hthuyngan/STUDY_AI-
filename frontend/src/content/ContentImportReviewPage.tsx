@@ -155,7 +155,7 @@ export default function ContentImportReviewPage({
   }
 
   return (
-    <div>
+    <div className="content-import-review">
       <div className="cm-header">
         <div>
           <h1>Import & Kiểm duyệt</h1>
@@ -168,7 +168,7 @@ export default function ContentImportReviewPage({
         )}
       </div>
 
-      <div className="cm-tabs" role="tablist">
+      <div className="cm-tabs content-review-tabs" role="tablist" aria-label="Quy trình nội dung">
         <button type="button" className={`cm-tab ${tab === 'import' ? 'active' : ''}`} onClick={() => setTab('import')}>
           Nhập dữ liệu
         </button>
@@ -184,8 +184,9 @@ export default function ContentImportReviewPage({
       {notice && <div className="cm-alert cm-alert-success" role="status"><Check size={18} /><div>{notice}</div></div>}
 
       {tab === 'import' && (
-        <div className="cm-card">
-          <div className="cm-form-group">
+        <section className="cm-card content-import-panel">
+          <header className="content-section-heading"><h2>Nhập dữ liệu</h2><p>Xem trước, rà soát lỗi rồi mới xác nhận ghi dữ liệu.</p></header>
+          <div className="content-import-body"><div className="cm-form-group">
             <label htmlFor="import-file">Chọn tệp dữ liệu (.json, .csv, .xlsx)</label>
             <input
               id="import-file"
@@ -226,7 +227,8 @@ export default function ContentImportReviewPage({
               </button>
             )}
           </div>
-        </div>
+          </div>
+        </section>
       )}
 
       {tab === 'review' && (
