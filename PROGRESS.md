@@ -4,6 +4,8 @@
 
 - **P05D Teacher–Student (checkpoint Cloud)**: Học sinh có thể lưu và mở lại bản nháp qua API nộp bài hiện có. Bản nháp không xuất hiện bên giáo viên hoặc trong số bài đã nộp. API kiểm tra vai trò, thành viên lớp, hạn nộp và xung đột giữa nộp bài với chấm điểm. Luồng bài kiểm tra của giáo viên chưa được xác minh end-to-end.
 
+- **P05E Four roles (checkpoint Cloud)**: Bổ sung hồ sơ Teacher dùng API tài khoản và ngân hàng câu hỏi chỉ đọc, được phân trang theo dữ liệu Toán 12 đã xuất bản. Admin dashboard ở baseline đã dùng thống kê API cho biểu đồ cột. Kiểm chứng đủ bốn role vẫn phụ thuộc SQL Server và tài khoản kiểm thử.
+
 - **Checkpoint Content Lessons (2026-11-30)**: Hoàn thiện trạng thái accessibility/loading và empty state cho bảng bài học; giữ nguyên API, DTO, lifecycle, revision và `rowVersion`.
 - **Checkpoint Math (2026-11-30)**: MathRenderer giữ thứ tự hook ổn định cả khi `content` rỗng; MathEditor được rà soát, giữ nguyên nhập/chèn vùng chọn, inline/display và raw LaTeX.
 - **Checkpoint ContentShell (2026-11-30)**: Đối chiếu cấu trúc shell cùng Admin/Teacher; giữ nguyên route, breadcrumb và role gating hiện có, không cần thay đổi nghiệp vụ.

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  BarChart3, Bot, CalendarDays, ChevronDown, ChevronRight, ClipboardCheck, FileText,
+  BarChart3, BookOpen, Bot, CalendarDays, ChevronDown, ChevronRight, ClipboardCheck, FileText,
   FolderOpen, GraduationCap, LayoutDashboard, LifeBuoy, LogOut, Menu, School,
-  ShieldCheck, X, type LucideIcon,
+  ShieldCheck, UserRound, X, type LucideIcon,
 } from 'lucide-react'
 import type { AuthUser } from '../auth'
 import TeacherOverviewPage from './TeacherOverviewPage'
@@ -14,12 +14,14 @@ import TeacherGradingPage from './TeacherGradingPage'
 import TeacherAnalyticsPage from './TeacherAnalyticsPage'
 import TeacherAiAssistantPage from './TeacherAiAssistantPage'
 import TeacherSupportPage from './TeacherSupportPage'
+import TeacherQuestionBankPage from './TeacherQuestionBankPage'
+import TeacherProfilePage from './TeacherProfilePage'
 import '../content/content.css'
 import './teacher.css'
 
 export type TeacherView =
   | 'overview' | 'schedule' | 'classrooms' | 'assignments' | 'materials'
-  | 'grading' | 'analytics' | 'ai-assistant' | 'support'
+  | 'grading' | 'analytics' | 'ai-assistant' | 'support' | 'question-bank' | 'profile'
 
 export const TEACHER_VIEW_LABELS: Record<TeacherView, string> = {
   overview: 'Tổng quan',
@@ -31,6 +33,8 @@ export const TEACHER_VIEW_LABELS: Record<TeacherView, string> = {
   analytics: 'Phân tích học tập',
   'ai-assistant': 'Trợ lý AI',
   support: 'Hỗ trợ',
+  'question-bank': 'Ngân hàng câu hỏi',
+  profile: 'Hồ sơ tài khoản',
 }
 
 const NAV_GROUPS: { label: string; items: { view: TeacherView; label: string; icon: LucideIcon }[] }[] = [
@@ -42,12 +46,14 @@ const NAV_GROUPS: { label: string; items: { view: TeacherView; label: string; ic
   { label: 'HỌC LIỆU & ĐÁNH GIÁ', items: [
     { view: 'assignments', label: 'Bài tập & Đề kiểm tra', icon: FileText },
     { view: 'materials', label: 'Học liệu', icon: FolderOpen },
+    { view: 'question-bank', label: 'Ngân hàng câu hỏi', icon: BookOpen },
     { view: 'grading', label: 'Chấm điểm & Kết quả', icon: ClipboardCheck },
   ] },
   { label: 'PHÂN TÍCH & HỖ TRỢ', items: [
     { view: 'analytics', label: 'Phân tích học tập', icon: BarChart3 },
     { view: 'ai-assistant', label: 'Trợ lý AI', icon: Bot },
     { view: 'support', label: 'Hỗ trợ', icon: LifeBuoy },
+    { view: 'profile', label: 'Hồ sơ tài khoản', icon: UserRound },
   ] },
 ]
 
@@ -153,6 +159,8 @@ export default function TeacherShell({ user, onLogout }: { user: AuthUser; onLog
         {activeView === 'grading' && <TeacherGradingPage />}
         {activeView === 'analytics' && <TeacherAnalyticsPage />}
         {activeView === 'ai-assistant' && <TeacherAiAssistantPage onNavigate={navigate} />}
+        {activeView === 'question-bank' && <TeacherQuestionBankPage />}
+        {activeView === 'profile' && <TeacherProfilePage user={user} />}
         {activeView === 'support' && <TeacherSupportPage userEmail={user.email ?? ''} />}
       </main>
     </div>
