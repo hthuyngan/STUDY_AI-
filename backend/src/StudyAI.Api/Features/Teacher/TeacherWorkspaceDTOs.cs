@@ -1,5 +1,14 @@
 namespace StudyAI.Features.Teacher;
 
+public class TeacherAssessmentSourceDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string LessonTitle { get; set; } = string.Empty;
+    public int QuestionCount { get; set; }
+    public int DurationMinutes { get; set; }
+}
+
 public class TeacherExamDto
 {
     public string Id { get; set; } = string.Empty;

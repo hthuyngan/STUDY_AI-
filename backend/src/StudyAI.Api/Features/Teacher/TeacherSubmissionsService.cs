@@ -450,7 +450,7 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             SubmittedAt = s.SubmittedAt.ToString("o"),
             Status = s.Status,
             Score = s.Score,
-            MaxScore = 10.0,
+            MaxScore = s.Assignment?.MaxScore ?? 10.0,
             Feedback = s.Feedback,
             GradedBy = s.GradedByTeacherId,
             Content = s.Content
@@ -483,7 +483,7 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             .Include(s => s.Student)
             .Include(s => s.Assignment)
                 .ThenInclude(a => a!.Classroom)
-            .Where(s => s.Assignment != null && classroomIds.Contains(s.Assignment.ClassroomId))
+            .Where(s => s.Assignment != null && classroomIds.Contains(s.Assignment.ClassroomId) && s.Score.HasValue)
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(assignmentId) && assignmentId != "all")
@@ -500,6 +500,7 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
         {
             Id = $"grd-{sub.Id}",
             SubmissionId = sub.Id,
+            AssignmentId = sub.AssignmentId,
             StudentId = sub.StudentId,
             StudentName = sub.Student?.DisplayName ?? "Học sinh",
             StudentCode = sub.StudentId,
@@ -508,9 +509,10 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             SubjectName = sub.Assignment?.Classroom?.Subject ?? "Toán học",
             ActivityTitle = sub.Assignment?.Title ?? "Bài tập",
             ActivityType = "assignment",
-            Score = sub.Score ?? 0.0,
-            MaxScore = 10.0,
-            Passed = (sub.Score ?? 0.0) >= 5.0,
+            Score = sub.Score!.Value,
+            MaxScore = sub.Assignment?.MaxScore ?? 10.0,
+            Passed = sub.Score.Value >= (sub.Assignment?.MaxScore ?? 10.0) * 0.5,
+            Status = "graded",
             Date = sub.SubmittedAt.ToString("o"),
             Feedback = sub.Feedback
         }).ToList();

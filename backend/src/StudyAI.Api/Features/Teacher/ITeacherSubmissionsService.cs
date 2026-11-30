@@ -23,6 +23,7 @@ public class TeacherGradeListItemDto
 {
     public string Id { get; set; } = string.Empty;
     public string SubmissionId { get; set; } = string.Empty;
+    public string AssignmentId { get; set; } = string.Empty;
     public string StudentId { get; set; } = string.Empty;
     public string StudentName { get; set; } = string.Empty;
     public string StudentCode { get; set; } = string.Empty;
@@ -33,6 +34,7 @@ public class TeacherGradeListItemDto
     public string ActivityType { get; set; } = "assignment";
     public double Score { get; set; }
     public double MaxScore { get; set; } = 10.0;
+    public string Status { get; set; } = "graded";
     public bool Passed { get; set; }
     public string Date { get; set; } = string.Empty;
     public string? Feedback { get; set; }

@@ -1,37 +1,27 @@
-import { useCallback, useEffect, useState } from 'react'
-import { AlertTriangle, Bell, BookOpen, Check, Edit3, RefreshCw, School, Users, X } from 'lucide-react'
-import { contentRequest, expectArray, expectPaged } from '../content/contentApi'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { AlertTriangle, Bell, BookOpen, Check, Edit3, Plus, RefreshCw, School, Search, Users, X } from 'lucide-react'
+import { contentRequest, expectArray } from '../content/contentApi'
+import { teacherStatusClass, teacherStatusLabel } from './teacherStatus'
 
 interface ClassroomItem {
-  id: string
-  name: string
-  description?: string
-  studentCount?: number
-  status?: string
+  id: string; name: string; description?: string; code?: string; grade?: string; subject?: string
+  room?: string; academicYear?: string; studentCount: number; assignmentCount: number; status: string
 }
-
-interface StudentItem {
-  id: string
-  displayName?: string
-  email?: string
-  status?: string
+interface StudentItem { id: string; studentId: string; studentName: string; studentEmail?: string; studentGrade?: string; enrolledAt: string }
+interface AssignmentItem { id: string; title: string; dueDate: string; status: string; submissionsCount: number; totalStudents: number }
+interface AnnouncementItem { id: string; classroomId: string; title: string; body: string; isPinned: boolean; createdAt: string }
+interface ActivityItem { id: string; action: string; detail: string; timestamp: string; actor: string }
+interface StudentDetail {
+  student: { id: string; name: string; code: string; email: string; progress: number; averageScore: number; lastActive: string }
+  overallProgress: number; averageAssessmentScore: number
+  recentLessons: { id: string; title: string; progress: number; lastActive: string }[]
+  assessmentAttempts: { id: string; title: string; score: number; passed: boolean; date: string }[]
+  weakAreas: string[]
 }
-
-interface AssignmentItem {
-  id: string
-  title: string
-  dueDate?: string
-  status?: string
-}
-
-interface AnnouncementItem {
-  id: string
-  title: string
-  content?: string
-  createdAt?: string
-}
-
 type ClassTab = 'overview' | 'students' | 'assignments' | 'announcements'
+type ClassroomForm = Pick<ClassroomItem, 'name' | 'description' | 'code' | 'grade' | 'subject' | 'room' | 'academicYear'>
+const blankClassroomForm: ClassroomForm = { name: '', description: '', code: '', grade: '', subject: '', room: '', academicYear: '' }
+const displayDate = (value?: string) => value && Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—'
 
 export default function TeacherClassroomsPage() {
   const [classrooms, setClassrooms] = useState<ClassroomItem[]>([])
@@ -40,26 +30,28 @@ export default function TeacherClassroomsPage() {
   const [students, setStudents] = useState<StudentItem[]>([])
   const [assignments, setAssignments] = useState<AssignmentItem[]>([])
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([])
+  const [activities, setActivities] = useState<ActivityItem[]>([])
+  const [detailsLoading, setDetailsLoading] = useState(false)
   const [loading, setLoading] = useState(true)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-
-  // Edit dialog
+  const [query, setQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [studentQuery, setStudentQuery] = useState('')
   const [editOpen, setEditOpen] = useState(false)
-  const [editName, setEditName] = useState('')
-  const [editDesc, setEditDesc] = useState('')
-
-  // Announcement composer
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [classForm, setClassForm] = useState<ClassroomForm>(blankClassroomForm)
   const [annTitle, setAnnTitle] = useState('')
-  const [annContent, setAnnContent] = useState('')
+  const [annBody, setAnnBody] = useState('')
+  const [studentDetail, setStudentDetail] = useState<StudentDetail | null>(null)
+  const [studentDetailLoading, setStudentDetailLoading] = useState(false)
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)
     setError(null)
     try {
-      const res = await contentRequest<unknown>('/api/v1/teacher/classrooms', { signal })
-      setClassrooms(expectArray<ClassroomItem>(res, 'lớp học'))
+      setClassrooms(expectArray<ClassroomItem>(await contentRequest<unknown>('/api/v1/classrooms', { signal }), 'lớp học'))
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
       setError(err instanceof Error ? err.message : 'Không tải được danh sách lớp học.')
@@ -74,63 +66,94 @@ export default function TeacherClassroomsPage() {
     return () => controller.abort()
   }, [load])
 
-  const openClassroom = async (cls: ClassroomItem) => {
-    setSelected(cls)
-    setTab('overview')
+  const loadClassroomDetail = async (cls: ClassroomItem) => {
+    setDetailsLoading(true)
     setError(null)
-    setNotice(null)
+    setStudents([])
+    setAssignments([])
+    setAnnouncements([])
+    setActivities([])
     try {
-      const [stuRes, assignRes, annRes] = await Promise.all([
-        contentRequest<unknown>(`/api/v1/classrooms/${cls.id}/students`),
-        contentRequest<unknown>(`/api/v1/classrooms/${cls.id}/assignments`),
-        contentRequest<unknown>('/api/v1/teacher/workspace/announcements'),
+      const queryString = new URLSearchParams({ classroomId: cls.id }).toString()
+      const [studentRes, assignmentRes, announcementRes, activityRes] = await Promise.all([
+        contentRequest<unknown>(`/api/v1/classrooms/${encodeURIComponent(cls.id)}/students`),
+        contentRequest<unknown>(`/api/v1/classrooms/${encodeURIComponent(cls.id)}/assignments`),
+        contentRequest<unknown>(`/api/v1/teacher/workspace/announcements?${queryString}`),
+        contentRequest<unknown>(`/api/v1/classrooms/${encodeURIComponent(cls.id)}/activities`),
       ])
-      setStudents(expectArray<StudentItem>(stuRes, 'học sinh'))
-      setAssignments(expectPaged<AssignmentItem>(assignRes, 'bài tập').items)
-      setAnnouncements(expectArray<AnnouncementItem>(annRes, 'thông báo'))
+      setStudents(expectArray<StudentItem>(studentRes, 'danh sách học sinh'))
+      setAssignments(expectArray<AssignmentItem>(assignmentRes, 'bài tập trong lớp'))
+      setAnnouncements(expectArray<AnnouncementItem>(announcementRes, 'thông báo lớp'))
+      setActivities(expectArray<ActivityItem>(activityRes, 'hoạt động lớp'))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không tải được chi tiết lớp học.')
+    } finally {
+      setDetailsLoading(false)
     }
   }
 
-  const saveEdit = async () => {
-    if (!selected || !editName.trim() || pending) return
+  const openClassroom = async (cls: ClassroomItem) => {
+    setSelected(cls)
+    setTab('overview')
+    setNotice(null)
+    await loadClassroomDetail(cls)
+  }
+
+  const openCreate = () => {
+    setEditingId(null)
+    setClassForm(blankClassroomForm)
+    setEditOpen(true)
+  }
+
+  const openEdit = () => {
+    if (!selected) return
+    setEditingId(selected.id)
+    setClassForm({ name: selected.name, description: selected.description ?? '', code: selected.code ?? '', grade: selected.grade ?? '', subject: selected.subject ?? '', room: selected.room ?? '', academicYear: selected.academicYear ?? '' })
+    setEditOpen(true)
+  }
+
+  const saveClassroom = async () => {
+    if (!classForm.name.trim() || pending) return
     setPending(true)
     setError(null)
     setNotice(null)
     try {
-      await contentRequest(`/api/v1/classrooms/${selected.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: editName.trim(), description: editDesc.trim() }),
-      })
-      setSelected({ ...selected, name: editName.trim(), description: editDesc.trim() })
+      const body = Object.fromEntries(Object.entries(classForm).map(([key, value]) => [key, value.trim() || null]))
+      if (editingId) {
+        await contentRequest(`/api/v1/classrooms/${encodeURIComponent(editingId)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        setNotice('Đã cập nhật thông tin lớp học.')
+      } else {
+        await contentRequest('/api/v1/classrooms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        setNotice('Đã tạo lớp học.')
+      }
       setEditOpen(false)
-      setNotice('Đã cập nhật thông tin lớp học.')
       await load()
+      if (editingId && selected) {
+        const updated = { ...selected, ...classForm }
+        setSelected(updated)
+        await loadClassroomDetail(updated)
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể cập nhật lớp học.')
+      setError(err instanceof Error ? err.message : 'Không thể lưu thông tin lớp học.')
     } finally {
       setPending(false)
     }
   }
 
   const postAnnouncement = async () => {
-    if (!selected || !annTitle.trim() || pending) return
+    if (!selected || !annTitle.trim() || !annBody.trim() || pending) return
     setPending(true)
     setError(null)
     setNotice(null)
     try {
       await contentRequest('/api/v1/teacher/workspace/announcements', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ classroomId: selected.id, title: annTitle.trim(), content: annContent.trim() }),
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ classroomId: selected.id, title: annTitle.trim(), body: annBody.trim() }),
       })
       setAnnTitle('')
-      setAnnContent('')
-      const annRes = await contentRequest<unknown>('/api/v1/teacher/workspace/announcements')
-      setAnnouncements(expectArray<AnnouncementItem>(annRes, 'thông báo'))
+      setAnnBody('')
       setNotice('Đã đăng thông báo lớp học.')
+      await loadClassroomDetail(selected)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể đăng thông báo.')
     } finally {
@@ -138,187 +161,75 @@ export default function TeacherClassroomsPage() {
     }
   }
 
-  if (selected) {
-    return (
-      <div>
-        <div className="cm-header">
-          <div>
-            <h1>{selected.name}</h1>
-            <p>{selected.description || 'Chi tiết lớp học phụ trách.'}</p>
-          </div>
-          <div className="cm-actions">
-            <button type="button" className="cm-btn" onClick={() => setSelected(null)}>Quay lại danh sách</button>
-            <button
-              type="button"
-              className="cm-btn cm-btn-primary"
-              onClick={() => {
-                setEditName(selected.name)
-                setEditDesc(selected.description || '')
-                setEditOpen(true)
-              }}
-            >
-              <Edit3 size={16} /> Chỉnh sửa lớp
-            </button>
-          </div>
-        </div>
-
-        {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={18} /><div>{error}</div></div>}
-        {notice && <div className="cm-alert cm-alert-success" role="status"><Check size={18} /><div>{notice}</div></div>}
-
-        <div className="cm-tabs" role="tablist">
-          <button type="button" className={`cm-tab ${tab === 'overview' ? 'active' : ''}`} onClick={() => setTab('overview')}>
-            <School size={14} /> Tổng quan
-          </button>
-          <button type="button" className={`cm-tab ${tab === 'students' ? 'active' : ''}`} onClick={() => setTab('students')}>
-            <Users size={14} /> Học sinh ({students.length})
-          </button>
-          <button type="button" className={`cm-tab ${tab === 'assignments' ? 'active' : ''}`} onClick={() => setTab('assignments')}>
-            <BookOpen size={14} /> Bài tập ({assignments.length})
-          </button>
-          <button type="button" className={`cm-tab ${tab === 'announcements' ? 'active' : ''}`} onClick={() => setTab('announcements')}>
-            <Bell size={14} /> Thông báo ({announcements.length})
-          </button>
-        </div>
-
-        {tab === 'overview' && (
-          <div className="cm-card">
-            <p><strong>Tên lớp:</strong> {selected.name}</p>
-            <p><strong>Sĩ số hiện tại:</strong> {students.length}</p>
-            <p><strong>Trạng thái:</strong> <span className="cm-badge">{selected.status || 'active'}</span></p>
-          </div>
-        )}
-
-        {tab === 'students' && (
-          <div className="cm-table-wrap">
-            <table className="cm-table">
-              <thead><tr><th>Họ tên</th><th>Email</th><th>Trạng thái</th></tr></thead>
-              <tbody>
-                {!students.length ? (
-                  <tr><td colSpan={3}>Chưa có học sinh nào tham gia lớp.</td></tr>
-                ) : (
-                  students.map(s => (
-                    <tr key={s.id}>
-                      <td>{s.displayName || s.id}</td>
-                      <td>{s.email || '—'}</td>
-                      <td><span className="cm-badge">{s.status || 'active'}</span></td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {tab === 'assignments' && (
-          <div className="cm-table-wrap">
-            <table className="cm-table">
-              <thead><tr><th>Tên bài tập</th><th>Hạn nộp</th><th>Trạng thái</th></tr></thead>
-              <tbody>
-                {!assignments.length ? (
-                  <tr><td colSpan={3}>Chưa có bài tập nào trong lớp.</td></tr>
-                ) : (
-                  assignments.map(a => (
-                    <tr key={a.id}>
-                      <td>{a.title}</td>
-                      <td>{a.dueDate ? new Date(a.dueDate).toLocaleString('vi-VN') : '—'}</td>
-                      <td><span className="cm-badge">{a.status || 'active'}</span></td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {tab === 'announcements' && (
-          <div className="cm-card">
-            <div className="cm-form-group">
-              <label>Tiêu đề thông báo</label>
-              <input className="cm-input" value={annTitle} onChange={e => setAnnTitle(e.target.value)} placeholder="Nhập tiêu đề…" />
-            </div>
-            <div className="cm-form-group">
-              <label>Nội dung</label>
-              <textarea className="cm-textarea" rows={3} value={annContent} onChange={e => setAnnContent(e.target.value)} placeholder="Nội dung thông báo…" />
-            </div>
-            <button type="button" className="cm-btn cm-btn-primary" disabled={pending} onClick={() => void postAnnouncement()}>
-              Đăng thông báo
-            </button>
-            <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {announcements.map(ann => (
-                <div key={ann.id} style={{ padding: 12, border: '1px solid #e2e4dc', borderRadius: 8 }}>
-                  <strong>{ann.title}</strong>
-                  {ann.content && <p style={{ margin: '4px 0 0', fontSize: '0.875rem' }}>{ann.content}</p>}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {editOpen && (
-          <div className="cm-modal-backdrop" role="dialog" aria-modal="true" aria-label="Chỉnh sửa lớp học">
-            <div className="cm-modal">
-              <div className="cm-modal-header">
-                <h2>Chỉnh sửa thông tin lớp</h2>
-                <button type="button" className="cm-btn cm-btn-sm" onClick={() => setEditOpen(false)}><X size={16} /></button>
-              </div>
-              <div className="cm-form-group">
-                <label>Tên lớp</label>
-                <input className="cm-input" value={editName} onChange={e => setEditName(e.target.value)} />
-              </div>
-              <div className="cm-form-group">
-                <label>Mô tả</label>
-                <textarea className="cm-textarea" rows={3} value={editDesc} onChange={e => setEditDesc(e.target.value)} />
-              </div>
-              <div className="cm-actions" style={{ justifyContent: 'flex-end' }}>
-                <button type="button" className="cm-btn" onClick={() => setEditOpen(false)}>Huỷ</button>
-                <button type="button" className="cm-btn cm-btn-primary" disabled={pending} onClick={() => void saveEdit()}>Lưu</button>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-    )
+  const openStudentDetail = async (studentId: string) => {
+    setStudentDetail(null)
+    setStudentDetailLoading(true)
+    setError(null)
+    try {
+      setStudentDetail(await contentRequest<StudentDetail>(`/api/v1/teacher/students/${encodeURIComponent(studentId)}/academic-detail`))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không tải được thông tin học tập của học sinh.')
+    } finally {
+      setStudentDetailLoading(false)
+    }
   }
 
-  return (
-    <div>
-      <div className="cm-header">
-        <div>
-          <h1>Lớp học</h1>
-          <p>Danh sách lớp học thuộc phạm vi phụ trách của giáo viên.</p>
-        </div>
-        <button type="button" className="cm-btn" onClick={() => void load()} disabled={loading}>
-          <RefreshCw size={16} className={loading ? 'spin' : ''} /> Làm mới
-        </button>
-      </div>
+  const filteredClassrooms = useMemo(() => classrooms.filter(cls =>
+    (statusFilter === 'all' || cls.status === statusFilter) && `${cls.name} ${cls.code ?? ''} ${cls.subject ?? ''}`.toLowerCase().includes(query.toLowerCase().trim())
+  ), [classrooms, query, statusFilter])
+  const filteredStudents = useMemo(() => students.filter(student =>
+    `${student.studentName} ${student.studentEmail ?? ''} ${student.studentId}`.toLowerCase().includes(studentQuery.toLowerCase().trim())
+  ), [students, studentQuery])
 
-      {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={18} /><div>{error}</div></div>}
+  return <div className="teacher-page teacher-classrooms">
+    <header className="cm-header"><div><h1>{selected ? selected.name : 'Lớp học'}</h1><p>{selected ? selected.description || 'Thông tin và hoạt động của lớp được phân công.' : 'Danh sách lớp thuộc phạm vi phụ trách của bạn.'}</p></div>
+      <div className="cm-actions">{selected ? <><button type="button" className="cm-btn" onClick={() => { setSelected(null); setStudentDetail(null); setNotice(null); setError(null) }}>Quay lại danh sách</button><button type="button" className="cm-btn cm-btn-primary" onClick={openEdit}><Edit3 size={15} /> Chỉnh sửa lớp</button></> : <><button type="button" className="cm-btn" onClick={() => void load()} disabled={loading}><RefreshCw size={16} className={loading ? 'spin' : ''} /> Làm mới</button><button type="button" className="cm-btn cm-btn-primary" onClick={openCreate}><Plus size={16} /> Tạo lớp</button></>}</div>
+    </header>
+    {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={18} /><div><strong>Không thể hoàn tất thao tác</strong><div>{error}</div>{selected && <button type="button" className="cm-btn cm-btn-sm" disabled={detailsLoading} onClick={() => void loadClassroomDetail(selected)}>Thử tải lại chi tiết lớp</button>}</div></div>}
+    {notice && <div className="cm-alert cm-alert-success" role="status"><Check size={18} /><div>{notice}</div></div>}
 
-      <div className="cm-table-wrap">
-        <table className="cm-table">
-          <thead><tr><th>Tên lớp</th><th>Sĩ số</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
-          <tbody>
-            {loading ? (
-              <tr><td colSpan={4}>Đang tải danh sách lớp học…</td></tr>
-            ) : !classrooms.length ? (
-              <tr><td colSpan={4}>Chưa có lớp học nào được phân công.</td></tr>
-            ) : (
-              classrooms.map(cls => (
-                <tr key={cls.id}>
-                  <td><strong>{cls.name}</strong></td>
-                  <td>{cls.studentCount ?? 0}</td>
-                  <td><span className="cm-badge">{cls.status || 'active'}</span></td>
-                  <td>
-                    <button type="button" className="cm-btn cm-btn-sm" onClick={() => void openClassroom(cls)}>
-                      Mở lớp
-                    </button>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+    {!selected ? <>
+      <div className="teacher-filter-row"><label className="teacher-search cm-search-field"><Search size={16} /><input aria-label="Tìm lớp học" placeholder="Tìm theo tên lớp, mã hoặc môn học…" value={query} onChange={event => setQuery(event.target.value)} /></label><select className="cm-select" aria-label="Lọc trạng thái lớp" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">Tất cả trạng thái</option><option value="active">Đang hoạt động</option><option value="archived">Đã lưu trữ</option></select><span className="teacher-result-count">{loading ? 'Đang tải…' : `${filteredClassrooms.length} / ${classrooms.length} lớp`}</span></div>
+      <div className="cm-table-wrap"><table className="cm-table teacher-class-table"><thead><tr><th>Lớp học</th><th>Môn / khối</th><th>Phòng</th><th>Học sinh</th><th>Bài tập</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
+        {loading ? <tr><td colSpan={7}>Đang tải danh sách lớp…</td></tr> : filteredClassrooms.length === 0 ? <tr><td colSpan={7}>{classrooms.length ? 'Không có lớp khớp bộ lọc.' : 'Chưa có lớp học nào được phân công.'}</td></tr> : filteredClassrooms.map(cls => <tr key={cls.id}><td><strong>{cls.name}</strong><small className="teacher-muted">{cls.code || cls.id}</small></td><td>{[cls.subject, cls.grade].filter(Boolean).join(' · ') || '—'}</td><td>{cls.room || '—'}</td><td>{cls.studentCount}</td><td>{cls.assignmentCount}</td><td><span className={`cm-badge ${teacherStatusClass(cls.status)}`}>{teacherStatusLabel(cls.status)}</span></td><td><button type="button" className="cm-btn cm-btn-sm" onClick={() => void openClassroom(cls)}>Mở lớp</button></td></tr>)}
+      </tbody></table></div>
+    </> : <>
+      <div className="teacher-detail-grid teacher-class-summary"><div className="teacher-detail-stat"><span>Mã lớp</span><strong>{selected.code || '—'}</strong></div><div className="teacher-detail-stat"><span>Sĩ số hiện tại</span><strong>{detailsLoading ? '—' : students.length}</strong></div><div className="teacher-detail-stat"><span>Bài tập</span><strong>{detailsLoading ? '—' : assignments.length}</strong></div><div className="teacher-detail-stat"><span>Môn học</span><strong>{selected.subject || '—'}</strong></div><div className="teacher-detail-stat"><span>Năm học</span><strong>{selected.academicYear || '—'}</strong></div><div className="teacher-detail-stat"><span>Trạng thái</span><strong><span className={`cm-badge ${teacherStatusClass(selected.status)}`}>{teacherStatusLabel(selected.status)}</span></strong></div></div>
+      <div className="cm-tabs teacher-class-tabs" role="tablist" aria-label="Thông tin lớp">
+        {([{ id: 'overview', label: 'Tổng quan', icon: School }, { id: 'students', label: `Học sinh (${students.length})`, icon: Users }, { id: 'assignments', label: `Bài tập (${assignments.length})`, icon: BookOpen }, { id: 'announcements', label: `Thông báo (${announcements.length})`, icon: Bell }] as const).map(item => { const Icon = item.icon; return <button type="button" key={item.id} role="tab" aria-selected={tab === item.id} className={`cm-tab ${tab === item.id ? 'active' : ''}`} onClick={() => setTab(item.id)}><Icon size={14} />{item.label}</button> })}
       </div>
-    </div>
-  )
+      {detailsLoading ? <div className="cm-card content-inline-state" role="status">Đang tải dữ liệu lớp…</div> : <>
+        {tab === 'overview' && <section className="cm-card"><div className="cm-card-title">Thông tin lớp</div><dl className="teacher-class-description"><div><dt>Tên lớp</dt><dd>{selected.name}</dd></div><div><dt>Mô tả</dt><dd>{selected.description || 'Chưa có mô tả.'}</dd></div><div><dt>Khối</dt><dd>{selected.grade || '—'}</dd></div><div><dt>Phòng học</dt><dd>{selected.room || '—'}</dd></div></dl><h3 className="teacher-section-title">Hoạt động gần đây</h3>{activities.length === 0 ? <p className="content-inline-state">Chưa có hoạt động được ghi nhận.</p> : <div className="teacher-activity-list">{activities.slice(0, 8).map(activity => <div key={activity.id}><strong>{activity.action}</strong><p>{activity.detail}</p><small>{activity.actor} · {displayDate(activity.timestamp)}</small></div>)}</div>}</section>}
+        {tab === 'students' && <section className="teacher-section"><div className="teacher-filter-row"><label className="teacher-search cm-search-field"><Search size={16} /><input aria-label="Tìm học sinh" placeholder="Tìm theo tên, email hoặc mã học sinh…" value={studentQuery} onChange={event => setStudentQuery(event.target.value)} /></label><span className="teacher-result-count">{filteredStudents.length} học sinh</span></div><div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Học sinh</th><th>Email</th><th>Khối</th><th>Ngày tham gia</th><th>Tiến độ</th></tr></thead><tbody>{filteredStudents.length === 0 ? <tr><td colSpan={5}>Chưa có học sinh trong danh sách này.</td></tr> : filteredStudents.map(student => <tr key={student.id}><td><button type="button" className="teacher-table-link" onClick={() => void openStudentDetail(student.studentId)}>{student.studentName}</button></td><td>{student.studentEmail || '—'}</td><td>{student.studentGrade || '—'}</td><td>{displayDate(student.enrolledAt)}</td><td><button type="button" className="cm-btn cm-btn-sm" onClick={() => void openStudentDetail(student.studentId)}>Xem tiến độ</button></td></tr>)}</tbody></table></div></section>}
+        {tab === 'assignments' && <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Bài tập</th><th>Hạn nộp</th><th>Bài nộp</th><th>Trạng thái</th></tr></thead><tbody>{assignments.length === 0 ? <tr><td colSpan={4}>Chưa có bài tập trong lớp này.</td></tr> : assignments.map(assignment => <tr key={assignment.id}><td><strong>{assignment.title}</strong></td><td>{displayDate(assignment.dueDate)}</td><td>{assignment.submissionsCount} / {assignment.totalStudents}</td><td><span className={`cm-badge ${teacherStatusClass(assignment.status)}`}>{teacherStatusLabel(assignment.status)}</span></td></tr>)}</tbody></table></div>}
+        {tab === 'announcements' && <div className="cm-grid-2 teacher-announcement-layout"><section className="cm-card"><h2 className="cm-card-title">Đăng thông báo</h2><div className="cm-form-group"><label htmlFor="teacher-announcement-title">Tiêu đề <span aria-hidden="true">*</span></label><input id="teacher-announcement-title" className="cm-input" maxLength={200} value={annTitle} onChange={event => setAnnTitle(event.target.value)} /></div><div className="cm-form-group"><label htmlFor="teacher-announcement-body">Nội dung <span aria-hidden="true">*</span></label><textarea id="teacher-announcement-body" className="cm-textarea" rows={5} maxLength={4000} value={annBody} onChange={event => setAnnBody(event.target.value)} /></div><button type="button" className="cm-btn cm-btn-primary" disabled={pending || !annTitle.trim() || !annBody.trim()} onClick={() => void postAnnouncement()}>Đăng thông báo</button></section><section className="cm-card"><h2 className="cm-card-title">Thông báo đã đăng</h2>{announcements.length === 0 ? <p className="content-inline-state">Chưa có thông báo nào cho lớp này.</p> : <div className="teacher-activity-list">{announcements.map(announcement => <article key={announcement.id}><strong>{announcement.title}</strong>{announcement.isPinned && <span className="cm-badge">Đã ghim</span>}<p>{announcement.body}</p><small>{displayDate(announcement.createdAt)}</small></article>)}</div>}</section></div>}
+      </>}
+    </>}
+
+    {editOpen && <div className="cm-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setEditOpen(false) }}><section className="cm-modal teacher-class-modal" role="dialog" aria-modal="true" aria-labelledby="teacher-class-form-title"><div className="cm-modal-header"><h2 id="teacher-class-form-title">{editingId ? 'Chỉnh sửa lớp học' : 'Tạo lớp học'}</h2><button type="button" className="cm-btn cm-btn-sm" aria-label="Đóng" onClick={() => setEditOpen(false)}><X size={16} /></button></div><div className="cm-grid-2"><div className="cm-form-group"><label htmlFor="class-name">Tên lớp <span aria-hidden="true">*</span></label><input id="class-name" className="cm-input" maxLength={160} value={classForm.name} onChange={event => setClassForm(current => ({ ...current, name: event.target.value }))} /></div><div className="cm-form-group"><label htmlFor="class-code">Mã lớp</label><input id="class-code" className="cm-input" maxLength={64} value={classForm.code} onChange={event => setClassForm(current => ({ ...current, code: event.target.value }))} /></div><div className="cm-form-group"><label htmlFor="class-subject">Môn học</label><input id="class-subject" className="cm-input" maxLength={100} value={classForm.subject} onChange={event => setClassForm(current => ({ ...current, subject: event.target.value }))} /></div><div className="cm-form-group"><label htmlFor="class-grade">Khối</label><input id="class-grade" className="cm-input" maxLength={32} value={classForm.grade} onChange={event => setClassForm(current => ({ ...current, grade: event.target.value }))} /></div><div className="cm-form-group"><label htmlFor="class-room">Phòng học</label><input id="class-room" className="cm-input" maxLength={80} value={classForm.room} onChange={event => setClassForm(current => ({ ...current, room: event.target.value }))} /></div><div className="cm-form-group"><label htmlFor="class-year">Năm học</label><input id="class-year" className="cm-input" maxLength={32} value={classForm.academicYear} onChange={event => setClassForm(current => ({ ...current, academicYear: event.target.value }))} /></div><div className="cm-form-group teacher-class-description-field"><label htmlFor="class-description">Mô tả</label><textarea id="class-description" className="cm-textarea" rows={3} maxLength={1000} value={classForm.description} onChange={event => setClassForm(current => ({ ...current, description: event.target.value }))} /></div></div><p className="teacher-inline-note">Học sinh tham gia lớp theo quy trình ghi danh hiện có.</p><div className="teacher-modal-actions"><button type="button" className="cm-btn" disabled={pending} onClick={() => setEditOpen(false)}>Huỷ</button><button type="button" className="cm-btn cm-btn-primary" disabled={pending || !classForm.name.trim()} onClick={() => void saveClassroom()}>{pending ? 'Đang lưu…' : 'Lưu'}</button></div></section></div>}
+
+    {(studentDetailLoading || studentDetail) && (
+      <div className="cm-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !studentDetailLoading) setStudentDetail(null) }}>
+        <section className="cm-modal teacher-student-modal" role="dialog" aria-modal="true" aria-labelledby="student-academic-title">
+          <div className="cm-modal-header">
+            <h2 id="student-academic-title">{studentDetailLoading ? 'Đang tải tiến độ học tập…' : studentDetail?.student.name}</h2>
+            <button type="button" className="cm-btn cm-btn-sm" aria-label="Đóng" disabled={studentDetailLoading} onClick={() => setStudentDetail(null)}><X size={16} /></button>
+          </div>
+          {studentDetailLoading ? <p className="content-inline-state">Đang tải dữ liệu được phép xem…</p> : studentDetail ? <>
+            <p className="teacher-muted">{studentDetail.student.email}</p>
+            <div className="teacher-detail-grid">
+              <div className="teacher-detail-stat"><span>Tiến độ chung</span><strong>{studentDetail.overallProgress}%</strong></div>
+              <div className="teacher-detail-stat"><span>Điểm đánh giá trung bình</span><strong>{studentDetail.averageAssessmentScore}</strong></div>
+              <div className="teacher-detail-stat"><span>Hoạt động gần nhất</span><strong>{displayDate(studentDetail.student.lastActive)}</strong></div>
+            </div>
+            <h3 className="teacher-section-title">Bài học gần đây</h3>
+            {studentDetail.recentLessons.length ? studentDetail.recentLessons.map(lesson => <p className="teacher-detail-row" key={lesson.id}>{lesson.title}<span>{lesson.progress}%</span></p>) : <p className="content-inline-state">Chưa có dữ liệu bài học gần đây.</p>}
+            <h3 className="teacher-section-title">Bài đánh giá</h3>
+            {studentDetail.assessmentAttempts.length ? <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Bài đánh giá</th><th>Điểm</th><th>Kết quả</th><th>Ngày</th></tr></thead><tbody>{studentDetail.assessmentAttempts.map(attempt => <tr key={attempt.id}><td>{attempt.title}</td><td>{attempt.score}</td><td>{attempt.passed ? 'Đạt' : 'Chưa đạt'}</td><td>{displayDate(attempt.date)}</td></tr>)}</tbody></table></div> : <p className="content-inline-state">Chưa có lượt đánh giá.</p>}
+            {studentDetail.weakAreas.length > 0 && <><h3 className="teacher-section-title">Chủ đề cần ôn tập</h3><ul>{studentDetail.weakAreas.map(area => <li key={area}>{area}</li>)}</ul></>}
+          </> : null}
+        </section>
+      </div>
+    )}
+  </div>
 }

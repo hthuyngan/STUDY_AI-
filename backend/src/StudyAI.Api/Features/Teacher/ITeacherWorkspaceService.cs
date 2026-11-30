@@ -2,6 +2,7 @@ namespace StudyAI.Features.Teacher;
 
 public interface ITeacherWorkspaceService
 {
+    Task<List<TeacherAssessmentSourceDto>> GetPublishedAssessmentSourcesAsync(CancellationToken ct = default);
     Task<List<TeacherExamDto>> GetExamsAsync(string teacherUserId, bool isAdmin, string? classroomId = null, CancellationToken ct = default);
     Task<TeacherExamDto> CreateExamAsync(CreateTeacherExamRequestDto req, string teacherUserId, bool isAdmin, CancellationToken ct = default);
     Task<TeacherExamDto> UpdateExamStatusAsync(string examId, UpdateTeacherExamStatusRequestDto req, string teacherUserId, bool isAdmin, CancellationToken ct = default);

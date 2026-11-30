@@ -1,22 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  BarChart3,
-  Bot,
-  CalendarDays,
-  ChevronDown,
-  ChevronRight,
-  ClipboardCheck,
-  FileText,
-  FolderOpen,
-  GraduationCap,
-  LayoutDashboard,
-  LifeBuoy,
-  LogOut,
-  Menu,
-  School,
-  ShieldCheck,
-  X,
-  type LucideIcon,
+  BarChart3, Bot, CalendarDays, ChevronDown, ChevronRight, ClipboardCheck, FileText,
+  FolderOpen, GraduationCap, LayoutDashboard, LifeBuoy, LogOut, Menu, School,
+  ShieldCheck, X, type LucideIcon,
 } from 'lucide-react'
 import type { AuthUser } from '../auth'
 import TeacherOverviewPage from './TeacherOverviewPage'
@@ -29,17 +15,11 @@ import TeacherAnalyticsPage from './TeacherAnalyticsPage'
 import TeacherAiAssistantPage from './TeacherAiAssistantPage'
 import TeacherSupportPage from './TeacherSupportPage'
 import '../content/content.css'
+import './teacher.css'
 
 export type TeacherView =
-  | 'overview'
-  | 'schedule'
-  | 'classrooms'
-  | 'assignments'
-  | 'materials'
-  | 'grading'
-  | 'analytics'
-  | 'ai-assistant'
-  | 'support'
+  | 'overview' | 'schedule' | 'classrooms' | 'assignments' | 'materials'
+  | 'grading' | 'analytics' | 'ai-assistant' | 'support'
 
 export const TEACHER_VIEW_LABELS: Record<TeacherView, string> = {
   overview: 'Tổng quan',
@@ -54,30 +34,21 @@ export const TEACHER_VIEW_LABELS: Record<TeacherView, string> = {
 }
 
 const NAV_GROUPS: { label: string; items: { view: TeacherView; label: string; icon: LucideIcon }[] }[] = [
-  {
-    label: 'GIẢNG DẠY',
-    items: [
-      { view: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
-      { view: 'schedule', label: 'Lịch giảng dạy', icon: CalendarDays },
-      { view: 'classrooms', label: 'Lớp học', icon: School },
-    ],
-  },
-  {
-    label: 'HỌC LIỆU & ĐÁNH GIÁ',
-    items: [
-      { view: 'assignments', label: 'Bài tập & Đề kiểm tra', icon: FileText },
-      { view: 'materials', label: 'Học liệu', icon: FolderOpen },
-      { view: 'grading', label: 'Chấm điểm & Kết quả', icon: ClipboardCheck },
-    ],
-  },
-  {
-    label: 'PHÂN TÍCH & HỖ TRỢ',
-    items: [
-      { view: 'analytics', label: 'Phân tích học tập', icon: BarChart3 },
-      { view: 'ai-assistant', label: 'Trợ lý AI', icon: Bot },
-      { view: 'support', label: 'Hỗ trợ', icon: LifeBuoy },
-    ],
-  },
+  { label: 'GIẢNG DẠY', items: [
+    { view: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
+    { view: 'schedule', label: 'Lịch giảng dạy', icon: CalendarDays },
+    { view: 'classrooms', label: 'Lớp học', icon: School },
+  ] },
+  { label: 'HỌC LIỆU & ĐÁNH GIÁ', items: [
+    { view: 'assignments', label: 'Bài tập & Đề kiểm tra', icon: FileText },
+    { view: 'materials', label: 'Học liệu', icon: FolderOpen },
+    { view: 'grading', label: 'Chấm điểm & Kết quả', icon: ClipboardCheck },
+  ] },
+  { label: 'PHÂN TÍCH & HỖ TRỢ', items: [
+    { view: 'analytics', label: 'Phân tích học tập', icon: BarChart3 },
+    { view: 'ai-assistant', label: 'Trợ lý AI', icon: Bot },
+    { view: 'support', label: 'Hỗ trợ', icon: LifeBuoy },
+  ] },
 ]
 
 function parseTeacherRoute(): TeacherView {
@@ -99,48 +70,27 @@ function AccountMenu({ user, onLogout }: { user: AuthUser; onLogout: () => Promi
     document.addEventListener('click', dismiss)
     return () => document.removeEventListener('click', dismiss)
   }, [])
-  const roleLabel = user.role === 'admin' ? 'Quản trị viên' : 'Giáo viên'
+
   return (
-    <div
-      className="account-control"
-      ref={element}
-      onKeyDown={event => {
-        if (event.key === 'Escape') {
-          setOpen(false)
-          element.current?.querySelector('button')?.focus()
-        }
-      }}
-    >
-      <button
-        className="account-trigger"
-        aria-expanded={open}
-        aria-controls="teacher-account-menu"
-        aria-label="Tài khoản giáo viên"
-        onClick={() => setOpen(v => !v)}
-      >
-        <ShieldCheck size={16} strokeWidth={1.8} aria-hidden="true" />
-        <span className="account-name">{user.displayName || roleLabel}</span>
-        <ChevronDown size={14} strokeWidth={1.8} aria-hidden="true" />
+    <div className="account-control" ref={element} onKeyDown={event => {
+      if (event.key === 'Escape') {
+        setOpen(false)
+        element.current?.querySelector('button')?.focus()
+      }
+    }}>
+      <button type="button" className="account-trigger" aria-expanded={open} aria-controls="teacher-account-menu" aria-label="Tài khoản giáo viên" onClick={() => setOpen(value => !value)}>
+        <ShieldCheck size={16} aria-hidden="true" />
+        <span className="account-name">{user.displayName || 'Giáo viên'}</span>
+        <ChevronDown size={14} aria-hidden="true" />
       </button>
-      {open && (
-        <div className="account-menu" id="teacher-account-menu">
-          <p>
-            {user.email}
-            <small>{roleLabel}</small>
-          </p>
-          <button
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true)
-              await onLogout()
-              setBusy(false)
-            }}
-          >
-            <LogOut size={16} strokeWidth={1.8} aria-hidden="true" />
-            {busy ? 'Đang đăng xuất…' : 'Đăng xuất'}
-          </button>
-        </div>
-      )}
+      {open && <div className="account-menu" id="teacher-account-menu">
+        <p>{user.email}<small>Giáo viên</small></p>
+        <button type="button" disabled={busy} onClick={async () => {
+          setBusy(true)
+          await onLogout()
+          setBusy(false)
+        }}><LogOut size={16} aria-hidden="true" />{busy ? 'Đang đăng xuất…' : 'Đăng xuất'}</button>
+      </div>}
     </div>
   )
 }
@@ -148,7 +98,6 @@ function AccountMenu({ user, onLogout }: { user: AuthUser; onLogout: () => Promi
 export default function TeacherShell({ user, onLogout }: { user: AuthUser; onLogout: () => Promise<void> }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [activeView, setActiveView] = useState<TeacherView>(parseTeacherRoute)
-
   const navigate = (view: TeacherView) => {
     setActiveView(view)
     const nextUrl = `/teacher/${view}`
@@ -161,83 +110,51 @@ export default function TeacherShell({ user, onLogout }: { user: AuthUser; onLog
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
-  return (
-    <div className={`admin-shell ${menuOpen ? 'menu-open' : ''}`}>
-      <aside className="sidebar" aria-label="Điều hướng giáo viên">
-        <div className="sidebar-brand">
-          <span className="brand-mark">
-            <GraduationCap size={20} strokeWidth={1.8} aria-hidden="true" />
-          </span>
-          <div>
-            <strong>AI TUTOR</strong>
-            <small>Không gian giáo viên</small>
-          </div>
-          <button className="sidebar-close" aria-label="Đóng menu" onClick={() => setMenuOpen(false)}>
-            <X size={18} />
-          </button>
-        </div>
-
-        <nav className="sidebar-nav">
-          {NAV_GROUPS.map(group => (
-            <div className="nav-group" key={group.label}>
-              <span className="nav-group-label">{group.label}</span>
-              {group.items.map(item => {
-                const Icon = item.icon
-                const active = activeView === item.view
-                return (
-                  <button
-                    key={item.view}
-                    type="button"
-                    className={`nav-item ${active ? 'active' : ''}`}
-                    aria-current={active ? 'page' : undefined}
-                    onClick={() => navigate(item.view)}
-                  >
-                    <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </button>
-                )
-              })}
-            </div>
-          ))}
-        </nav>
-
-        <div className="sidebar-footer">
-          <span>AI Tutor · Giảng dạy thông minh</span>
-        </div>
-      </aside>
-
-      {menuOpen && <div className="sidebar-backdrop" onClick={() => setMenuOpen(false)} />}
-
-      <div className="main-area">
-        <header className="topbar">
-          <div className="topbar-left">
-            <button className="menu-toggle" aria-label="Mở menu" onClick={() => setMenuOpen(true)}>
-              <Menu size={20} />
+  return <div className="app-shell teacher-shell">
+    <a className="skip-link" href="#teacher-main">Đến nội dung chính</a>
+    {menuOpen && <button type="button" className="sidebar-backdrop" aria-label="Đóng điều hướng" onClick={() => setMenuOpen(false)} />}
+    <aside className={`sidebar ${menuOpen ? 'open' : ''}`} aria-label="Điều hướng giáo viên">
+      <a className="brand" href="/teacher/overview"><span className="brand-mark"><GraduationCap size={24} aria-hidden="true" /></span><span>AI TUTOR<small>Không gian giảng dạy</small></span></a>
+      <button type="button" className="mobile-close icon-button" aria-label="Đóng menu" onClick={() => setMenuOpen(false)}><X size={18} /></button>
+      <div className="sidebar-content">
+        <div className="workspace"><span className="workspace-icon"><School size={18} aria-hidden="true" /></span><div>Lớp học của tôi<small>Không gian giáo viên</small></div></div>
+        <nav aria-label="Các trang giảng dạy">{NAV_GROUPS.map(group => <div key={group.label}>
+          <p className="nav-label">{group.label}</p>
+          {group.items.map(item => {
+            const Icon = item.icon
+            const active = activeView === item.view
+            return <button key={item.view} type="button" className={`nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => navigate(item.view)}>
+              <Icon size={18} aria-hidden="true" /><span>{item.label}</span>{active && <span className="active-dot" />}
             </button>
-            <nav className="breadcrumb" aria-label="Đường dẫn">
-              <span>Giáo viên</span>
-              <ChevronRight size={14} aria-hidden="true" />
-              <strong>{TEACHER_VIEW_LABELS[activeView]}</strong>
-            </nav>
-          </div>
-          <div className="topbar-right">
-            <AccountMenu user={user} onLogout={onLogout} />
-          </div>
-        </header>
-
-        <main className="content-workspace">
-          {activeView === 'overview' && <TeacherOverviewPage onNavigate={navigate} />}
-          {activeView === 'schedule' && <TeacherSchedulePage />}
-          {activeView === 'classrooms' && <TeacherClassroomsPage />}
-          {activeView === 'assignments' && <TeacherAssignmentsPage />}
-          {activeView === 'materials' && <TeacherMaterialsPage />}
-          {activeView === 'grading' && <TeacherGradingPage />}
-          {activeView === 'analytics' && <TeacherAnalyticsPage />}
-          {activeView === 'ai-assistant' && <TeacherAiAssistantPage />}
-          {activeView === 'support' && <TeacherSupportPage userEmail={user.email ?? ''} />}
-        </main>
+          })}
+        </div>)}</nav>
       </div>
+      <div className="sidebar-footer"><div className="footer-rule" /><span className="footer-brand">AI TUTOR <span>/</span> TEACHER</span><p>Không gian giảng dạy</p></div>
+    </aside>
+    <div className="main-shell">
+      <header className="topbar">
+        <nav className="breadcrumb" aria-label="Đường dẫn"><button type="button" className="mobile-menu icon-button" aria-label="Mở menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><Menu size={18} /></button><span>Không gian giảng dạy</span><ChevronRight size={14} aria-hidden="true" /><strong>{TEACHER_VIEW_LABELS[activeView]}</strong></nav>
+        <AccountMenu user={user} onLogout={onLogout} />
+      </header>
+      <main id="teacher-main" className="teacher-main">
+        {activeView === 'overview' && <TeacherOverviewPage onNavigate={navigate} />}
+        {activeView === 'schedule' && <TeacherSchedulePage />}
+        {activeView === 'classrooms' && <TeacherClassroomsPage />}
+        {activeView === 'assignments' && <TeacherAssignmentsPage />}
+        {activeView === 'materials' && <TeacherMaterialsPage />}
+        {activeView === 'grading' && <TeacherGradingPage />}
+        {activeView === 'analytics' && <TeacherAnalyticsPage />}
+        {activeView === 'ai-assistant' && <TeacherAiAssistantPage />}
+        {activeView === 'support' && <TeacherSupportPage userEmail={user.email ?? ''} />}
+      </main>
     </div>
-  )
+  </div>
 }

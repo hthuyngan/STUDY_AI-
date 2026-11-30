@@ -58,6 +58,32 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         return cls;
     }
 
+    public async Task<List<TeacherAssessmentSourceDto>> GetPublishedAssessmentSourcesAsync(CancellationToken ct = default)
+    {
+        var assessments = await _db.ContentAssessments.AsNoTracking()
+            .Include(a => a.Lesson)
+            .Where(a => a.Status == "published" && (a.Questions.Any() || a.AssessmentQuestions.Any()))
+            .OrderBy(a => a.Title)
+            .ThenBy(a => a.Id)
+            .Select(a => new
+            {
+                Id = a.Id,
+                a.Title,
+                LessonTitle = a.Lesson != null ? a.Lesson.Title : string.Empty,
+                QuestionCount = a.Questions.Count + a.AssessmentQuestions.Count,
+                DurationMinutes = a.DurationMinutes,
+            })
+            .ToListAsync(ct);
+        return assessments.Select(a => new TeacherAssessmentSourceDto
+        {
+            Id = a.Id,
+            Title = string.IsNullOrWhiteSpace(a.Title) ? (string.IsNullOrWhiteSpace(a.LessonTitle) ? $"Đề {a.Id}" : a.LessonTitle) : a.Title,
+            LessonTitle = a.LessonTitle,
+            QuestionCount = a.QuestionCount,
+            DurationMinutes = a.DurationMinutes,
+        }).ToList();
+    }
+
     public async Task<List<TeacherExamDto>> GetExamsAsync(string teacherUserId, bool isAdmin, string? classroomId = null, CancellationToken ct = default)
     {
         var query = _db.TeacherExams.AsNoTracking().AsQueryable();

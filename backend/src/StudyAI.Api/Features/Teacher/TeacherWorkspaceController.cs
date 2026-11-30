@@ -21,6 +21,11 @@ public class TeacherWorkspaceController : ControllerBase
 
     private bool IsAdmin => User.IsInRole("admin");
 
+    [HttpGet("assessment-sources")]
+    [Authorize(Roles = "teacher,admin")]
+    public async Task<ActionResult<List<TeacherAssessmentSourceDto>>> GetPublishedAssessmentSources(CancellationToken ct = default)
+        => Ok(await _service.GetPublishedAssessmentSourcesAsync(ct));
+
     [HttpGet("exams")]
     [Authorize(Roles = "teacher,admin")]
     public async Task<ActionResult<List<TeacherExamDto>>> GetExams([FromQuery] string? classroomId = null, CancellationToken ct = default)

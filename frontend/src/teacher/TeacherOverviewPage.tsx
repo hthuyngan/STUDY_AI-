@@ -1,39 +1,40 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Bell, CalendarDays, ClipboardCheck, RefreshCw, School, Users } from 'lucide-react'
-import { contentRequest, expectArray, expectPaged } from '../content/contentApi'
+import { contentRequest, expectArray } from '../content/contentApi'
 import type { TeacherView } from './TeacherShell'
+import { teacherStatusClass, teacherStatusLabel } from './teacherStatus'
 
 interface ClassroomSummary {
-  id: string
+  classroomId: string
   name: string
-  studentCount?: number
-  activeStudents?: number
-  status?: string
+  studentCount: number
+  activeAssignmentsCount: number
+  atRiskStudentCount: number
 }
-
 interface AlertItem {
   id: string
-  title?: string
-  message?: string
-  severity?: string
-  status?: string
-  createdAt?: string
+  studentName: string
+  className: string
+  severity: string
+  type: string
+  message: string
+  createdAt: string
+  status: string
 }
-
 interface ScheduleEvent {
   id: string
   title: string
-  classroomName?: string
-  startTime?: string
-  type?: string
+  classroomName: string
+  scheduledAt: string
+  kind: string
+  status: string
 }
+interface SubmissionItem { id: string; status: string }
 
-interface SubmissionItem {
-  id: string
-  studentName?: string
-  assignmentTitle?: string
-  status?: string
-}
+const number = (value: number) => new Intl.NumberFormat('vi-VN').format(value)
+const dateTime = (value: string) => Number.isFinite(Date.parse(value))
+  ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+  : 'Chưa có thời gian'
 
 export default function TeacherOverviewPage({ onNavigate }: { onNavigate: (view: TeacherView) => void }) {
   const [classrooms, setClassrooms] = useState<ClassroomSummary[]>([])
@@ -47,16 +48,16 @@ export default function TeacherOverviewPage({ onNavigate }: { onNavigate: (view:
     setLoading(true)
     setError(null)
     try {
-      const [clsRes, alertRes, schRes, subRes] = await Promise.all([
+      const [classRes, alertRes, scheduleRes, submissionRes] = await Promise.all([
         contentRequest<unknown>('/api/v1/teacher/classrooms', { signal }),
         contentRequest<unknown>('/api/v1/teacher/alerts', { signal }),
         contentRequest<unknown>('/api/v1/teacher/workspace/schedule', { signal }),
         contentRequest<unknown>('/api/v1/teacher/submissions', { signal }),
       ])
-      setClassrooms(expectArray<ClassroomSummary>(clsRes, 'lớp học'))
-      setAlerts(expectArray<AlertItem>(alertRes, 'cảnh báo'))
-      setSchedule(expectArray<ScheduleEvent>(schRes, 'lịch giảng dạy'))
-      setSubmissions(expectPaged<SubmissionItem>(subRes, 'bài nộp').items)
+      setClassrooms(expectArray<ClassroomSummary>(classRes, 'lớp giảng dạy'))
+      setAlerts(expectArray<AlertItem>(alertRes, 'cảnh báo học tập'))
+      setSchedule(expectArray<ScheduleEvent>(scheduleRes, 'lịch giảng dạy'))
+      setSubmissions(expectArray<SubmissionItem>(submissionRes, 'bài nộp'))
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
       setError(err instanceof Error ? err.message : 'Không tải được dữ liệu tổng quan.')
@@ -71,140 +72,47 @@ export default function TeacherOverviewPage({ onNavigate }: { onNavigate: (view:
     return () => controller.abort()
   }, [load])
 
-  const totalStudents = classrooms.reduce((sum, c) => sum + (c.studentCount ?? 0), 0)
-  const pendingGrading = submissions.filter(s => s.status !== 'graded').length
-  const maxStudents = Math.max(1, ...classrooms.map(c => c.studentCount ?? 0))
+  const students = classrooms.reduce((sum, cls) => sum + (cls.studentCount ?? 0), 0)
+  const activeAssignments = classrooms.reduce((sum, cls) => sum + (cls.activeAssignmentsCount ?? 0), 0)
+  const pendingGrading = submissions.filter(item => item.status.toLowerCase() !== 'graded').length
+  const activeAlerts = alerts.filter(item => !['resolved', 'dismissed'].includes(item.status.toLowerCase()))
+  const upcoming = useMemo(() => schedule
+    .filter(item => Number.isFinite(Date.parse(item.scheduledAt)) && Date.parse(item.scheduledAt) >= Date.now())
+    .sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt))
+    .slice(0, 5), [schedule])
+  const maxStudents = Math.max(1, ...classrooms.map(cls => cls.studentCount || 0))
 
-  return (
-    <div>
-      <div className="cm-header">
-        <div>
-          <h1>Tổng quan giảng dạy</h1>
-          <p>Theo dõi lớp phụ trách, lịch dạy sắp tới, bài nộp chờ chấm và cảnh báo học tập.</p>
-        </div>
-        <div className="cm-actions">
-          <button type="button" className="cm-btn" onClick={() => void load()} disabled={loading}>
-            <RefreshCw size={16} className={loading ? 'spin' : ''} /> Làm mới
-          </button>
-        </div>
-      </div>
+  return <div className="teacher-page teacher-overview">
+    <header className="cm-header">
+      <div><h1>Tổng quan giảng dạy</h1><p>Các lớp, lịch sắp tới và bài nộp cần xem.</p></div>
+      <button type="button" className="cm-btn" onClick={() => void load()} disabled={loading}><RefreshCw size={16} className={loading ? 'spin' : ''} /> Làm mới</button>
+    </header>
 
-      {error && (
-        <div className="cm-alert cm-alert-error" role="alert">
-          <AlertTriangle size={18} />
-          <div>{error}</div>
-        </div>
-      )}
+    {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={18} /><div><strong>Không tải được tổng quan</strong><div>{error}</div><button type="button" className="cm-btn cm-btn-sm" onClick={() => void load()}>Thử lại</button></div></div>}
 
-      <div className="cm-grid-4">
-        <div className="cm-kpi" onClick={() => onNavigate('classrooms')} style={{ cursor: 'pointer' }}>
-          <div className="cm-kpi-label"><School size={15} /> Lớp phụ trách</div>
-          <div className="cm-kpi-value">{loading ? '—' : classrooms.length}</div>
-          <div className="cm-kpi-sub">Xem danh sách lớp</div>
-        </div>
-        <div className="cm-kpi">
-          <div className="cm-kpi-label"><Users size={15} /> Tổng học sinh</div>
-          <div className="cm-kpi-value">{loading ? '—' : totalStudents}</div>
-          <div className="cm-kpi-sub">Trong các lớp được phân công</div>
-        </div>
-        <div className="cm-kpi" onClick={() => onNavigate('grading')} style={{ cursor: 'pointer' }}>
-          <div className="cm-kpi-label"><ClipboardCheck size={15} /> Bài chờ chấm</div>
-          <div className="cm-kpi-value">{loading ? '—' : pendingGrading}</div>
-          <div className="cm-kpi-sub">Tổng bài nộp: {loading ? '—' : submissions.length}</div>
-        </div>
-        <div className="cm-kpi" onClick={() => onNavigate('schedule')} style={{ cursor: 'pointer' }}>
-          <div className="cm-kpi-label"><CalendarDays size={15} /> Sự kiện sắp tới</div>
-          <div className="cm-kpi-value">{loading ? '—' : schedule.length}</div>
-          <div className="cm-kpi-sub">Mở lịch giảng dạy</div>
-        </div>
-      </div>
+    <section className="metrics content-metrics teacher-metrics" aria-label="Chỉ số giảng dạy" aria-busy={loading}>
+      <button type="button" className="metric teacher-kpi-link" onClick={() => onNavigate('classrooms')}><div className="metric-label">Lớp phụ trách<School size={17} /></div><div className="metric-value">{loading ? '—' : number(classrooms.length)}</div><p>Mở danh sách lớp</p></button>
+      <div className="metric"><div className="metric-label">Học sinh đang học<Users size={17} /></div><div className="metric-value">{loading ? '—' : number(students)}</div><p>Tổng sĩ số trong lớp được giao</p></div>
+      <button type="button" className="metric teacher-kpi-link" onClick={() => onNavigate('grading')}><div className="metric-label">Bài nộp chờ chấm<ClipboardCheck size={17} /></div><div className="metric-value">{loading ? '—' : number(pendingGrading)}</div><p>Từ danh sách bài nộp được phân quyền</p></button>
+      <button type="button" className="metric teacher-kpi-link" onClick={() => onNavigate('assignments')}><div className="metric-label">Bài tập đang giao<Bell size={17} /></div><div className="metric-value">{loading ? '—' : number(activeAssignments)}</div><p>Đếm theo lớp phụ trách</p></button>
+    </section>
 
-      <div className="cm-grid-2" style={{ marginBottom: 16 }}>
-        <section className="cm-card">
-          <div className="cm-header" style={{ marginBottom: 12 }}>
-            <h2 style={{ margin: 0, fontSize: '1rem' }}>Sĩ số theo lớp</h2>
-            <button type="button" className="cm-btn cm-btn-sm" onClick={() => onNavigate('classrooms')}>Chi tiết</button>
-          </div>
-          {loading ? (
-            <p style={{ color: '#5c665f', fontSize: '0.875rem' }}>Đang tải…</p>
-          ) : !classrooms.length ? (
-            <p style={{ color: '#5c665f', fontSize: '0.875rem' }}>Chưa có lớp học nào được phân công.</p>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {classrooms.map(c => {
-                const count = c.studentCount ?? 0
-                return (
-                  <div key={c.id}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', marginBottom: 4 }}>
-                      <span>{c.name}</span>
-                      <strong>{count} HS</strong>
-                    </div>
-                    <div style={{ height: 8, background: '#eef0ea', borderRadius: 4, overflow: 'hidden' }}>
-                      <div style={{ width: `${(count / maxStudents) * 100}%`, height: '100%', background: '#52634b' }} />
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </section>
-
-        <section className="cm-card">
-          <div className="cm-header" style={{ marginBottom: 12 }}>
-            <h2 style={{ margin: 0, fontSize: '1rem' }}>Lịch giảng dạy gần nhất</h2>
-            <button type="button" className="cm-btn cm-btn-sm" onClick={() => onNavigate('schedule')}>Xem lịch</button>
-          </div>
-          {loading ? (
-            <p style={{ color: '#5c665f', fontSize: '0.875rem' }}>Đang tải…</p>
-          ) : !schedule.length ? (
-            <p style={{ color: '#5c665f', fontSize: '0.875rem' }}>Chưa có sự kiện lịch nào.</p>
-          ) : (
-            <div className="cm-table-wrap">
-              <table className="cm-table">
-                <thead><tr><th>Sự kiện</th><th>Lớp</th><th>Thời gian</th></tr></thead>
-                <tbody>
-                  {schedule.slice(0, 5).map(ev => (
-                    <tr key={ev.id}>
-                      <td>{ev.title}</td>
-                      <td>{ev.classroomName || '—'}</td>
-                      <td>{ev.startTime ? new Date(ev.startTime).toLocaleString('vi-VN') : '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      </div>
-
-      <section className="cm-card">
-        <div className="cm-header" style={{ marginBottom: 12 }}>
-          <h2 style={{ margin: 0, fontSize: '1rem', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Bell size={16} /> Cảnh báo học tập ({alerts.length})
-          </h2>
-          <button type="button" className="cm-btn cm-btn-sm" onClick={() => onNavigate('analytics')}>Phân tích</button>
-        </div>
-        {loading ? (
-          <p style={{ color: '#5c665f', fontSize: '0.875rem' }}>Đang tải cảnh báo…</p>
-        ) : !alerts.length ? (
-          <p style={{ color: '#5c665f', fontSize: '0.875rem' }}>Không có cảnh báo nào.</p>
-        ) : (
-          <div className="cm-table-wrap">
-            <table className="cm-table">
-              <thead><tr><th>Nội dung</th><th>Mức độ</th><th>Trạng thái</th></tr></thead>
-              <tbody>
-                {alerts.slice(0, 6).map(a => (
-                  <tr key={a.id}>
-                    <td>{a.title || a.message || a.id}</td>
-                    <td><span className="cm-badge cm-badge-warn">{a.severity || 'info'}</span></td>
-                    <td><span className="cm-badge">{a.status || 'open'}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+    <div className="cm-grid-2 teacher-section">
+      <section className="cm-card" aria-busy={loading}>
+        <div className="cm-card-title"><span>Sĩ số theo lớp</span><button type="button" className="cm-btn cm-btn-sm" onClick={() => onNavigate('classrooms')}>Mở lớp học</button></div>
+        {loading ? <p className="content-inline-state">Đang tải danh sách lớp…</p> : classrooms.length === 0 ? <p className="content-inline-state">Chưa có lớp nào được phân công.</p> : <div className="teacher-chart" role="list" aria-label="Sĩ số từng lớp">
+          {classrooms.map(cls => <div className="teacher-chart-row" role="listitem" key={cls.classroomId}><span className="teacher-chart-name">{cls.name}</span><span className="teacher-chart-track"><span style={{ width: `${(cls.studentCount / maxStudents) * 100}%` }} /></span><strong className="teacher-chart-value">{number(cls.studentCount)}</strong></div>)}
+        </div>}
+      </section>
+      <section className="cm-card" aria-busy={loading}>
+        <div className="cm-card-title"><span>Lịch sắp tới</span><button type="button" className="cm-btn cm-btn-sm" onClick={() => onNavigate('schedule')}>Mở lịch</button></div>
+        {loading ? <p className="content-inline-state">Đang tải lịch…</p> : upcoming.length === 0 ? <p className="content-inline-state">Chưa có sự kiện sắp tới trong lịch.</p> : <div className="cm-table-wrap teacher-inner-table"><table className="cm-table"><thead><tr><th>Sự kiện</th><th>Lớp</th><th>Thời gian</th></tr></thead><tbody>{upcoming.map(event => <tr key={`${event.kind}-${event.id}`}><td><strong>{event.title}</strong><small className="teacher-muted">{event.kind === 'assignment_due' ? 'Hạn nộp' : event.kind === 'exam_window' ? 'Kiểm tra' : event.kind}</small></td><td>{event.classroomName}</td><td>{dateTime(event.scheduledAt)}</td></tr>)}</tbody></table></div>}
       </section>
     </div>
-  )
+
+    <section className="cm-card teacher-section" aria-busy={loading}>
+      <div className="cm-card-title"><span>Cảnh báo học tập</span><div className="cm-actions"><span className="cm-badge cm-badge-warn">{loading ? '—' : number(activeAlerts.length)} đang mở</span><button type="button" className="cm-btn cm-btn-sm" onClick={() => onNavigate('analytics')}>Xem phân tích</button></div></div>
+      {loading ? <p className="content-inline-state">Đang tải cảnh báo…</p> : activeAlerts.length === 0 ? <p className="content-inline-state">Không có cảnh báo cần xử lý.</p> : <div className="cm-table-wrap teacher-inner-table"><table className="cm-table"><thead><tr><th>Học sinh</th><th>Lớp</th><th>Nội dung</th><th>Mức độ</th><th>Trạng thái</th></tr></thead><tbody>{activeAlerts.slice(0, 6).map(alert => <tr key={alert.id}><td>{alert.studentName}</td><td>{alert.className}</td><td className="teacher-text-preview">{alert.message}</td><td>{teacherStatusLabel(alert.severity)}</td><td><span className={`cm-badge ${teacherStatusClass(alert.status)}`}>{teacherStatusLabel(alert.status)}</span></td></tr>)}</tbody></table></div>}
+    </section>
+  </div>
 }
