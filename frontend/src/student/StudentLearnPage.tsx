@@ -5,7 +5,7 @@ import type { StudentView } from './StudentShell'
 import { EmptyState, ErrorState, PageHeader, errorText, useResource, useSubjects } from './studentShared'
 import MathRenderer from '../content/MathRenderer'
 import ContentMarkdownPreview from '../content/ContentMarkdownPreview'
-import { normalizeStudentMath } from './studentMath'
+import { normalizeStudentFormula, normalizeStudentMath, readStudentLessonField } from './studentMath'
 
 export function StudentLearnPage({ navigate, lessonId, setLessonId }: { navigate: (v: StudentView) => void; lessonId: string | null; setLessonId: (id: string | null) => void }) {
   const { state, reload } = useSubjects(); const [selectedSubject, setSelectedSubject] = useState<string | null>(null); const subjectId = selectedSubject ?? (state.kind === 'ready' ? state.data[0]?.id : null)
@@ -37,12 +37,21 @@ function LessonReader({ lessonId, close, navigate, lessonOrder = [], onLessonCha
 }
 function NotebookIcon() { return <NotebookPen size={15} /> }
 function asRecord(value: unknown): Record<string, unknown> { return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {} }
-function RichLessonValue({ value }: { value: unknown }) { if (typeof value === 'string') return <ContentMarkdownPreview content={normalizeStudentMath(value)} />; const data = asRecord(value); const body = data.content ?? data.markdown ?? data.text ?? data.definition ?? data.statement ?? data.description; const latex = data.latex ?? data.formula; const title = typeof data.title === 'string' ? data.title : ''; return <div className="student-json-item">{title && <h3>{title}</h3>}{body != null && <ContentMarkdownPreview content={normalizeStudentMath(String(body))} />}{latex != null && <MathRenderer content={normalizeStudentMath(typeof latex === 'string' ? latex : '', data.displayMode !== false)} />}</div> }
+function RichLessonValue({ value }: { value: unknown }) {
+  if (typeof value === 'string') return <ContentMarkdownPreview content={normalizeStudentMath(value)} />
+  const data = asRecord(value)
+  const body = readStudentLessonField(data, 'content') ?? readStudentLessonField(data, 'markdown') ?? readStudentLessonField(data, 'text') ?? readStudentLessonField(data, 'definition') ?? readStudentLessonField(data, 'statement') ?? readStudentLessonField(data, 'description')
+  const latex = readStudentLessonField(data, 'latex') ?? readStudentLessonField(data, 'formula')
+  const titleValue = readStudentLessonField(data, 'title') ?? readStudentLessonField(data, 'name') ?? readStudentLessonField(data, 'term')
+  const title = typeof titleValue === 'string' ? titleValue : ''
+  const displayMode = readStudentLessonField(data, 'displayMode')
+  return <div className="student-json-item">{title && <h3>{title}</h3>}{body != null && <ContentMarkdownPreview content={normalizeStudentMath(String(body))} />}{latex != null && <MathRenderer content={normalizeStudentFormula(typeof latex === 'string' ? latex : '', displayMode !== false)} />}</div>
+}
 function LessonBlock({ block }: { block: Lesson['contentBlocks'][number] }) {
   const data = asRecord(block.payload); const title = typeof data.title === 'string' ? data.title : ''; const caption = typeof data.caption === 'string' ? data.caption : '';
   switch (block.blockType.toLowerCase()) {
     case 'text': case 'markdown': return <section className="student-content-block">{title && <h3>{title}</h3>}<ContentMarkdownPreview content={normalizeStudentMath(String(data.content ?? ''))} /></section>
-    case 'formula': return <figure className="student-content-block student-formula-block"><MathRenderer content={normalizeStudentMath(typeof data.latex === 'string' ? data.latex : '', data.displayMode !== false)} />{caption && <figcaption>{caption}</figcaption>}</figure>
+    case 'formula': { const latex = readStudentLessonField(data, 'latex'); const displayMode = readStudentLessonField(data, 'displayMode'); return <figure className="student-content-block student-formula-block"><MathRenderer content={normalizeStudentFormula(typeof latex === 'string' ? latex : '', displayMode !== false)} />{caption && <figcaption>{caption}</figcaption>}</figure> }
     case 'example': return <section className="student-content-block student-example"><h3>{title || 'Ví dụ'}</h3><div><strong>Đề bài</strong><RichLessonValue value={data.prompt} /></div>{data.solution != null && <div><strong>Lời giải</strong><RichLessonValue value={data.solution} /></div>}</section>
     case 'exercise': return <section className="student-content-block student-example"><h3>Bài tập</h3><RichLessonValue value={data.prompt} />{data.hint != null && <details><summary>Gợi ý</summary><RichLessonValue value={data.hint} /></details>}{/* answer keys are intentionally never rendered */}</section>
     case 'image': return <figure className="student-content-block"><img src={String(data.url ?? '')} alt={String(data.alt ?? '')} />{caption && <figcaption>{caption}</figcaption>}</figure>

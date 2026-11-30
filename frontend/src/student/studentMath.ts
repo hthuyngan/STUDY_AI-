@@ -8,6 +8,12 @@ const delimiters: Delimiter[] = [
   { open: '$', close: '$', display: false },
 ]
 
+/** Read structured lesson fields regardless of DTO JSON naming policy. */
+export function readStudentLessonField(data: Record<string, unknown>, field: string): unknown {
+  const key = Object.keys(data).find(candidate => candidate.toLowerCase() === field.toLowerCase())
+  return key === undefined ? undefined : data[key]
+}
+
 function enclosingDelimiter(value: string): Delimiter | undefined {
   return delimiters.find(({ open, close }) => value.startsWith(open) && value.endsWith(close) && value.length > open.length + close.length)
 }
@@ -86,4 +92,13 @@ export function normalizeStudentMath(value: string | null | undefined, display =
     return display ? `\\[${inner}\\]` : `\\(${inner}\\)`
   }
   return wrapRawCommands(text)
+}
+
+/** Normalize a value whose structured-content contract is LaTeX, including \text{Vietnamese}. */
+export function normalizeStudentFormula(value: string | null | undefined, display = true): string {
+  if (!value) return ''
+  const text = value.trim()
+  if (!text) return ''
+  if (enclosingDelimiter(text)) return stripNestedWrappers(text)
+  return display ? `\\[${text}\\]` : `\\(${text}\\)`
 }
