@@ -37,6 +37,7 @@ public class StudentPracticeController : ControllerBase
         [FromQuery] string? mode = null,
         [FromQuery] string? grade = null,
         [FromQuery] string? skillId = null,
+        [FromQuery] string? topicId = null,
         [FromQuery] string? type = null,
         [FromQuery] string? questionType = null,
         CancellationToken ct = default)
@@ -54,6 +55,7 @@ public class StudentPracticeController : ControllerBase
                 CurrentUserGrade,
                 skillId,
                 effectiveType,
+                topicId,
                 ct);
 
             return Ok(result);

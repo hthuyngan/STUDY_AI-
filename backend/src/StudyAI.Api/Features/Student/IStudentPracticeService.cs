@@ -47,6 +47,7 @@ public interface IStudentPracticeService
         string userGrade,
         string? skillId = null,
         string? type = null,
+        string? topicId = null,
         CancellationToken cancellationToken = default);
 
     Task<PracticeSessionResponseDto> CreateSessionAsync(

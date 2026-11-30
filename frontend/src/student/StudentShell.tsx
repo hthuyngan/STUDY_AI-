@@ -13,7 +13,17 @@ const groups: { label: string; items: { view: StudentView; icon: LucideIcon }[] 
   { label: 'KHÔNG GIAN CỦA TÔI', items: [{ view: 'ai-tutor', icon: Bot }, { view: 'classrooms', icon: School }, { view: 'notes', icon: NotebookPen }, { view: 'support', icon: LifeBuoy }] },
   { label: 'TÀI KHOẢN', items: [{ view: 'profile', icon: UserRound }, { view: 'settings', icon: Settings2 }] },
 ]
-function routeView(): StudentView { const path = location.pathname.replace(/^\/student\/?/, '').split('/')[0] as StudentView; return path in STUDENT_LABELS ? path : 'overview' }
+function routeView(): StudentView {
+  const pathname = location.pathname
+  if (pathname === '/ai-tutor' || pathname.startsWith('/ai-tutor/')) return 'ai-tutor'
+  if (pathname === '/learn' || pathname.startsWith('/learn/') || pathname === '/subjects' || pathname.startsWith('/subjects/') || pathname === '/courses' || pathname.startsWith('/courses/')) return 'learn'
+  if (pathname === '/learning-path') return 'path'
+  if (pathname === '/profile') return 'profile'
+  if (pathname === '/settings') return 'settings'
+  if (pathname === '/quiz' || pathname.startsWith('/quiz/')) return pathname.endsWith('/result') ? 'assessments' : 'practice'
+  const path = pathname.replace(/^\/student\/?/, '').split('/')[0] as StudentView
+  return path in STUDENT_LABELS ? path : 'overview'
+}
 function AccountMenu({ user, onLogout, onNavigate }: { user: AuthUser; onLogout: () => Promise<void>; onNavigate: (view: StudentView) => void }) {
   const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false); const element = useRef<HTMLDivElement>(null)
   useEffect(() => { const dismiss = (e: MouseEvent) => { if (!element.current?.contains(e.target as Node)) setOpen(false) }; document.addEventListener('click', dismiss); return () => document.removeEventListener('click', dismiss) }, [])

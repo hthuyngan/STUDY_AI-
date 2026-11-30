@@ -14,6 +14,7 @@ public class CreatePracticeSessionRequest
     public string? BlueprintId { get; set; }
     public string? SkillId { get; set; }
     public List<string>? SkillIds { get; set; }
+    public string? TopicId { get; set; }
     public string? QuestionType { get; set; }
     public string? Type { get => QuestionType; set => QuestionType = value; }
     public string? Grade { get; set; }

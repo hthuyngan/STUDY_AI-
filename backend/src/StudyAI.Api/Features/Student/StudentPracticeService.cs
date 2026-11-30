@@ -124,7 +124,8 @@ public class StudentPracticeService : ILearnerPracticeService
         string? difficulty,
         string? skillId,
         string? questionType,
-        string? grade)
+        string? grade,
+        string? topicId)
     {
         query = query.Where(q => q.SubjectId == subjectId);
 
@@ -141,6 +142,27 @@ public class StudentPracticeService : ILearnerPracticeService
         if (!string.IsNullOrWhiteSpace(lessonId))
         {
             query = query.Where(q => q.LessonId == lessonId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(topicId))
+        {
+            query = query.Where(q => q.Lesson != null
+                && q.Lesson.TopicId == topicId
+                && q.Lesson.Status == "published"
+                && q.Lesson.Topic != null
+                && q.Lesson.Topic.IsActive
+                && q.Lesson.Chapter != null
+                && q.Lesson.Chapter.IsActive
+                && q.Lesson.Chapter.Status == "published"
+                && (q.Lesson.Chapter.CurriculumEditionId == null
+                    || (q.Lesson.Chapter.CurriculumEdition != null
+                        && q.Lesson.Chapter.CurriculumEdition.Status == "published"
+                        && q.Lesson.Chapter.CurriculumEdition.Curriculum != null
+                        && q.Lesson.Chapter.CurriculumEdition.Curriculum.Status == "published"
+                        && (q.Lesson.Chapter.CurriculumEdition.Curriculum.GradeLevel == null
+                            || q.Lesson.Chapter.CurriculumEdition.Curriculum.GradeLevel.Status != "archived")
+                        && (q.Lesson.Chapter.CurriculumEdition.Curriculum.Subject == null
+                            || q.Lesson.Chapter.CurriculumEdition.Curriculum.Subject.Status != "archived"))));
         }
 
         if (!string.IsNullOrWhiteSpace(difficulty) && difficulty != "all")
@@ -213,6 +235,7 @@ public class StudentPracticeService : ILearnerPracticeService
         string userGrade,
         string? skillId = null,
         string? type = null,
+        string? topicId = null,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(subjectId))
@@ -223,7 +246,7 @@ public class StudentPracticeService : ILearnerPracticeService
         var baseQuery = _db.ContentQuestions.AsNoTracking()
             .Where(q => !q.IsDeleted && q.Status == "published" && !string.IsNullOrWhiteSpace(q.CorrectAnswer));
 
-        var query = ApplyQuestionFilters(baseQuery, subjectId, chapterId, lessonId, difficulty, skillId, type, grade);
+        var query = ApplyQuestionFilters(baseQuery, subjectId, chapterId, lessonId, difficulty, skillId, type, grade, topicId);
         var count = await query.CountAsync(cancellationToken);
         return new QuestionCountDto { Count = count, AvailableQuestions = count };
     }
@@ -256,7 +279,8 @@ public class StudentPracticeService : ILearnerPracticeService
             request.Difficulty,
             skillId,
             request.QuestionType,
-            request.Grade);
+            request.Grade,
+            request.TopicId);
 
         var totalAvailable = await query.CountAsync(cancellationToken);
         if (totalAvailable == 0)

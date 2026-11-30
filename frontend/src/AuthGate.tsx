@@ -7,14 +7,18 @@ import StudentShell from './student/StudentShell'
 import { AuthError, login, logout, refreshSession, restoreSession, useSession } from './auth'
 import './auth.css'
 
-function replacePath(path: string) {
-  if (location.pathname !== path) history.replaceState(null, '', path)
+function replacePath(path: string, syncStudentRoute = false) {
+  if (location.pathname !== path) {
+    history.replaceState(null, '', path)
+    if (syncStudentRoute) window.setTimeout(() => window.dispatchEvent(new PopStateEvent('popstate')), 0)
+  }
 }
 function learnerDestination(pathname: string, search: string) {
   if (pathname.startsWith('/student')) return `${pathname}${search}`
   if (pathname === '/profile') return '/student/profile'
   if (pathname === '/settings') return '/student/settings'
   if (pathname === '/dashboard' || pathname === '/') return '/student/overview'
+  if (pathname === '/learn') return '/student/learn'
   const lesson = pathname.match(/^\/subjects\/[^/]+\/lessons\/([^/]+)$/) ?? pathname.match(/^\/learn\/[^/]+\/([^/]+)$/)
   if (lesson) return `/student/learn?lessonId=${encodeURIComponent(decodeURIComponent(lesson[1]))}`
   if (pathname === '/subjects' || pathname.startsWith('/subjects/') || pathname === '/courses' || pathname.startsWith('/courses/')) return '/student/learn'
@@ -57,7 +61,7 @@ export default function AuthGate() {
       } else if (role === 'learner') {
         document.title = 'Không gian học tập · AI Tutor'
         const destination = learnerDestination(location.pathname, location.search)
-        if (destination !== `${location.pathname}${location.search}`) replacePath(destination)
+        if (destination !== `${location.pathname}${location.search}`) replacePath(destination, true)
       } else if (role === 'admin') {
         if (location.pathname.startsWith('/content')) {
           document.title = 'Quản trị nội dung · AI Tutor'
