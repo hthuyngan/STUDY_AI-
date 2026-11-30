@@ -5,9 +5,9 @@
 - **Repository:** `hthuyngan/STUDY_AI-`
 - **Base:** `feature/content-role-vibe-redesign` at checkpoint `52b3bd9`
 - **Implementation branch:** `feature/teacher-role-vibe-redesign`
-- **Implementation commit:** will be recorded after commit.
+- **Implementation commit:** `17d0df7e257b725209bf0022fd85628dcb562281`
 - **PR base/head:** `feature/content-role-vibe-redesign` ← `feature/teacher-role-vibe-redesign`
-- **PR URL:** pending push/creation; compare link: https://github.com/hthuyngan/STUDY_AI-/compare/feature/content-role-vibe-redesign...feature/teacher-role-vibe-redesign?expand=1
+- **PR URL:** creation API returned `Forbidden`; manual compare link: https://github.com/hthuyngan/STUDY_AI-/compare/feature/content-role-vibe-redesign...feature/teacher-role-vibe-redesign?expand=1
 
 ## Route inventory and status
 
