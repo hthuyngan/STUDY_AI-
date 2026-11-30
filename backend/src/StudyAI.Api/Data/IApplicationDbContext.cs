@@ -61,6 +61,10 @@ public interface IApplicationDbContext
     DbSet<TeacherExam> TeacherExams { get; }
     DbSet<ClassroomMaterial> ClassroomMaterials { get; }
     DbSet<ClassroomAnnouncement> ClassroomAnnouncements { get; }
+    DbSet<SubscriptionPlan> SubscriptionPlans { get; }
+    DbSet<UserSubscription> UserSubscriptions { get; }
+    DbSet<SubscriptionRequest> SubscriptionRequests { get; }
+    DbSet<SubscriptionHistory> SubscriptionHistories { get; }
 
     EntityEntry<TEntity> Entry<TEntity>(TEntity entity) where TEntity : class;
 

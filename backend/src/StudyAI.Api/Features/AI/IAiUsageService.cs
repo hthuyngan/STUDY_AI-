@@ -33,6 +33,7 @@ public interface IAiUsageService
         int dailyLimit,
         int monthlyLimit,
         CancellationToken cancellationToken = default);
+    Task<string?> TryReserveStudentQuotaAsync(string userId, string feature, string provider, string model, CancellationToken cancellationToken = default);
 
     Task FinalizeUsageReservationAsync(
         string? reservationId,

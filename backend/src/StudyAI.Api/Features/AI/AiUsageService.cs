@@ -166,6 +166,14 @@ public class AiUsageService : IAiUsageService
         }
     }
 
+    public async Task<string?> TryReserveStudentQuotaAsync(string userId, string feature, string provider, string model, CancellationToken cancellationToken = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var planId = await _context.UserSubscriptions.AsNoTracking().Where(s => s.UserId == userId && s.Status == "active" && s.StartsAt <= now && (s.ExpiresAt == null || s.ExpiresAt > now)).OrderByDescending(s => s.StartsAt).Select(s => s.PlanId).FirstOrDefaultAsync(cancellationToken) ?? "free";
+        var limit = await _context.SubscriptionPlans.AsNoTracking().Where(p => p.Id == planId && p.IsActive).Select(p => (int?)p.DailyAiRequestLimit).FirstOrDefaultAsync(cancellationToken) ?? 10;
+        return await TryReserveQuotaAsync(userId, feature, provider, model, limit, 0, cancellationToken);
+    }
+
     public async Task FinalizeUsageReservationAsync(
         string? reservationId,
         int inputTokens,

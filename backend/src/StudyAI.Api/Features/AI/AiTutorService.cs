@@ -14,6 +14,7 @@ public class AiTutorService : IAiTutorService
     private readonly ISubjectGradeResolver? _subjectResolver;
     private readonly ILogger<AiTutorService> _logger;
     private readonly IConfiguration? _configuration;
+    private readonly IAiUsageService? _usageService;
 
     public const int MaxMessageLength = 2000;
     public const int MaxHistoryMessages = 6;
@@ -24,7 +25,8 @@ public class AiTutorService : IAiTutorService
         ILogger<AiTutorService> logger,
         IConfiguration? configuration = null,
         IStudentMasteryService? masteryService = null,
-        ISubjectGradeResolver? subjectResolver = null)
+        ISubjectGradeResolver? subjectResolver = null,
+        IAiUsageService? usageService = null)
     {
         _context = context;
         _llmProvider = llmProvider;
@@ -32,6 +34,7 @@ public class AiTutorService : IAiTutorService
         _configuration = configuration;
         _masteryService = masteryService;
         _subjectResolver = subjectResolver;
+        _usageService = usageService;
     }
 
     private async Task<string?> RetrievePublishedKnowledgeContextAsync(string query, CancellationToken ct)
@@ -538,13 +541,30 @@ public class AiTutorService : IAiTutorService
                 throw new HttpRequestException("Lỗi kết nối từ phía nhà cung cấp dịch vụ mô hình AI (error_test).");
             }
 
+            string? quotaReservation = null;
+            var learnerCall = string.Equals(userRole, "learner", StringComparison.OrdinalIgnoreCase);
+            if (learnerCall && _usageService != null)
+            {
+                quotaReservation = await _usageService.TryReserveStudentQuotaAsync(userId, "tutor_chat", _llmProvider.ProviderName, _llmProvider.DefaultModel, cancellationToken);
+                if (quotaReservation == null) throw new InvalidOperationException("Bạn đã dùng hết lượt AI hôm nay. Xem gói học tập để biết hạn mức của mình.");
+            }
             if (_llmProvider is FakeLlmProvider)
             {
                 completionResponse = GenerateAdaptiveCoachingFallback(rawMessage, profile, lesson, mode);
+                if (quotaReservation != null) await _usageService!.ReleaseUsageReservationAsync(quotaReservation, cancellationToken);
             }
             else
             {
-                completionResponse = await _llmProvider.GenerateCompletionAsync(completionRequest);
+                try
+                {
+                    completionResponse = await _llmProvider.GenerateCompletionAsync(completionRequest);
+                    if (quotaReservation != null) await _usageService!.FinalizeUsageReservationAsync(quotaReservation, completionResponse.PromptTokens ?? 0, completionResponse.CompletionTokens ?? 0, completionResponse.LatencyMs, "success", cancellationToken: cancellationToken);
+                }
+                catch
+                {
+                    if (quotaReservation != null) await _usageService!.ReleaseUsageReservationAsync(quotaReservation, CancellationToken.None);
+                    throw;
+                }
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

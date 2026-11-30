@@ -112,6 +112,10 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
     public DbSet<TeacherExam> TeacherExams => Set<TeacherExam>();
     public DbSet<ClassroomMaterial> ClassroomMaterials => Set<ClassroomMaterial>();
     public DbSet<ClassroomAnnouncement> ClassroomAnnouncements => Set<ClassroomAnnouncement>();
+    public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
+    public DbSet<UserSubscription> UserSubscriptions => Set<UserSubscription>();
+    public DbSet<SubscriptionRequest> SubscriptionRequests => Set<SubscriptionRequest>();
+    public DbSet<SubscriptionHistory> SubscriptionHistories => Set<SubscriptionHistory>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -124,6 +128,10 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
     {
 
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<SubscriptionPlan>(e => { e.ToTable("subscription_plans"); e.HasKey(x => x.Id); e.Property(x => x.Id).HasMaxLength(32); e.Property(x => x.Name).HasMaxLength(64).IsRequired(); e.Property(x => x.BenefitsJson).HasColumnType("nvarchar(max)"); e.HasIndex(x => x.Name).IsUnique(); });
+        modelBuilder.Entity<UserSubscription>(e => { e.ToTable("user_subscriptions"); e.HasKey(x => x.Id); e.Property(x => x.Id).HasMaxLength(64); e.Property(x => x.UserId).HasMaxLength(64); e.Property(x => x.PlanId).HasMaxLength(32); e.Property(x => x.Status).HasMaxLength(24); e.Property(x => x.RowVersion).IsRowVersion(); e.HasIndex(x => new { x.UserId, x.Status, x.ExpiresAt }); e.HasOne<SubscriptionPlan>().WithMany().HasForeignKey(x => x.PlanId).OnDelete(DeleteBehavior.Restrict); });
+        modelBuilder.Entity<SubscriptionRequest>(e => { e.ToTable("subscription_requests"); e.HasKey(x => x.Id); e.Property(x => x.Id).HasMaxLength(64); e.Property(x => x.UserId).HasMaxLength(64); e.Property(x => x.PlanId).HasMaxLength(32); e.Property(x => x.Status).HasMaxLength(24); e.Property(x => x.ReviewNote).HasMaxLength(500); e.HasIndex(x => new { x.UserId, x.Status }); e.HasOne<SubscriptionPlan>().WithMany().HasForeignKey(x => x.PlanId).OnDelete(DeleteBehavior.Restrict); });
+        modelBuilder.Entity<SubscriptionHistory>(e => { e.ToTable("subscription_history"); e.HasKey(x => x.Id); e.Property(x => x.UserId).HasMaxLength(64); e.Property(x => x.FromPlanId).HasMaxLength(32); e.Property(x => x.ToPlanId).HasMaxLength(32); e.Property(x => x.ActorId).HasMaxLength(64); e.Property(x => x.Action).HasMaxLength(32); e.HasIndex(x => new { x.UserId, x.CreatedAt }); });
 
 
 
