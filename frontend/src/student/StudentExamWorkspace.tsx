@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowRight, Clock3, FileText, RefreshCw, Target } from 'lucide-react'
-import { createBlueprintExam, createPublishedAssessmentSession, getExamBlueprints, getPracticeAttempts, getPublishedAssessments, getCourse, type ExamBlueprint, type PublishedAssessment, type PracticeAttempt } from './studentApi'
+import { createBlueprintExam, getClassroomExams, startClassroomExam, type ClassroomExam, createPublishedAssessmentSession, getExamBlueprints, getPracticeAttempts, getPublishedAssessments, getCourse, type ExamBlueprint, type PublishedAssessment, type PracticeAttempt } from './studentApi'
 import { EmptyState, ErrorState, PageHeader, fmtDate, errorText, useResource, useSubjects } from './studentShared'
 import type { StudentView } from './StudentShell'
 import { scoreOutOfTen } from './scoreFormat'
@@ -10,6 +10,7 @@ export default function StudentExamWorkspace({ navigate, resume }: { navigate: (
   const subjectId = subjects.state.kind === 'ready' ? subjects.state.data[0]?.id : null
   const blueprints = useResource<ExamBlueprint[]>(signal => subjectId ? getExamBlueprints(subjectId, signal) : Promise.resolve([]), [subjectId])
   const assessments = useResource<PublishedAssessment[]>(signal => subjectId ? getPublishedAssessments(subjectId, signal) : Promise.resolve([]), [subjectId])
+  const classroomExams = useResource<ClassroomExam[]>(signal => getClassroomExams(signal))
   const attempts = useResource<PracticeAttempt[]>(signal => getPracticeAttempts(signal))
   const course = useResource(signal => subjectId ? getCourse(subjectId, signal) : Promise.resolve(null), [subjectId])
   const [chapterId, setChapterId] = useState('')
@@ -32,6 +33,16 @@ export default function StudentExamWorkspace({ navigate, resume }: { navigate: (
   return <div className="student-page">
     <PageHeader title="Bài đánh giá và thi thử" description="Làm đề đã xuất bản hoặc tạo đề theo cấu trúc từ ngân hàng câu hỏi hiện có." action={<button className="cm-btn" onClick={() => { blueprints.reload(); assessments.reload(); attempts.reload() }}><RefreshCw size={15} /> Làm mới</button>} />
     {error && <div className="student-inline-error" role="alert">{error}</div>}
+    <section className="student-surface"><h2>Đề kiểm tra từ lớp học</h2>
+      {classroomExams.state.kind === 'loading' && <p>Đang tải đề lớp…</p>}
+      {classroomExams.state.kind === 'error' && <ErrorState message={classroomExams.state.message} retry={classroomExams.reload} />}
+      {classroomExams.state.kind === 'ready' && !classroomExams.state.data.length && <p>Chưa có đề lớp được giao.</p>}
+      {classroomExams.state.kind === 'ready' && classroomExams.state.data.map(exam => <article className="student-ticket-row student-exam-row" key={exam.id}>
+        <strong>{exam.title}</strong><small>{exam.durationMinutes} phút · Mở {fmtDate(exam.openAt)} · Hạn {fmtDate(exam.closeAt)}</small>
+        <button className="cm-btn cm-btn-primary cm-btn-sm" disabled={!exam.isOpen || !!busyId} onClick={() => void start(exam.id, () => startClassroomExam(exam.id))}>
+          {busyId === exam.id ? 'Đang bắt đầu…' : exam.isOpen ? 'Bắt đầu hoặc tiếp tục' : 'Chưa mở hoặc đã hết hạn'}</button>
+      </article>)}
+    </section>
     <section className="student-surface student-exam-resume"><div className="student-section-head"><div><span className="student-section-icon"><Clock3 size={17} /></span><div><h2>Phiên thi đang làm</h2><p>Thời hạn được giữ nguyên khi bạn quay lại</p></div></div></div>
       {attempts.state.kind === 'loading' && <p className="student-muted">Đang tải phiên…</p>}{attempts.state.kind === 'error' && <ErrorState message={attempts.state.message} retry={attempts.reload} />}
       {attempts.state.kind === 'ready' && !resumable.length && <p className="student-muted">Không có phiên thi nào đang làm.</p>}
@@ -52,7 +63,7 @@ export default function StudentExamWorkspace({ navigate, resume }: { navigate: (
     </section>
     <section className="student-surface"><div className="student-section-head"><div><span className="student-section-icon"><FileText size={17} /></span><div><h2>Lịch sử kết quả</h2><p>Các lượt đã nộp được lưu trong hồ sơ của bạn</p></div></div></div>
       {attempts.state.kind === 'ready' && !attempts.state.data.some(item => item.completionStatus.toLowerCase() === 'completed') && <p className="student-muted">Chưa có kết quả đã hoàn thành.</p>}
-      {attempts.state.kind === 'ready' && attempts.state.data.filter(item => item.completionStatus.toLowerCase() === 'completed').slice(0, 10).map(item => { const score = item.scoreScaled == null ? null : scoreOutOfTen(item.scoreScaled, item.id.startsWith('sess_') ? 'ten' : item.scoreScaled <= 1 ? 'fraction' : 'ten'); return <article className="student-ticket-row student-exam-row" key={`history-${item.id}`}><strong>{String(item.suspendData?.title ?? (item.assessmentId === 'asmt_exam' ? 'Đề thi thử Toán 12' : 'Bài đánh giá'))}</strong><span>{score == null ? 'Chưa có điểm' : `Điểm ${score}`}</span><small>Hoàn thành {fmtDate(item.completedAt ?? item.startedAt)}</small>{item.id.startsWith('sess_') && <button className="cm-btn cm-btn-sm" onClick={() => { resume(item.id); navigate('practice') }}>Xem bài làm <ArrowRight size={14} /></button>}</article>})}
+      {attempts.state.kind === 'ready' && attempts.state.data.filter(item => item.completionStatus.toLowerCase() === 'completed').slice(0, 10).map(item => { const score = item.scoreScaled == null ? null : scoreOutOfTen(item.scoreScaled, item.id.startsWith('sess_') ? 'ten' : item.scoreScaled <= 1 ? 'fraction' : 'ten'); return <article className="student-ticket-row student-exam-row" key={`history-${item.id}`}><strong>{String(item.suspendData?.title ?? (item.assessmentId === 'asmt_exam' ? 'Đề thi thử Toán 12' : 'Bài đánh giá'))}</strong><span>{score == null ? 'Chưa có điểm' : `Điểm ${score}`}</span><small>Hoàn thành {fmtDate(item.completedAt ?? item.startedAt)}</small>{item.id.startsWith('sess_') && !(item.suspendData?.teacherExamId && item.scoreScaled == null) && <button className="cm-btn cm-btn-sm" onClick={() => { resume(item.id); navigate('practice') }}>Xem bài làm <ArrowRight size={14} /></button>}</article>})}
     </section>
   </div>
 }

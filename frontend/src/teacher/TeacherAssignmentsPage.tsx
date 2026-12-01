@@ -16,6 +16,7 @@ interface ExamItem {
 }
 interface ClassroomRef { classroomId?: string; id?: string; name: string }
 interface AssessmentSource { id: string; title: string; lessonTitle: string; questionCount: number; durationMinutes: number }
+interface ExamResult { id: string; userId: string; completionStatus: string; scoreScaled: number | null; completedAt: string | null }
 type Tab = 'assignments' | 'exams'
 const dateTime = (value?: string) => value && Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—'
 const toDateTimeInput = (value?: string) => {
@@ -29,6 +30,9 @@ export default function TeacherAssignmentsPage() {
   const [tab, setTab] = useState<Tab>('assignments')
   const [assignments, setAssignments] = useState<AssignmentItem[]>([])
   const [exams, setExams] = useState<ExamItem[]>([])
+  const [resultsExam, setResultsExam] = useState<ExamItem | null>(null)
+  const [examResults, setExamResults] = useState<ExamResult[]>([])
+  const [resultsLoading, setResultsLoading] = useState(false)
   const [classrooms, setClassrooms] = useState<ClassroomRef[]>([])
   const [sources, setSources] = useState<AssessmentSource[]>([])
   const [loading, setLoading] = useState(true)
@@ -183,6 +187,31 @@ export default function TeacherAssignmentsPage() {
     }
   }
 
+  const viewResults = async (exam: ExamItem) => {
+    setResultsExam(exam)
+    setExamResults([])
+    setResultsLoading(true)
+    setError(null)
+    try {
+      const rows = await contentRequest<ExamResult[]>(`/api/v1/teacher/workspace/exams/${encodeURIComponent(exam.id)}/results`)
+      setExamResults(rows)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không tải được kết quả đề kiểm tra.')
+    } finally { setResultsLoading(false) }
+  }
+  const toggleResults = async (exam: ExamItem) => {
+    setPending(true)
+    setError(null)
+    try {
+      await contentRequest(`/api/v1/teacher/workspace/exams/${encodeURIComponent(exam.id)}/status`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: exam.status, publishResults: !exam.publishResults }),
+      })
+      setExams(items => items.map(item => item.id === exam.id ? { ...item, publishResults: !exam.publishResults } : item))
+    } catch (err) { setError(err instanceof Error ? err.message : 'Không đổi được chính sách kết quả.') }
+    finally { setPending(false) }
+  }
+
   const filteredAssignments = useMemo(() => assignments.filter(item =>
     (classFilter === 'all' || item.classroomId === classFilter) && (statusFilter === 'all' || item.status === statusFilter) && `${item.title} ${item.classroomName ?? ''}`.toLowerCase().includes(search.toLowerCase().trim())
   ), [assignments, classFilter, statusFilter, search])
@@ -198,7 +227,7 @@ export default function TeacherAssignmentsPage() {
     <div className="cm-tabs teacher-assignment-tabs" role="tablist" aria-label="Nội dung đánh giá"><button type="button" role="tab" aria-selected={tab === 'assignments'} className={`cm-tab ${tab === 'assignments' ? 'active' : ''}`} onClick={() => { setTab('assignments'); resetForm() }}>Bài tập ({assignments.length})</button><button type="button" role="tab" aria-selected={tab === 'exams'} className={`cm-tab ${tab === 'exams' ? 'active' : ''}`} onClick={() => { setTab('exams'); resetForm() }}>Đề kiểm tra ({exams.length})</button></div>
     <div className="teacher-filter-row"><label className="teacher-search cm-search-field"><input aria-label="Tìm nội dung" placeholder="Tìm theo tiêu đề…" value={search} onChange={event => setSearch(event.target.value)} /></label><select className="cm-select" aria-label="Lọc lớp" value={classFilter} onChange={event => setClassFilter(event.target.value)}><option value="all">Tất cả lớp</option>{classrooms.map(cls => { const id = cls.id ?? cls.classroomId ?? ''; return <option value={id} key={id}>{cls.name}</option> })}</select><select className="cm-select" aria-label="Lọc trạng thái" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">Tất cả trạng thái</option><option value="draft">Bản nháp</option><option value="active">Đang giao</option><option value="published">Đã phát hành</option><option value="closed">Đã đóng</option><option value="archived">Đã lưu trữ</option></select></div>
 
-    {tab === 'assignments' ? <div className="cm-table-wrap"><table className="cm-table teacher-assignment-table"><thead><tr><th>Bài tập</th><th>Lớp</th><th>Hạn nộp</th><th>Bài nộp</th><th>Điểm tối đa</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{loading ? <tr><td colSpan={7}>Đang tải bài tập…</td></tr> : filteredAssignments.length === 0 ? <tr><td colSpan={7}>{assignments.length ? 'Không có bài tập khớp bộ lọc.' : 'Chưa có bài tập nào. Tạo bài đầu tiên để giao cho lớp.'}</td></tr> : filteredAssignments.map(item => <tr key={item.id}><td><strong>{item.title}</strong><small className="teacher-muted">{item.description ? 'Có nội dung hướng dẫn' : 'Chưa có mô tả'}</small></td><td>{item.classroomName || className(item.classroomId)}</td><td>{dateTime(item.dueDate)}</td><td>{item.submissionsCount} / {item.totalStudents}</td><td>{item.maxScore}</td><td><span className={`cm-badge ${teacherStatusClass(item.status)}`}>{teacherStatusLabel(item.status)}</span></td><td><div className="cm-actions"><button type="button" className="cm-btn cm-btn-sm" aria-label={`Xem ${item.title}`} onClick={() => setPreview(item)}><Eye size={14} /> Xem</button><button type="button" className="cm-btn cm-btn-sm" disabled={pending || item.status === 'archived'} onClick={() => openAssignmentEditor(item)}><Edit3 size={14} /> Sửa</button></div></td></tr>)}</tbody></table></div> : <div className="cm-table-wrap"><table className="cm-table teacher-exam-table"><thead><tr><th>Đề kiểm tra</th><th>Lớp</th><th>Thời lượng</th><th>Thời gian mở / đóng</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{loading ? <tr><td colSpan={6}>Đang tải đề kiểm tra…</td></tr> : filteredExams.length === 0 ? <tr><td colSpan={6}>{exams.length ? 'Không có đề kiểm tra khớp bộ lọc.' : 'Chưa có đề kiểm tra nào.'}</td></tr> : filteredExams.map(exam => { const sourceAvailable = sources.some(source => source.id === exam.sourceAssessmentId); return <tr key={exam.id}><td><strong>{exam.title}</strong><small className="teacher-muted">{sources.find(source => source.id === exam.sourceAssessmentId)?.title || 'Không tìm thấy đề mẫu đã xuất bản'}</small></td><td>{className(exam.classroomId)}</td><td>{exam.durationMinutes} phút</td><td>{dateTime(exam.openAt)}<small className="teacher-muted">Đến {dateTime(exam.closeAt)}</small></td><td><span className={`cm-badge ${teacherStatusClass(exam.status)}`}>{teacherStatusLabel(exam.status)}</span></td><td>{exam.status === 'closed' ? <span className="teacher-muted">Đề đã đóng</span> : <button type="button" className="cm-btn cm-btn-sm" disabled={pending || (exam.status !== 'published' && !sourceAvailable)} title={!sourceAvailable ? 'Đề mẫu không còn khả dụng để phát hành.' : undefined} onClick={() => void updateExamStatus(exam)}>{exam.status === 'published' ? 'Đóng đề' : sourceAvailable ? 'Phát hành' : 'Thiếu đề mẫu'}</button>}</td></tr> })}</tbody></table></div>}
+    {tab === 'assignments' ? <div className="cm-table-wrap"><table className="cm-table teacher-assignment-table"><thead><tr><th>Bài tập</th><th>Lớp</th><th>Hạn nộp</th><th>Bài nộp</th><th>Điểm tối đa</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{loading ? <tr><td colSpan={7}>Đang tải bài tập…</td></tr> : filteredAssignments.length === 0 ? <tr><td colSpan={7}>{assignments.length ? 'Không có bài tập khớp bộ lọc.' : 'Chưa có bài tập nào. Tạo bài đầu tiên để giao cho lớp.'}</td></tr> : filteredAssignments.map(item => <tr key={item.id}><td><strong>{item.title}</strong><small className="teacher-muted">{item.description ? 'Có nội dung hướng dẫn' : 'Chưa có mô tả'}</small></td><td>{item.classroomName || className(item.classroomId)}</td><td>{dateTime(item.dueDate)}</td><td>{item.submissionsCount} / {item.totalStudents}</td><td>{item.maxScore}</td><td><span className={`cm-badge ${teacherStatusClass(item.status)}`}>{teacherStatusLabel(item.status)}</span></td><td><div className="cm-actions"><button type="button" className="cm-btn cm-btn-sm" aria-label={`Xem ${item.title}`} onClick={() => setPreview(item)}><Eye size={14} /> Xem</button><button type="button" className="cm-btn cm-btn-sm" disabled={pending || item.status === 'archived'} onClick={() => openAssignmentEditor(item)}><Edit3 size={14} /> Sửa</button></div></td></tr>)}</tbody></table></div> : <div className="cm-table-wrap"><table className="cm-table teacher-exam-table"><thead><tr><th>Đề kiểm tra</th><th>Lớp</th><th>Thời lượng</th><th>Thời gian mở / đóng</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{loading ? <tr><td colSpan={6}>Đang tải đề kiểm tra…</td></tr> : filteredExams.length === 0 ? <tr><td colSpan={6}>{exams.length ? 'Không có đề kiểm tra khớp bộ lọc.' : 'Chưa có đề kiểm tra nào.'}</td></tr> : filteredExams.map(exam => { const sourceAvailable = sources.some(source => source.id === exam.sourceAssessmentId); return <tr key={exam.id}><td><strong>{exam.title}</strong><small className="teacher-muted">{sources.find(source => source.id === exam.sourceAssessmentId)?.title || 'Không tìm thấy đề mẫu đã xuất bản'}</small></td><td>{className(exam.classroomId)}</td><td>{exam.durationMinutes} phút</td><td>{dateTime(exam.openAt)}<small className="teacher-muted">Đến {dateTime(exam.closeAt)}</small></td><td><span className={`cm-badge ${teacherStatusClass(exam.status)}`}>{teacherStatusLabel(exam.status)}</span></td><td><button type="button" className="cm-btn cm-btn-sm" onClick={() => void viewResults(exam)}>Kết quả</button><button type="button" className="cm-btn cm-btn-sm" disabled={pending || exam.status === 'draft'} onClick={() => void toggleResults(exam)}>{exam.publishResults ? 'Ẩn điểm' : 'Công bố điểm'}</button>{exam.status === 'closed' ? <span className="teacher-muted">Đề đã đóng</span> : <button type="button" className="cm-btn cm-btn-sm" disabled={pending || (exam.status !== 'published' && !sourceAvailable)} title={!sourceAvailable ? 'Đề mẫu không còn khả dụng để phát hành.' : undefined} onClick={() => void updateExamStatus(exam)}>{exam.status === 'published' ? 'Đóng đề' : sourceAvailable ? 'Phát hành' : 'Thiếu đề mẫu'}</button>}</td></tr> })}</tbody></table></div>}
 
     {formOpen && <div className="cm-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !pending) resetForm() }}><section className="cm-modal teacher-assignment-modal" role="dialog" aria-modal="true" aria-labelledby="teacher-assignment-form-title"><div className="cm-modal-header"><h2 id="teacher-assignment-form-title">{tab === 'exams' ? 'Tạo đề kiểm tra' : editing ? 'Chỉnh sửa bài tập' : 'Giao bài tập'}</h2><button type="button" className="cm-btn cm-btn-sm" aria-label="Đóng" disabled={pending} onClick={resetForm}><X size={16} /></button></div>
       <div className="cm-form-group"><label htmlFor="teacher-assignment-class">Lớp học <span aria-hidden="true">*</span></label><select id="teacher-assignment-class" className="cm-select" value={classroomId} disabled={Boolean(editing)} onChange={event => setClassroomId(event.target.value)}><option value="">Chọn lớp</option>{classrooms.map(cls => { const id = cls.id ?? cls.classroomId ?? ''; return <option value={id} key={id}>{cls.name}</option> })}</select></div>
@@ -215,6 +244,13 @@ export default function TeacherAssignmentsPage() {
       <div className="teacher-modal-actions"><button type="button" className="cm-btn" disabled={pending} onClick={resetForm}>Huỷ</button><button type="button" className="cm-btn cm-btn-primary" disabled={pending || !title.trim() || (tab === 'exams' && (!classroomId || !sourceAssessmentId))} onClick={() => void save()}>{pending ? 'Đang lưu…' : editing ? 'Lưu thay đổi' : tab === 'exams' ? 'Tạo bản nháp' : 'Giao bài'}</button></div>
     </section></div>}
 
+    {resultsExam && <section className="teacher-section"><h2>Kết quả · {resultsExam.title}</h2>
+      <button className="cm-btn" onClick={() => setResultsExam(null)}>Đóng</button>
+      {resultsLoading ? <p>Đang tải kết quả…</p> : !examResults.length ? <p>Chưa có lượt làm bài.</p> :
+        <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Học sinh</th><th>Trạng thái</th><th>Điểm / 10</th><th>Nộp lúc</th></tr></thead><tbody>
+          {examResults.map(result => <tr key={result.id}><td>{result.userId}</td><td>{result.completionStatus}</td><td>{result.scoreScaled ?? '—'}</td><td>{dateTime(result.completedAt ?? undefined)}</td></tr>)}
+        </tbody></table></div>}
+    </section>}
     {preview && <div className="cm-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setPreview(null) }}><section className="cm-modal teacher-assignment-preview" role="dialog" aria-modal="true" aria-labelledby="teacher-assignment-preview-title"><div className="cm-modal-header"><h2 id="teacher-assignment-preview-title">{preview.title}</h2><button type="button" className="cm-btn cm-btn-sm" aria-label="Đóng" onClick={() => setPreview(null)}><X size={16} /></button></div><dl className="teacher-assignment-metadata"><div><dt>Lớp</dt><dd>{preview.classroomName || className(preview.classroomId)}</dd></div><div><dt>Hạn nộp</dt><dd>{dateTime(preview.dueDate)}</dd></div><div><dt>Điểm tối đa</dt><dd>{preview.maxScore}</dd></div><div><dt>Bài nộp</dt><dd>{preview.submissionsCount} / {preview.totalStudents}</dd></div></dl><h3 className="teacher-section-title">Nội dung</h3><div className="teacher-assignment-content"><MathRenderer content={preview.description || 'Chưa có nội dung bài tập.'} /></div>{preview.instructions && <><h3 className="teacher-section-title">Hướng dẫn</h3><p className="teacher-text-preview">{preview.instructions}</p></>}<div className="teacher-modal-actions"><button type="button" className="cm-btn" onClick={() => setPreview(null)}>Đóng</button><button type="button" className="cm-btn cm-btn-primary" onClick={() => { setPreview(null); openAssignmentEditor(preview) }}>Chỉnh sửa</button></div></section></div>}
   </div>
 }

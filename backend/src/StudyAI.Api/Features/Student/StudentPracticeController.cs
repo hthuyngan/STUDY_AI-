@@ -61,6 +61,15 @@ public class StudentPracticeController : ControllerBase
         catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { detail = ex.Message }); }
     }
 
+    [HttpPost("sessions/classrooms/{examId}")]
+    [Authorize(Roles = "learner")]
+    public async Task<IActionResult> CreateClassroomExam(string examId, CancellationToken ct = default)
+    {
+        try { return Ok(await _practiceService.CreateClassroomExamSessionAsync(CurrentUserId, examId, ct)); }
+        catch (NotFoundException ex) { return NotFound(new { detail = ex.Message }); }
+        catch (ConflictException ex) { return Conflict(new { detail = ex.Message }); }
+    }
+
     [HttpGet("question-count")]
     public async Task<IActionResult> GetQuestionCount(
         [FromQuery] string subjectId,
@@ -168,6 +177,8 @@ public class StudentPracticeController : ControllerBase
             return Ok(result);
         }
         catch (NotFoundException ex) { return NotFound(new { detail = ex.Message }); }
+        catch (ForbiddenException ex) when (ex.Message.StartsWith("Bài đã nộp", StringComparison.Ordinal))
+        { return Accepted(new { detail = ex.Message }); }
         catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { detail = ex.Message }); }
         catch (ValidationException ex) { return BadRequest(new { detail = ex.Message }); }
     }

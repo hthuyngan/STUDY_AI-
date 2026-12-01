@@ -178,7 +178,46 @@ public class StudentPracticeService : ILearnerPracticeService
         return await PersistExamSessionAsync(userId, blueprint.SubjectId, null, "Đề thi thử theo cấu trúc", "Đề được tạo từ blueprint; không phải đề thi chính thức", blueprint.DurationMinutes, selected, blueprint.MaxScore, blueprint.BlueprintId, null, null, cancellationToken);
     }
 
+    public async Task<PracticeSessionResponseDto> CreateClassroomExamSessionAsync(string userId, string examId, CancellationToken cancellationToken = default)
+    {
+        if (_db is DbContext context && context.Database.IsRelational())
+        {
+            return await context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+            {
+                await using var transaction = await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+                var session = await CreateClassroomExamSessionCoreAsync(userId, examId, cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                return session;
+            });
+        }
+        return await CreateClassroomExamSessionCoreAsync(userId, examId, cancellationToken);
+    }
+
+    private async Task<PracticeSessionResponseDto> CreateClassroomExamSessionCoreAsync(string userId, string examId, CancellationToken cancellationToken)
+    {
+        var now = _clock.UtcNow;
+        var exam = await _db.TeacherExams.AsNoTracking().FirstOrDefaultAsync(e => e.Id == examId, cancellationToken)
+            ?? throw new NotFoundException("Không tìm thấy đề kiểm tra của lớp.");
+        if (!await _db.ClassroomStudents.AnyAsync(s => s.ClassroomId == exam.ClassroomId && s.StudentId == userId, cancellationToken))
+            throw new NotFoundException("Không tìm thấy đề kiểm tra của lớp.");
+        if (exam.Status != "published" || exam.OpenAt > now || exam.CloseAt <= now || exam.SourceAssessmentId == null ||
+            !await _db.Classrooms.AnyAsync(c => c.Id == exam.ClassroomId && c.Status == "active", cancellationToken))
+            throw new ConflictException("Đề kiểm tra chưa mở hoặc đã hết hạn.");
+        var previous = await _db.AssessmentAttempts.AsNoTracking()
+            .Where(a => a.UserId == userId && a.SuspendDataJson != null && a.SuspendDataJson.Contains(exam.Id) && a.AssessmentId == exam.SourceAssessmentId)
+            .OrderByDescending(a => a.StartedAt).FirstOrDefaultAsync(cancellationToken);
+        if (previous != null)
+        {
+            if (previous.CompletionStatus == "completed") throw new ConflictException("Bạn đã nộp đề kiểm tra này.");
+            return await GetSessionAsync(userId, "learner", previous.Id, cancellationToken);
+        }
+        return await CreatePublishedAssessmentSessionInternalAsync(userId, exam.SourceAssessmentId, exam, cancellationToken);
+    }
+
     public async Task<PracticeSessionResponseDto> CreatePublishedAssessmentSessionAsync(string userId, string userGrade, string assessmentId, CancellationToken cancellationToken = default)
+        => await CreatePublishedAssessmentSessionInternalAsync(userId, assessmentId, null, cancellationToken);
+
+    private async Task<PracticeSessionResponseDto> CreatePublishedAssessmentSessionInternalAsync(string userId, string assessmentId, TeacherExam? exam, CancellationToken cancellationToken)
     {
         var assessment = await _db.ContentAssessments.AsNoTracking()
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum)
@@ -231,15 +270,21 @@ public class StudentPracticeService : ILearnerPracticeService
         }
         if (selected.Count == 0) throw new ConflictException("Bài đánh giá chưa có câu hỏi khả dụng.");
         var maxScore = selected.Sum(s => s.Points);
-        var duplicates = await _db.AssessmentAttempts.AsNoTracking().Where(a => a.UserId == userId && a.AssessmentId == assessment.Id && a.CompletionStatus == "in_progress").OrderByDescending(a => a.StartedAt).FirstOrDefaultAsync(cancellationToken);
-        if (duplicates != null) return await GetSessionAsync(userId, "student", duplicates.Id, cancellationToken);
-        return await PersistExamSessionAsync(userId, subjectId, assessment.LessonId, assessment.Title, "Bài đánh giá đã xuất bản", Math.Clamp(assessment.DurationMinutes, 1, 240), selected, maxScore, null, assessment.Id, assessment.PassScore, cancellationToken);
+        if (exam == null)
+        {
+            var duplicates = await _db.AssessmentAttempts.AsNoTracking().Where(a => a.UserId == userId && a.AssessmentId == assessment.Id && a.CompletionStatus == "in_progress" && !a.SuspendDataJson!.Contains("teacherExamId")).OrderByDescending(a => a.StartedAt).FirstOrDefaultAsync(cancellationToken);
+            if (duplicates != null) return await GetSessionAsync(userId, "learner", duplicates.Id, cancellationToken);
+        }
+        var duration = exam?.DurationMinutes ?? assessment.DurationMinutes;
+        return await PersistExamSessionAsync(userId, subjectId, assessment.LessonId, exam?.Title ?? assessment.Title,
+            exam == null ? "Bài đánh giá đã xuất bản" : "Đề kiểm tra của lớp", Math.Clamp(duration, 1, 240),
+            selected, maxScore, null, assessment.Id, assessment.PassScore, cancellationToken, exam);
     }
 
-    private async Task<PracticeSessionResponseDto> PersistExamSessionAsync(string userId, string subjectId, string? lessonId, string title, string sourceLabel, int duration, List<(ContentQuestion Question, double Points, string QuestionType)> selected, double maxScore, string? blueprintId, string? assessmentId, int? passScorePercent, CancellationToken cancellationToken)
+    private async Task<PracticeSessionResponseDto> PersistExamSessionAsync(string userId, string subjectId, string? lessonId, string title, string sourceLabel, int duration, List<(ContentQuestion Question, double Points, string QuestionType)> selected, double maxScore, string? blueprintId, string? assessmentId, int? passScorePercent, CancellationToken cancellationToken, TeacherExam? exam = null)
     {
         var now = _clock.UtcNow;
-        var expiresAt = now.AddMinutes(duration);
+        var expiresAt = exam?.CloseAt is { } close && close < now.AddMinutes(duration) ? close : now.AddMinutes(duration);
         var sessionId = $"sess_{Guid.NewGuid():N}";
         var ids = selected.Select(x => x.Question.Id).ToList();
         var snapshot = new JsonObject();
@@ -256,7 +301,7 @@ public class StudentPracticeService : ILearnerPracticeService
             ["mode"] = "exam", ["questionIds"] = JsonSerializer.SerializeToNode(ids), ["timeLimitMinutes"] = duration,
             ["expiresAt"] = expiresAt.ToString("o"), ["title"] = title, ["sourceLabel"] = sourceLabel,
             ["blueprintId"] = blueprintId, ["assessmentId"] = assessmentId, ["scoreMax"] = maxScore,
-            ["passScorePercent"] = passScorePercent,
+            ["passScorePercent"] = passScorePercent, ["teacherExamId"] = exam?.Id,
             ["questionSnapshots"] = snapshot, ["answers"] = new JsonObject()
         };
         var attempt = new AssessmentAttempt
@@ -942,6 +987,11 @@ public class StudentPracticeService : ILearnerPracticeService
 
         if (attempt.IsFinalized || attempt.CompletionStatus == "completed")
         {
+            var completedData = JsonNode.Parse(attempt.SuspendDataJson ?? "{}")?.AsObject();
+            var completedExamId = completedData?["teacherExamId"]?.GetValue<string>();
+            if (completedExamId != null && !await _db.TeacherExams.AsNoTracking()
+                .AnyAsync(e => e.Id == completedExamId && e.PublishResults, cancellationToken))
+                throw new ForbiddenException("Bài đã nộp. Giáo viên chưa công bố kết quả.");
             return await GetSessionResultAsync(userId, userRole, sessionId, cancellationToken);
         }
 
@@ -1133,6 +1183,10 @@ public class StudentPracticeService : ILearnerPracticeService
 
         ExtractAttemptContext(attempt, out var chapterId, out var lessonId);
 
+        if (suspendNode["teacherExamId"]?.GetValue<string>() is string examId &&
+            !await _db.TeacherExams.AsNoTracking().AnyAsync(e => e.Id == examId && e.PublishResults, cancellationToken))
+            throw new ForbiddenException("Bài đã nộp. Giáo viên chưa công bố kết quả.");
+
         return new PracticeResultDto
         {
             ResultId = attempt.Id,
@@ -1194,6 +1248,14 @@ public class StudentPracticeService : ILearnerPracticeService
         var suspendNode = string.IsNullOrEmpty(attempt.SuspendDataJson)
             ? new JsonObject()
             : JsonNode.Parse(attempt.SuspendDataJson)?.AsObject() ?? new JsonObject();
+
+        var teacherExamId = suspendNode["teacherExamId"]?.GetValue<string>();
+        if (teacherExamId != null && !IsTeacherRole(userRole))
+        {
+            var released = await _db.TeacherExams.AsNoTracking()
+                .AnyAsync(e => e.Id == teacherExamId && e.PublishResults, cancellationToken);
+            if (!released) throw new ForbiddenException("Giáo viên chưa công bố kết quả.");
+        }
 
         List<QuestionResultItemDto> questionResults = new();
         if (suspendNode.TryGetPropertyValue("resultBreakdown", out var bdNode) && bdNode != null)

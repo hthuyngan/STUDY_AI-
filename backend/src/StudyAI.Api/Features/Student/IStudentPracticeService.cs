@@ -40,6 +40,7 @@ public interface IStudentPracticeService
     Task<List<ExamBlueprintDto>> GetExamBlueprintsAsync(string? subjectId, CancellationToken cancellationToken = default);
     Task<List<PublishedAssessmentSummaryDto>> GetPublishedAssessmentsAsync(string subjectId, CancellationToken cancellationToken = default);
     Task<PracticeSessionResponseDto> CreateBlueprintExamAsync(string userId, string userGrade, string blueprintId, string? chapterId, CancellationToken cancellationToken = default);
+    Task<PracticeSessionResponseDto> CreateClassroomExamSessionAsync(string userId, string examId, CancellationToken cancellationToken = default);
     Task<PracticeSessionResponseDto> CreatePublishedAssessmentSessionAsync(string userId, string userGrade, string assessmentId, CancellationToken cancellationToken = default);
 
     Task<QuestionCountDto> GetQuestionCountAsync(

@@ -63,7 +63,7 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
                 .Select(cs => cs.ClassroomId)
                 .ToListAsync(cancellationToken);
 
-            query = query.Where(a => a.Status != "draft" && enrolledClassIds.Contains(a.ClassroomId));
+            query = query.Where(a => a.Status != "draft" && enrolledClassIds.Contains(a.ClassroomId) && !_db.TeacherExams.Any(e => e.LinkedAssignmentId == a.Id));
         }
 
         var assignments = await query
@@ -151,7 +151,7 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
             }
         }
 
-        if (!IsTeacherRole(userRole) && assignment.Status == "draft") throw new NotFoundException("Không tìm thấy bài tập");
+        if (!IsTeacherRole(userRole) && (assignment.Status == "draft" || await _db.TeacherExams.AnyAsync(e => e.LinkedAssignmentId == assignment.Id, cancellationToken))) throw new NotFoundException("Không tìm thấy bài tập");
 
         SubmissionDto? mySubmissionDto = null;
         if (!IsTeacherRole(userRole))

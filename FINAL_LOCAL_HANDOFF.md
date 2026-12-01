@@ -2,17 +2,29 @@
 
 - Nhánh `feature/student-role-vibe-redesign`
 - Checkpoint đầu vào `2a9c403f1870c4d95a35c9e08194890f7c0bc503`
-- Commit triển khai cuối đã chạy kiểm tra `95290cf76c14ef92f2b0e4846551f8f0137dfc82`. Commit chứa tài liệu này là HEAD bàn giao.
+- Checkpoint đầu vào cho đợt đóng Cloud `ebbfe1aae4c8802e6c14f4d2f0387f13eb88a554`. Commit cuối là HEAD bàn giao trên nhánh.
 - Trạng thái **cần nghiệm thu trên SQL Server cô lập và trình duyệt**.
 
-## Ma trận bốn vai trò
+## Ma trận chức năng bốn vai trò
 
-| Vai trò | Chức năng kết nối với mã nguồn hiện tại | Thay đổi và phạm vi đã kiểm tra |
-| --- | --- | --- |
-| Student | Dashboard, AI Tutor, luyện tập, thi thử, lộ trình, điểm yếu, lịch sử, lớp học, bài tập, hồ sơ và hỗ trợ | Trang gói đọc entitlement, hạn mức, yêu cầu và lịch sử từ API. Chat, gợi ý và phân tích lỗi dùng chung quota. Phần tường thuật LLM của báo cáo cũng đặt chỗ trong quota. API bài tập lưu bản nháp, nộp và cập nhật bài trước khi giáo viên chấm. Unit test đã kiểm tra bản nháp riêng tư và hạn mức dùng chung. |
-| Teacher | Dashboard, lớp, thành viên, bài tập, đề kiểm tra theo đề mẫu, chấm điểm, kết quả, thống kê, thông báo và hỗ trợ | Thêm ngân hàng Toán 12 chỉ đọc, có tìm kiếm và phân trang, cùng hồ sơ dùng API tài khoản. Giáo viên xem/chấm bài đã nộp và được báo xung đột nếu bài vừa thay đổi. Chưa nghiệm thu trình duyệt, luồng thi của lớp và kết quả giáo viên–học sinh trên SQL Server. |
-| Content | Dashboard, chương trình Toán 12, chủ đề, bài học, ngân hàng, soạn thảo, kiểm duyệt, xuất bản, lưu trữ, assessment và import | Build biên dịch module Content. Quyền truy cập, vòng đời Content và các luồng import/export hiện có vẫn cần nghiệm thu chức năng. |
-| Admin | Dashboard có biểu đồ cột lấy từ API analytics, người dùng, phân quyền, cấu hình provider/model, AI usage, hỗ trợ và audit | Trang gói dùng API quản trị để sửa gói, cấp/chuyển, gia hạn, hủy, duyệt yêu cầu và xem số học sinh đang dùng gói cùng lịch sử thay đổi. Cần kiểm tra dữ liệu thật và quyền Admin qua đăng nhập. |
+`IMPLEMENTED` xác nhận có đường UI → API → Service → Database → Authorization qua rà soát mã. `VERIFIED` xác nhận kiểm tra đã thực thi. `NOT VERIFIED` chỉ rõ phần cần Anti Local xác nhận. `INCOMPLETE` dùng cho mã nguồn còn thiếu. `DEFERRED` dành cho kiểm tra được giao sang Anti Local.
+
+| Vai trò | Chức năng | Trạng thái | Căn cứ và phần cần kiểm tra |
+| --- | --- | --- | --- |
+| Student | Dashboard, luyện tập, lộ trình, phân tích điểm yếu, lịch sử, hồ sơ, hỗ trợ | IMPLEMENTED, NOT VERIFIED | Route và API có trong mã, cần kiểm tra trình duyệt với dữ liệu SQL. |
+| Student | AI Tutor, gợi ý, phân tích lỗi, subscription | IMPLEMENTED, NOT VERIFIED | Quota dùng chung có unit test. Provider thực và lifecycle gói chờ SQL và cấu hình local. |
+| Student | Lớp học, bài tập, lưu nháp, nộp bài | IMPLEMENTED, NOT VERIFIED | Test bản nháp riêng tư qua InMemory. Cần kiểm tra lớp, hạn nộp và chấm trên SQL. |
+| Student | Đề kiểm tra lớp, lưu tiến độ, nộp và xem kết quả sau công bố | IMPLEMENTED, NOT VERIFIED | Phiên thi dùng Assessment Engine, có API đề lớp, điều kiện mở/hạn và chặn kết quả trước công bố. Cần kiểm tra end-to-end. |
+| Teacher | Dashboard, lớp, học sinh, học liệu, giao bài, thống kê, nhận xét, hồ sơ, hỗ trợ | IMPLEMENTED, NOT VERIFIED | Đường UI/API hiện có, hồ sơ dùng auth API. Cần kiểm tra browser cùng SQL. |
+| Teacher | Ngân hàng câu hỏi Toán 12 | IMPLEMENTED, NOT VERIFIED | API chỉ đọc lọc câu published, UI tìm kiếm và phân trang. |
+| Teacher | Tạo đề từ assessment published, giao lớp, thời hạn, kết quả và công bố điểm | IMPLEMENTED, NOT VERIFIED | Đã nối API kết quả và nút công bố. Cần kiểm tra quyền và chạy đề trên SQL. |
+| Content | Dashboard, chương trình Toán 12, chủ đề, ngân hàng câu hỏi, soạn thảo | IMPLEMENTED, NOT VERIFIED | Route và API hiện có, cần kiểm tra dữ liệu và quyền qua bốn tài khoản. |
+| Content | Kiểm duyệt, publish, archive, assessment, import/export hiện có | IMPLEMENTED, NOT VERIFIED | Mã và route hiện có, cần nghiệm thu với dữ liệu cô lập. |
+| Admin | Dashboard, thống kê và biểu đồ cột, người dùng, phân quyền | IMPLEMENTED, NOT VERIFIED | Biểu đồ đọc analytics API, cần kiểm tra số liệu thật và role. |
+| Admin | API AI, provider, model, usage, subscription, hỗ trợ, audit | IMPLEMENTED, NOT VERIFIED | Đường quản trị hiện có. AI provider và subscription lifecycle chờ nghiệm thu runtime. |
+| Tất cả | SQL Server migration, concurrency, browser acceptance và đóng gói Demo | DEFERRED | Anti Local đã nhận bàn giao. |
+
+Trạng thái đợt Cloud: **SOURCE IMPLEMENTATION CHECKPOINT — LOCAL ACCEPTANCE PENDING**. Ma trận có các mục chưa kiểm chứng trên SQL và trình duyệt. Các đường mã được bổ sung vẫn cần kết quả nghiệm thu trước khi xác nhận hoàn tất sản phẩm.
 
 Gói được cấp và duyệt nội bộ. Phạm vi dữ liệu là Toán 12. Không có tích hợp thanh toán, dữ liệu đề thi mới hoặc thao tác trên DB người dùng trong đợt Cloud này.
 
@@ -56,17 +68,18 @@ Vite chuyển tiếp `/api` tới API. Xác minh `/api/v1/health` trả thành c
 | Kiểm tra | Kết quả |
 | --- | --- |
 | Cài và restore lại từ setup script, EF CLI | Pass. Lần khởi tạo cache .NET đầu tiên cần quyền chạy được duyệt vì user profile chỉ đọc trong sandbox. |
-| Build solution .NET | Pass, 25 cảnh báo compiler. |
+| Build solution .NET | Pass, có cảnh báo compiler. |
 | Typecheck và build frontend | Pass, Vite cảnh báo bundle lớn. Nhánh hiện hành chỉ có script dev/typecheck/build. |
-| Unit tests chọn lọc | 32 qua, 0 lỗi, 0 bỏ qua. Gồm bài test quota chung và bản nháp xuyên suốt từ quyền truy cập tới khi nộp. |
+| Unit tests chọn lọc baseline | 32 qua, 0 lỗi, 0 bỏ qua. Gồm quota chung và bản nháp. |
+| Unit tests liên quan Teacher/Exam trong đợt đóng | 36 qua, 0 lỗi, 0 bỏ qua. |
 | Smoke HTTP và OpenAPI | 200 cho Vite, module entry và API health qua proxy. Ba route được bảo vệ trả 401 với yêu cầu chưa đăng nhập. OpenAPI có route cấp gói, nộp bài và ngân hàng giáo viên. |
 | Migration Subscription | EF sinh được SQL forward idempotent để rà soát. Chưa áp dụng trên SQL Server. |
-| SQL Server, integration tests, vi kiểm giao dịch đồng thời, UI đủ bốn vai trò | Chưa chạy. Docker tải manifest được nhưng yêu cầu lớp image tới `centralus.data.mcr.microsoft.com` bị từ chối. Bản nháp Cloud đã lưu miền cần thêm. |
+| SQL Server, integration tests, kiểm tra giao dịch đồng thời, UI đủ bốn vai trò | Chưa chạy. Được bàn giao cho Anti Local theo yêu cầu. Không chạy Docker/SQL Server trên Cloud trong đợt đóng này. |
 
 ## Nghiệm thu và đóng gói Anti Local
 
 1. Dùng commit HEAD bàn giao của nhánh trên. Kiểm tra tên và máy chủ DB trước khi khởi động. Khi nghiệm thu migration, đối chiếu dữ liệu sẵn có trên bản sao cô lập.
 2. Tạo tài khoản Student, Teacher, Content và Admin trên DB kiểm thử. Xác minh người dùng chỉ thấy dữ liệu đúng role và owner. Kiểm tra học sinh ngoài lớp, bài tập nháp của giáo viên và bản nháp riêng của học sinh.
 3. Duyệt cấp/chuyển/gia hạn/hủy gói, hết hạn về Free, hai phiên Admin thao tác đồng thời, quota đồng thời qua nhiều tiến trình, và hoàn lượt khi provider lỗi. Kiểm tra giá và trạng thái màn hình từ API.
-4. Qua UI, tạo lớp, tham gia bằng mã, giao bài và đặt hạn, lưu/mở lại bản nháp, nộp, chấm, trả nhận xét và kiểm tra thống kê/thông báo. Nghiệm thu riêng đề kiểm tra theo lớp, thời hạn và quyền công bố kết quả. Đi tiếp các luồng Content và Admin trong ma trận.
+4. Qua UI, tạo lớp, tham gia bằng mã, giao bài và đặt hạn, lưu/mở lại bản nháp, nộp, chấm, trả nhận xét và kiểm tra thống kê/thông báo. Nghiệm thu đề lớp qua tạo và phát hành, học sinh bắt đầu, lưu đáp án, nộp một lần, giáo viên xem điểm, học sinh bị chặn xem trước khi công bố và được xem sau khi công bố. Đi tiếp các luồng Content và Admin trong ma trận.
 5. Khi kiểm tra đạt, tạo bản đóng gói từ output backend publish và frontend build. Giữ secret và DB ngoài gói, ghi kèm SHA phát hành, phiên bản migration và kết quả nghiệm thu.

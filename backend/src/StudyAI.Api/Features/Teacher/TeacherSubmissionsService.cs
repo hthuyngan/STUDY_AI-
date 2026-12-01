@@ -51,6 +51,8 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
         {
             throw new NotFoundException("Không tìm thấy bài tập");
         }
+        if (await _db.TeacherExams.AnyAsync(e => e.LinkedAssignmentId == assignmentId, cancellationToken))
+            throw new ValidationException("Đề kiểm tra được nộp qua phiên thi, không qua bài tập tự luận.");
 
         if (!string.Equals(userRole, "learner", StringComparison.OrdinalIgnoreCase))
             throw new ForbiddenException("Chỉ học sinh mới có thể nộp bài.");

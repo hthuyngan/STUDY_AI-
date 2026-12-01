@@ -1,5 +1,7 @@
 # STUDY_AI — Tiến độ hiện hành (2026-11-29)
 
+- **Final Cloud closure (2026-12-01)**: Đã nối đề kiểm tra lớp vào Assessment Engine hiện có, trang đề Student và kết quả Teacher. Có kiểm tra enrollment, thời gian mở/đóng, một lần nộp, quyền công bố kết quả. Đã chặn dữ liệu resultBreakdown trong API lịch sử khi điểm chưa công bố. SQL Server và browser acceptance được bàn giao Anti Local theo yêu cầu. Xem FINAL_LOCAL_HANDOFF.md để biết ma trận trạng thái.
+
 - **P05C Subscription (checkpoint Cloud)**: Kết nối trang gói Admin/Student với API. Bổ sung cấp/chuyển gói, gia hạn, hủy và lịch sử; dùng cùng quy tắc entitlement và quota cho chat, gợi ý, phân tích lỗi sai và báo cáo LLM. Hoàn thành build API và frontend. API health qua Vite và yêu cầu xác thực subscription đã được smoke-test. SQL Server chưa tải được do miền chuyển hướng MCR bị chặn; migration, giao dịch đồng thời trên SQL Server và luồng đăng nhập đầy đủ còn chờ nghiệm thu.
 
 - **P05D Teacher–Student (checkpoint Cloud)**: Học sinh có thể lưu và mở lại bản nháp qua API nộp bài hiện có. Bản nháp không xuất hiện bên giáo viên hoặc trong số bài đã nộp. API kiểm tra vai trò, thành viên lớp, hạn nộp và xung đột giữa nộp bài với chấm điểm. Luồng bài kiểm tra của giáo viên chưa được xác minh end-to-end.

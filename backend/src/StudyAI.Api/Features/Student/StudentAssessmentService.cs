@@ -635,6 +635,7 @@ public class StudentAssessmentService : ILearnerAssessmentService
                 {
                     obj.Remove("questionSnapshots");
                     obj.Remove("QuestionSnapshots");
+                    if (maskAnswers) obj.Remove("resultBreakdown");
                 }
             }
             catch { }
