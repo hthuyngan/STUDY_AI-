@@ -1,13 +1,27 @@
 # Collaboration status
 
 - Repository: `hthuyngan/STUDY_AI-`
-- Last verified baseline before bridge: `ca13e4d33d469c1a83325d4aa1edb4643d916bd7`
-- Bridge setup commit: `f5e27d08894d382c7e5efa1c74194783653cc50a`
-- Phase 18: COMPLETED
-- Phase 19: COMPLETED & HARDENED (OpenAI live smoke test NOT RUN — no key)
-- Phase 20: COMPLETED & VERIFIED (P20-001 done; 7/7 Playwright E2E PASS; 169 .NET test PASS; 395 Vitest PASS; lint 0/0).
-- Bridge setup: COMPLETED & APPROVED (BRIDGE-001 approved by ChatGPT in commit `88c693b`)
-- Active task: P20-001 — COMPLETED (Awaiting ChatGPT review)
-- Next action: ChatGPT reviews P20-001 report in `REPORT.md`, inspects artifacts, records decision in `REVIEW.md`, and determines next steps.
-- Protected database: `StudyAIDb` (100% untouched; exactly 119 users preserved; verified zero writes since 2026-11-09); tests and migrations run exclusively on `StudyAIDb_E2E`.
-- Last handoff: 2026-11-11 15:16 UTC+7 by Antigravity (P20-001 report, docs/phase-20.md, and Playwright E2E visual QA evidence submitted).
+- Active branch: `antigravity/post-l02-zero-mock-remediation`
+- Target PR: [PR #20](https://github.com/hthuyngan/STUDY_AI-/pull/20)
+- Task ID: `P20-002-COMPLETE-REMEDIATION`
+- Status: **COMPLETED_READY_FOR_PR_UPDATE**
+- Baseline SHA: `9307c53ddd902b20c217f23b5e4a45628706190e`
+- Test Quality Gates:
+  - Frontend Vitest: **544/544 PASS** (79 test files)
+  - Frontend Linter: **0 warnings, 0 errors** (487 files)
+  - Frontend Production Build: **PASS** (`tsc -b && vite build`)
+  - Backend Unit Tests: **227/227 PASS**
+  - Backend Integration Tests: **210/210 PASS** (against `StudyAIDb_E2E`)
+  - Playwright Browser E2E: **5/5 PASS** (`scripts/e2e_p20_000_playwright.ts`)
+- Key Accomplishments:
+  - Full CRUD & Persistence for Assessments (`/api/v1/content/assessments`)
+  - Fail-closed Admin Reports with real database aggregations
+  - Teacher Grades & Submissions with ownership checks and alert concurrency handling
+  - Independent Moderation Workflow enforcing dual control (four-eyes principle; self-approval prohibited)
+  - Pre-submission Answer Disclosure Guard (correct answers and explanations stripped for non-staff)
+  - Concurrency-safe content revisioning with unique index `(ContentId, Version)` and rollback integrity
+  - Truthful Learner Dashboard without fabricated statistics or synthetic cards
+  - Centralized `ISubjectGradeResolver` injected across all backend domain services
+- Protected Database: `StudyAIDb` (100% untouched; verified zero writes); all executions run exclusively on `StudyAIDb_E2E`.
+- Database Resolution: Verified `StudyAIDb_E2E` resolved across User Secrets, .env, and appsettings; Startup Guard strictly verifies database safety without error.
+- Last handoff: 2026-11-22 10:58 UTC+7 by Antigravity (P20-002 complete; verified commit 0e5fdb5, local dev database aligned with E2E safety guard, all test gates passing).

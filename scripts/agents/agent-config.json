@@ -1,0 +1,167 @@
+{
+  "schemaVersion": "2.2.0",
+  "project": "STUDY_AI-",
+  "workflowModel": "dual-agent-trusted-local-v5.2",
+  "disabledFeatures": [
+    "invoke_subagent",
+    "multi_worker",
+    "parallel_workers",
+    "advanced_three_agent",
+    "high_orchestrator"
+  ],
+  "mainAgent": {
+    "name": "Agent 1 — Antigravity",
+    "platform": "Antigravity",
+    "model": "Gemini 4 Hydrogen (Medium) / Gemini 3.8 Flash (Medium)",
+    "roles": [
+      "Orchestrator",
+      "Implementation Developer",
+      "Debugger",
+      "Test Executor",
+      "Progress Manager"
+    ],
+    "singleWriterOnly": true
+  },
+  "reviewer": {
+    "name": "Agent 2 — Codex Local CLI",
+    "platform": "Codex Local CLI",
+    "model": "gpt-5.6-sol",
+    "provider": {
+      "id": "teamsoclo",
+      "name": "TeamSocLo",
+      "baseUrl": "https://gpt.teamsoclo.site/v1",
+      "envKey": "TEAMSOCLO_API_KEY",
+      "wireApi": "responses",
+      "requiresOpenaiAuth": false
+    },
+    "sandbox": "read-only",
+    "ignoreUserConfig": true,
+    "disablePlugins": true,
+    "reasoning": {
+      "planning": "medium",
+      "initialReview": "medium",
+      "simpleReReview": "medium",
+      "complexSecurityReview": "medium"
+    },
+    "timeoutSeconds": 1560,
+    "maxAutomaticReviewRounds": 3,
+    "maxConcurrentReviews": 1
+  },
+  "taskRouting": {
+    "defaultRoute": "STANDARD",
+    "defaultLevel": "LEVEL 1",
+    "supportedRoutes": [
+      "ECO",
+      "STANDARD"
+    ],
+    "adaptiveLevels": {
+      "LEVEL 0": {
+        "alias": "L0",
+        "route": "ECO",
+        "codexPlan": false,
+        "codexReview": false,
+        "testing": "none",
+        "useWhen": "CSS, layout, colors, icons, buttons, text copy, UI arrangement, markdown docs"
+      },
+      "LEVEL 1": {
+        "alias": "L1",
+        "default": true,
+        "route": "STANDARD",
+        "codexPlan": false,
+        "codexReview": "batched-diff",
+        "maxFixRounds": 2,
+        "testing": "targeted",
+        "useWhen": "React components, forms, tables, filters, standard CRUD APIs, simple business services"
+      },
+      "LEVEL 2": {
+        "alias": "L2",
+        "route": "STANDARD",
+        "codexPlan": false,
+        "codexReview": "single-round-diff",
+        "maxFixRounds": 2,
+        "testing": "scoped-business-security",
+        "useWhen": "Auth, RBAC, DB migrations, AI Tutor & RAG, grading, adaptive roadmaps, subscriptions, API keys, data import/delete"
+      },
+      "LEVEL 3": {
+        "alias": "L3",
+        "route": "STANDARD",
+        "codexPlan": true,
+        "codexReview": "full-suite-deep-review",
+        "maxFixRounds": 2,
+        "testing": "deep-db-security-e2e",
+        "neverDowngrade": true,
+        "useWhen": "Major role completion, major PR merge, packaging, graduation defense, full test suite requested"
+      }
+    },
+    "ECO": {
+      "agents": "Antigravity Hydrogen Medium",
+      "requirePlan": false,
+      "requireCodexReview": false,
+      "canBypassSecurityOrDbGates": false,
+      "useWhen": "Docs, formatting, and truly low-risk non-code edits only"
+    },
+    "STANDARD": {
+      "agents": "Antigravity Hydrogen Medium + Codex Local CLI",
+      "requirePlan": false,
+      "requirePlanWhenComplex": true,
+      "requireTargetedTests": true,
+      "requireCodexReview": true,
+      "canBypassSecurityOrDbGates": false,
+      "useWhen": "Default for CRUD, API, frontend, backend, AI Tutor, DB-related code, security, and refactoring"
+    }
+  },
+  "reviewCache": {
+    "enabled": false,
+    "reason": "Disabled by default because local TEMP cache lacks independent cryptographic provenance."
+  },
+  "tokenOptimization": {
+    "maxDiffChars": 78000,
+    "excludeDiffPaths": [
+      "node_modules",
+      "bin",
+      "obj",
+      "dist",
+      "package-lock.json",
+      "bun.lockb",
+      "docs/implementation/PHASE-P00.md"
+    ],
+    "maxLogErrorLines": 25,
+    "usageMetricsEnabled": true
+  },
+  "policies": {
+    "localFirst": true,
+    "tokenSavingMode": true,
+    "autoFetch": false,
+    "autoPull": false,
+    "autoPush": false,
+    "autoMerge": false,
+    "autoPr": false,
+    "autoPhaseAdvance": false,
+    "persistentDatabaseWrites": false,
+    "databaseOperationsViaBridgeEnabled": false,
+    "automatedCodexEnabled": true,
+    "manualFallbackWorkflow": "Trusted local developer workflow (same Windows user; CLI read-only sandbox + JobObject containment). Manual independent review fallback if quota is exhausted.",
+    "allowDirtyWorktreeForReview": false,
+    "requireImmutableSnapshot": true,
+    "protectedDatabases": [
+      "StudyAIDb",
+      "StudyAIDb_E2E"
+    ],
+    "allowedTestDatabasePrefix": "StudyAIDb_Clean_",
+    "protectedBranches": [
+      "main",
+      "feature/backend-redesign-modular-monolith",
+      "feature/p02-multi-subject-curriculum-lifecycle"
+    ]
+  },
+  "mcpAllocation": {
+    "antigravity": [
+      "serena",
+      "context7",
+      "chrome_devtools",
+      "playwright",
+      "microsoft-learn"
+    ],
+    "codexReviewer": []
+  }
+}

@@ -1,0 +1,43 @@
+# AI TUTOR — Global UI/UX & Full Stack Remediation
+Status: IN REMEDIATION (PR #40 Scope & Design Approved)
+
+## 0. Binding Owner Decisions & Product Scope (Approved 2026-11-28)
+- **Product Scope**: Strictly **Math Grade 12 ONLY (Toán lớp 12)** under Vietnam GDPT 2018 (6 official chapters).
+- **Excluded Scope**: No Math 10, Math 11, Physics, Chemistry, English, or other subjects anywhere in learner, teacher, admin, content-admin UI, API, backend services, AI Tutor, curriculum, question bank, exams, or analytics.
+- **Selector & Status Policy**: Remove unnecessary grade/subject selectors across all roles. Never show "coming soon" or placeholder subjects.
+- **Fail-Closed API & Data Safety**: Enforce scope at backend/API boundaries with fail-closed behavior (reject non-Math 12 requests with validation errors). Do not delete legacy data from database and do not execute risky schema changes.
+- **Design Direction**: Flat modern minimal UI; reduce redundant controls, cards, badges, and gradients; use standard library icons (Lucide React); preserve consistent tokens.
+- **Backend & Network**: Default backend endpoint is `http://localhost:8000` (aligned with frontend proxy, apiClient, launchSettings.json, and E2E configurations).
+- **Database Guard**: `StudyAIDb` is the protected production database and must never be touched by automated tests or test fixtures. All automated testing and E2E execution are restricted to isolated disposable databases (`StudyAIDb_Clean_{GUID}`).
+- **Branch & PR Hygiene**: Work remains in PR #40 Draft; do not merge or alter base metadata. Preserve dirty `docs/implementation/PHASE-P00.md` intact.
+
+## 1. Goal and operating rules
+Execute this remediation pass systematically under Master Agent V5. Antigravity acts as the Single-Writer Implementer editing source code, running builds/tests, and conducting verification. Codex Local CLI acts as the Independent Read-Only Reviewer (`gpt-6.1-sol`, `high` reasoning, read-only sandbox). D:\TN is the official development workspace. No mock data in production; fail closed when dependencies are missing or requests fall outside approved scope.
+
+## 2. Workflow and efficiency
+One umbrella implementation PR (#40 Draft), incremental task commits and sequential execution. Preserve baseline and existing dirty files. Verify branch, diff against base, load relevant skills, enforce strict role authorization and database isolation guards.
+
+## 3. Phase A — Real UI and full-stack inventory
+Audit learner, teacher, admin, and content-admin routes in browser and source. Eliminate broken CSS, blank main content, unstyled controls, dead buttons, and scope leaks (such as physics, chemistry, grade 10/11 options). Ensure every active screen has functional loading, empty, and error states.
+
+## 4. Phase B — Design system and shared layout
+Modern practical educational UI: light neutral palette, compact typography, consistent spacing. Eliminate excessive gradients, thick shadows, nested decorative cards, and fake badges. Use standard Lucide React icons. Normalize Header and Sidebar across Student, Teacher, Admin, and Content Admin workspaces.
+
+## 5. Priority screen — Kiểm tra & thi thử / GDPT 2018
+- Enforce Math Grade 12 scope only (VNHSGE GDPT 2018).
+- Remove all non-Math subject tabs and Grade 10/11 filters.
+- Ensure the 4 primary controls (Đánh giá sẵn sàng, Cấu trúc đề thi, Ôn tập giãn cách, Kế hoạch ôn tập) render with consistent styling and functional modal/action dialogs.
+- Provide clean empty/error states and ensure no blank content areas.
+
+## 6. Phase C — Full-stack remediation across roles
+- **Student**: Dashboard, AI Tutor, Math 12 lessons, practice, exams, server scoring, history, competency analytics, revision.
+- **Teacher**: Dashboard, classes, students, assignments, grading, analytics.
+- **Admin**: System metrics, users, roles, AI provider configuration, audit logs.
+- **Content Admin**: Math 12 curriculum, chapters, lessons, question bank, import, review/publish.
+- **Scope Enforcement**: Reject requests querying or mutating non-Math 12 entities with fail-closed errors.
+
+## 7. Phase D — Database, AI, security and performance
+Preserve database integrity. StudyAIDb remains protected. AI prompts and context grounding are scoped to Math Grade 12 GDPT 2018. Enforce server-side RBAC and student data ownership.
+
+## 8. Phase E — Acceptance and release
+Run full frontend lint/test/build and backend test suite. Verify SQL database isolation before any E2E execution. Commit with concise evidence, keep PR #40 in Draft, and document all changed files.

@@ -1,0 +1,26 @@
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using StudyAI.Data;
+
+namespace StudyAI.Migrations;
+
+[DbContext(typeof(StudyAIDbContext))]
+[Migration("20261130100000_AddSubscriptions")]
+public sealed class AddSubscriptions : Migration
+{
+    protected override void Up(MigrationBuilder m)
+    {
+        m.CreateTable("subscription_plans", t => new { Id = t.Column<string>("nvarchar(32)", maxLength: 32, nullable: false), Name = t.Column<string>("nvarchar(64)", maxLength: 64, nullable: false), PriceVndMonthly = t.Column<long>("bigint", nullable: false), DailyAiRequestLimit = t.Column<int>("int", nullable: false), BenefitsJson = t.Column<string>("nvarchar(max)", nullable: false), IsActive = t.Column<bool>("bit", nullable: false), UpdatedAt = t.Column<DateTimeOffset>("datetimeoffset", nullable: false) }, constraints: t => t.PrimaryKey("PK_subscription_plans", x => x.Id));
+        m.CreateTable("user_subscriptions", t => new { Id = t.Column<string>("nvarchar(64)", maxLength: 64, nullable: false), UserId = t.Column<string>("nvarchar(64)", maxLength: 64, nullable: false), PlanId = t.Column<string>("nvarchar(32)", maxLength: 32, nullable: false), StartsAt = t.Column<DateTimeOffset>("datetimeoffset", nullable: false), ExpiresAt = t.Column<DateTimeOffset>("datetimeoffset", nullable: true), Status = t.Column<string>("nvarchar(24)", maxLength: 24, nullable: false), RowVersion = t.Column<byte[]>("rowversion", rowVersion: true, nullable: true) }, constraints: t => { t.PrimaryKey("PK_user_subscriptions", x => x.Id); t.ForeignKey("FK_user_subscriptions_subscription_plans_PlanId", x => x.PlanId, "subscription_plans", "Id", onDelete: ReferentialAction.Restrict); t.ForeignKey("FK_user_subscriptions_users_UserId", x => x.UserId, "users", "Id", onDelete: ReferentialAction.Cascade); });
+        m.CreateTable("subscription_requests", t => new { Id = t.Column<string>("nvarchar(64)", maxLength: 64, nullable: false), UserId = t.Column<string>("nvarchar(64)", maxLength: 64, nullable: false), PlanId = t.Column<string>("nvarchar(32)", maxLength: 32, nullable: false), Status = t.Column<string>("nvarchar(24)", maxLength: 24, nullable: false), ReviewedBy = t.Column<string>("nvarchar(max)", nullable: true), ReviewNote = t.Column<string>("nvarchar(500)", maxLength: 500, nullable: true), CreatedAt = t.Column<DateTimeOffset>("datetimeoffset", nullable: false), ReviewedAt = t.Column<DateTimeOffset>("datetimeoffset", nullable: true) }, constraints: t => { t.PrimaryKey("PK_subscription_requests", x => x.Id); t.ForeignKey("FK_subscription_requests_subscription_plans_PlanId", x => x.PlanId, "subscription_plans", "Id", onDelete: ReferentialAction.Restrict); t.ForeignKey("FK_subscription_requests_users_UserId", x => x.UserId, "users", "Id", onDelete: ReferentialAction.Cascade); });
+        m.CreateTable("subscription_history", t => new { Id = t.Column<long>("bigint", nullable: false).Annotation("SqlServer:Identity", "1, 1"), UserId = t.Column<string>("nvarchar(64)", maxLength: 64, nullable: false), FromPlanId = t.Column<string>("nvarchar(32)", maxLength: 32, nullable: true), ToPlanId = t.Column<string>("nvarchar(32)", maxLength: 32, nullable: false), ActorId = t.Column<string>("nvarchar(64)", maxLength: 64, nullable: false), Action = t.Column<string>("nvarchar(32)", maxLength: 32, nullable: false), CreatedAt = t.Column<DateTimeOffset>("datetimeoffset", nullable: false) }, constraints: t => t.PrimaryKey("PK_subscription_history", x => x.Id));
+        m.CreateIndex("IX_subscription_plans_Name", "subscription_plans", "Name", unique: true);
+        m.CreateIndex("IX_user_subscriptions_UserId_Status_ExpiresAt", "user_subscriptions", new[] { "UserId", "Status", "ExpiresAt" });
+        m.CreateIndex("IX_user_subscriptions_PlanId", "user_subscriptions", "PlanId");
+        m.CreateIndex("IX_subscription_requests_UserId_Status", "subscription_requests", new[] { "UserId", "Status" });
+        m.CreateIndex("IX_subscription_requests_PlanId", "subscription_requests", "PlanId");
+        m.CreateIndex("IX_subscription_history_UserId_CreatedAt", "subscription_history", new[] { "UserId", "CreatedAt" });
+        m.Sql("IF NOT EXISTS (SELECT 1 FROM subscription_plans WHERE Id='free') INSERT INTO subscription_plans (Id,Name,PriceVndMonthly,DailyAiRequestLimit,BenefitsJson,IsActive,UpdatedAt) VALUES ('free','Free',0,10,N'[\"10 lượt AI mỗi ngày\",\"Bài học và luyện tập cơ bản\"]',1,SYSUTCDATETIME()); IF NOT EXISTS (SELECT 1 FROM subscription_plans WHERE Id='plus') INSERT INTO subscription_plans (Id,Name,PriceVndMonthly,DailyAiRequestLimit,BenefitsJson,IsActive,UpdatedAt) VALUES ('plus','Plus',49000,50,N'[\"50 lượt AI mỗi ngày\",\"Phân tích điểm yếu\"]',1,SYSUTCDATETIME()); IF NOT EXISTS (SELECT 1 FROM subscription_plans WHERE Id='premium') INSERT INTO subscription_plans (Id,Name,PriceVndMonthly,DailyAiRequestLimit,BenefitsJson,IsActive,UpdatedAt) VALUES ('premium','Premium',99000,200,N'[\"200 lượt AI mỗi ngày\",\"Quyền lợi học tập nâng cao\"]',1,SYSUTCDATETIME());");
+    }
+    protected override void Down(MigrationBuilder m) { m.DropTable("subscription_history"); m.DropTable("subscription_requests"); m.DropTable("user_subscriptions"); m.DropTable("subscription_plans"); }
+}

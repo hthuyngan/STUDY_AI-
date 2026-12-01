@@ -4,15 +4,15 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using StudyAI.Application.DTOs;
-using StudyAI.Domain.Entities;
-using StudyAI.Infrastructure.Persistence;
+
+using StudyAI.Models;
+using StudyAI.Data;
 using Xunit;
 
 namespace StudyAI.IntegrationTests;
 
 [Collection("SequentialTests")]
-public class AiChatIntegrationTests : IClassFixture<StudyAIApiFixture>
+public class AiChatIntegrationTests : IClassFixture<StudyAIApiFixture>, IAsyncLifetime
 {
     private readonly HttpClient _client;
     private readonly StudyAIApiFixture _fixture;
@@ -22,6 +22,26 @@ public class AiChatIntegrationTests : IClassFixture<StudyAIApiFixture>
         _fixture = fixture;
         _client = fixture.CreateClient();
     }
+
+    public async Task InitializeAsync()
+    {
+        using var scope = _fixture.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+        var learner = await db.Users.FirstOrDefaultAsync(u => u.EmailNormalized == "LEARNER@STUDYAI.INTERNAL" || u.EmailNormalized == "learner@studyai.internal");
+        if (learner != null)
+        {
+            var staleAttempts = await db.AssessmentAttempts
+                .Where(a => a.UserId == learner.Id && a.CompletionStatus == "in_progress" && (a.AssessmentId == "asmt_exam" || (a.SuspendDataJson != null && a.SuspendDataJson.Contains("\"mode\":\"exam\""))))
+                .ToListAsync();
+            if (staleAttempts.Count > 0)
+            {
+                db.AssessmentAttempts.RemoveRange(staleAttempts);
+                await db.SaveChangesAsync();
+            }
+        }
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
 
     private async Task<string> GetLearnerTokenAsync()
     {
@@ -226,7 +246,9 @@ public class AiChatIntegrationTests : IClassFixture<StudyAIApiFixture>
             Assert.NotNull(reply);
             Assert.Equal("user", reply.UserMessage.Role);
             Assert.Equal("assistant", reply.AssistantMessage.Role);
-            Assert.Contains("cực trị", reply.AssistantMessage.Content.ToLower());
+            Assert.False(string.IsNullOrWhiteSpace(reply.AssistantMessage.Content));
+            Assert.Contains("cực trị", reply.AssistantMessage.Content, StringComparison.OrdinalIgnoreCase);
+            Assert.NotEmpty(reply.SuggestedActions);
             Assert.NotEmpty(reply.SuggestedActions);
         }
 
@@ -247,21 +269,37 @@ public class AiChatIntegrationTests : IClassFixture<StudyAIApiFixture>
     {
         var learnerToken = await GetLearnerTokenAsync();
 
-        // Seed a draft lesson in database
+        // Seed an isolated subject, chapter, and draft lesson in database
         var draftLessonId = $"les_draft_{Guid.NewGuid():N}";
+        var isolatedSubjectId = $"sub_aichat_{Guid.NewGuid():N}"[..20];
+        var isolatedChapterId = $"ch_aichat_{Guid.NewGuid():N}"[..20];
         using (var scope = _fixture.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
             var author = await db.Users.FirstAsync();
-            var subject = await db.ContentSubjects.FirstAsync();
-            var chapter = await db.ContentChapters.FirstOrDefaultAsync(c => c.SubjectId == subject.Id)
-                ?? new ContentChapter { Id = $"ch_{Guid.NewGuid():N}", SubjectId = subject.Id, Title = "Chương Test", OrderIndex = 1 };
-            if (db.Entry(chapter).State == EntityState.Detached) db.ContentChapters.Add(chapter);
+            db.ContentSubjects.Add(new ContentSubject
+            {
+                Id = isolatedSubjectId,
+                Name = "Môn Test AI Chat",
+                Code = $"CODE_{Guid.NewGuid():N}"[..16],
+                Grade = "12",
+                IsActive = true,
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+            db.ContentChapters.Add(new ContentChapter
+            {
+                Id = isolatedChapterId,
+                SubjectId = isolatedSubjectId,
+                Title = "Chương Test",
+                OrderIndex = 1,
+                Status = "published",
+                IsActive = true
+            });
 
             db.ContentLessons.Add(new ContentLesson
             {
                 Id = draftLessonId,
-                ChapterId = chapter.Id,
+                ChapterId = isolatedChapterId,
                 Title = "Bài học mật nháp",
                 Slug = $"slug-{Guid.NewGuid():N}",
                 Status = "draft",
@@ -344,6 +382,85 @@ public class AiChatIntegrationTests : IClassFixture<StudyAIApiFixture>
             var res = await _client.SendAsync(sendReq);
             Assert.Equal(HttpStatusCode.BadGateway, res.StatusCode);
         }
+    }
+
+    [Fact]
+    public async Task SendMessage_RateLimitKeyword_Returns429TooManyRequests()
+    {
+        var token = await GetLearnerTokenAsync();
+
+        string convId;
+        using (var createReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/ai/conversations"))
+        {
+            createReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            createReq.Content = JsonContent.Create(new CreateAiConversationRequestDto(Title: "Test Rate Limit"));
+            var res = await _client.SendAsync(createReq);
+            var created = await res.Content.ReadFromJsonAsync<AiConversationDetailDto>();
+            convId = created!.Id;
+        }
+
+        using (var sendReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/ai/conversations/{convId}/messages"))
+        {
+            sendReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            sendReq.Content = JsonContent.Create(new SendAiMessageRequestDto(
+                Message: "trigger rate_limit_test please"
+            ));
+            var res = await _client.SendAsync(sendReq);
+            Assert.Equal(HttpStatusCode.TooManyRequests, res.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task SendMessage_ServerErrorKeyword_Returns502BadGateway()
+    {
+        var token = await GetLearnerTokenAsync();
+
+        string convId;
+        using (var createReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/ai/conversations"))
+        {
+            createReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            createReq.Content = JsonContent.Create(new CreateAiConversationRequestDto(Title: "Test 503 Server Error"));
+            var res = await _client.SendAsync(createReq);
+            var created = await res.Content.ReadFromJsonAsync<AiConversationDetailDto>();
+            convId = created!.Id;
+        }
+
+        using (var sendReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/ai/conversations/{convId}/messages"))
+        {
+            sendReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            sendReq.Content = JsonContent.Create(new SendAiMessageRequestDto(
+                Message: "trigger server_error_test please"
+            ));
+            var res = await _client.SendAsync(sendReq);
+            Assert.Equal(HttpStatusCode.BadGateway, res.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task SendMessage_ClientCancellation_AbortsWithoutServerCrash()
+    {
+        var token = await GetLearnerTokenAsync();
+
+        string convId;
+        using (var createReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/ai/conversations"))
+        {
+            createReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            createReq.Content = JsonContent.Create(new CreateAiConversationRequestDto(Title: "Test Cancellation"));
+            var res = await _client.SendAsync(createReq);
+            var created = await res.Content.ReadFromJsonAsync<AiConversationDetailDto>();
+            convId = created!.Id;
+        }
+
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        using var sendReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/ai/conversations/{convId}/messages");
+        sendReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        sendReq.Content = JsonContent.Create(new SendAiMessageRequestDto(
+            Message: "câu hỏi bị hủy"
+        ));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _client.SendAsync(sendReq, cts.Token));
     }
 
     [Fact]

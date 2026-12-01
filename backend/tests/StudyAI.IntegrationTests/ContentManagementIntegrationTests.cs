@@ -3,7 +3,10 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using StudyAI.Application.DTOs;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using StudyAI.Data;
+
 using Xunit;
 
 namespace StudyAI.IntegrationTests;
@@ -11,9 +14,11 @@ namespace StudyAI.IntegrationTests;
 public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture>
 {
     private readonly HttpClient _client;
+    private readonly StudyAIApiFixture _factory;
 
     public ContentManagementIntegrationTests(StudyAIApiFixture fixture)
     {
+        _factory = fixture;
         _client = fixture.CreateClient();
     }
 
@@ -43,6 +48,19 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
         return json.GetProperty("accessToken").GetString()!;
     }
 
+    private async Task<string> GetReviewerStaffTokenAsync()
+    {
+        var loginResponse = await _client.PostAsJsonAsync("/api/v1/auth/login", new
+        {
+            email = "content2@studyai.internal",
+            password = "Content2@123456"
+        });
+
+        loginResponse.EnsureSuccessStatusCode();
+        var json = await loginResponse.Content.ReadFromJsonAsync<JsonElement>();
+        return json.GetProperty("accessToken").GetString()!;
+    }
+
     private async Task<string> GetLearnerTokenAsync()
     {
         var loginResponse = await _client.PostAsJsonAsync("/api/v1/auth/login", new
@@ -56,18 +74,41 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
         return json.GetProperty("accessToken").GetString()!;
     }
 
+    private async Task<string> EnsureMath12SubjectIdAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+        if (!await db.ContentSubjects.AnyAsync(s => s.Id == "sub_math12"))
+        {
+            db.ContentSubjects.Add(new StudyAI.Models.ContentSubject
+            {
+                Id = "sub_math12",
+                Name = "Toán 12",
+                Code = "MATH12",
+                Grade = "12",
+                Description = "Toán học lớp 12 GDPT 2018",
+                IsActive = true,
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+        return "sub_math12";
+    }
+
     [Fact]
     public async Task Independent_Moderation_Workflow_Enforces_RBAC_And_Dual_Control()
     {
         var contentToken = await GetContentStaffTokenAsync();
+        var reviewerToken = await GetReviewerStaffTokenAsync();
         var adminToken = await GetAdminTokenAsync();
         var learnerToken = await GetLearnerTokenAsync();
 
         var contentAuthHeader = new AuthenticationHeaderValue("Bearer", contentToken);
+        var reviewerAuthHeader = new AuthenticationHeaderValue("Bearer", reviewerToken);
         var adminAuthHeader = new AuthenticationHeaderValue("Bearer", adminToken);
         var learnerAuthHeader = new AuthenticationHeaderValue("Bearer", learnerToken);
 
-        // 1. Content Staff creates Subject
+        // 1. Content Staff cannot create out-of-scope Subject (PHYS12 rejected)
         var uniqueCode = $"PHYS12_{Guid.NewGuid():N}"[..10].ToUpperInvariant();
         var createSubjectMsg = new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/subjects")
         {
@@ -82,19 +123,17 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
             })
         };
         var createSubjectRes = await _client.SendAsync(createSubjectMsg);
-        Assert.Equal(HttpStatusCode.Created, createSubjectRes.StatusCode);
-        var subjectData = await createSubjectRes.Content.ReadFromJsonAsync<JsonElement>();
-        var subjectId = subjectData.GetProperty("id").GetString()!;
-        Assert.NotEmpty(subjectId);
+        Assert.Equal(HttpStatusCode.BadRequest, createSubjectRes.StatusCode);
 
-        // 2. Duplicate Subject Code returns 409 Conflict
+        // 2. Ensure canonical Math 12 subject exists and duplicate MATH12 creation returns 409 Conflict
+        var subjectId = await EnsureMath12SubjectIdAsync();
         var dupSubjectMsg = new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/subjects")
         {
             Headers = { Authorization = contentAuthHeader },
             Content = JsonContent.Create(new
             {
-                name = "Vật lý 12 trùng",
-                code = uniqueCode,
+                name = "Toán 12 trùng",
+                code = "MATH12",
                 grade = "12",
                 description = "Trùng mã"
             })
@@ -175,13 +214,30 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
         var submitData = await submitReviewRes.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("in-review", submitData.GetProperty("status").GetString());
 
-        // 7. SECURITY GUARD: Author cannot self-approve their own content -> 403 Forbidden
+        // 7. FOUR-EYES GUARD: Author cannot self-approve -> 403 Forbidden
         var selfApproveMsg = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/lessons/{lessonId}/approve")
         {
             Headers = { Authorization = contentAuthHeader }
         };
         var selfApproveRes = await _client.SendAsync(selfApproveMsg);
         Assert.Equal(HttpStatusCode.Forbidden, selfApproveRes.StatusCode);
+
+        // Independent Content Reviewer approves valid content -> 200 OK (status = approved), then publishes -> published
+        var reviewerApproveMsg = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/lessons/{lessonId}/approve")
+        {
+            Headers = { Authorization = reviewerAuthHeader }
+        };
+        var reviewerApproveRes = await _client.SendAsync(reviewerApproveMsg);
+        Assert.Equal(HttpStatusCode.OK, reviewerApproveRes.StatusCode);
+        var selfApprovedData = await reviewerApproveRes.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("approved", selfApprovedData.GetProperty("status").GetString());
+
+        var reviewerPublishMsg = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/lessons/{lessonId}/publish")
+        {
+            Headers = { Authorization = reviewerAuthHeader }
+        };
+        var reviewerPublishRes = await _client.SendAsync(reviewerPublishMsg);
+        Assert.Equal(HttpStatusCode.OK, reviewerPublishRes.StatusCode);
 
         // 8. SECURITY GUARD: Learner cannot approve -> 403 Forbidden
         var learnerApproveMsg = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/lessons/{lessonId}/approve")
@@ -191,8 +247,17 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
         var learnerApproveRes = await _client.SendAsync(learnerApproveMsg);
         Assert.Equal(HttpStatusCode.Forbidden, learnerApproveRes.StatusCode);
 
-        // 9. Independent Reviewer / Admin approves content -> 200 OK & Status = 'published'
-        var adminApproveMsg = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/lessons/{lessonId}/approve")
+        // 9. Content can unpublish -> 200 OK & Status = 'approved', then Admin can publish -> 200 OK & Status = 'published'
+        var unpublishMsg = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/lessons/{lessonId}/unpublish")
+        {
+            Headers = { Authorization = contentAuthHeader }
+        };
+        var unpublishRes = await _client.SendAsync(unpublishMsg);
+        Assert.Equal(HttpStatusCode.OK, unpublishRes.StatusCode);
+        var unpublishData = await unpublishRes.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("approved", unpublishData.GetProperty("status").GetString());
+
+        var adminApproveMsg = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/lessons/{lessonId}/publish")
         {
             Headers = { Authorization = adminAuthHeader }
         };
@@ -227,17 +292,45 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
         var submit2Res = await _client.SendAsync(submit2Msg);
         Assert.Equal(HttpStatusCode.OK, submit2Res.StatusCode);
 
-        // Content Staff cannot self-request changes in review queue -> 403 Forbidden
+        // Verify author CANNOT request changes or reject on their own content (Four-Eyes)
         var selfReqChangesMsg = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/lessons/{lesson2Id}/request-changes")
         {
             Headers = { Authorization = contentAuthHeader },
-            Content = JsonContent.Create(new { feedback = "Tự từ chối" })
+            Content = JsonContent.Create(new { feedback = "Cần chỉnh sửa lại phần mở đầu bài 2." })
         };
         var selfReqChangesRes = await _client.SendAsync(selfReqChangesMsg);
         Assert.Equal(HttpStatusCode.Forbidden, selfReqChangesRes.StatusCode);
 
-        // Reviewer / Admin requests changes with feedback -> 200 OK & Status = 'draft'
-        var adminReqChangesMsg = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/lessons/{lesson2Id}/request-changes")
+        // Independent Reviewer can reject / request changes in review queue -> 200 OK & Status = 'draft'
+        var reviewerReqChangesMsg = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/lessons/{lesson2Id}/request-changes")
+        {
+            Headers = { Authorization = reviewerAuthHeader },
+            Content = JsonContent.Create(new { feedback = "Cần chỉnh sửa lại phần mở đầu bài 2." })
+        };
+        var reviewerReqChangesRes = await _client.SendAsync(reviewerReqChangesMsg);
+        Assert.Equal(HttpStatusCode.OK, reviewerReqChangesRes.StatusCode);
+        var reviewerReqData = await reviewerReqChangesRes.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("changes-requested", reviewerReqData.GetProperty("status").GetString());
+
+        // Resubmit for review
+        var resubmit2Msg = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/lessons/{lesson2Id}/submit-review")
+        {
+            Headers = { Authorization = contentAuthHeader }
+        };
+        var resubmit2Res = await _client.SendAsync(resubmit2Msg);
+        Assert.Equal(HttpStatusCode.OK, resubmit2Res.StatusCode);
+
+        // SECURITY GUARD: Learner cannot request changes -> 403 Forbidden
+        var learnerReqChangesMsg = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/lessons/{lesson2Id}/request-changes")
+        {
+            Headers = { Authorization = learnerAuthHeader },
+            Content = JsonContent.Create(new { feedback = "Hack attempt" })
+        };
+        var learnerReqChangesRes = await _client.SendAsync(learnerReqChangesMsg);
+        Assert.Equal(HttpStatusCode.Forbidden, learnerReqChangesRes.StatusCode);
+
+        // Admin can also request changes with feedback -> 200 OK & Status = 'draft'
+        var adminReqChangesMsg = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/lessons/{lesson2Id}/reject")
         {
             Headers = { Authorization = adminAuthHeader },
             Content = JsonContent.Create(new { feedback = "Cần bổ sung thêm ví dụ và hình ảnh minh họa bài 2." })
@@ -245,7 +338,35 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
         var adminReqChangesRes = await _client.SendAsync(adminReqChangesMsg);
         Assert.Equal(HttpStatusCode.OK, adminReqChangesRes.StatusCode);
         var rejectedData = await adminReqChangesRes.Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal("draft", rejectedData.GetProperty("status").GetString());
+        Assert.Equal("changes-requested", rejectedData.GetProperty("status").GetString());
+
+        // WORKSTREAM 4: State Machine - Request changes on a lesson in 'draft' status MUST RETURN 400 Bad Request
+        // Ensure that no mutation and no audit log is created
+        var auditCountBefore = 0;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+            auditCountBefore = await db.StaffAuditLogs.CountAsync(l => l.TargetId == lesson2Id && l.Action == "lesson_changes_requested");
+        }
+
+        var draftReqChangesMsg = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/lessons/{lesson2Id}/request-changes")
+        {
+            Headers = { Authorization = adminAuthHeader },
+            Content = JsonContent.Create(new { notes = "Attempting to request changes on draft" })
+        };
+        var draftReqChangesRes = await _client.SendAsync(draftReqChangesMsg);
+        Assert.Equal(HttpStatusCode.BadRequest, draftReqChangesRes.StatusCode);
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+            var lessonReloaded = await db.ContentLessons.FindAsync(lesson2Id);
+            Assert.NotNull(lessonReloaded);
+            Assert.Equal("changes-requested", lessonReloaded.Status);
+
+            var auditCountAfter = await db.StaffAuditLogs.CountAsync(l => l.TargetId == lesson2Id && l.Action == "lesson_changes_requested");
+            Assert.Equal(auditCountBefore, auditCountAfter);
+        }
     }
 
     [Fact]
@@ -256,15 +377,8 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
         var contentAuthHeader = new AuthenticationHeaderValue("Bearer", contentToken);
         var adminAuthHeader = new AuthenticationHeaderValue("Bearer", adminToken);
 
-        // 1. Content Staff creates subject, chapter, and draft lesson
-        var uniqueCode = $"DRF_{Guid.NewGuid():N}"[..18].ToUpperInvariant();
-        var subRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/subjects")
-        {
-            Headers = { Authorization = contentAuthHeader },
-            Content = JsonContent.Create(new { name = "Môn Nháp", code = uniqueCode, grade = "12", description = "Test", orderIndex = 99 })
-        });
-        subRes.EnsureSuccessStatusCode();
-        var subId = (await subRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+        // 1. Content Staff creates chapter and draft lesson under canonical Math 12 subject
+        var subId = await EnsureMath12SubjectIdAsync();
 
         var chpRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/chapters")
         {
@@ -309,6 +423,12 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
             Headers = { Authorization = adminAuthHeader }
         });
         approveRes.EnsureSuccessStatusCode();
+
+        var publishRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/lessons/{lesId}/publish")
+        {
+            Headers = { Authorization = adminAuthHeader }
+        });
+        publishRes.EnsureSuccessStatusCode();
 
         var qRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/questions")
         {
@@ -376,14 +496,8 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
         var contentAuthHeader = new AuthenticationHeaderValue("Bearer", contentToken);
         var adminAuthHeader = new AuthenticationHeaderValue("Bearer", adminToken);
 
-        // 1. Create published lesson and question
-        var subRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/subjects")
-        {
-            Headers = { Authorization = contentAuthHeader },
-            Content = JsonContent.Create(new { name = "Bảo Mật Test", code = $"SEC_{Guid.NewGuid():N}"[..9].ToUpperInvariant(), grade = "12", description = "Test", orderIndex = 99 })
-        });
-        subRes.EnsureSuccessStatusCode();
-        var subId = (await subRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+        // 1. Create published lesson and question under canonical Math 12 subject
+        var subId = await EnsureMath12SubjectIdAsync();
 
         var chpRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/chapters")
         {
@@ -412,6 +526,12 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
             Headers = { Authorization = adminAuthHeader }
         });
         approveRes.EnsureSuccessStatusCode();
+
+        var publishRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/lessons/{lesId}/publish")
+        {
+            Headers = { Authorization = adminAuthHeader }
+        });
+        publishRes.EnsureSuccessStatusCode();
 
         var qRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/questions")
         {
@@ -450,5 +570,273 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
             selectedOption = "Sai_4"
         });
         Assert.Equal(HttpStatusCode.TooManyRequests, blockedRes.StatusCode);
+    }
+
+    [Fact]
+    public async Task ContentLessons_GenericPatch_StatusBypass_Returns400BadRequest()
+    {
+        var contentToken = await GetContentStaffTokenAsync();
+        var contentAuthHeader = new AuthenticationHeaderValue("Bearer", contentToken);
+
+        // 1. Create a draft lesson under canonical Math 12 subject
+        var subId = await EnsureMath12SubjectIdAsync();
+
+        var chpRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/chapters")
+        {
+            Headers = { Authorization = contentAuthHeader },
+            Content = JsonContent.Create(new { subjectId = subId, title = "Chương Patch Security", orderIndex = 1 })
+        });
+        chpRes.EnsureSuccessStatusCode();
+        var chpId = (await chpRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+
+        var lesRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/lessons")
+        {
+            Headers = { Authorization = contentAuthHeader },
+            Content = JsonContent.Create(new { chapterId = chpId, title = "Bài Draft Không Thể Bypass", slug = $"sec-patch-{Guid.NewGuid():N}"[..25], orderIndex = 1 })
+        });
+        lesRes.EnsureSuccessStatusCode();
+        var lesId = (await lesRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+
+        // 2. Attempt generic PATCH with status = "published" -> MUST return 400 Bad Request
+        var patchMsg = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/content/lessons/{lesId}")
+        {
+            Headers = { Authorization = contentAuthHeader },
+            Content = JsonContent.Create(new
+            {
+                title = "Bài Cố Tình Bypass",
+                status = "published"
+            })
+        };
+        var patchRes = await _client.SendAsync(patchMsg);
+        Assert.Equal(HttpStatusCode.BadRequest, patchRes.StatusCode);
+        var errJson = await patchRes.Content.ReadAsStringAsync();
+        Assert.Contains("Không thể thay đổi trạng thái qua API cập nhật bài học", errJson);
+
+        // Verify status remains "draft"
+        var detailRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Get, $"/api/v1/content/lessons/{lesId}")
+        {
+            Headers = { Authorization = contentAuthHeader }
+        });
+        detailRes.EnsureSuccessStatusCode();
+        var detailJson = await detailRes.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("draft", detailJson.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task ContentLessons_ListLessons_SubjectFilter_ReturnsOnlyMatchingSubject()
+    {
+        var contentToken = await GetContentStaffTokenAsync();
+        var contentAuthHeader = new AuthenticationHeaderValue("Bearer", contentToken);
+
+        // Create Chapter A and Lesson A under canonical Math 12 subject
+        var subAId = await EnsureMath12SubjectIdAsync();
+
+        var chpARes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/chapters")
+        {
+            Headers = { Authorization = contentAuthHeader },
+            Content = JsonContent.Create(new { subjectId = subAId, title = "Chương A", orderIndex = 1 })
+        });
+        chpARes.EnsureSuccessStatusCode();
+        var chpAId = (await chpARes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+
+        var lesARes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/lessons")
+        {
+            Headers = { Authorization = contentAuthHeader },
+            Content = JsonContent.Create(new { chapterId = chpAId, title = "Bài Thuộc Chương A", slug = $"les-sub-a-{Guid.NewGuid():N}"[..25], orderIndex = 1 })
+        });
+        lesARes.EnsureSuccessStatusCode();
+        var lesAId = (await lesARes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+
+        // Create Chapter B and Lesson B under canonical Math 12 subject
+        var chpBRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/chapters")
+        {
+            Headers = { Authorization = contentAuthHeader },
+            Content = JsonContent.Create(new { subjectId = subAId, title = "Chương B", orderIndex = 2 })
+        });
+        chpBRes.EnsureSuccessStatusCode();
+        var chpBId = (await chpBRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+
+        var lesBRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/lessons")
+        {
+            Headers = { Authorization = contentAuthHeader },
+            Content = JsonContent.Create(new { chapterId = chpBId, title = "Bài Thuộc Chương B", slug = $"les-sub-b-{Guid.NewGuid():N}"[..25], orderIndex = 1 })
+        });
+        lesBRes.EnsureSuccessStatusCode();
+        var lesBId = (await lesBRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+
+        // Query lessons with subjectId = subAId & chapterId = chpAId
+        var listRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Get, $"/api/v1/content/lessons?subjectId={subAId}&chapterId={chpAId}")
+        {
+            Headers = { Authorization = contentAuthHeader }
+        });
+        listRes.EnsureSuccessStatusCode();
+        var listJson = await listRes.Content.ReadFromJsonAsync<JsonElement>();
+        var items = listJson.GetProperty("items").EnumerateArray().ToList();
+
+        Assert.Contains(items, item => item.GetProperty("id").GetString() == lesAId);
+        Assert.DoesNotContain(items, item => item.GetProperty("id").GetString() == lesBId);
+
+        // Verify out-of-scope subject filter returns empty/400 (never leaks Math 12 lessons)
+        var nonMathRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Get, "/api/v1/content/lessons?subjectId=sub_phys12")
+        {
+            Headers = { Authorization = contentAuthHeader }
+        });
+        Assert.True(nonMathRes.StatusCode == HttpStatusCode.BadRequest || nonMathRes.StatusCode == HttpStatusCode.OK);
+        if (nonMathRes.StatusCode == HttpStatusCode.OK)
+        {
+            var nonMathJson = await nonMathRes.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Empty(nonMathJson.GetProperty("items").EnumerateArray());
+        }
+    }
+
+    [Fact]
+    public async Task ContentLessons_StructuredContent_Roundtrip_PreservesObjectFields()
+    {
+        var contentToken = await GetContentStaffTokenAsync();
+        var contentAuthHeader = new AuthenticationHeaderValue("Bearer", contentToken);
+
+        var subId = await EnsureMath12SubjectIdAsync();
+
+        var chpRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/chapters")
+        {
+            Headers = { Authorization = contentAuthHeader },
+            Content = JsonContent.Create(new { subjectId = subId, title = "Chương Cấu Trúc", orderIndex = 1 })
+        });
+        chpRes.EnsureSuccessStatusCode();
+        var chpId = (await chpRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+
+        // Create lesson with structured JSON objects in definitions, formulas, examples
+        var defItem = new { term = "Mệnh đề kéo theo", content = "Mệnh đề 'Nếu P thì Q' được gọi là mệnh đề kéo theo." };
+        var formItem = new { label = "Công thức kéo theo", formula = "P \\Rightarrow Q", note = "Chỉ sai khi P đúng và Q sai." };
+        var exItem = new
+        {
+            title = "Ví dụ 1",
+            problem = "Xét tính đúng sai của mệnh đề",
+            solutionSteps = new[]
+            {
+                new { step = 1, explanation = "Xác định giả thiết P và kết luận Q", math = "P: 2 > 1" }
+            },
+            conclusion = "Mệnh đề đúng."
+        };
+
+        var lesRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/lessons")
+        {
+            Headers = { Authorization = contentAuthHeader },
+            Content = JsonContent.Create(new
+            {
+                chapterId = chpId,
+                title = "Bài Cấu Trúc Đầy Đủ",
+                slug = $"les-str-{Guid.NewGuid():N}"[..25],
+                orderIndex = 1,
+                definitions = new object[] { defItem },
+                formulas = new object[] { formItem },
+                examples = new object[] { exItem },
+                importantNotes = new[] { "Lưu ý bảng chân trị" },
+                summaryPoints = new[] { "Ghi nhớ điều kiện mệnh đề đúng" }
+            })
+        });
+        lesRes.EnsureSuccessStatusCode();
+        var lesId = (await lesRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+
+        // Fetch back and verify object preservation
+        var getRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Get, $"/api/v1/content/lessons/{lesId}")
+        {
+            Headers = { Authorization = contentAuthHeader }
+        });
+        getRes.EnsureSuccessStatusCode();
+        var lesson = await getRes.Content.ReadFromJsonAsync<JsonElement>();
+
+        var defs = lesson.GetProperty("definitions").EnumerateArray().ToList();
+        Assert.Single(defs);
+        Assert.Equal("Mệnh đề kéo theo", defs[0].GetProperty("term").GetString());
+        Assert.Equal("Mệnh đề 'Nếu P thì Q' được gọi là mệnh đề kéo theo.", defs[0].GetProperty("content").GetString());
+
+        var forms = lesson.GetProperty("formulas").EnumerateArray().ToList();
+        Assert.Single(forms);
+        Assert.Equal("Công thức kéo theo", forms[0].GetProperty("label").GetString());
+        Assert.Equal("P \\Rightarrow Q", forms[0].GetProperty("formula").GetString());
+        Assert.Equal("Chỉ sai khi P đúng và Q sai.", forms[0].GetProperty("note").GetString());
+
+        var exs = lesson.GetProperty("examples").EnumerateArray().ToList();
+        Assert.Single(exs);
+        Assert.Equal("Ví dụ 1", exs[0].GetProperty("title").GetString());
+        Assert.Equal("Mệnh đề đúng.", exs[0].GetProperty("conclusion").GetString());
+        var steps = exs[0].GetProperty("solutionSteps").EnumerateArray().ToList();
+        Assert.Single(steps);
+        Assert.Equal(1, steps[0].GetProperty("step").GetInt32());
+    }
+
+    [Fact]
+    public async Task StudentCurriculum_DraftLesson_NotVisibleToLearner_PublishedLesson_VisibleToLearner()
+    {
+        var contentToken = await GetContentStaffTokenAsync();
+        var adminToken = await GetAdminTokenAsync();
+        var learnerToken = await GetLearnerTokenAsync();
+
+        var contentAuthHeader = new AuthenticationHeaderValue("Bearer", contentToken);
+        var adminAuthHeader = new AuthenticationHeaderValue("Bearer", adminToken);
+        var learnerAuthHeader = new AuthenticationHeaderValue("Bearer", learnerToken);
+
+        // 1. Use canonical Math 12 subject
+        var subId = await EnsureMath12SubjectIdAsync();
+
+        var chpRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/chapters")
+        {
+            Headers = { Authorization = contentAuthHeader },
+            Content = JsonContent.Create(new { subjectId = subId, title = "Chương 1", orderIndex = 1 })
+        });
+        chpRes.EnsureSuccessStatusCode();
+        var chpId = (await chpRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+
+        // 2. Create lesson (defaults to draft)
+        var lesRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/lessons")
+        {
+            Headers = { Authorization = contentAuthHeader },
+            Content = JsonContent.Create(new
+            {
+                chapterId = chpId,
+                title = "Bài 1 Kiểm Thử Hiển Thị",
+                slug = $"bai-1-visibility-{Guid.NewGuid():N}"[..25],
+                orderIndex = 1,
+                introduction = "Mô tả bài học"
+            })
+        });
+        lesRes.EnsureSuccessStatusCode();
+        var lesId = (await lesRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
+
+        // 3. Learner requests draft lesson -> MUST be 404 Not Found
+        var draftGetLearner = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Get, $"/api/v1/curriculum/lessons/{lesId}")
+        {
+            Headers = { Authorization = learnerAuthHeader }
+        });
+        Assert.Equal(HttpStatusCode.NotFound, draftGetLearner.StatusCode);
+
+        // 4. Reviewer submits, approves (four-eyes), and publishes lesson
+        var submitRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/lessons/{lesId}/submit-review")
+        {
+            Headers = { Authorization = adminAuthHeader }
+        });
+        submitRes.EnsureSuccessStatusCode();
+
+        var appRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/lessons/{lesId}/approve")
+        {
+            Headers = { Authorization = adminAuthHeader }
+        });
+        appRes.EnsureSuccessStatusCode();
+
+        var pubRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/lessons/{lesId}/publish")
+        {
+            Headers = { Authorization = adminAuthHeader }
+        });
+        pubRes.EnsureSuccessStatusCode();
+
+        // 5. Learner requests published lesson -> MUST be 200 OK
+        var pubGetLearner = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Get, $"/api/v1/curriculum/lessons/{lesId}")
+        {
+            Headers = { Authorization = learnerAuthHeader }
+        });
+        Assert.Equal(HttpStatusCode.OK, pubGetLearner.StatusCode);
+        var pubBody = await pubGetLearner.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Bài 1 Kiểm Thử Hiển Thị", pubBody.GetProperty("title").GetString());
     }
 }

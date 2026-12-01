@@ -4,17 +4,17 @@ import fs from 'fs'
 import path from 'path'
 import { resolveDotnet10Environment } from './utils/dotnetRuntime'
 import { assertSafeTestDatabase } from './utils/databaseSafetyGuard'
+import { createDisposableTestDatabase, killProcessTreeAndWait } from './utils/disposableDb'
 
-const BACKEND_PORT = 5296
+const BACKEND_PORT = 8000
 const FRONTEND_PORT = 4179
-const BACKEND_URL = `http://127.0.0.1:${BACKEND_PORT}`
-const FRONTEND_URL = `http://127.0.0.1:${FRONTEND_PORT}`
+const BACKEND_URL = `http://localhost:${BACKEND_PORT}`
+const FRONTEND_URL = `http://localhost:${FRONTEND_PORT}`
 const QA_DIR = path.join('docs', 'visual-qa', 'p20-000')
 
 // Dedicated test database connection string to strictly protect StudyAIDb
-const E2E_CONNECTION_STRING =
-  process.env.ConnectionStrings__DefaultConnection ||
-  'Server=.\\SQLEXPRESS;Database=StudyAIDb_E2E;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True'
+const _disposableDb = process.env.ConnectionStrings__DefaultConnection ? null : await createDisposableTestDatabase('e2e_p20_000_playwright')
+const E2E_CONNECTION_STRING = process.env.ConnectionStrings__DefaultConnection || _disposableDb!.connectionString
 
 // Fail-closed database safety guard: abort immediately if targeting StudyAIDb
 assertSafeTestDatabase(E2E_CONNECTION_STRING, 'P20-000 Playwright E2E')
@@ -89,14 +89,14 @@ async function run() {
   console.log(`Starting ASP.NET Core API on ${BACKEND_URL}...`)
   const backendProc: ChildProcess = spawn(
     dotnetBin,
-    ['run', '--project', path.join('backend', 'src', 'StudyAI.Api'), '--urls', BACKEND_URL, '--no-build'],
+    ['run', '--project', path.join('backend', 'src', 'StudyAI.Api'), '--urls', BACKEND_URL, '--no-build', '--no-launch-profile'],
     {
       cwd: process.cwd(),
       env: {
         ...process.env,
         PATH: customPath,
         DOTNET_ROOT: dotnetRoot,
-        ASPNETCORE_ENVIRONMENT: 'Development',
+        ASPNETCORE_ENVIRONMENT: 'Testing',
         ConnectionStrings__DefaultConnection: E2E_CONNECTION_STRING,
       },
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -120,7 +120,7 @@ async function run() {
   console.log(`Starting Frontend Preview Server on ${FRONTEND_URL}...`)
   const frontendProc: ChildProcess = spawn(
     'bun',
-    ['run', 'preview', '--', '--host', '127.0.0.1', '--port', String(FRONTEND_PORT), '--strictPort'],
+    ['run', 'preview', '--', '--host', '0.0.0.0', '--port', String(FRONTEND_PORT), '--strictPort'],
     {
       cwd: path.join(process.cwd(), 'frontend'),
       env: {
@@ -157,6 +157,15 @@ async function run() {
     })
 
     const page = await context.newPage()
+
+    page.on('console', (msg) => {
+      console.log(`[Browser Console ${msg.type()}] ${msg.text()}`)
+    })
+    page.on('response', (res) => {
+      if (res.url().includes('/api/v1/auth/')) {
+        console.log(`[Browser Auth Res] ${res.status()} ${res.url()}`)
+      }
+    })
 
     async function snap(name: string): Promise<string> {
       const filename = `${name}.png`
@@ -396,8 +405,11 @@ async function run() {
     console.log('=============================================================\n')
   } finally {
     console.log('Cleaning up child processes...')
-    killProcessTree(backendProc)
-    killProcessTree(frontendProc)
+    await killProcessTreeAndWait(backendProc)
+    await killProcessTreeAndWait(frontendProc)
+    if (_disposableDb) {
+      await _disposableDb.cleanup()
+    }
   }
 }
 
