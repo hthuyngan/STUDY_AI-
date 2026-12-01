@@ -15,3 +15,11 @@
 ```
 - Frontend Demo: `http://127.0.0.1:5175/`
 - Backend Demo: `http://127.0.0.1:8012/`
+
+## Cấu hình Gemini AI thật
+Thiết lập biến môi trường trước khi chạy `start-demo.ps1` (hoặc nhập khi script hỏi):
+```powershell
+$env:Llm__Provider = "gemini"
+$env:Llm__Model    = "gemini-3.5-flash-lite"
+$env:Llm__ApiKey   = "<YOUR_GEMINI_API_KEY>"
+```
