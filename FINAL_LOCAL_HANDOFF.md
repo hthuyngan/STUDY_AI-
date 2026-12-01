@@ -1,5 +1,39 @@
 # Bàn giao nghiệm thu STUDY_AI
 
+## Addendum — Admin AI Provider Management (2026-12-01)
+
+**Trạng thái: IMPLEMENTATION COMPLETE — LOCAL ACCEPTANCE PENDING.** Phần bổ sung Admin AI Provider đã hoàn thiện và được kiểm tra bằng build/fixture tests. Cloud không có secret/API key live và egress provider bị giới hạn; chưa gửi yêu cầu Gemini/OpenAI/OpenRouter thật. Vì vậy không tuyên bố live generation đã verified.
+
+- Branch: `feature/student-role-vibe-redesign`. Bản bàn giao là HEAD commit của branch; thay đổi này tiếp nối remote tip `5ec24d9`.
+- Hỗ trợ thực: Google Gemini native `v1beta generateContent`, OpenAI Chat Completions và OpenRouter Chat Completions. Model list lấy trực tiếp từ model endpoint thật của từng Provider.
+- UI: trang Admin **API & Model AI** thêm/sửa nhiều cấu hình, chọn model trả về từ Provider, kiểm tra xác thực và generation, bật/tắt, kích hoạt/khôi phục cấu hình đã lưu, trạng thái runtime và lịch sử. Usage/cost/error vẫn đọc từ các API và log AI hiện có.
+- API (AdminOnly): `GET/PUT /api/v1/admin/ai/providers`, `POST /{id}/models`, `POST /{id}/test`, `POST /{id}/activate`, `PATCH /{id}/enabled`; chi tiết contract trong `docs/operations/AI_PROVIDER_MANAGEMENT.md`.
+- Persistence: tái sử dụng `system_settings`, không tạo bảng/migration mới. Payload giữ ciphertext API key qua ASP.NET Core Data Protection; API response/audit history không có key. Key ring bền qua restart, tách theo ASP.NET environment và OS account; có thể đặt `AiProviders:DataProtectionKeysPath` tới vùng lưu key ring được bảo vệ khi chạy nhiều instance.
+- Runtime: tất cả AI request trong app tiếp tục đi qua `ILlmProvider`; mỗi lần generate đọc cấu hình active và chụp một snapshot. Cấu hình mới được dùng ngay bởi request tiếp theo; request đang gọi Provider giữ nguyên snapshot. Subscription/quota reservation và usage log không đổi, token counts từ Gemini/OpenAI-compatible response được giữ lại.
+- Bảo vệ cấu hình đang chạy: thay đổi key/provider/model của cấu hình active tạo candidate khác. Chỉ cấu hình có key/model hợp lệ, đã vượt qua generation thật gần đây và được Admin kích hoạt mới thay active provider.
+- Gemini 502: adapter cũ gửi OpenAI-compatible payload đến Gemini. Adapter mới dùng native `generateContent`, header `x-goog-api-key`, response `candidates`, `usageMetadata`; lỗi API key/model/rate-limit/quota/upstream được ánh xạ riêng và không trả response body hoặc secret.
+- Không có custom Base URL nên không mở SSRF. Admin test bị giới hạn một lần mỗi cấu hình mỗi 30 giây.
+
+| Admin AI Provider Management | Trạng thái | Ghi chú |
+| --- | --- | --- |
+| UI, API, validation, Admin authorization, nhiều cấu hình và lịch sử | IMPLEMENTED | Fixture/unit tests; browser acceptance cần Anti Local. |
+| Gemini/OpenAI/OpenRouter request adapters, model discovery, usage token parsing | IMPLEMENTED, VERIFIED | Dùng HTTP fixtures; không phải xác minh live provider. |
+| Mã hóa API key, không echo key, giữ key qua restart bằng Data Protection | IMPLEMENTED, VERIFIED | Unit test xác nhận ciphertext và resolve trên instance/protector mới. SQL Server/file-permission runtime cần Anti Local. |
+| Provider activation, dynamic resolution, invalid candidate isolation | IMPLEMENTED, VERIFIED | Unit test với InMemory và fixture handler; race/concurrency SQL Server chưa kiểm tra. |
+| Live Gemini/OpenAI/OpenRouter authentication và generation | NOT VERIFIED | Cloud không được cấp key live; Anti Local dùng key do operator cung cấp. Không có key nào được thêm vào repo hoặc package Demo. |
+| SQL Server persistence/concurrency, browser Admin flow, Demo packaging | DEFERRED | Anti Local nghiệm thu trên DB cô lập và đóng gói, không dùng `StudyAIDb`. |
+
+Quality gate của addendum: backend solution build PASS; frontend typecheck/build PASS; targeted tests `AiProviderRuntimeAdapterTests` PASS (3/3); `git diff --check` sạch. Build có các compiler warning sẵn có ngoài provider changes. Không áp migration trên Cloud; không cần migration mới vì dùng `system_settings` đã tồn tại. Không chạy integration/browser test cần SQL/key thật.
+
+### Anti Local — acceptance checklist cho Admin AI Provider
+
+1. Dùng SQL Server cô lập `StudyAIDb_Clean_{GUID}`; xác nhận `system_settings` round-trip ciphertext, version conflict/atomic activation và không có key plaintext trong DB, response, audit hoặc logs.
+2. Restart backend dưới cùng Windows service user/environment; xác nhận Data Protection key ring vẫn giải mã. Xác nhận Demo/Development key ring không dùng chéo. Nếu nhiều instance, cấu hình `AiProviders:DataProtectionKeysPath` tới shared secure storage.
+3. Browser: thêm key, tải model thật, đổi model, test authentication và generation, activate, đổi provider/model trong khi có request AI chạy, restore provider đã lưu, disable cấu hình; kiểm tra 401/403 cho role khác Admin.
+4. Với key do operator cung cấp, smoke-test riêng Gemini, OpenAI và OpenRouter; kiểm tra API key sai, model sai, rate limit, quota hết và upstream outage đều báo đúng trạng thái, không báo thành công giả.
+5. Qua AI Tutor, hints, error analysis và personalized learning; đối chiếu subscription/quota reservation, release khi lỗi, token usage, cost/error log trước/sau khi switch provider.
+6. Đóng gói Demo không chứa provider key hoặc Data Protection key ring. Sau khi nghiệm thu, ghi SHA package, environment, phiên bản DB và kết quả live smoke test.
+
 - Nhánh `feature/student-role-vibe-redesign`
 - Checkpoint đầu vào `2a9c403f1870c4d95a35c9e08194890f7c0bc503`
 - Checkpoint đầu vào cho đợt đóng Cloud `ebbfe1aae4c8802e6c14f4d2f0387f13eb88a554`. Commit cuối là HEAD bàn giao trên nhánh.

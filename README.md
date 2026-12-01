@@ -26,7 +26,7 @@ STUDY_AI- là nền tảng gia sư & trợ lý học tập thông minh sử dụ
 │  ASP.NET Core (.NET 10) Web API                                        │
 │  • Clean Architecture: Api ➔ Application ➔ Infrastructure ➔ Domain     │
 │  • Auth: JWT Bearer (Argon2 Password Hashing, RBAC, Claims)           │
-│  • AI Engine: Router (OpenAI / Gemini / Deterministic Fake Provider)   │
+│  • AI Engine: DB-backed runtime Provider (Gemini / OpenAI / OpenRouter) │
 │  • Security: Fail-closed production guards, DatabaseSafetyGuard        │
 └───────────────────────────────────┬────────────────────────────────────┘
                                     │ Entity Framework Core 10
@@ -40,6 +40,10 @@ STUDY_AI- là nền tảng gia sư & trợ lý học tập thông minh sử dụ
 ```
 
 ---
+
+## Quản lý AI Provider (Admin)
+
+Trang Admin **API & Model AI** quản lý cấu hình Google Gemini, OpenAI và OpenRouter. Admin lưu API key đã mã hóa, tải model trực tiếp từ Provider, kiểm tra khả năng sinh nội dung và kích hoạt cấu hình. Request AI mới sử dụng cấu hình mới ngay sau khi kích hoạt; không cần sửa source hoặc restart Backend. Hướng dẫn môi trường và chẩn đoán Gemini xem [AI_PROVIDER_MANAGEMENT.md](docs/operations/AI_PROVIDER_MANAGEMENT.md).
 
 ## 🛠 Tech Stack
 

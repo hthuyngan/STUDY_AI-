@@ -11,13 +11,15 @@ public class SystemHealthService : ISystemHealthService
     private readonly IApplicationDbContext _db;
     private readonly IConfiguration _configuration;
     private readonly IHostEnvironment? _env;
+    private readonly ILlmProvider? _llmProvider;
     private static readonly DateTimeOffset ProcessStartTime = DateTimeOffset.UtcNow;
 
-    public SystemHealthService(IApplicationDbContext db, IConfiguration configuration, IHostEnvironment? env = null)
+    public SystemHealthService(IApplicationDbContext db, IConfiguration configuration, IHostEnvironment? env = null, ILlmProvider? llmProvider = null)
     {
         _db = db;
         _configuration = configuration;
         _env = env;
+        _llmProvider = llmProvider;
     }
 
     public async Task<SystemHealthReportDto> GetSystemHealthAsync(CancellationToken cancellationToken = default)
@@ -104,19 +106,12 @@ public class SystemHealthService : ISystemHealthService
         });
 
         // AI Provider Component
-        bool hasGeminiKey = !string.IsNullOrWhiteSpace(_configuration["GEMINI_API_KEY"]) ||
-                            !string.IsNullOrWhiteSpace(_configuration["Gemini:ApiKey"]) ||
-                            !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("GEMINI_API_KEY"));
-        bool hasOpenAiKey = !string.IsNullOrWhiteSpace(_configuration["OpenAI:ApiKey"]);
-
-        string aiStatus = "healthy";
-        string aiDetails = "AI Provider configured and ready";
-        if (!hasGeminiKey && !hasOpenAiKey)
-        {
-            aiStatus = "degraded";
-            aiDetails = "API Key not detected in environment; fallback provider active";
-        }
-        else if (errorRate.HasValue && errorRate.Value > 15.0)
+        var generationVerified = _llmProvider is RuntimeLlmProvider runtime && runtime.GenerationVerified;
+        string aiStatus = generationVerified ? "healthy" : "degraded";
+        string aiDetails = generationVerified
+            ? $"Live generation recently verified for {_llmProvider!.ProviderName}/{_llmProvider.DefaultModel}"
+            : "No active Provider has a verified real generation; AI requests are disabled until Admin verification.";
+        if (generationVerified && errorRate.HasValue && errorRate.Value > 15.0)
         {
             aiStatus = "degraded";
             aiDetails = $"Elevated error rate ({errorRate.Value}%) in last 24h";

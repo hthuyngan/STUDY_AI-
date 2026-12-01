@@ -2,9 +2,11 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using System.IO;
 using StudyAI.Models;
 using StudyAI.Data;
 using StudyAI.Common.Authorization;
@@ -54,6 +56,17 @@ builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 // 2. Security & Token Services
 builder.Services.AddMemoryCache();
+var aiProtectionEnvironment = string.Concat(builder.Environment.EnvironmentName.Select(ch => char.IsLetterOrDigit(ch) || ch is '-' or '_' ? ch : '_'));
+var aiConfiguredProtectionPath = configuration["AiProviders:DataProtectionKeysPath"];
+var aiDataProtectionPath = string.IsNullOrWhiteSpace(aiConfiguredProtectionPath)
+    ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "STUDY_AI", aiProtectionEnvironment, "DataProtection-Keys")
+    : Path.GetFullPath(aiConfiguredProtectionPath);
+Directory.CreateDirectory(aiDataProtectionPath);
+if (!OperatingSystem.IsWindows())
+    File.SetUnixFileMode(aiDataProtectionPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+builder.Services.AddDataProtection()
+    .SetApplicationName($"STUDY_AI:{aiProtectionEnvironment}")
+    .PersistKeysToFileSystem(new DirectoryInfo(aiDataProtectionPath));
 builder.Services.AddSingleton<IPasswordHasher, Argon2PasswordHasher>();
 builder.Services.AddSingleton<IJwtTokenService, JwtTokenService>();
 
@@ -83,6 +96,9 @@ builder.Services.AddScoped<IAdminSystemService, AdminSystemService>();
 builder.Services.AddScoped<ISystemHealthService, SystemHealthService>();
 builder.Services.AddScoped<IAiCostOptimizationService, AiCostOptimizationService>();
 builder.Services.AddScoped<IAiQualityEvaluationService, AiQualityEvaluationService>();
+builder.Services.AddSingleton<AiProviderRuntimeCatalog>();
+builder.Services.AddHostedService<AiProviderBootstrapService>();
+builder.Services.AddScoped<IAiProviderManagementService, AiProviderManagementService>();
 builder.Services.AddScoped<IContentQualityMonitoringService, ContentQualityMonitoringService>();
 builder.Services.AddScoped<ILearningDataConsistencyService, LearningDataConsistencyService>();
 
@@ -155,61 +171,9 @@ builder.Services.AddScoped<ITeachingRecommendationService, TeachingRecommendatio
 
 // AI Tutor Services
 builder.Services.AddHttpClient();
-builder.Services.AddHttpClient<OpenAiLlmProvider>(client =>
-{
-    client.Timeout = Timeout.InfiniteTimeSpan;
-});
-var llmProviderConfig = (configuration["Llm:Provider"] ?? configuration["Llm:ProviderName"])?.Trim().ToLowerInvariant();
-var llmApiKey = configuration["Llm:ApiKey"] ?? Environment.GetEnvironmentVariable("STUDY_AI_LLM_API_KEY");
-var allowDemoInProduction = configuration.GetValue<bool>("Llm:AllowDemoInProduction", false);
-
-if (builder.Environment.IsProduction())
-{
-    if (llmProviderConfig is "openai" or "gemini" or "custom")
-    {
-        if (string.IsNullOrWhiteSpace(llmApiKey))
-        {
-            throw new InvalidOperationException(
-                $"FATAL: LLM provider is explicitly configured as '{llmProviderConfig}' in production but 'Llm:ApiKey' (or STUDY_AI_LLM_API_KEY) is missing or empty.");
-        }
-        builder.Services.AddScoped<ILlmProvider>(sp => sp.GetRequiredService<OpenAiLlmProvider>());
-    }
-    else if (llmProviderConfig == "fake")
-    {
-        if (!allowDemoInProduction)
-        {
-            throw new InvalidOperationException(
-                "FATAL: Fake LLM provider is strictly forbidden in production unless explicitly authorized via 'Llm:AllowDemoInProduction=true'.");
-        }
-        builder.Services.AddScoped<ILlmProvider, FakeLlmProvider>();
-    }
-    else
-    {
-        builder.Services.AddScoped<ILlmProvider, UnconfiguredLlmProvider>();
-    }
-}
-else
-{
-    if (llmProviderConfig is "openai" or "gemini" or "custom" || (!string.IsNullOrWhiteSpace(llmApiKey) && llmProviderConfig != "fake" && llmProviderConfig != "none"))
-    {
-        if (string.IsNullOrWhiteSpace(llmApiKey))
-        {
-            builder.Services.AddScoped<ILlmProvider, UnconfiguredLlmProvider>();
-        }
-        else
-        {
-            builder.Services.AddScoped<ILlmProvider>(sp => sp.GetRequiredService<OpenAiLlmProvider>());
-        }
-    }
-    else if (llmProviderConfig is "none" or "unconfigured")
-    {
-        builder.Services.AddScoped<ILlmProvider, UnconfiguredLlmProvider>();
-    }
-    else
-    {
-        builder.Services.AddScoped<ILlmProvider, FakeLlmProvider>();
-    }
-}
+builder.Services.AddHttpClient("ai-provider", client => client.Timeout = Timeout.InfiniteTimeSpan);
+builder.Services.AddScoped<RuntimeLlmProvider>();
+builder.Services.AddScoped<ILlmProvider>(sp => sp.GetRequiredService<RuntimeLlmProvider>());
 
 builder.Services.AddScoped<IAiModelRouter, AiModelRouter>();
 builder.Services.AddScoped<IAiTutorService, AiTutorService>();

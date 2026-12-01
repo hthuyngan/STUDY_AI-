@@ -1,5 +1,15 @@
 # STUDY_AI — Tiến độ hiện hành (2026-11-29)
 
+## Admin AI Provider Management (2026-12-01)
+
+- **IMPLEMENTATION COMPLETE — LOCAL ACCEPTANCE PENDING.** Branch `feature/student-role-vibe-redesign`; phần việc này bắt đầu từ remote tip `5ec24d9`.
+- Đã thêm quản lý provider Google Gemini, OpenAI, OpenRouter; model discovery trực tiếp; API key write-only mã hóa bằng ASP.NET Data Protection; test auth/generation có rate limit; kích hoạt nguyên tử và history không chứa secret.
+- Runtime AI tiếp tục dùng `ILlmProvider` hiện có. Mỗi lượt generate resolve cấu hình active từ DB và giữ snapshot cho request; config mới áp dụng cho request kế tiếp. Usage/token/quota/subscription service không bị thay schema. Không có migration mới do tái sử dụng `system_settings`.
+- Gemini hiện gửi native `v1beta generateContent`, parse `candidates` và `usageMetadata`; lỗi auth/model/rate-limit/quota/upstream được phân biệt mà không trả raw provider error.
+- Quality gate cuối: backend solution build PASS (0 warning, 0 error); frontend typecheck PASS; frontend production build PASS (Vite cảnh báo bundle chính vượt 500 kB); targeted `AiProviderRuntimeAdapterTests` PASS (3/3); `git diff --check` PASS.
+- Cloud không có provider secret live và egress provider bị giới hạn; không thử lấy secret từ môi trường người dùng. Gemini/OpenAI/OpenRouter live smoke test, SQL Server concurrency/persistence và browser Admin acceptance được bàn giao Anti Local. Hướng dẫn: `docs/operations/AI_PROVIDER_MANAGEMENT.md` và addendum trong `FINAL_LOCAL_HANDOFF.md`.
+- Không sửa `start-demo.ps1`: file này không có trong repository hiện tại. README liên kết hướng dẫn Admin/AI; không đưa API key vào `appsettings.Demo.json` hay package.
+
 - **Final Cloud closure (2026-12-01)**: Đã nối đề kiểm tra lớp vào Assessment Engine hiện có, trang đề Student và kết quả Teacher. Có kiểm tra enrollment, thời gian mở/đóng, một lần nộp, quyền công bố kết quả. Đã chặn dữ liệu resultBreakdown trong API lịch sử khi điểm chưa công bố. SQL Server và browser acceptance được bàn giao Anti Local theo yêu cầu. Xem FINAL_LOCAL_HANDOFF.md để biết ma trận trạng thái.
 
 - **P05C Subscription (checkpoint Cloud)**: Kết nối trang gói Admin/Student với API. Bổ sung cấp/chuyển gói, gia hạn, hủy và lịch sử; dùng cùng quy tắc entitlement và quota cho chat, gợi ý, phân tích lỗi sai và báo cáo LLM. Hoàn thành build API và frontend. API health qua Vite và yêu cầu xác thực subscription đã được smoke-test. SQL Server chưa tải được do miền chuyển hướng MCR bị chặn; migration, giao dịch đồng thời trên SQL Server và luồng đăng nhập đầy đủ còn chờ nghiệm thu.

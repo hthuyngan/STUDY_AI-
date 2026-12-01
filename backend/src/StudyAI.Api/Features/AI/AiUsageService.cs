@@ -340,7 +340,8 @@ public class AiUsageService : IAiUsageService
             ModelName = defaultModel,
             ReasoningModelName = reasoningModel,
             FallbackModelName = fallbackModel,
-            IsConfigured = _llmProvider.IsConfigured
+            IsConfigured = _llmProvider.IsConfigured,
+            GenerationVerified = _llmProvider is RuntimeLlmProvider runtime && runtime.GenerationVerified
         };
     }
 

@@ -104,6 +104,14 @@ public class AiTutorService : IAiTutorService
 
     public AiProviderStatusDto GetProviderStatus()
     {
+        if (_llmProvider is RuntimeLlmProvider runtime && runtime.IsConfigured)
+        {
+            var provider = _llmProvider.ProviderName;
+            return new AiProviderStatusDto(provider.ToLowerInvariant(),
+                runtime.GenerationVerified ? $"Đã kiểm tra sinh nội dung · {provider}" : $"Đã cấu hình · chưa kiểm tra generation · {provider}",
+                runtime.GenerationVerified, _llmProvider.DefaultModel);
+        }
+
         if (_llmProvider is OpenAiLlmProvider && _llmProvider.IsConfigured)
         {
             var model = _configuration?["Llm:Model"] ?? _llmProvider.DefaultModel ?? "gpt-4o-mini";
@@ -113,7 +121,7 @@ public class AiTutorService : IAiTutorService
 
         if (_llmProvider is FakeLlmProvider)
         {
-            return new AiProviderStatusDto("fake", "Chế độ mô phỏng", true, "fake-pedagogical-v1");
+            return new AiProviderStatusDto("fake", "Chế độ mô phỏng · không kết nối Provider", false, "fake-pedagogical-v1");
         }
 
         return new AiProviderStatusDto("unconfigured", "AI chưa sẵn sàng", false, null);

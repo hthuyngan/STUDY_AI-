@@ -124,7 +124,7 @@ GET settings + system health khi trang active; PUT giữ `version`. Thành công
 |---|---|---|
 | Thống kê | `GET /api/v1/admin/analytics`; `GET /api/v1/admin/reports` | timeframe/subject/class filters |
 | Gói đăng ký | Không có | đủ 3 tab proposal-only; backend plan riêng chờ duyệt, không mock |
-| API & Model AI | `GET /admin/ai/status`; `POST /admin/ai/feature-toggle`; `GET /admin/ai/usage-stats`; `GET /admin/ai/logs`; `GET /admin/operations/ai-cost` | no key CRUD/runtime switch |
+| API & Model AI | Existing usage/feature APIs plus `GET /api/v1/admin/ai/providers`, `PUT /api/v1/admin/ai/providers/{id}`, `POST /api/v1/admin/ai/providers/{id}/models`, `POST /api/v1/admin/ai/providers/{id}/test`, `POST /api/v1/admin/ai/providers/{id}/activate`, `PATCH /api/v1/admin/ai/providers/{id}/enabled` | API keys encrypted at rest; no key in response/audit; activation requires live generation verification |
 | Hỗ trợ | tickets list/detail; PATCH ticket; POST messages | query filters + pagination |
 | Nhật ký | `GET /api/v1/admin/audit-logs` | action/targetId/pagination |
 | Cài đặt | `GET/PUT /api/v1/admin/settings`; `GET /api/v1/admin/system/health` | optimistic concurrency/version |
@@ -145,6 +145,6 @@ GET settings + system health khi trang active; PUT giữ `version`. Thành công
 - Statistics excludes AI metrics and uses only API-supported filters.
 - Audit columns/filters match the API and sensitive values are redacted.
 - Support and Settings layouts are approved; Settings handles stale `version` with explicit 409 recovery.
-- AI page has read-only provider/model and no API-key CRUD/runtime switching.
+- AI page manages only implemented Google Gemini, OpenAI and OpenRouter providers; key never leaves encrypted storage in responses; no arbitrary base URL.
 - Settings handles stale `version` with explicit 409 recovery.
 - No backend/database edits in Codex UI phase.

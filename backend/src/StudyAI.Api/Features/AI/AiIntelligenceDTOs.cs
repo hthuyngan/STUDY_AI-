@@ -85,6 +85,7 @@ public class AiFeatureConfigDto
     public string? ReasoningModelName { get; set; }
     public string FallbackModelName { get; set; } = "gpt-4o-mini";
     public bool IsConfigured { get; set; }
+    public bool GenerationVerified { get; set; }
     public int MaxDailyTokensPerUser { get; set; } = 50000;
     public int DailyTokensUsedToday { get; set; }
     public decimal DailyCostToday { get; set; }

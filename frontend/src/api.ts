@@ -35,8 +35,14 @@ export interface LearningReportsResponse {
 export interface AiStatus {
   enableTutor: boolean; enableHints: boolean; enableErrorAnalysis: boolean; enableLearningPath: boolean;
   providerName: string; modelName: string; reasoningModelName: string | null; fallbackModelName: string | null; isConfigured: boolean;
+  generationVerified: boolean;
 }
 export type AiFeatureKey = 'tutor' | 'hints' | 'error_analysis' | 'learning_path'
+export interface AdminAiProvider { id: string; name: string; provider: string; model: string; enabled: boolean; isActive: boolean; hasApiKey: boolean; createdAt: string; updatedAt: string }
+export interface AdminAiProviderHistory { id: string; action: string; providerName: string; model: string; actor: string; createdAt: string; note: string | null }
+export interface AdminAiProviders { active: AdminAiProvider | null; providers: AdminAiProvider[]; history: AdminAiProviderHistory[]; configurationVersion: string }
+export interface AdminAiProviderModel { id: string; displayName: string }
+export interface AdminAiProviderTest { status: string; provider: string; model: string; authenticationVerified: boolean; modelAvailable: boolean; generationVerified: boolean; message: string; generatedText: string | null; testedAt: string }
 export interface AiUsageStats {
   totalRequests: number; totalInputTokens: number; totalOutputTokens: number;
   estimatedTotalCostUsd: number; averageLatencyMs: number;
@@ -114,15 +120,17 @@ async function get(path: string, signal: AbortSignal): Promise<unknown> {
   if (!response.ok) {
     if (response.status === 401) throw new ApiError(401, 'Bạn cần một phiên đăng nhập hợp lệ để xem dữ liệu quản trị.')
     if (response.status === 403) throw new ApiError(403, 'Tài khoản hiện tại không có quyền truy cập dữ liệu quản trị.')
-    throw new ApiError(response.status, 'Máy chủ chưa trả về dữ liệu. Vui lòng thử lại sau.')
+    let detail = ''
+    try { const body = await response.clone().json(); if (typeof body?.detail === 'string') detail = body.detail } catch {}
+    throw new ApiError(response.status, detail || 'Máy chủ chưa trả về dữ liệu. Vui lòng thử lại sau.')
   }
   try { return await response.json() } catch { throw new ApiError(502, 'Phản hồi API không hợp lệ. Chưa thể hiển thị số liệu.') }
 }
-async function mutate(path:string, method:string, body?:unknown):Promise<unknown>{
-  const response=await authenticatedFetch(`/api/v1/admin/${path}`, AbortSignal.timeout(12000), {method, headers: body ? {'Content-Type':'application/json'} : undefined, body: body ? JSON.stringify(body) : undefined})
+async function mutate(path:string, method:string, body?:unknown, timeoutMs=12000):Promise<unknown>{
+  const response=await authenticatedFetch(`/api/v1/admin/${path}`, AbortSignal.timeout(timeoutMs), {method, headers: body ? {'Content-Type':'application/json'} : undefined, body: body ? JSON.stringify(body) : undefined})
   if(!response.ok) {
     let serverMsg = ''
-    try { const errBody = await response.json(); if (errBody && typeof errBody.message === 'string') serverMsg = errBody.message } catch {}
+    try { const errBody = await response.json(); if (errBody && typeof errBody.detail === 'string') serverMsg = errBody.detail; else if (errBody && typeof errBody.message === 'string') serverMsg = errBody.message } catch {}
     throw new ApiError(response.status, response.status===403?'Bạn không có quyền thực hiện thao tác này.':response.status===409?'Dữ liệu đã thay đổi trên máy chủ (409 Conflict).':(serverMsg || 'Máy chủ chưa xử lý được thao tác.'))
   }
   if(response.status===204) return null
@@ -167,7 +175,7 @@ function assertTicketDetail(v: unknown): asserts v is SupportTicketDetail {
 }
 
 function assertAiStatus(v: unknown): asserts v is AiStatus {
-  if (!isRecord(v) || !isBool(v.enableTutor) || !isBool(v.enableHints) || !isBool(v.enableErrorAnalysis) || !isBool(v.enableLearningPath) || !isStr(v.providerName) || !isStr(v.modelName) || !isBool(v.isConfigured)) {
+  if (!isRecord(v) || !isBool(v.enableTutor) || !isBool(v.enableHints) || !isBool(v.enableErrorAnalysis) || !isBool(v.enableLearningPath) || !isStr(v.providerName) || !isStr(v.modelName) || !isBool(v.isConfigured) || !isBool(v.generationVerified)) {
     throw invalidApi('Dữ liệu cấu hình AI chưa đúng định dạng API.')
   }
 }
@@ -204,6 +212,43 @@ export async function getAiStatus(signal: AbortSignal): Promise<AiStatus> {
   const data = await get('ai/status', signal)
   assertAiStatus(data)
   return data
+}
+export async function getAiProviders(signal: AbortSignal): Promise<AdminAiProviders> {
+  const data = await get('ai/providers', signal) as AdminAiProviders
+  if (!isRecord(data) || !Array.isArray(data.providers) || !Array.isArray(data.history) || !isStr(data.configurationVersion)) throw invalidApi('Danh sách cấu hình AI chưa đúng định dạng API.')
+  return data
+}
+export async function saveAiProvider(id: string, body: { name: string; provider: string; model: string; apiKey?: string; enabled: boolean; version: string }): Promise<AdminAiProvider> {
+  const data = await mutate(`ai/providers/${encodeURIComponent(id)}`, 'PUT', body)
+  if (!isRecord(data) || !isStr(data.id) || !isStr(data.provider) || !isBool(data.hasApiKey)) throw invalidApi('Phản hồi lưu Provider chưa đúng định dạng API.')
+  return data as unknown as AdminAiProvider
+}
+export async function getAiProviderModels(id: string, provider: string, apiKey: string, signal?: AbortSignal): Promise<AdminAiProviderModel[]> {
+  const response = await authenticatedFetch(`/api/v1/admin/ai/providers/${encodeURIComponent(id)}/models`, signal ?? AbortSignal.timeout(25000),
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider, apiKey: apiKey || null }) })
+  if (!response.ok) {
+    let detail = ''
+    try { const body = await response.json(); if (typeof body?.detail === 'string') detail = body.detail } catch {}
+    throw new ApiError(response.status, detail || 'Không tải được danh sách model từ Provider.')
+  }
+  const data: unknown = await response.json()
+  if (!Array.isArray(data) || data.some(x => !isRecord(x) || !isStr(x.id) || !isStr(x.displayName))) throw invalidApi('Danh sách model từ Provider chưa đúng định dạng API.')
+  return data as AdminAiProviderModel[]
+}
+export async function testAiProvider(id: string, verifyGeneration: boolean): Promise<AdminAiProviderTest> {
+  const data = await mutate(`ai/providers/${encodeURIComponent(id)}/test`, 'POST', { verifyGeneration }, 60000)
+  if (!isRecord(data) || !isStr(data.status) || !isBool(data.authenticationVerified) || !isBool(data.modelAvailable) || !isBool(data.generationVerified) || !isStr(data.message)) throw invalidApi('Kết quả kiểm tra Provider chưa đúng định dạng API.')
+  return data as unknown as AdminAiProviderTest
+}
+export async function activateAiProvider(id: string): Promise<AdminAiProviders> {
+  const data = await mutate(`ai/providers/${encodeURIComponent(id)}/activate`, 'POST')
+  if (!isRecord(data) || !Array.isArray(data.providers) || !isStr(data.configurationVersion)) throw invalidApi('Phản hồi kích hoạt Provider chưa đúng định dạng API.')
+  return data as unknown as AdminAiProviders
+}
+export async function setAiProviderEnabled(id: string, enabled: boolean): Promise<AdminAiProviders> {
+  const data = await mutate(`ai/providers/${encodeURIComponent(id)}/enabled`, 'PATCH', { enabled })
+  if (!isRecord(data) || !Array.isArray(data.providers) || !isStr(data.configurationVersion)) throw invalidApi('Phản hồi thay đổi trạng thái Provider chưa đúng định dạng API.')
+  return data as unknown as AdminAiProviders
 }
 export async function toggleAiFeature(feature: AiFeatureKey, enabled: boolean): Promise<{ message: string; config: AiStatus }> {
   const data = await mutate('ai/feature-toggle', 'POST', { feature, enabled })

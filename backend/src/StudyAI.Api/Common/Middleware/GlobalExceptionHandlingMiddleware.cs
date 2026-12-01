@@ -110,6 +110,22 @@ public class GlobalExceptionHandlingMiddleware
                 };
                 break;
 
+            case AiProviderCallException providerEx:
+                statusCode = providerEx.FailureCode is "rate_limited" or "quota_exceeded"
+                    ? (HttpStatusCode)429
+                    : HttpStatusCode.BadGateway;
+                _logger.LogWarning("AI Provider failure {FailureCode}, upstream status {ProviderStatusCode}. TraceId: {TraceId}",
+                    providerEx.FailureCode, (int?)providerEx.StatusCode, correlationId);
+                responseBody = new
+                {
+                    status = (int)statusCode,
+                    title = statusCode == (HttpStatusCode)429 ? "Giới hạn từ nhà cung cấp AI" : "Nhà cung cấp AI chưa khả dụng",
+                    code = providerEx.FailureCode,
+                    detail = providerEx.Message,
+                    traceId = correlationId
+                };
+                break;
+
             default:
                 _logger.LogError(exception, "Unhandled exception occurred. TraceId: {TraceId}", correlationId);
                 statusCode = HttpStatusCode.InternalServerError;
