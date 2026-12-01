@@ -19,3 +19,8 @@
 
 ## Trạng thái tổng thể
 **GRADUATION RELEASE READY** (Demo environment `http://127.0.0.1:5175/` & `http://127.0.0.1:8012/` đang chạy ổn định trên `StudyAIDb_Demo`).
+
+## Cập nhật Gemini Live Acceptance (`d9eff53f`)
+- **Admin AI Provider Management (`/admin?view=ai`)**: **PASS** — `Kiểm tra & sinh thử` (`200 OK`, `generation_verified`), `Kích hoạt` (`200 OK`), Dynamic Provider Switching có hiệu lực ngay không cần restart Backend.
+- **Gemini Live Generation**: **GEMINI GENERATION VERIFIED** — Student `/student/ai-tutor` gửi câu hỏi Toán 12 và nhận phản hồi thật từ `gemini-3.5-flash-lite` kèm KaTeX; quota `Plus` trừ chính xác `1` lượt (`49 / 50` còn lại).
+- **OpenAI & OpenRouter**: **NOT VERIFIED — LIVE PROVIDER KEY REQUIRED**.
