@@ -26,3 +26,9 @@
   - **Nhóm E**: `TeacherGradingPage.tsx`, `TeacherAnalyticsPage.tsx`.
   - **Nhóm F**: `TeacherAiAssistantPage.tsx`, `TeacherSupportPage.tsx` (`SupportRequestForm.tsx`).
   - **NEED_BACKEND (`docs/handoff/TEACHER_BACKEND_GAPS.md`)**: CRUD lịch giảng dạy và luồng đăng ký lớp có thu phí / giới hạn 1 lớp mỗi học sinh.
+
+## P06–P08 — Final Local Completion & Graduation Release
+- **Status**: **GRADUATION RELEASE READY**
+- **Verified**: Backend & Frontend builds (`0 Error(s)`), EF migration `20261130100000_AddSubscriptions` on `StudyAIDb_Demo`, Subscription E2E (`Free -> Plus`), and 4-role browser acceptance (`Admin`, `Teacher`, `Content`, `Student`) on `http://127.0.0.1:5175/`.
+- **Release Package**: `d:\TN\release\studyai-demo-package\`
+- **Final Report**: `FINAL_ACCEPTANCE_REPORT.md`
