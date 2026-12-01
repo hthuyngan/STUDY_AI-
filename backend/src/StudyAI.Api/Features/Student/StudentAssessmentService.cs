@@ -118,15 +118,8 @@ public class StudentAssessmentService : ILearnerAssessmentService
         var ids = assessmentIds.Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().ToList();
         if (ids.Count == 0) return new HashSet<string>(StringComparer.Ordinal);
 
-        var enrolledClassIds = await _db.ClassroomStudents.AsNoTracking()
-            .Where(cs => cs.StudentId == userId)
-            .Select(cs => cs.ClassroomId)
-            .ToListAsync(ct);
-
-        if (enrolledClassIds.Count == 0) return new HashSet<string>(StringComparer.Ordinal);
-
         return (await _db.TeacherExams.AsNoTracking()
-            .Where(e => enrolledClassIds.Contains(e.ClassroomId) && e.SourceAssessmentId != null && ids.Contains(e.SourceAssessmentId) && !e.PublishResults)
+            .Where(e => e.SourceAssessmentId != null && ids.Contains(e.SourceAssessmentId) && !e.PublishResults)
             .Select(e => e.SourceAssessmentId!)
             .ToListAsync(ct))
             .ToHashSet(StringComparer.Ordinal);

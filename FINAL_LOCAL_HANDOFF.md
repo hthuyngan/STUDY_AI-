@@ -14,7 +14,7 @@
 | Student | Dashboard, luyện tập, lộ trình, phân tích điểm yếu, lịch sử, hồ sơ, hỗ trợ | IMPLEMENTED, NOT VERIFIED | Route và API có trong mã, cần kiểm tra trình duyệt với dữ liệu SQL. |
 | Student | AI Tutor, gợi ý, phân tích lỗi, subscription | IMPLEMENTED, NOT VERIFIED | Quota dùng chung có unit test. Provider thực và lifecycle gói chờ SQL và cấu hình local. |
 | Student | Lớp học, bài tập, lưu nháp, nộp bài | IMPLEMENTED, NOT VERIFIED | Test bản nháp riêng tư qua InMemory. Cần kiểm tra lớp, hạn nộp và chấm trên SQL. |
-| Student | Đề kiểm tra lớp, lưu tiến độ, nộp và xem kết quả sau công bố | IMPLEMENTED, NOT VERIFIED | Phiên thi dùng Assessment Engine, có API đề lớp, điều kiện mở/hạn và chặn kết quả trước công bố. Cần kiểm tra end-to-end. |
+| Student | Đề kiểm tra lớp, lưu tiến độ, nộp và xem kết quả sau công bố | IMPLEMENTED, NOT VERIFIED | Phiên thi dùng Assessment Engine, có API đề lớp, điều kiện mở/hạn và chặn kết quả trước công bố. Lịch sử ẩn kết quả cho assessment có đề lớp chưa công bố, kể cả khi học sinh đã rời lớp. Cần kiểm tra end-to-end. |
 | Teacher | Dashboard, lớp, học sinh, học liệu, giao bài, thống kê, nhận xét, hồ sơ, hỗ trợ | IMPLEMENTED, NOT VERIFIED | Đường UI/API hiện có, hồ sơ dùng auth API. Cần kiểm tra browser cùng SQL. |
 | Teacher | Ngân hàng câu hỏi Toán 12 | IMPLEMENTED, NOT VERIFIED | API chỉ đọc lọc câu published, UI tìm kiếm và phân trang. |
 | Teacher | Tạo đề từ assessment published, giao lớp, thời hạn, kết quả và công bố điểm | IMPLEMENTED, NOT VERIFIED | Đã nối API kết quả và nút công bố. Cần kiểm tra quyền và chạy đề trên SQL. |
