@@ -3,7 +3,7 @@
 Canonical ordered work queue: [GitHub Issue #43](https://github.com/hthuyngan/STUDY_AI-/issues/43)
 
 Branch: `feature/aitutor-payment-wallet-vietqr`  
-Checkpoint: pending next commit
+Checkpoint: local HEAD `8028a9d604379f9cd693486e7bc3d126e834dfa6` (not pushed; GitHub auth returned HTTP 401)
 Last updated: 2026-12-04 (UTC)
 
 ## Completed
@@ -25,12 +25,13 @@ Last updated: 2026-12-04 (UTC)
 | ROLE01 | Partial: role shells, API/controller surfaces, role policies and existing ownership tests inventoried. Fixed direct question publish so it requires prior approval; regression tests added. Browser and API role matrix remain unrun. | pending commit | `docs/audit/ROLE_COVERAGE_REPORT.md`; `dotnet` unavailable. |
 | UI01 | Partial static review: payment/admin flows include status, loading/error/empty, form labels, announcements, QR alt text and small-screen table scrolling. Frontend build passes; browser/responsive/accessibility walkthrough is pending. | pending commit | `docs/audit/UI_ACCESSIBILITY_REPORT.md`. |
 | SEC01 | Partial source review: found and fixed direct question publication bypass; reviewed JWT secrets, refresh cookie, KaTeX rendering, uploads, EF query use and financial controls. Runtime penetration/integration review and global rate limiting remain open. | pending commit | `docs/audit/SECURITY_REVIEW_REPORT.md`; no raw SQL matches; tests unrun due missing .NET. |
-| SQL01/PAY12 | Prepared: real SQL Server schema and concurrency integration cases now cover concurrent debit, duplicate confirmation, subscription activation, reference reuse and rollback; local migration/preservation guide updated. Execution blocked because SQL image layers are denied by proxy and `dotnet` is absent. | pending commit | `docs/payment/LOCAL_SQL_VERIFICATION_GUIDE.md`; no production DB touched. |
+| SQL01/PAY12 | Prepared: real SQL Server schema and concurrency integration cases now cover concurrent debit, duplicate confirmation, subscription activation, reference reuse and rollback; local migration/preservation guide updated. Execution blocked because SQL image layers are denied by proxy and `dotnet` is absent. | `8028a9d` | `docs/payment/LOCAL_SQL_VERIFICATION_GUIDE.md`; no production DB touched. |
+| QA01 | Partial: reran available frontend production build successfully; documented each baseline failure and its limits. Full backend suite cannot start because `dotnet` is absent. Existing DNS-dependent video tests fail in this environment before their mocked HTTP requests; route inventory, teacher DbContext architecture, and system health expectation need a .NET-enabled run and targeted fixes. | `8028a9d` | `npm run build` passed; Vite reports existing >500 kB bundle warning. See `docs/payment/BASELINE_FAILURES.md`. |
 
 ## Blockers and known findings
 
 - SQL Server container image retrieval is blocked by the Cloud proxy. Real migration, concurrency, rollback, and representative existing TEST database verification remain pending. Do not use production `StudyAIDb`.
-- Six pre-existing full-suite failures are recorded in `docs/payment/BASELINE_FAILURES.md`; investigate during AUDIT01/QA01. No tests were removed or weakened.
+- Six pre-existing full-suite failures are recorded in `docs/payment/BASELINE_FAILURES.md`; they were not all reproducible here. No tests were removed or weakened.
 - Frontend build reports the existing large bundle warning (>500 kB); build succeeds.
 - GitHub CLI token returned HTTP 401 during PAY06 checkpoint update. PAY06 and later local commits are not pushed, and Issue #43 / draft PR #44 could not be updated after that point. Earlier commits through `a208f81` were pushed; retry GitHub operations after credentials are restored.
 - `dotnet test backend/tests/StudyAI.UnitTests/StudyAI.UnitTests.csproj --no-restore --filter FullyQualifiedName~PaymentsControllerTests` could not start: `dotnet: command not found`. New tests are unverified until run in a .NET 10 environment.
@@ -39,8 +40,8 @@ Last updated: 2026-12-04 (UTC)
 
 ## Next task
 
-QA01: run available builds and test suites, classify the six baseline failures, and record all unavailable commands without weakening expectations.
+QA02: perform browser/API role matrix and payment acceptance checks. Browser and backend runtime verification are unavailable in this execution environment; proceed with static evidence and mark those checks blocked rather than claiming completion.
 
 ## Remaining queue
 
-PAY09–11, AUDIT01, AI01–08, DATA01, ROLE01, UI01, SEC01, SQL01/PAY12, QA01, QA02, FINAL01/PAY13. Track completion and actual evidence in Issue #43 and this file.
+PAY09–11, AUDIT01, AI01–08, DATA01, ROLE01, UI01, SEC01 and SQL01/PAY12 have implementation/audit work recorded above; several remain partial or blocked pending runtime verification. QA02 and FINAL01/PAY13 remain. Retry pushing commits and updating Issue #43/draft PR #44 when GitHub credentials are available.
