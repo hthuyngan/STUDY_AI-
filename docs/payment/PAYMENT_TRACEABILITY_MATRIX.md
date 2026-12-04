@@ -12,4 +12,8 @@
 | Expiration | order APIs and ExpirePendingOrdersAsync | payment_orders | idempotent unit test | Implemented with 30-second hosted worker and guarded batches |
 | Late transfer | admin late-transfer endpoints | payment_orders, audit, ledger, subscription purchase | late transfer unit tests | Implemented; SQL pending |
 | SQL concurrency and migration | SQL integration suite and local guide | SQL Server constraints/indexes | cloud SQL inaccessible | PENDING LOCAL VERIFICATION |
-| Browser/UI checkout | PAY04–PAY07 | n/a | frontend handoff contract | Not in scope |
+| Learner wallet and VietQR UI | PAY04 | `StudentWalletPage.tsx`, learner wallet/payment APIs | `npm run build`; no browser E2E yet | Implemented; runtime acceptance pending |
+| Learner package checkout | PAY05 | `StudentSubscriptionPage.tsx`, subscription/payment APIs | `npm run build`; no browser E2E yet | Implemented; runtime acceptance pending |
+| Teacher earnings/payout | PAY06 | No paid teacher enrollment, earnings, commission or payout model found | Teacher model/API audit | N/A; no policy invented |
+| Admin finance UI | PAY07 | `PaymentsManagement.tsx`, admin payment APIs | `npm run build`; no browser E2E yet | Implemented; runtime acceptance pending |
+| Refund/withdrawal | PAY08 | No refund API/authorization model or teacher earnings ledger | Repository audit | Gated pending explicit policy; manual bank refund not represented as complete |

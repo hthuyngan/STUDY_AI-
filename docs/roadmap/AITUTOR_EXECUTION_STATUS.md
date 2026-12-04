@@ -3,7 +3,7 @@
 Canonical ordered work queue: [GitHub Issue #43](https://github.com/hthuyngan/STUDY_AI-/issues/43)
 
 Branch: `feature/aitutor-payment-wallet-vietqr`  
-Checkpoint: `153b8153864a59c2ca23a58a56d9e6644e7c18fc`  
+Checkpoint: `d3f3386` (PAY07 implementation; documentation checkpoint to follow)  
 Last updated: 2026-12-04 (UTC)
 
 ## Completed
@@ -15,20 +15,22 @@ Last updated: 2026-12-04 (UTC)
 | PAY04 | Learner wallet balance, ledger, VietQR top-up, transfer reference copy, report/cancel, server status and refresh/poll behavior | `7ff725edb69d82853e0ba32e6366af0dea004420`, `911e999` | `npm run build` passed (TypeScript and Vite); no browser/API E2E yet. |
 | PAY05 | Learner plan prices/benefits, wallet and direct VietQR checkout, current entitlement/quota/expiry, purchase history, pending order status | `153b8153864a59c2ca23a58a56d9e6644e7c18fc` | `npm run build` passed. Direct orders remain pending until server admin verification; active subscription renewal/switch stays blocked per policy. |
 | PAY06 | N/A: inspected teacher workspace and payment domain; classes, assignments, grading and profile contain no paid enrollment, earning, commission, or payout model. No teacher finance behavior added. | current branch | Code/model audit: `ClassroomEntities.cs`, `TeacherProfile.cs`, `Features/Teacher/*`; no payment/earnings endpoints. |
-| PAY07 | Admin financial operations UI: paged/searchable orders, explicit amount/reference review, late-transfer evidence/resolution, bank destination, audit and reconciliation; package management remains in admin subscriptions. | pending commit | `npm run build` passed. Role protections remain enforced by existing admin-only API routes. Browser/API acceptance is pending PAY09–11/QA02. |
+| PAY07 | Admin financial operations UI: paged/searchable orders, explicit amount/reference review, late-transfer evidence/resolution, bank destination, audit and reconciliation; package management remains in admin subscriptions. | `ef9f44f`, `d3f3386` | `npm run build` passed. Role protections remain enforced by existing admin-only API routes. Browser/API acceptance is pending PAY09–11/QA02. |
+| PAY08 | GATED: no refund authorization/eligibility policy, refund persistence/ledger API, or teacher earnings/withdrawal model exists. UI does not claim manual refunds complete; exceptional late-transfer action remains `manual_refund_required`. | current branch | Audited repository via `rg -n -i 'refund|withdraw|payout|disbursement|chargeback' backend/src/StudyAI.Api frontend/src docs/payment`; found only late transfer manual handling. No policy invented and no real transfer made. |
 
 ## Blockers and known findings
 
 - SQL Server container image retrieval is blocked by the Cloud proxy. Real migration, concurrency, rollback, and representative existing TEST database verification remain pending. Do not use production `StudyAIDb`.
 - Six pre-existing full-suite failures are recorded in `docs/payment/BASELINE_FAILURES.md`; investigate during AUDIT01/QA01. No tests were removed or weakened.
 - Frontend build reports the existing large bundle warning (>500 kB); build succeeds.
+- GitHub CLI token returned HTTP 401 during PAY06 checkpoint update. PAY06 and later local commits are not pushed, and Issue #43 / draft PR #44 could not be updated after that point. Earlier commits through `a208f81` were pushed; retry GitHub operations after credentials are restored.
 - PAY04/PAY05 need browser E2E and responsive/accessibility review in PAY09–11 and QA02.
 - A draft PR has not yet been created; create/update it during the next checkpoint.
 
 ## Next task
 
-PAY08: audit refund and teacher withdrawal support. Implement only when explicit authorization and ledger policy exist; otherwise document the blocked/N/A reason.
+PAY09–11: expand payment API/security tests and browser acceptance; retain SQL Server test as pending local verification.
 
 ## Remaining queue
 
-PAY08, PAY09–11, AUDIT01, AI01–08, DATA01, ROLE01, UI01, SEC01, SQL01/PAY12, QA01, QA02, FINAL01/PAY13. Track completion and actual evidence in Issue #43 and this file.
+PAY09–11, AUDIT01, AI01–08, DATA01, ROLE01, UI01, SEC01, SQL01/PAY12, QA01, QA02, FINAL01/PAY13. Track completion and actual evidence in Issue #43 and this file.
