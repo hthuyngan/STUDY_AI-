@@ -18,6 +18,8 @@ Last updated: 2026-12-04 (UTC)
 | PAY07 | Admin financial operations UI: paged/searchable orders, explicit amount/reference review, late-transfer evidence/resolution, bank destination, audit and reconciliation; package management remains in admin subscriptions. | `ef9f44f`, `d3f3386` | `npm run build` passed. Role protections remain enforced by existing admin-only API routes. Browser/API acceptance is pending PAY09–11/QA02. |
 | PAY08 | GATED: no refund authorization/eligibility policy, refund persistence/ledger API, or teacher earnings/withdrawal model exists. UI does not claim manual refunds complete; exceptional late-transfer action remains `manual_refund_required`. | current branch | Audited repository via `rg -n -i 'refund|withdraw|payout|disbursement|chargeback' backend/src/StudyAI.Api frontend/src docs/payment`; found only late transfer manual handling. No policy invented and no real transfer made. |
 | PAY09–11 | Partial: added controller ownership and admin-role metadata tests; wallet/package/admin finance UIs are implemented. | pending commit | `npm run build` passed. C# unit test could not run because `dotnet` is absent in this execution environment; SQL Server fixture and browser E2E remain unavailable. |
+| AUDIT01 | Partial: reviewed role/API/inventory documents, payment and teacher models, and six baseline failures; corrected the provider readiness contract and its stale test. Full rerun and broad role/data inventory remain blocked. | pending commit | Evidence: `docs/audit/AITUTOR_FULL_SYSTEM_AUDIT.md`. `dotnet` is unavailable; route count and six failures not freshly reproduced. |
+| AI01 | Partial: provider management already supports encrypted write-only keys, provider model discovery, live generation check, timeout/rate-limit mapping and honest runtime-provider readiness. Legacy static OpenAI readiness now requires verification; C# tests and live credential smoke tests remain pending. | pending commit | See `docs/operations/AI_PROVIDER_MANAGEMENT.md`; no provider credential used in this run. |
 
 ## Blockers and known findings
 
@@ -31,7 +33,7 @@ Last updated: 2026-12-04 (UTC)
 
 ## Next task
 
-PAY09–11: run new payment ownership tests in .NET 10, add broader contract/state coverage, and perform browser acceptance; retain SQL Server test as pending local verification.
+AI02: audit and validate current math tutor stepwise explanation, hints, answer checks and LaTeX using representative grade-12 problems; do not invent model output.
 
 ## Remaining queue
 
