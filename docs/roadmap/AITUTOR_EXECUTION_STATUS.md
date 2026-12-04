@@ -14,6 +14,7 @@ Last updated: 2026-12-04 (UTC)
 | PAY03.2 | Expiry worker, atomic/idempotent reconciliation, late-transfer evidence/resolution and concurrency test prepared | `3bc499328e04e35df14db61113963577a020bb74` | Backend build passed; 10 financial unit tests passed; SQL Server integration test prepared but not run because SQL Server image layers are blocked by proxy. |
 | PAY04 | Learner wallet balance, ledger, VietQR top-up, transfer reference copy, report/cancel, server status and refresh/poll behavior | `7ff725edb69d82853e0ba32e6366af0dea004420`, `911e999` | `npm run build` passed (TypeScript and Vite); no browser/API E2E yet. |
 | PAY05 | Learner plan prices/benefits, wallet and direct VietQR checkout, current entitlement/quota/expiry, purchase history, pending order status | `153b8153864a59c2ca23a58a56d9e6644e7c18fc` | `npm run build` passed. Direct orders remain pending until server admin verification; active subscription renewal/switch stays blocked per policy. |
+| PAY06 | N/A: inspected teacher workspace and payment domain; classes, assignments, grading and profile contain no paid enrollment, earning, commission, or payout model. No teacher finance behavior added. | current branch | Code/model audit: `ClassroomEntities.cs`, `TeacherProfile.cs`, `Features/Teacher/*`; no payment/earnings endpoints. |
 
 ## Blockers and known findings
 
@@ -25,8 +26,8 @@ Last updated: 2026-12-04 (UTC)
 
 ## Next task
 
-PAY06: inspect existing teacher course/payment/earnings workflows. Implement only existing supported behavior; do not invent commission or payout policy. Document N/A if no paid teacher workflow exists.
+PAY07: implement admin finance UI using existing authorized APIs and precise verification/reconciliation inputs.
 
 ## Remaining queue
 
-PAY06, PAY07, PAY08, PAY09–11, AUDIT01, AI01–08, DATA01, ROLE01, UI01, SEC01, SQL01/PAY12, QA01, QA02, FINAL01/PAY13. Track completion and actual evidence in Issue #43 and this file.
+PAY07, PAY08, PAY09–11, AUDIT01, AI01–08, DATA01, ROLE01, UI01, SEC01, SQL01/PAY12, QA01, QA02, FINAL01/PAY13. Track completion and actual evidence in Issue #43 and this file.
