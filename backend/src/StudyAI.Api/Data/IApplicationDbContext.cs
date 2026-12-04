@@ -65,6 +65,11 @@ public interface IApplicationDbContext
     DbSet<UserSubscription> UserSubscriptions { get; }
     DbSet<SubscriptionRequest> SubscriptionRequests { get; }
     DbSet<SubscriptionHistory> SubscriptionHistories { get; }
+    DbSet<Wallet> Wallets { get; }
+    DbSet<WalletTransaction> WalletTransactions { get; }
+    DbSet<PaymentOrder> PaymentOrders { get; }
+    DbSet<BankAccountConfig> BankAccountConfigs { get; }
+    DbSet<FinancialAuditLog> FinancialAuditLogs { get; }
 
     EntityEntry<TEntity> Entry<TEntity>(TEntity entity) where TEntity : class;
 

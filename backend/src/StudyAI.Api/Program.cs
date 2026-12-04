@@ -21,6 +21,7 @@ using StudyAI.Features.Teacher;
 using StudyAI.Features.Student;
 using StudyAI.Features.Admin;
 using StudyAI.Features.AI;
+using StudyAI.Features.Payments;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -52,6 +53,7 @@ builder.Services.AddDbContext<StudyAIDbContext>((sp, options) =>
 });
 
 builder.Services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<StudyAIDbContext>());
+builder.Services.AddScoped<FinancialService>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 // 2. Security & Token Services
