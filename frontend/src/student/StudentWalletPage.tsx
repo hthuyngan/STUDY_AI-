@@ -29,6 +29,7 @@ export default function StudentWalletPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [copied, setCopied] = useState(false)
 
   const reload = useCallback(async () => {
     setLoading(true); setError('')
@@ -68,6 +69,22 @@ export default function StudentWalletPage() {
     finally { setBusy(false) }
   }
 
+  async function cancelOrder() {
+    if (!order) return
+    setBusy(true); setError('')
+    try {
+      const updated = await request<Order>(`payments/orders/${encodeURIComponent(order.id)}/cancel`, undefined, { method: 'POST' })
+      setOrder(updated); setNotice('Đơn nạp tiền đã được hủy.')
+    } catch (reason) { setError(errorText(reason)) }
+    finally { setBusy(false) }
+  }
+
+  async function copyReference() {
+    if (!qr) return
+    try { await navigator.clipboard.writeText(qr.transferReference); setCopied(true); window.setTimeout(() => setCopied(false), 1800) }
+    catch { setError('Không thể sao chép tự động. Vui lòng chọn và sao chép nội dung chuyển khoản.') }
+  }
+
   useEffect(() => {
     if (!order || !['pending_payment', 'awaiting_verification'].includes(order.status)) return
     const timer = window.setInterval(() => {
@@ -97,13 +114,14 @@ export default function StudentWalletPage() {
         <button type="button" className="cm-btn cm-btn-primary" disabled={busy} onClick={() => void createTopup()}>{busy ? 'Đang tạo yêu cầu…' : 'Tạo yêu cầu nạp tiền'}</button>
         {qr && order && <div className="student-wallet-qr" aria-live="polite">
           <h3>Chuyển khoản theo thông tin đơn hàng</h3>
-          <p>Trạng thái: <strong>{order.status === 'confirmed' ? 'Đã xác nhận' : order.status === 'awaiting_verification' ? 'Đang chờ kiểm tra' : order.status === 'expired' ? 'Đã hết hạn' : order.status}</strong></p>
+          <p>Trạng thái: <strong>{order.status === 'confirmed' ? 'Đã xác nhận' : order.status === 'awaiting_verification' ? 'Đang chờ kiểm tra' : order.status === 'expired' ? 'Đã hết hạn' : order.status === 'cancelled' ? 'Đã hủy' : 'Chờ thanh toán'}</strong></p>
           <p>Số tiền chính xác: <strong>{vnd(qr.amountVnd)}</strong></p>
           <p>Ngân hàng: {qr.bankBin} · Tài khoản: {qr.accountNumber} · {qr.accountHolder}</p>
-          <p>Nội dung chuyển khoản: <strong>{qr.transferReference}</strong></p>
+          <p>Nội dung chuyển khoản: <strong>{qr.transferReference}</strong> <button type="button" className="cm-btn" onClick={() => void copyReference()}>{copied ? 'Đã sao chép' : 'Sao chép'}</button></p>
           <p>Hạn thanh toán: {fmtDate(qr.expiresAt)}</p>
           <img src={qr.qrImageUrl} alt={`Mã VietQR cho đơn hàng ${order.id}`} width="240" height="240" />
           {order.status === 'pending_payment' && <button type="button" className="cm-btn" disabled={busy} onClick={() => void reportTransfer()}>Tôi đã chuyển khoản</button>}
+          {order.status === 'pending_payment' && <button type="button" className="cm-btn" disabled={busy} onClick={() => void cancelOrder()}>Hủy yêu cầu</button>}
           {order.status === 'awaiting_verification' && <p role="status">Đang chờ quản trị viên đối soát. Chưa cộng tiền vào ví.</p>}
         </div>}
       </section>
