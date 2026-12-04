@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { authenticatedFetch } from '../auth'
 import { planBenefits, subscriptionRequest, subscriptionStatus, type Plan, type StudentSubscription } from '../subscriptionApi'
 import { ErrorState, PageHeader, errorText, fmt, fmtDate, useResource } from './studentShared'
@@ -18,23 +18,46 @@ export default function StudentSubscriptionPage() {
   const [success, setSuccess] = useState('')
   const [qr, setQr] = useState<{ id: string; amountVnd: number; transferReference: string; expiresAt: string; bankBin: string; accountNumber: string; accountHolder: string; qrImageUrl: string; status: string } | null>(null)
   const [checkoutBusy, setCheckoutBusy] = useState(false)
+  const [pendingOrderId, setPendingOrderId] = useState('')
+  const checkoutIdempotency = useRef<{ scope: string; key: string } | null>(null)
 
   useEffect(() => {
-    if (!qr || !['pending_payment', 'awaiting_verification'].includes(qr.status)) return
+    const controller = new AbortController()
+    void authenticatedFetch('/api/v1/payments/orders', controller.signal).then(async response => {
+      if (!response.ok) return
+      const orders = await response.json() as { id: string; purpose: string; status: string }[]
+      const existing = orders.find(order => order.purpose === 'subscription' && ['pending_payment', 'awaiting_verification'].includes(order.status))
+      if (!existing || controller.signal.aborted) return
+      setPendingOrderId(existing.id)
+      const detailsResponse = await authenticatedFetch(`/api/v1/payments/orders/${encodeURIComponent(existing.id)}/vietqr`, controller.signal)
+      if (!detailsResponse.ok) return
+      const details = await detailsResponse.json() as Omit<NonNullable<typeof qr>, 'status'>
+      setQr({ ...details, status: existing.status })
+    }).catch(() => undefined)
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    if (!pendingOrderId) return
     const timer = window.setInterval(() => {
-      void authenticatedFetch(`/api/v1/payments/orders/${encodeURIComponent(qr.id)}`, AbortSignal.timeout(12000)).then(async response => {
+      void authenticatedFetch(`/api/v1/payments/orders/${encodeURIComponent(pendingOrderId)}`, AbortSignal.timeout(12000)).then(async response => {
         if (!response.ok) return
         const updated = await response.json() as { status: string }
-        setQr(current => current?.id === qr.id ? { ...current, status: updated.status } : current)
-        if (updated.status === 'confirmed') { setSuccess('Thanh toán đã được xác nhận và gói đã được kích hoạt.'); reload() }
+        setQr(current => current?.id === pendingOrderId ? { ...current, status: updated.status } : current)
+        if (['confirmed', 'expired', 'cancelled', 'rejected'].includes(updated.status)) {
+          setPendingOrderId(''); checkoutIdempotency.current = null
+          if (updated.status === 'confirmed') { setSuccess('Thanh toán đã được xác nhận và gói đã được kích hoạt.'); reload() }
+        }
       }).catch(() => undefined)
     }, 8000)
     return () => window.clearInterval(timer)
-  }, [qr?.id, qr?.status, reload])
+  }, [pendingOrderId, reload])
 
   async function purchase(plan: Plan, method: 'wallet' | 'vietqr') {
     setCheckoutBusy(true); setError(''); setSuccess(''); setQr(null)
-    const key = crypto.randomUUID()
+    const scope = `${method}:${plan.id}`
+    if (checkoutIdempotency.current?.scope !== scope) checkoutIdempotency.current = { scope, key: crypto.randomUUID() }
+    const key = checkoutIdempotency.current.key
     try {
       const response = await authenticatedFetch(method === 'wallet' ? '/api/v1/subscriptions/purchases/wallet' : '/api/v1/payments/orders', AbortSignal.timeout(20000), {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
@@ -42,7 +65,8 @@ export default function StudentSubscriptionPage() {
       })
       if (!response.ok) { const body = await response.json().catch(() => null) as { detail?: string } | null; throw new Error(body?.detail || 'Không thể tạo yêu cầu mua gói.') }
       const result = await response.json() as { id: string; status?: string }
-      if (method === 'wallet') { setSuccess('Đăng ký đã được ghi nhận theo số dư ví.'); reload(); return }
+      if (method === 'wallet') { checkoutIdempotency.current = null; setSuccess('Đăng ký đã được ghi nhận theo số dư ví.'); reload(); return }
+      setPendingOrderId(result.id)
       const qrResponse = await authenticatedFetch(`/api/v1/payments/orders/${encodeURIComponent(result.id)}/vietqr`, AbortSignal.timeout(15000))
       if (!qrResponse.ok) throw new Error('Đơn hàng đã được tạo nhưng thông tin VietQR chưa tải được. Hãy tải lại trang và kiểm tra đơn hàng.')
       const details = await qrResponse.json() as Omit<NonNullable<typeof qr>, 'status'>
@@ -58,6 +82,18 @@ export default function StudentSubscriptionPage() {
       const response = await authenticatedFetch(`/api/v1/payments/orders/${encodeURIComponent(qr.id)}/report-transfer`, AbortSignal.timeout(15000), { method: 'POST' })
       if (!response.ok) { const body = await response.json().catch(() => null) as { detail?: string } | null; throw new Error(body?.detail || 'Chưa gửi được thông tin chuyển khoản.') }
       setQr({ ...qr, status: 'awaiting_verification' }); setSuccess('Đang chờ đối soát. Gói sẽ được kích hoạt sau khi thanh toán được xác nhận.')
+    } catch (err) { setError(errorText(err)) }
+    finally { setCheckoutBusy(false) }
+  }
+
+  async function cancelSubscriptionOrder() {
+    if (!qr) return
+    setCheckoutBusy(true); setError('')
+    try {
+      const response = await authenticatedFetch(`/api/v1/payments/orders/${encodeURIComponent(qr.id)}/cancel`, AbortSignal.timeout(15000), { method: 'POST' })
+      if (!response.ok) { const body = await response.json().catch(() => null) as { detail?: string } | null; throw new Error(body?.detail || 'Chưa hủy được đơn thanh toán.') }
+      const updated = await response.json() as { status: string }
+      setQr({ ...qr, status: updated.status }); setPendingOrderId(''); checkoutIdempotency.current = null; setSuccess('Đơn thanh toán đã được hủy.')
     } catch (err) { setError(errorText(err)) }
     finally { setCheckoutBusy(false) }
   }
@@ -102,15 +138,15 @@ export default function StudentSubscriptionPage() {
           <h3>{plan.name}</h3>
           <p>{fmt(plan.priceVndMonthly)} ₫/tháng · {fmt(plan.dailyAiRequestLimit)} lượt AI/ngày</p>
           <ul>{planBenefits(plan).map((benefit, index) => <li key={index}>{benefit}</li>)}</ul>
-          <button className="cm-btn cm-btn-primary" disabled={checkoutBusy || pending || (data.current.plan.id !== 'free' && data.current.subscription?.status === 'active')} onClick={() => void purchase(plan, 'wallet')}>Thanh toán bằng ví</button>{' '}
-          <button className="cm-btn" disabled={checkoutBusy || pending || (data.current.plan.id !== 'free' && data.current.subscription?.status === 'active')} onClick={() => void purchase(plan, 'vietqr')}>Chuyển khoản VietQR</button>
+          <button className="cm-btn cm-btn-primary" disabled={checkoutBusy || pending || Boolean(pendingOrderId) || (data.current.plan.id !== 'free' && data.current.subscription?.status === 'active')} onClick={() => void purchase(plan, 'wallet')}>Thanh toán bằng ví</button>{' '}
+          <button className="cm-btn" disabled={checkoutBusy || pending || Boolean(pendingOrderId) || (data.current.plan.id !== 'free' && data.current.subscription?.status === 'active')} onClick={() => void purchase(plan, 'vietqr')}>Chuyển khoản VietQR</button>
           <button className="cm-btn cm-btn-primary" disabled={busy || pending || plan.id === data.current.plan.id} onClick={() => void request(plan.id)}>
             {plan.id === data.current.plan.id ? 'Đang sử dụng' : 'Yêu cầu gói ' + plan.name}
           </button>
         </article>)}
         {!data.plans.some(plan => plan.id !== 'free') && <p>Hiện chưa có gói nâng cấp.</p>}
       </section>
-      {qr && <section className="student-surface student-wallet-qr" aria-live="polite"><h2>Thanh toán gói qua VietQR</h2><p>Trạng thái: {qr.status === 'awaiting_verification' ? 'Đang chờ đối soát' : qr.status === 'confirmed' ? 'Đã xác nhận' : qr.status}</p><p>Giá gói: <strong>{fmt(qr.amountVnd)} ₫</strong></p><p>Ngân hàng: {qr.bankBin} · Tài khoản: {qr.accountNumber} · {qr.accountHolder}</p><p>Nội dung chuyển khoản: <strong>{qr.transferReference}</strong></p><p>Hạn thanh toán: {fmtDate(qr.expiresAt)}</p><img src={qr.qrImageUrl} alt="Mã VietQR thanh toán gói" width="240" height="240" /><p>Gói chỉ được kích hoạt sau khi khoản thanh toán được quản trị viên xác nhận.</p>{qr.status === 'pending_payment' && <button type="button" className="cm-btn cm-btn-primary" disabled={checkoutBusy} onClick={() => void reportSubscriptionTransfer()}>Tôi đã chuyển khoản</button>}</section>}
+      {qr && <section className="student-surface student-wallet-qr" aria-live="polite"><h2>Thanh toán gói qua VietQR</h2><p>Trạng thái: {qr.status === 'awaiting_verification' ? 'Đang chờ đối soát' : qr.status === 'confirmed' ? 'Đã xác nhận' : qr.status === 'expired' ? 'Đã hết hạn' : qr.status === 'cancelled' ? 'Đã hủy' : qr.status}</p><p>Giá gói: <strong>{fmt(qr.amountVnd)} ₫</strong></p><p>Ngân hàng: {qr.bankBin} · Tài khoản: {qr.accountNumber} · {qr.accountHolder}</p><p>Nội dung chuyển khoản: <strong>{qr.transferReference}</strong> <button type="button" className="cm-btn" onClick={() => void navigator.clipboard.writeText(qr.transferReference).catch(() => setError('Không thể sao chép. Vui lòng chọn và sao chép nội dung chuyển khoản.'))}>Sao chép</button></p><p>Hạn thanh toán: {fmtDate(qr.expiresAt)}</p><img src={qr.qrImageUrl} alt="Mã VietQR thanh toán gói" width="240" height="240" /><p>Gói chỉ được kích hoạt sau khi khoản thanh toán được quản trị viên xác nhận.</p>{qr.status === 'pending_payment' && <><button type="button" className="cm-btn cm-btn-primary" disabled={checkoutBusy} onClick={() => void reportSubscriptionTransfer()}>Tôi đã chuyển khoản</button><button type="button" className="cm-btn" disabled={checkoutBusy} onClick={() => void cancelSubscriptionOrder()}>Hủy đơn</button></>}</section>}
       <section className="student-surface student-settings-card">
         <h2>Lịch sử mua gói</h2>
         {data.purchases.length ? <ul>{data.purchases.map(item => <li key={item.id}>{name(item.planId)} · {fmt(item.amountVnd)} ₫ · {item.paymentMethod === 'wallet' ? 'Ví học tập' : 'VietQR'} · {fmtDate(item.purchasedAt)}</li>)}</ul> : <p>Chưa có giao dịch mua gói.</p>}

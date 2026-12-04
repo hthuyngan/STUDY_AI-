@@ -25,6 +25,7 @@ export default function StudentWalletPage() {
   const [qr, setQr] = useState<Qr | null>(null)
   const [amount, setAmount] = useState('50000')
   const [idempotencyKey, setIdempotencyKey] = useState('')
+  const [idempotencyScope, setIdempotencyScope] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -47,8 +48,9 @@ export default function StudentWalletPage() {
   async function createTopup() {
     const value = Number(amount)
     if (!Number.isSafeInteger(value) || value <= 0) { setError('Nhập số tiền nguyên dương bằng VND.'); return }
-    const key = idempotencyKey || crypto.randomUUID()
-    setIdempotencyKey(key); setBusy(true); setError(''); setNotice('')
+    const scope = String(value)
+    const key = idempotencyScope === scope && idempotencyKey ? idempotencyKey : crypto.randomUUID()
+    setIdempotencyKey(key); setIdempotencyScope(scope); setBusy(true); setError(''); setNotice('')
     try {
       const created = await request<Order>('payments/orders', undefined, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key }, body: JSON.stringify({ purpose: 'wallet_topup', amountVnd: value }) })
       setOrder(created)
@@ -64,7 +66,7 @@ export default function StudentWalletPage() {
     try {
       const updated = await request<Order>(`payments/orders/${encodeURIComponent(order.id)}/report-transfer`, undefined, { method: 'POST' })
       setOrder(updated); setNotice('Đã gửi thông tin chuyển khoản. Số dư chỉ thay đổi sau khi hệ thống xác nhận thanh toán.')
-      setIdempotencyKey('');
+      setIdempotencyKey(''); setIdempotencyScope('')
     } catch (reason) { setError(errorText(reason)) }
     finally { setBusy(false) }
   }
@@ -74,7 +76,7 @@ export default function StudentWalletPage() {
     setBusy(true); setError('')
     try {
       const updated = await request<Order>(`payments/orders/${encodeURIComponent(order.id)}/cancel`, undefined, { method: 'POST' })
-      setOrder(updated); setNotice('Đơn nạp tiền đã được hủy.')
+      setOrder(updated); setNotice('Đơn nạp tiền đã được hủy.'); setIdempotencyKey(''); setIdempotencyScope('')
     } catch (reason) { setError(errorText(reason)) }
     finally { setBusy(false) }
   }
@@ -90,6 +92,7 @@ export default function StudentWalletPage() {
     const timer = window.setInterval(() => {
       void request<Order>(`payments/orders/${encodeURIComponent(order.id)}`).then(next => {
         setOrder(next)
+        if (['confirmed', 'expired', 'cancelled', 'rejected'].includes(next.status)) { setIdempotencyKey(''); setIdempotencyScope('') }
         if (next.status === 'confirmed') { setNotice('Thanh toán đã được xác nhận.'); void reload() }
       }).catch(() => undefined)
     }, 8000)
