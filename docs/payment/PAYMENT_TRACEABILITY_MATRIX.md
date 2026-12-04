@@ -1,15 +1,15 @@
 # Payment traceability matrix
 
-| Requirement | Frontend | API | Service | Database | Test/evidence | Status |
-|---|---|---|---|---|---|---|
-| Learner wallet and totals | PAY04 pending | GET /api/v1/wallet | WalletController | wallets + wallet_transactions | compile; SQL pending | PARTIAL |
-| Learner ledger paging | PAY04 pending | GET /api/v1/wallet/transactions | WalletController | wallet_transactions | compile | IMPLEMENTED, SQL pending |
-| VND amount guards | PAY04 pending | POST /api/v1/payments/orders | FinancialService | payment_orders check | 2 unit cases pass | PARTIAL |
-| Idempotent top-up order | PAY04 pending | POST /api/v1/payments/orders + Idempotency-Key | FinancialService | unique user/key | SQL pending | PARTIAL |
-| Bank destination snapshot | PAY04 pending | GET order VietQR | FinancialService | payment_orders snapshot fields | compile | PARTIAL |
-| Transfer reporting | PAY04 pending | POST order/report-transfer | FinancialService | payment_orders status | compile | PARTIAL |
-| Manual admin confirmation | PAY07 pending | POST admin/orders/{id}/review | FinancialService | wallet + ledger + audit + order | SQL pending | PARTIAL |
-| Admin bank configuration | PAY07 pending | GET/PUT admin/bank-account | PaymentsController | bank_account_configs | SQL pending | PARTIAL |
-| Reconciliation | PAY07 pending | GET admin/reconciliation | FinancialService | wallets + ledger | simple unit test pass | PARTIAL |
-| Subscription checkout | existing subscription UI | not implemented | existing entitlement reused by future phase | existing subscriptions | not implemented | NOT IMPLEMENTED |
-| Concurrency, rollback, SQL constraints | n/a | payment APIs | FinancialService serializable transactions | SQL Server rowversion/indexes | SQL unavailable | PENDING LOCAL VERIFICATION |
+| Requirement | API/service | Persistence | Tests/evidence | Status |
+|---|---|---|---|---|
+| Learner wallet | GET /api/v1/wallet | wallets | backend build | Implemented; SQL pending |
+| Wallet ledger | GET /api/v1/wallet/transactions | wallet_transactions | build | Implemented; SQL pending |
+| Top-up order | POST /api/v1/payments/orders | payment_orders | validation and package unit tests | Implemented; SQL pending |
+| Transfer report/manual verify | payment report and admin review APIs | payment_orders, wallets, ledger, audit | build | Implemented; SQL pending |
+| Wallet subscription checkout | POST /api/v1/subscriptions/purchases/wallet | purchases, subscription, ledger, audit | idempotency and balance tests | Implemented |
+| VietQR subscription checkout | create payment order with purpose subscription; admin review | order snapshots, purchase, entitlement | package snapshot test | Implemented; SQL pending |
+| Entitlement/quota display | GET /api/v1/subscriptions/entitlement | existing subscription and AiUsageLogs | build | Implemented |
+| Expiration | order APIs and ExpirePendingOrdersAsync | payment_orders | idempotent unit test | Implemented on access; recurring scheduler pending |
+| Late transfer | admin late-transfer endpoints | payment_orders, audit, ledger | late transfer unit test | Implemented; SQL pending |
+| SQL concurrency and migration | SQL integration suite and local guide | SQL Server constraints/indexes | cloud SQL inaccessible | PENDING LOCAL VERIFICATION |
+| Browser/UI checkout | PAY04–PAY07 | n/a | frontend handoff contract | Not in scope |

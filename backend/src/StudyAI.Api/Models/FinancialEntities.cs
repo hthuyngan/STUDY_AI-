@@ -32,6 +32,10 @@ public sealed class PaymentOrder
     public string Purpose { get; set; } = "wallet_topup";
     public string IdempotencyKey { get; set; } = string.Empty;
     public decimal AmountVnd { get; set; }
+    public string? PlanIdSnapshot { get; set; }
+    public int? DurationDaysSnapshot { get; set; }
+    public string? BenefitsJsonSnapshot { get; set; }
+    public string? PaymentSnapshot { get; set; }
     public string BankBinSnapshot { get; set; } = string.Empty;
     public string AccountNumberSnapshot { get; set; } = string.Empty;
     public string AccountHolderSnapshot { get; set; } = string.Empty;
@@ -44,6 +48,27 @@ public sealed class PaymentOrder
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset? ReviewedAt { get; set; }
     public byte[] RowVersion { get; set; } = [];
+    public string? LateTransferReference { get; set; }
+    public decimal? LateTransferAmountVnd { get; set; }
+    public string? LateTransferEvidence { get; set; }
+    public string? LateTransferResolution { get; set; }
+    public string? LateTransferResolvedBy { get; set; }
+    public DateTimeOffset? LateTransferRecordedAt { get; set; }
+    public DateTimeOffset? LateTransferResolvedAt { get; set; }
+}
+
+public sealed class SubscriptionPurchase
+{
+    public string Id { get; set; } = string.Empty;
+    public string UserId { get; set; } = string.Empty;
+    public string PlanId { get; set; } = string.Empty;
+    public string PaymentOrderId { get; set; } = string.Empty;
+    public string PaymentMethod { get; set; } = string.Empty;
+    public decimal AmountVnd { get; set; }
+    public int DurationDays { get; set; }
+    public string BenefitsJson { get; set; } = "[]";
+    public string SubscriptionId { get; set; } = string.Empty;
+    public DateTimeOffset PurchasedAt { get; set; }
 }
 
 public sealed class BankAccountConfig

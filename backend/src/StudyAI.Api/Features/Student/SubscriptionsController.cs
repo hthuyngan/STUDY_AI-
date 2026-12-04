@@ -6,16 +6,34 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using StudyAI.Data;
 using StudyAI.Models;
+using StudyAI.Features.Payments;
 
 namespace StudyAI.Features.Student;
 
 [ApiController, Route("api/v1/subscriptions"), Authorize]
-public sealed class SubscriptionsController(StudyAIDbContext db) : ControllerBase
+public sealed class SubscriptionsController(StudyAIDbContext db, FinancialService financial) : ControllerBase
 {
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub") ?? "";
 
     [HttpGet("plans")]
     public async Task<IActionResult> Plans(CancellationToken ct) => Ok(await db.SubscriptionPlans.AsNoTracking().Where(p => p.IsActive).OrderBy(p => p.PriceVndMonthly).ToListAsync(ct));
+
+    [HttpGet("plans/{id}")]
+    [Authorize(Roles = "learner")]
+    public async Task<IActionResult> Plan(string id, CancellationToken ct)
+    {
+        var plan = await db.SubscriptionPlans.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.IsActive, ct);
+        return plan == null ? NotFound() : Ok(plan);
+    }
+
+    [HttpGet("purchases")]
+    [Authorize(Roles = "learner")]
+    public async Task<IActionResult> Purchases(CancellationToken ct) =>
+        Ok(await db.SubscriptionPurchases.AsNoTracking().Where(x => x.UserId == UserId).OrderByDescending(x => x.PurchasedAt).Take(100).ToListAsync(ct));
+
+    [HttpGet("entitlement")]
+    [Authorize(Roles = "learner")]
+    public async Task<IActionResult> Entitlement(CancellationToken ct) => Ok(await financial.CurrentSubscriptionAsync(UserId, ct));
 
     [HttpGet("me")]
     [Authorize(Roles = "learner")]
@@ -38,6 +56,16 @@ public sealed class SubscriptionsController(StudyAIDbContext db) : ControllerBas
             subscription = plan.Id == subscription?.PlanId ? subscription : null,
             requests, history
         });
+    }
+
+    [HttpPost("purchases/wallet")]
+    [Authorize(Roles = "learner")]
+    public async Task<IActionResult> PurchaseWithWallet(PurchaseRequest body, CancellationToken ct)
+    {
+        if (!Request.Headers.TryGetValue("Idempotency-Key", out var key)) return BadRequest(new { detail = "Idempotency-Key header is required." });
+        try { return Ok(await financial.BuyWithWalletAsync(UserId, body.PlanId, key.ToString(), ct)); }
+        catch (KeyNotFoundException ex) { return NotFound(new { detail = ex.Message }); }
+        catch (InvalidOperationException ex) { return Conflict(new { detail = ex.Message }); }
     }
 
     [HttpPost("requests")]
@@ -205,4 +233,5 @@ public sealed class SubscriptionsController(StudyAIDbContext db) : ControllerBas
     public sealed record PlanRequest(string PlanId);
     public sealed record PlanUpdate(long PriceVndMonthly, int DailyAiRequestLimit, string[]? Benefits, bool IsActive);
     public sealed record ReviewRequest(bool Approve, string? Note);
+    public sealed record PurchaseRequest(string PlanId);
 }

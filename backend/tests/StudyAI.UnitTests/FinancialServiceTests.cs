@@ -38,6 +38,80 @@ public sealed class FinancialServiceTests
         Assert.Contains("discrepancies", result.ToString());
     }
 
+    [Fact]
+    public async Task WalletDebitIsIdempotentAndCannotOverdraw()
+    {
+        await using var db = CreateDb();
+        db.Users.Add(new User { Id = "u-wallet", Role = "learner" });
+        db.Wallets.Add(new Wallet { Id = "w-wallet", UserId = "u-wallet", BalanceVnd = 120 });
+        await db.SaveChangesAsync();
+        var service = new FinancialService(db);
+        await service.DebitAsync("u-wallet", 100, "order:1", "purchase", default);
+        await service.DebitAsync("u-wallet", 100, "order:1", "purchase retry", default);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.DebitAsync("u-wallet", 30, "order:2", "purchase", default));
+        Assert.Equal(20m, (await db.Wallets.SingleAsync()).BalanceVnd);
+        Assert.Equal(1, await db.WalletTransactions.CountAsync());
+    }
+
+    [Fact]
+    public async Task WalletSubscriptionPurchaseActivatesExactlyOnce()
+    {
+        await using var db = CreateDb();
+        db.Users.Add(new User { Id = "u-plan", Role = "learner" });
+        db.SubscriptionPlans.Add(new SubscriptionPlan { Id = "paid", Name = "Paid", PriceVndMonthly = 80, DailyAiRequestLimit = 30, BenefitsJson = "[\"benefit\"]" });
+        db.Wallets.Add(new Wallet { Id = "w-plan", UserId = "u-plan", BalanceVnd = 100 });
+        await db.SaveChangesAsync();
+        var service = new FinancialService(db);
+        var first = await service.BuyWithWalletAsync("u-plan", "paid", "request-1", default);
+        var retry = await service.BuyWithWalletAsync("u-plan", "paid", "request-1", default);
+        Assert.Equal(first.Id, retry.Id);
+        Assert.Equal(20m, (await db.Wallets.SingleAsync()).BalanceVnd);
+        Assert.Single(await db.UserSubscriptions.ToListAsync());
+        Assert.Single(await db.SubscriptionPurchases.ToListAsync());
+        Assert.Contains("benefit", (await db.UserSubscriptions.SingleAsync()).BenefitsSnapshotJson);
+    }
+
+    [Fact]
+    public async Task SubscriptionOrderUsesAuthoritativePlanPriceAndSnapshotsBenefits()
+    {
+        await using var db = CreateDb();
+        db.Users.Add(new User { Id = "u-order", Role = "learner" });
+        db.SubscriptionPlans.Add(new SubscriptionPlan { Id = "paid", Name = "Paid", PriceVndMonthly = 12345, DailyAiRequestLimit = 30, BenefitsJson = "[\"snapshot\"]" });
+        db.BankAccountConfigs.Add(new BankAccountConfig { Id = 1, BankBin = "970415", AccountNumber = "123456", AccountHolder = "AITUTOR", IsActive = true });
+        await db.SaveChangesAsync();
+        var order = await new FinancialService(db).CreateSubscriptionOrderAsync("u-order", "paid", "idem-1", default);
+        Assert.Equal(12345m, order.AmountVnd);
+        Assert.Equal(30, order.DurationDaysSnapshot);
+        Assert.Contains("snapshot", order.BenefitsJsonSnapshot);
+    }
+
+    [Fact]
+    public async Task LateTransferRequiresAdminRecordedEvidenceAndExplicitResolution()
+    {
+        await using var db = CreateDb();
+        db.Users.Add(new User { Id = "u-late", Role = "learner" });
+        db.PaymentOrders.Add(new PaymentOrder { Id = "p-late", UserId = "u-late", AmountVnd = 500, Status = "cancelled", TransferReference = "STREF", IdempotencyKey = "i", ExpiresAt = DateTimeOffset.UtcNow.AddDays(-1), CreatedAt = DateTimeOffset.UtcNow.AddDays(-2) });
+        await db.SaveChangesAsync();
+        var service = new FinancialService(db);
+        await service.RecordLateTransferAsync("admin", "p-late", " bank-123 ", 500, "bank statement", default);
+        await service.ResolveLateTransferAsync("admin", "p-late", "credit_wallet", "approved", default);
+        Assert.Equal(500m, (await db.Wallets.SingleAsync()).BalanceVnd);
+        Assert.Equal("BANK123", (await db.PaymentOrders.SingleAsync()).LateTransferReference);
+    }
+
+    [Fact]
+    public async Task ExpirationIsIdempotent()
+    {
+        await using var db = CreateDb();
+        db.Users.Add(new User { Id = "u-exp", Role = "learner" });
+        db.PaymentOrders.Add(new PaymentOrder { Id = "p-exp", UserId = "u-exp", AmountVnd = 100, Status = "pending_payment", TransferReference = "STEXP", IdempotencyKey = "key", ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-1), CreatedAt = DateTimeOffset.UtcNow.AddHours(-1) });
+        await db.SaveChangesAsync();
+        var service = new FinancialService(db);
+        Assert.Equal(1, await service.ExpirePendingOrdersAsync(default));
+        Assert.Equal(0, await service.ExpirePendingOrdersAsync(default));
+        Assert.Equal("expired", (await db.PaymentOrders.SingleAsync()).Status);
+    }
+
     private static StudyAIDbContext CreateDb()
     {
         var options = new DbContextOptionsBuilder<StudyAIDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;

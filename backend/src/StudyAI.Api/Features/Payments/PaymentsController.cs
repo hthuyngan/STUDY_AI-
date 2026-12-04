@@ -19,24 +19,47 @@ public sealed class PaymentsController(StudyAIDbContext db, FinancialService fin
     {
         try
         {
-            if (body.Purpose != "wallet_topup") return BadRequest(new { detail = "Subscription checkout is not configured." });
             if (!Request.Headers.TryGetValue("Idempotency-Key", out var key)) return BadRequest(new { detail = "Idempotency-Key header is required." });
+            if (body.Purpose == "subscription")
+            {
+                if (string.IsNullOrWhiteSpace(body.PlanId)) return BadRequest(new { detail = "planId is required." });
+                return Ok(await financial.CreateSubscriptionOrderAsync(UserId, body.PlanId, key.ToString(), ct));
+            }
+            if (body.Purpose != "wallet_topup") return BadRequest(new { detail = "Purpose is invalid." });
             return Ok(await financial.CreateTopUpAsync(UserId, body.AmountVnd, key.ToString(), ct));
         }
         catch (ArgumentOutOfRangeException ex) { return BadRequest(new { detail = ex.Message }); }
         catch (ArgumentException ex) { return BadRequest(new { detail = ex.Message }); }
         catch (InvalidOperationException ex) { return Conflict(new { detail = ex.Message }); }
+        catch (KeyNotFoundException ex) { return NotFound(new { detail = ex.Message }); }
+    }
+
+    [HttpPost("subscriptions/wallet")]
+    [Authorize(Roles = "learner")]
+    public async Task<IActionResult> BuySubscription(BuySubscriptionRequest body, CancellationToken ct)
+    {
+        if (!Request.Headers.TryGetValue("Idempotency-Key", out var key)) return BadRequest(new { detail = "Idempotency-Key header is required." });
+        try { return Ok(await financial.BuyWithWalletAsync(UserId, body.PlanId, key.ToString(), ct)); }
+        catch (KeyNotFoundException ex) { return NotFound(new { detail = ex.Message }); }
+        catch (InvalidOperationException ex) { return Conflict(new { detail = ex.Message }); }
     }
 
     [HttpGet("orders")]
     [Authorize(Roles = "learner")]
-    public async Task<IActionResult> Mine(CancellationToken ct) => Ok(await db.PaymentOrders.AsNoTracking().Where(x => x.UserId == UserId).OrderByDescending(x => x.CreatedAt).Take(100).ToListAsync(ct));
+    public async Task<IActionResult> Mine(CancellationToken ct)
+    {
+        var now = DateTimeOffset.UtcNow;
+        await db.PaymentOrders.Where(x => x.UserId == UserId && x.Status == "pending_payment" && x.ExpiresAt <= now)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "expired"), ct);
+        return Ok(await db.PaymentOrders.AsNoTracking().Where(x => x.UserId == UserId).OrderByDescending(x => x.CreatedAt).Take(100).ToListAsync(ct));
+    }
 
     [HttpGet("orders/{id}")]
     [Authorize(Roles = "learner")]
     public async Task<IActionResult> MineById(string id, CancellationToken ct)
     {
-        var order = await db.PaymentOrders.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.UserId == UserId, ct);
+        var order = await db.PaymentOrders.SingleOrDefaultAsync(x => x.Id == id && x.UserId == UserId, ct);
+        if (order?.Status == "pending_payment" && order.ExpiresAt <= DateTimeOffset.UtcNow) { order.Status = "expired"; await db.SaveChangesAsync(ct); }
         return order == null ? NotFound() : Ok(order);
     }
 
@@ -73,12 +96,42 @@ public sealed class PaymentsController(StudyAIDbContext db, FinancialService fin
     public async Task<IActionResult> AdminOrders([FromQuery] string? status, [FromQuery] string? q, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default)
     {
         if (page < 1 || pageSize is < 1 or > 100) return BadRequest();
+        var now = DateTimeOffset.UtcNow;
+        await db.PaymentOrders.Where(x => x.Status == "pending_payment" && x.ExpiresAt <= now)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "expired"), ct);
         var query = db.PaymentOrders.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(x => x.Status == status);
         if (!string.IsNullOrWhiteSpace(q)) query = query.Where(x => x.Id.Contains(q) || x.UserId.Contains(q) || x.TransferReference.Contains(q));
         var total = await query.CountAsync(ct);
         var items = await query.OrderByDescending(x => x.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         return Ok(new { items, total, page, pageSize });
+    }
+
+    [HttpGet("admin/late-transfers")]
+    [Authorize(Roles = "admin")]
+    public async Task<IActionResult> LateTransfers(CancellationToken ct) =>
+        Ok(await db.PaymentOrders.AsNoTracking().Where(x => x.Status == "expired" || x.Status == "cancelled").OrderByDescending(x => x.CreatedAt).Take(500).ToListAsync(ct));
+
+    [HttpPost("admin/orders/{id}/late-transfer")]
+    [Authorize(Roles = "admin")]
+    public async Task<IActionResult> RecordLateTransfer(string id, LateTransferRequest body, CancellationToken ct)
+    {
+        try { return Ok(await financial.RecordLateTransferAsync(UserId, id, body.BankTransactionReference, body.AmountVnd, body.Evidence, ct)); }
+        catch (KeyNotFoundException) { return NotFound(); }
+        catch (ArgumentException ex) { return BadRequest(new { detail = ex.Message }); }
+        catch (DbUpdateException) { return Conflict(new { detail = "Bank reference has already been used." }); }
+        catch (InvalidOperationException ex) { return Conflict(new { detail = ex.Message }); }
+    }
+
+    [HttpPost("admin/orders/{id}/late-transfer/resolve")]
+    [Authorize(Roles = "admin")]
+    public async Task<IActionResult> ResolveLateTransfer(string id, ResolveLateTransferRequest body, CancellationToken ct)
+    {
+        try { return Ok(await financial.ResolveLateTransferAsync(UserId, id, body.Resolution, body.Note, ct)); }
+        catch (KeyNotFoundException) { return NotFound(); }
+        catch (ArgumentException ex) { return BadRequest(new { detail = ex.Message }); }
+        catch (DbUpdateException) { return Conflict(new { detail = "Financial reference has already been used." }); }
+        catch (InvalidOperationException ex) { return Conflict(new { detail = ex.Message }); }
     }
 
     [HttpPost("admin/orders/{id}/review")]
@@ -127,7 +180,10 @@ public sealed class PaymentsController(StudyAIDbContext db, FinancialService fin
     [Authorize(Roles = "admin")]
     public Task<object> Reconcile(CancellationToken ct) => financial.ReconcileAsync(ct);
 
-    public sealed record CreateOrderRequest(string Purpose, decimal AmountVnd);
+    public sealed record CreateOrderRequest(string Purpose, decimal AmountVnd, string? PlanId);
+    public sealed record BuySubscriptionRequest(string PlanId);
+    public sealed record LateTransferRequest(string BankTransactionReference, decimal AmountVnd, string Evidence);
+    public sealed record ResolveLateTransferRequest(string Resolution, string Note);
     public sealed record ReviewPaymentRequest(bool Confirm, string? BankTransactionReference, string? Note);
     public sealed record UpdateBankAccountRequest(string BankBin, string AccountNumber, string AccountHolder, bool IsActive);
 }

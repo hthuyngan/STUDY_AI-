@@ -1,12 +1,9 @@
 # Payment test report
 
-## Cloud run
-
-- Backend build after financial API and migration changes: passed, 0 errors, 25 existing warnings.
-- EF migration SQL generation: passed.
-- SQL Server database migration/integration: pending local verification because Cloud proxy denied SQL Server image blob access.
-- Existing backend unit suite at pre-payment baseline: 382 passed, 6 failed. Names and dispositions are in PAY00. No failures have been deleted or weakened.
-- Targeted financial unit tests: execution pending after compilation.
-- Production database modifications: none.
-
-EF InMemory tests are used only for simple input and model behavior. They do not verify SQL Server locking, unique indexes, rowversion, or transaction rollback.
+- Backend build: passed, 0 errors, 25 pre-existing compiler warnings.
+- Targeted payment unit tests: passed, 8 passed, 0 failed.
+- Full backend unit suite: rerun pending in this execution.
+- EF migration script: generated for 20261204110000_AddSubscriptionCheckoutAndReconciliation.
+- SQL Server integration, transaction rollback, rowversion, uniqueness/concurrency, and migration application: PENDING LOCAL VERIFICATION. Cloud proxy blocks SQL Server image layer host.
+- Existing six test failures: documented in BASELINE_FAILURES.md.
+- EF InMemory unit results do not prove SQL Server locking behavior.

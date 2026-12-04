@@ -70,6 +70,7 @@ public interface IApplicationDbContext
     DbSet<PaymentOrder> PaymentOrders { get; }
     DbSet<BankAccountConfig> BankAccountConfigs { get; }
     DbSet<FinancialAuditLog> FinancialAuditLogs { get; }
+    DbSet<SubscriptionPurchase> SubscriptionPurchases { get; }
 
     EntityEntry<TEntity> Entry<TEntity>(TEntity entity) where TEntity : class;
 

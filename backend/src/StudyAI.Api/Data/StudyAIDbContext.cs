@@ -121,6 +121,7 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
     public DbSet<PaymentOrder> PaymentOrders => Set<PaymentOrder>();
     public DbSet<BankAccountConfig> BankAccountConfigs => Set<BankAccountConfig>();
     public DbSet<FinancialAuditLog> FinancialAuditLogs => Set<FinancialAuditLog>();
+    public DbSet<SubscriptionPurchase> SubscriptionPurchases => Set<SubscriptionPurchase>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -171,6 +172,14 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
             entity.Property(x => x.Purpose).HasMaxLength(32);
             entity.Property(x => x.IdempotencyKey).HasMaxLength(128).IsRequired();
             entity.Property(x => x.AmountVnd).HasColumnType("decimal(19,0)");
+            entity.Property(x => x.PlanIdSnapshot).HasMaxLength(32);
+            entity.Property(x => x.BenefitsJsonSnapshot).HasColumnType("nvarchar(max)");
+            entity.Property(x => x.PaymentSnapshot).HasColumnType("nvarchar(max)");
+            entity.Property(x => x.LateTransferReference).HasMaxLength(128);
+            entity.Property(x => x.LateTransferAmountVnd).HasColumnType("decimal(19,0)");
+            entity.Property(x => x.LateTransferEvidence).HasMaxLength(1000);
+            entity.Property(x => x.LateTransferResolution).HasMaxLength(40);
+            entity.Property(x => x.LateTransferResolvedBy).HasMaxLength(64);
             entity.Property(x => x.BankBinSnapshot).HasMaxLength(16).IsRequired();
             entity.Property(x => x.AccountNumberSnapshot).HasMaxLength(32).IsRequired();
             entity.Property(x => x.AccountHolderSnapshot).HasMaxLength(128).IsRequired();
@@ -204,6 +213,23 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
             entity.Property(x => x.Detail).HasMaxLength(1000);
             entity.HasIndex(x => new { x.EntityId, x.CreatedAt });
         });
+        modelBuilder.Entity<SubscriptionPurchase>(entity =>
+        {
+            entity.ToTable("subscription_purchases");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.UserId).HasMaxLength(64);
+            entity.Property(x => x.PlanId).HasMaxLength(32);
+            entity.Property(x => x.PaymentOrderId).HasMaxLength(64);
+            entity.Property(x => x.PaymentMethod).HasMaxLength(24);
+            entity.Property(x => x.AmountVnd).HasColumnType("decimal(19,0)");
+            entity.Property(x => x.BenefitsJson).HasColumnType("nvarchar(max)");
+            entity.Property(x => x.SubscriptionId).HasMaxLength(64);
+            entity.HasIndex(x => x.PaymentOrderId).IsUnique();
+            entity.HasIndex(x => new { x.UserId, x.PurchasedAt });
+            entity.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<SubscriptionPlan>().WithMany().HasForeignKey(x => x.PlanId).OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<SubscriptionPlan>(entity =>
         {
             entity.ToTable("subscription_plans");
@@ -221,6 +247,8 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
             entity.Property(x => x.UserId).HasMaxLength(64);
             entity.Property(x => x.PlanId).HasMaxLength(32);
             entity.Property(x => x.Status).HasMaxLength(24);
+            entity.Property(x => x.PurchaseId).HasMaxLength(64);
+            entity.Property(x => x.BenefitsSnapshotJson).HasColumnType("nvarchar(max)");
             entity.Property(x => x.RowVersion).IsRequired(false).IsRowVersion();
             entity.HasIndex(x => new { x.UserId, x.Status, x.ExpiresAt });
             entity.HasOne<SubscriptionPlan>().WithMany().HasForeignKey(x => x.PlanId).OnDelete(DeleteBehavior.Restrict);
