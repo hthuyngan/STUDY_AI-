@@ -9,3 +9,7 @@
 - Orders expire 30 minutes after creation in UTC. A read of learner/admin order lists or an explicit expiration service call transitions overdue unpaid orders to expired. There is no periodic scheduler configured yet.
 - A transfer report never credits funds. Admin verification requires a unique normalized bank transaction reference.
 - Late transfer evidence is recorded against an expired/cancelled order. Funds stay unresolved until an admin decision. Wallet credit is supported for top-up orders only. Late subscription orders require explicit subscription-specific manual handling. No external bank refund is claimed complete.
+
+- A hosted background worker expires unpaid orders in UTC batches of at most 100 every 30 seconds. Each batch conditionally updates only rows still pending and expired, so multiple instances can safely compete without duplicate transitions.
+- Admin confirmation requires the actual received amount and an exact match with the order. Mismatched payments must enter late-transfer reconciliation. Bank references are normalized and unique across normal confirmation and late-transfer evidence.
+- Late subscription activation requires exact received amount, no active entitlement and an available snapshotted plan. It records purchase/history/audit atomically and never moves money through the wallet.

@@ -22,9 +22,11 @@ Authentication uses the existing bearer JWT. All financial actions are learner o
 | POST /api/v1/payments/admin/orders/{id}/review | admin | {confirm,bankTransactionReference,note}; confirmation requires reference, rejection records note |
 | GET /api/v1/payments/admin/late-transfers | admin | Expired/cancelled orders for review |
 | POST /api/v1/payments/admin/orders/{id}/late-transfer | admin | {bankTransactionReference,amountVnd,evidence}; records evidence and enters reconciliation_required |
-| POST /api/v1/payments/admin/orders/{id}/late-transfer/resolve | admin | {resolution,note}; resolution is credit_wallet, manual_refund_required, or reject |
+| POST /api/v1/payments/admin/orders/{id}/late-transfer/resolve | admin | {resolution,note}; resolution is activate_subscription, credit_wallet, manual_refund_required, or reject |
 | GET /api/v1/payments/admin/audit?entityId= | admin | Financial audit history |
 | GET/PUT /api/v1/payments/admin/bank-account | admin | Read or configure the singleton VietQR destination |
 | GET /api/v1/payments/admin/reconciliation | admin | Wallet and ledger discrepancy list |
 
 Errors use existing ASP.NET problem responses or a {detail} object. Learner routes filter by authenticated user ID. Admin routes require role=admin.
+
+Expiry is also run by a backend worker in batches. Normal admin confirmation requires actual receivedAmountVnd equal to the order amount. Late subscription resolution supports activate_subscription only for an exact-amount verified transfer when the learner has no active subscription.

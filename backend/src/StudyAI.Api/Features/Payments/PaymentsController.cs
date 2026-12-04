@@ -138,9 +138,10 @@ public sealed class PaymentsController(StudyAIDbContext db, FinancialService fin
     [Authorize(Roles = "admin")]
     public async Task<IActionResult> Review(string id, ReviewPaymentRequest body, CancellationToken ct)
     {
-        try { return Ok(await financial.ReviewAsync(UserId, id, body.Confirm, body.BankTransactionReference, body.Note, ct)); }
+        try { return Ok(await financial.ReviewAsync(UserId, id, body.Confirm, body.BankTransactionReference, body.ReceivedAmountVnd, body.Note, ct)); }
         catch (KeyNotFoundException) { return NotFound(); }
         catch (ArgumentException ex) { return BadRequest(new { detail = ex.Message }); }
+        catch (DbUpdateConcurrencyException) { return Conflict(new { detail = "Order changed concurrently. Reload before reviewing." }); }
         catch (DbUpdateException) { return Conflict(new { detail = "Bank reference or financial reference has already been used." }); }
         catch (InvalidOperationException ex) { return Conflict(new { detail = ex.Message }); }
     }
@@ -184,6 +185,6 @@ public sealed class PaymentsController(StudyAIDbContext db, FinancialService fin
     public sealed record BuySubscriptionRequest(string PlanId);
     public sealed record LateTransferRequest(string BankTransactionReference, decimal AmountVnd, string Evidence);
     public sealed record ResolveLateTransferRequest(string Resolution, string Note);
-    public sealed record ReviewPaymentRequest(bool Confirm, string? BankTransactionReference, string? Note);
+    public sealed record ReviewPaymentRequest(bool Confirm, string? BankTransactionReference, decimal? ReceivedAmountVnd, string? Note);
     public sealed record UpdateBankAccountRequest(string BankBin, string AccountNumber, string AccountHolder, bool IsActive);
 }

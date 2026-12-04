@@ -9,7 +9,7 @@
 | Wallet subscription checkout | POST /api/v1/subscriptions/purchases/wallet | purchases, subscription, ledger, audit | idempotency and balance tests | Implemented |
 | VietQR subscription checkout | create payment order with purpose subscription; admin review | order snapshots, purchase, entitlement | package snapshot test | Implemented; SQL pending |
 | Entitlement/quota display | GET /api/v1/subscriptions/entitlement | existing subscription and AiUsageLogs | build | Implemented |
-| Expiration | order APIs and ExpirePendingOrdersAsync | payment_orders | idempotent unit test | Implemented on access; recurring scheduler pending |
-| Late transfer | admin late-transfer endpoints | payment_orders, audit, ledger | late transfer unit test | Implemented; SQL pending |
+| Expiration | order APIs and ExpirePendingOrdersAsync | payment_orders | idempotent unit test | Implemented with 30-second hosted worker and guarded batches |
+| Late transfer | admin late-transfer endpoints | payment_orders, audit, ledger, subscription purchase | late transfer unit tests | Implemented; SQL pending |
 | SQL concurrency and migration | SQL integration suite and local guide | SQL Server constraints/indexes | cloud SQL inaccessible | PENDING LOCAL VERIFICATION |
 | Browser/UI checkout | PAY04–PAY07 | n/a | frontend handoff contract | Not in scope |

@@ -112,6 +112,39 @@ public sealed class FinancialServiceTests
         Assert.Equal("expired", (await db.PaymentOrders.SingleAsync()).Status);
     }
 
+    [Fact]
+    public async Task LateTransferRequiresExplicitResolutionAndRejectsReusedReference()
+    {
+        await using var db = CreateDb();
+        db.Users.AddRange(new User { Id = "u-a", Role = "learner" }, new User { Id = "u-b", Role = "learner" });
+        db.PaymentOrders.AddRange(
+            new PaymentOrder { Id = "p-a", UserId = "u-a", AmountVnd = 500, Status = "cancelled", TransferReference = "STAAA", IdempotencyKey = "i-a", ExpiresAt = DateTimeOffset.UtcNow.AddDays(-1), CreatedAt = DateTimeOffset.UtcNow.AddDays(-2) },
+            new PaymentOrder { Id = "p-b", UserId = "u-b", AmountVnd = 500, Status = "expired", TransferReference = "STBBB", IdempotencyKey = "i-b", ExpiresAt = DateTimeOffset.UtcNow.AddDays(-1), CreatedAt = DateTimeOffset.UtcNow.AddDays(-2) });
+        await db.SaveChangesAsync();
+        var service = new FinancialService(db);
+        await service.RecordLateTransferAsync("admin", "p-a", "bank-unique-1", 499, "statement", default);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.RecordLateTransferAsync("admin", "p-b", " BANK UNIQUE 1 ", 500, "statement", default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ResolveLateTransferAsync("admin", "p-a", "credit_wallet", "amount mismatch", default));
+        await service.ResolveLateTransferAsync("admin", "p-a", "manual_refund_required", "reviewed", default);
+        Assert.Empty(await db.Wallets.ToListAsync());
+    }
+
+    [Fact]
+    public async Task LateSubscriptionCanActivateOnlyExactEligiblePurchase()
+    {
+        await using var db = CreateDb();
+        db.Users.Add(new User { Id = "u-late-plan", Role = "learner" });
+        db.SubscriptionPlans.Add(new SubscriptionPlan { Id = "paid", Name = "Paid", PriceVndMonthly = 500, DailyAiRequestLimit = 20, BenefitsJson = "[]" });
+        db.PaymentOrders.Add(new PaymentOrder { Id = "p-late-plan", UserId = "u-late-plan", Purpose = "subscription", PlanIdSnapshot = "paid", DurationDaysSnapshot = 30, BenefitsJsonSnapshot = "[]", AmountVnd = 500, Status = "expired", TransferReference = "STLATEPLAN", IdempotencyKey = "ip", ExpiresAt = DateTimeOffset.UtcNow.AddDays(-1), CreatedAt = DateTimeOffset.UtcNow.AddDays(-2) });
+        await db.SaveChangesAsync();
+        var service = new FinancialService(db);
+        await service.RecordLateTransferAsync("admin", "p-late-plan", "late-sub-123", 500, "bank statement", default);
+        await service.ResolveLateTransferAsync("admin", "p-late-plan", "activate_subscription", "payment verified", default);
+        Assert.Single(await db.UserSubscriptions.ToListAsync());
+        Assert.Single(await db.SubscriptionPurchases.ToListAsync());
+        Assert.Empty(await db.WalletTransactions.ToListAsync());
+    }
+
     private static StudyAIDbContext CreateDb()
     {
         var options = new DbContextOptionsBuilder<StudyAIDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;

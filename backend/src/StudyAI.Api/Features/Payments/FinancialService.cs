@@ -179,24 +179,28 @@ public sealed class FinancialService(StudyAIDbContext db)
         return new { plan, subscription, used, remainingAiRequests = Math.Max(0, plan.DailyAiRequestLimit - used) };
     }
 
-    public async Task<PaymentOrder> ReviewAsync(string adminId, string id, bool confirm, string? bankReference, string? note, CancellationToken ct) =>
+    public async Task<PaymentOrder> ReviewAsync(string adminId, string id, bool confirm, string? bankReference, decimal? receivedAmount, string? note, CancellationToken ct) =>
         await InTransactionAsync(async () =>
         {
             var order = await db.PaymentOrders.SingleOrDefaultAsync(x => x.Id == id, ct)
                 ?? throw new KeyNotFoundException();
             if (order.Status == (confirm ? "confirmed" : "rejected"))
             {
-                if (confirm && !string.Equals(order.BankTransactionReference, bankReference?.Trim(), StringComparison.Ordinal))
+                if (confirm && !string.Equals(order.BankTransactionReference, bankReference is null ? null : NormalizeReference(bankReference), StringComparison.Ordinal))
                     throw new InvalidOperationException("This payment was already confirmed with a different bank reference.");
                 return order;
             }
             EvaluateExpiry(order);
             if (order.Status != "awaiting_verification") throw new InvalidOperationException("Only reported transfers can be reviewed.");
             if (confirm && string.IsNullOrWhiteSpace(bankReference)) throw new ArgumentException("A bank transaction reference is required.");
+            if (confirm && receivedAmount != order.AmountVnd) throw new ArgumentException("Received amount must exactly match the order amount. Record mismatches through late-transfer reconciliation.");
             var now = DateTimeOffset.UtcNow;
             if (confirm)
             {
-                order.BankTransactionReference = NormalizeReference(bankReference!);
+                var normalizedReference = NormalizeReference(bankReference!);
+                if (await db.PaymentOrders.AnyAsync(x => x.Id != order.Id && x.BankTransactionReference == normalizedReference, ct))
+                    throw new InvalidOperationException("Bank transaction reference has already been used.");
+                order.BankTransactionReference = normalizedReference;
                 if (order.Purpose == "wallet_topup")
                 {
                     var wallet = await GetOrCreateWalletAsync(order.UserId, ct);
@@ -235,10 +239,12 @@ public sealed class FinancialService(StudyAIDbContext db)
             var order = await db.PaymentOrders.SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new KeyNotFoundException();
             if (order.Status is not ("expired" or "cancelled")) throw new InvalidOperationException("Only expired or cancelled orders use late reconciliation.");
             ValidateAmount(amount);
-            if (amount != order.AmountVnd) throw new ArgumentException("Received amount must match the order amount.");
             if (string.IsNullOrWhiteSpace(evidence) || evidence.Length > 1000) throw new ArgumentException("Transfer evidence is required.");
             if (!string.IsNullOrWhiteSpace(order.LateTransferReference)) throw new InvalidOperationException("Late transfer evidence already exists.");
             order.LateTransferReference = NormalizeReference(bankReference);
+            if (await db.PaymentOrders.AnyAsync(x => x.Id != order.Id && x.BankTransactionReference == order.LateTransferReference, ct))
+                throw new InvalidOperationException("Bank transaction reference has already been used.");
+            order.BankTransactionReference = order.LateTransferReference;
             order.LateTransferAmountVnd = amount;
             order.LateTransferEvidence = evidence.Trim();
             order.LateTransferResolution = "reconciliation_required";
@@ -254,20 +260,36 @@ public sealed class FinancialService(StudyAIDbContext db)
             var order = await db.PaymentOrders.SingleOrDefaultAsync(x => x.Id == id, ct) ?? throw new KeyNotFoundException();
             if (order.LateTransferResolution != "reconciliation_required" || order.LateTransferReference == null)
                 throw new InvalidOperationException("Order has no unresolved late transfer.");
-            if (resolution is not ("credit_wallet" or "manual_refund_required" or "reject"))
+            if (resolution is not ("activate_subscription" or "credit_wallet" or "manual_refund_required" or "reject"))
                 throw new ArgumentException("Unsupported late transfer resolution.");
             var now = DateTimeOffset.UtcNow;
+            var amount = order.LateTransferAmountVnd!.Value;
             if (resolution == "credit_wallet")
             {
                 if (order.Purpose == "subscription")
                     throw new InvalidOperationException("Late subscription transfer requires an explicit subscription decision. No wallet credit was made.");
+                if (amount != order.AmountVnd)
+                    throw new InvalidOperationException("Transfer amount differs from the order amount. Resolve as manual_refund_required or reject.");
                 var wallet = await GetOrCreateWalletAsync(order.UserId, ct);
                 await db.Entry(wallet).ReloadAsync(ct);
-                var amount = order.LateTransferAmountVnd!.Value;
                 wallet.BalanceVnd += amount;
                 wallet.TotalDepositedVnd += amount;
                 wallet.UpdatedAt = now;
                 db.WalletTransactions.Add(new WalletTransaction { WalletId = wallet.Id, UserId = wallet.UserId, Type = "credit", AmountVnd = amount, BalanceAfterVnd = wallet.BalanceVnd, Reference = $"late:{order.Id}", Description = "Admin-approved late transfer", CreatedAt = now });
+                order.Status = "confirmed";
+            }
+            if (resolution == "activate_subscription")
+            {
+                if (order.Purpose != "subscription" || amount != order.AmountVnd)
+                    throw new InvalidOperationException("Only an exact-amount late subscription payment can activate.");
+                if (await HasActiveSubscriptionAsync(order.UserId, ct))
+                    throw new InvalidOperationException("An active subscription exists. Keep the transfer under manual reconciliation.");
+                var plan = await db.SubscriptionPlans.SingleOrDefaultAsync(x => x.Id == order.PlanIdSnapshot, ct)
+                    ?? throw new InvalidOperationException("Snapshotted subscription package is unavailable.");
+                if (await db.SubscriptionPurchases.AnyAsync(x => x.PaymentOrderId == order.Id, ct))
+                    throw new InvalidOperationException("Subscription purchase already exists.");
+                var purchaseId = $"purchase_{Guid.NewGuid():N}";
+                ActivateSubscription(order.UserId, plan, purchaseId, order.Id, "vietqr_late", now, order.AmountVnd, order.DurationDaysSnapshot ?? 30, order.BenefitsJsonSnapshot);
                 order.Status = "confirmed";
             }
             order.LateTransferResolution = resolution;
@@ -282,9 +304,18 @@ public sealed class FinancialService(StudyAIDbContext db)
         await InTransactionAsync(async () =>
         {
             var now = DateTimeOffset.UtcNow;
-            var orders = await db.PaymentOrders.Where(x => x.Status == "pending_payment" && x.ExpiresAt <= now).ToListAsync(ct);
-            foreach (var order in orders) order.Status = "expired";
-            return orders.Count;
+            var expiredIds = await db.PaymentOrders.AsNoTracking()
+                .Where(x => x.Status == "pending_payment" && x.ExpiresAt <= now)
+                .OrderBy(x => x.ExpiresAt).Select(x => x.Id).Take(100).ToListAsync(ct);
+            if (expiredIds.Count == 0) return 0;
+            if (!db.Database.IsRelational())
+            {
+                var candidates = await db.PaymentOrders.Where(x => expiredIds.Contains(x.Id) && x.Status == "pending_payment" && x.ExpiresAt <= now).ToListAsync(ct);
+                foreach (var candidate in candidates) candidate.Status = "expired";
+                return candidates.Count;
+            }
+            return await db.PaymentOrders.Where(x => expiredIds.Contains(x.Id) && x.Status == "pending_payment" && x.ExpiresAt <= now)
+                .ExecuteUpdateAsync(update => update.SetProperty(x => x.Status, "expired"), ct);
         }, ct);
 
     private async Task<bool> HasActiveSubscriptionAsync(string userId, CancellationToken ct)

@@ -37,3 +37,11 @@ try {
 ```
 
 Create and remove the disposable database through an explicitly reviewed local SQL administration session after confirming its exact generated name. This script intentionally does not issue DROP DATABASE.
+
+The integration test `FinancialConcurrencyIntegrationTests.ConcurrentWalletDebitsCannotSpendTheSameBalanceTwice` requires a real SQL Server disposable database. Run it with:
+
+```powershell
+dotnet test tests/StudyAI.IntegrationTests/StudyAI.IntegrationTests.csproj --filter FullyQualifiedName~FinancialConcurrencyIntegrationTests
+```
+
+It seeds one learner with 100 VND, races two independent 80 VND debits, and requires one successful debit, one insufficient-balance result, and an 20 VND reconciled balance. Do not treat InMemory test results as SQL concurrency evidence.
