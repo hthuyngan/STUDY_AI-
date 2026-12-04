@@ -24,6 +24,7 @@ Last updated: 2026-12-04 (UTC)
 | DATA01 | Partial: source dataset structure and references audited; stale manifest counts corrected. Found 519 questions marked published while validation says human review required, repeated prompt groups and missing per-question verification metadata. SQL/data preservation and independent solution review remain open. | pending commit | `scripts/audit_math12_dataset.py`; `docs/audit/DATA_VALIDATION_REPORT.md`; zero structural errors, no database touched. |
 | ROLE01 | Partial: role shells, API/controller surfaces, role policies and existing ownership tests inventoried. Fixed direct question publish so it requires prior approval; regression tests added. Browser and API role matrix remain unrun. | pending commit | `docs/audit/ROLE_COVERAGE_REPORT.md`; `dotnet` unavailable. |
 | UI01 | Partial static review: payment/admin flows include status, loading/error/empty, form labels, announcements, QR alt text and small-screen table scrolling. Frontend build passes; browser/responsive/accessibility walkthrough is pending. | pending commit | `docs/audit/UI_ACCESSIBILITY_REPORT.md`. |
+| SEC01 | Partial source review: found and fixed direct question publication bypass; reviewed JWT secrets, refresh cookie, KaTeX rendering, uploads, EF query use and financial controls. Runtime penetration/integration review and global rate limiting remain open. | pending commit | `docs/audit/SECURITY_REVIEW_REPORT.md`; no raw SQL matches; tests unrun due missing .NET. |
 
 ## Blockers and known findings
 
@@ -37,7 +38,7 @@ Last updated: 2026-12-04 (UTC)
 
 ## Next task
 
-SEC01: continue whole-system security source review and remediate confirmed P0/P1 findings; document residual risks and tests blocked by .NET/SQL/browser absence.
+SQL01/PAY12: keep generated scripts/tests ready and attempt only safe local SQL Server verification; mark pending because Cloud proxy blocks SQL images.
 
 ## Remaining queue
 
