@@ -25,6 +25,7 @@ Last updated: 2026-12-04 (UTC)
 | ROLE01 | Partial: role shells, API/controller surfaces, role policies and existing ownership tests inventoried. Fixed direct question publish so it requires prior approval; regression tests added. Browser and API role matrix remain unrun. | pending commit | `docs/audit/ROLE_COVERAGE_REPORT.md`; `dotnet` unavailable. |
 | UI01 | Partial static review: payment/admin flows include status, loading/error/empty, form labels, announcements, QR alt text and small-screen table scrolling. Frontend build passes; browser/responsive/accessibility walkthrough is pending. | pending commit | `docs/audit/UI_ACCESSIBILITY_REPORT.md`. |
 | SEC01 | Partial source review: found and fixed direct question publication bypass; reviewed JWT secrets, refresh cookie, KaTeX rendering, uploads, EF query use and financial controls. Runtime penetration/integration review and global rate limiting remain open. | pending commit | `docs/audit/SECURITY_REVIEW_REPORT.md`; no raw SQL matches; tests unrun due missing .NET. |
+| SQL01/PAY12 | Prepared: real SQL Server schema and concurrency integration cases now cover concurrent debit, duplicate confirmation, subscription activation, reference reuse and rollback; local migration/preservation guide updated. Execution blocked because SQL image layers are denied by proxy and `dotnet` is absent. | pending commit | `docs/payment/LOCAL_SQL_VERIFICATION_GUIDE.md`; no production DB touched. |
 
 ## Blockers and known findings
 
@@ -38,7 +39,7 @@ Last updated: 2026-12-04 (UTC)
 
 ## Next task
 
-SQL01/PAY12: keep generated scripts/tests ready and attempt only safe local SQL Server verification; mark pending because Cloud proxy blocks SQL images.
+QA01: run available builds and test suites, classify the six baseline failures, and record all unavailable commands without weakening expectations.
 
 ## Remaining queue
 

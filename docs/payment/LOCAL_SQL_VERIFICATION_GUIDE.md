@@ -8,14 +8,14 @@ Use a local SQL Server 2022 instance. Never point automated tests at `StudyAIDb`
 4. Run `dotnet test tests/StudyAI.UnitTests/StudyAI.UnitTests.csproj`.
 5. Run `dotnet test tests/StudyAI.IntegrationTests/StudyAI.IntegrationTests.csproj` with the disposable test connection only.
 6. Verify `IX_payment_orders_UserId_IdempotencyKey`, unique transfer and bank reference indexes, check constraints, wallet rowversion, snapshot columns, and reconciliation output.
-7. Run two concurrent confirmations for one reported order and two concurrent debits against one wallet. Assert one credit/debit commits, ledger totals equal wallet balance, and retrying the same bank reference conflicts.
+7. Run concurrent confirmations for one reported top-up order and one subscription order; assert exactly one wallet credit or subscription purchase exists. Race two different orders with the same bank reference and require only one confirmation to commit. Run two concurrent debits against one wallet and assert one debit succeeds.
 8. Verify a failed transaction leaves the wallet, order, ledger, and audit unchanged.
 9. Drop only the specifically generated disposable test database after verifying its exact name and that it starts with `StudyAIDb_Clean_`.
 
 Migration script for inspection can be generated with:
 
 ```sh
-dotnet ef migrations script 20261130100000_AddSubscriptions 20261204100000_AddWalletAndPaymentOrders --project src/StudyAI.Api --startup-project src/StudyAI.Api --output payment-migration.sql
+dotnet ef migrations script 20261130100000_AddSubscriptions 20261204110000_AddSubscriptionCheckoutAndReconciliation --project src/StudyAI.Api --startup-project src/StudyAI.Api --output payment-migration.sql
 ```
 
 Cloud validation is pending because its proxy denied the SQL Server image layer host. Do not report SQL Server verification as passed until these steps run successfully.
@@ -45,3 +45,7 @@ dotnet test tests/StudyAI.IntegrationTests/StudyAI.IntegrationTests.csproj --fil
 ```
 
 It seeds one learner with 100 VND, races two independent 80 VND debits, and requires one successful debit, one insufficient-balance result, and an 20 VND reconciled balance. Do not treat InMemory test results as SQL concurrency evidence.
+
+Additional SQL-only cases in `FinancialConcurrencyIntegrationTests` cover concurrent top-up confirmation, concurrent subscription activation, cross-order bank-reference reuse, and transaction rollback on an unavailable snapshotted package. Filter with `--filter FullyQualifiedName~FinancialConcurrencyIntegrationTests`.
+
+For representative data preservation, restore an owner-approved sanitized **non-production TEST backup** to a fresh database whose name is `StudyAIDb_Clean_<GUID>`. Record the source backup identifier and pre-migration table/row-count plus content-hash inventory, apply migrations to that disposable clone only, compare the same inventory afterward, and discard the clone through the local DBA workflow. Never point this procedure at production `StudyAIDb` or any shared environment.
