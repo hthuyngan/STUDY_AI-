@@ -27,6 +27,8 @@ Last updated: 2026-12-04 (UTC)
 | SEC01 | Partial source review: found and fixed direct question publication bypass; reviewed JWT secrets, refresh cookie, KaTeX rendering, uploads, EF query use and financial controls. Runtime penetration/integration review and global rate limiting remain open. | pending commit | `docs/audit/SECURITY_REVIEW_REPORT.md`; no raw SQL matches; tests unrun due missing .NET. |
 | SQL01/PAY12 | Prepared: real SQL Server schema and concurrency integration cases now cover concurrent debit, duplicate confirmation, subscription activation, reference reuse and rollback; local migration/preservation guide updated. Execution blocked because SQL image layers are denied by proxy and `dotnet` is absent. | `8028a9d` | `docs/payment/LOCAL_SQL_VERIFICATION_GUIDE.md`; no production DB touched. |
 | QA01 | Partial: reran available frontend production build successfully; documented each baseline failure and its limits. Full backend suite cannot start because `dotnet` is absent. Existing DNS-dependent video tests fail in this environment before their mocked HTTP requests; route inventory, teacher DbContext architecture, and system health expectation need a .NET-enabled run and targeted fixes. | `8028a9d` | `npm run build` passed; Vite reports existing >500 kB bundle warning. See `docs/payment/BASELINE_FAILURES.md`. |
+| QA02 | Blocked: no runnable browser/API environment for role, payment, responsive, accessibility or screenshot evidence. No real transaction or fake confirmation used. | pending | Complete in a browser-enabled environment. |
+| FINAL01/PAY13 | Blocked verdict recorded; traceability and operational handoff written, but backend/SQL/browser gates and independent review remain. | pending | `docs/payment/PAYMENT_FINAL_ACCEPTANCE.md`; verdict BLOCKED. |
 
 ## Blockers and known findings
 
@@ -40,8 +42,8 @@ Last updated: 2026-12-04 (UTC)
 
 ## Next task
 
-QA02: perform browser/API role matrix and payment acceptance checks. Browser and backend runtime verification are unavailable in this execution environment; proceed with static evidence and mark those checks blocked rather than claiming completion.
+Next: retry QA02 and FINAL01/PAY13 in a browser-enabled .NET/SQL Server environment; current verdict remains BLOCKED.
 
 ## Remaining queue
 
-PAY09–11, AUDIT01, AI01–08, DATA01, ROLE01, UI01, SEC01 and SQL01/PAY12 have implementation/audit work recorded above; several remain partial or blocked pending runtime verification. QA02 and FINAL01/PAY13 remain. Retry pushing commits and updating Issue #43/draft PR #44 when GitHub credentials are available.
+PAY09–11, AUDIT01, AI01–08, DATA01, ROLE01, UI01, SEC01 and SQL01/PAY12 have implementation/audit work recorded above; several remain partial or blocked pending runtime verification. QA02 and FINAL01/PAY13 remain blocked. Current GitHub credentials work; continue pushing checkpoints and updating Issue #43/draft PR #44.
