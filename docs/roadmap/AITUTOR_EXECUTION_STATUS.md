@@ -1,0 +1,32 @@
+# AITutor execution status
+
+Canonical ordered work queue: [GitHub Issue #43](https://github.com/hthuyngan/STUDY_AI-/issues/43)
+
+Branch: `feature/aitutor-payment-wallet-vietqr`  
+Checkpoint: `153b8153864a59c2ca23a58a56d9e6644e7c18fc`  
+Last updated: 2026-12-04 (UTC)
+
+## Completed
+
+| Task | Result | Commit(s) | Verification |
+|---|---|---|---|
+| REC00 | Recovered PAY03.1 implementation and preserved checkpoint | `8e293bc`, `9fe41a31768d9f86e91584177c72258595ffa34` | Backend build passed; targeted tests 8/8; full suite baseline 390 passed, 6 existing failures; migration SQL generated. |
+| PAY03.2 | Expiry worker, atomic/idempotent reconciliation, late-transfer evidence/resolution and concurrency test prepared | `3bc499328e04e35df14db61113963577a020bb74` | Backend build passed; 10 financial unit tests passed; SQL Server integration test prepared but not run because SQL Server image layers are blocked by proxy. |
+| PAY04 | Learner wallet balance, ledger, VietQR top-up, transfer reference copy, report/cancel, server status and refresh/poll behavior | `7ff725edb69d82853e0ba32e6366af0dea004420`, `911e999` | `npm run build` passed (TypeScript and Vite); no browser/API E2E yet. |
+| PAY05 | Learner plan prices/benefits, wallet and direct VietQR checkout, current entitlement/quota/expiry, purchase history, pending order status | `153b8153864a59c2ca23a58a56d9e6644e7c18fc` | `npm run build` passed. Direct orders remain pending until server admin verification; active subscription renewal/switch stays blocked per policy. |
+
+## Blockers and known findings
+
+- SQL Server container image retrieval is blocked by the Cloud proxy. Real migration, concurrency, rollback, and representative existing TEST database verification remain pending. Do not use production `StudyAIDb`.
+- Six pre-existing full-suite failures are recorded in `docs/payment/BASELINE_FAILURES.md`; investigate during AUDIT01/QA01. No tests were removed or weakened.
+- Frontend build reports the existing large bundle warning (>500 kB); build succeeds.
+- PAY04/PAY05 need browser E2E and responsive/accessibility review in PAY09–11 and QA02.
+- A draft PR has not yet been created; create/update it during the next checkpoint.
+
+## Next task
+
+PAY06: inspect existing teacher course/payment/earnings workflows. Implement only existing supported behavior; do not invent commission or payout policy. Document N/A if no paid teacher workflow exists.
+
+## Remaining queue
+
+PAY06, PAY07, PAY08, PAY09–11, AUDIT01, AI01–08, DATA01, ROLE01, UI01, SEC01, SQL01/PAY12, QA01, QA02, FINAL01/PAY13. Track completion and actual evidence in Issue #43 and this file.
