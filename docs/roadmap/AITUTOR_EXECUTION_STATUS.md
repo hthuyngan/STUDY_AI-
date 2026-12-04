@@ -21,6 +21,7 @@ Last updated: 2026-12-04 (UTC)
 | AUDIT01 | Partial: reviewed role/API/inventory documents, payment and teacher models, and six baseline failures; corrected the provider readiness contract and its stale test. Full rerun and broad role/data inventory remain blocked. | `fa69306` | Evidence: `docs/audit/AITUTOR_FULL_SYSTEM_AUDIT.md`. `dotnet` is unavailable; route count and six failures not freshly reproduced. |
 | AI01 | Partial: provider management already supports encrypted write-only keys, provider model discovery, live generation check, timeout/rate-limit mapping and honest runtime-provider readiness. Legacy static OpenAI readiness now requires verification; C# tests and live credential smoke tests remain pending. | `fa69306` | See `docs/operations/AI_PROVIDER_MANAGEMENT.md`; no provider credential used in this run. |
 | AI02–08 | Partial source audit: tutor hints/steps/KaTeX, conversations, lexical knowledge retrieval, learning analytics, authoring/review, and AI admin telemetry found; no image/OCR implementation found. Model quality and sensitive runtime behavior remain unverified. | pending commit | `docs/audit/AI_VALIDATION_REPORT.md`; no model output was fabricated or generated. |
+| DATA01 | Partial: source dataset structure and references audited; stale manifest counts corrected. Found 519 questions marked published while validation says human review required, repeated prompt groups and missing per-question verification metadata. SQL/data preservation and independent solution review remain open. | pending commit | `scripts/audit_math12_dataset.py`; `docs/audit/DATA_VALIDATION_REPORT.md`; zero structural errors, no database touched. |
 
 ## Blockers and known findings
 
@@ -34,7 +35,7 @@ Last updated: 2026-12-04 (UTC)
 
 ## Next task
 
-DATA01: audit grade-12 curriculum source coverage, answer/formula integrity and database constraints using existing evidence; mark SQL verification pending.
+ROLE01: map learner, teacher, content and admin routes/workflows against current role policy; prioritize missing links and ownership risks.
 
 ## Remaining queue
 
