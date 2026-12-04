@@ -90,6 +90,7 @@ export default function StudentSubscriptionPage() {
       <section className="student-surface student-settings-card">
         <h2>Gói hiện tại · {data.current.plan.name}</h2>
         <p>Còn {fmt(data.current.remaining)} / {fmt(data.current.plan.dailyAiRequestLimit)} lượt AI hôm nay. Lượt được làm mới lúc 00:00 UTC.</p>
+        {planBenefits(data.current.plan).length > 0 && <ul>{planBenefits(data.current.plan).map((benefit, index) => <li key={index}>{benefit}</li>)}</ul>}
         {data.current.subscription?.expiresAt && <p>Hết hạn {fmtDate(data.current.subscription.expiresAt)}</p>}
       </section>
       <section className="student-surface student-settings-card">

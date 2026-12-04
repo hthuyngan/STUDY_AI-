@@ -3,7 +3,7 @@
 Canonical ordered work queue: [GitHub Issue #43](https://github.com/hthuyngan/STUDY_AI-/issues/43)
 
 Branch: `feature/aitutor-payment-wallet-vietqr`  
-Checkpoint: `d3f3386` (PAY07 implementation; documentation checkpoint to follow)  
+Checkpoint: pending next commit
 Last updated: 2026-12-04 (UTC)
 
 ## Completed
@@ -17,6 +17,7 @@ Last updated: 2026-12-04 (UTC)
 | PAY06 | N/A: inspected teacher workspace and payment domain; classes, assignments, grading and profile contain no paid enrollment, earning, commission, or payout model. No teacher finance behavior added. | current branch | Code/model audit: `ClassroomEntities.cs`, `TeacherProfile.cs`, `Features/Teacher/*`; no payment/earnings endpoints. |
 | PAY07 | Admin financial operations UI: paged/searchable orders, explicit amount/reference review, late-transfer evidence/resolution, bank destination, audit and reconciliation; package management remains in admin subscriptions. | `ef9f44f`, `d3f3386` | `npm run build` passed. Role protections remain enforced by existing admin-only API routes. Browser/API acceptance is pending PAY09–11/QA02. |
 | PAY08 | GATED: no refund authorization/eligibility policy, refund persistence/ledger API, or teacher earnings/withdrawal model exists. UI does not claim manual refunds complete; exceptional late-transfer action remains `manual_refund_required`. | current branch | Audited repository via `rg -n -i 'refund|withdraw|payout|disbursement|chargeback' backend/src/StudyAI.Api frontend/src docs/payment`; found only late transfer manual handling. No policy invented and no real transfer made. |
+| PAY09–11 | Partial: added controller ownership and admin-role metadata tests; wallet/package/admin finance UIs are implemented. | pending commit | `npm run build` passed. C# unit test could not run because `dotnet` is absent in this execution environment; SQL Server fixture and browser E2E remain unavailable. |
 
 ## Blockers and known findings
 
@@ -24,12 +25,13 @@ Last updated: 2026-12-04 (UTC)
 - Six pre-existing full-suite failures are recorded in `docs/payment/BASELINE_FAILURES.md`; investigate during AUDIT01/QA01. No tests were removed or weakened.
 - Frontend build reports the existing large bundle warning (>500 kB); build succeeds.
 - GitHub CLI token returned HTTP 401 during PAY06 checkpoint update. PAY06 and later local commits are not pushed, and Issue #43 / draft PR #44 could not be updated after that point. Earlier commits through `a208f81` were pushed; retry GitHub operations after credentials are restored.
+- `dotnet test backend/tests/StudyAI.UnitTests/StudyAI.UnitTests.csproj --no-restore --filter FullyQualifiedName~PaymentsControllerTests` could not start: `dotnet: command not found`. New tests are unverified until run in a .NET 10 environment.
 - PAY04/PAY05 need browser E2E and responsive/accessibility review in PAY09–11 and QA02.
 - A draft PR has not yet been created; create/update it during the next checkpoint.
 
 ## Next task
 
-PAY09–11: expand payment API/security tests and browser acceptance; retain SQL Server test as pending local verification.
+PAY09–11: run new payment ownership tests in .NET 10, add broader contract/state coverage, and perform browser acceptance; retain SQL Server test as pending local verification.
 
 ## Remaining queue
 

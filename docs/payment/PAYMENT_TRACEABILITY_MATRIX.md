@@ -17,3 +17,4 @@
 | Teacher earnings/payout | PAY06 | No paid teacher enrollment, earnings, commission or payout model found | Teacher model/API audit | N/A; no policy invented |
 | Admin finance UI | PAY07 | `PaymentsManagement.tsx`, admin payment APIs | `npm run build`; no browser E2E yet | Implemented; runtime acceptance pending |
 | Refund/withdrawal | PAY08 | No refund API/authorization model or teacher earnings ledger | Repository audit | Gated pending explicit policy; manual bank refund not represented as complete |
+| Payment order ownership and admin-route roles | PAY09–11 | `PaymentsController` user-scoped lookup and admin role attributes | `PaymentsControllerTests.cs` added; .NET test execution blocked (`dotnet` absent) | Test pending execution |
