@@ -22,6 +22,7 @@ Last updated: 2026-12-04 (UTC)
 | AI01 | Partial: provider management already supports encrypted write-only keys, provider model discovery, live generation check, timeout/rate-limit mapping and honest runtime-provider readiness. Legacy static OpenAI readiness now requires verification; C# tests and live credential smoke tests remain pending. | `fa69306` | See `docs/operations/AI_PROVIDER_MANAGEMENT.md`; no provider credential used in this run. |
 | AI02–08 | Partial source audit: tutor hints/steps/KaTeX, conversations, lexical knowledge retrieval, learning analytics, authoring/review, and AI admin telemetry found; no image/OCR implementation found. Model quality and sensitive runtime behavior remain unverified. | pending commit | `docs/audit/AI_VALIDATION_REPORT.md`; no model output was fabricated or generated. |
 | DATA01 | Partial: source dataset structure and references audited; stale manifest counts corrected. Found 519 questions marked published while validation says human review required, repeated prompt groups and missing per-question verification metadata. SQL/data preservation and independent solution review remain open. | pending commit | `scripts/audit_math12_dataset.py`; `docs/audit/DATA_VALIDATION_REPORT.md`; zero structural errors, no database touched. |
+| ROLE01 | Partial: role shells, API/controller surfaces, role policies and existing ownership tests inventoried. Fixed direct question publish so it requires prior approval; regression tests added. Browser and API role matrix remain unrun. | pending commit | `docs/audit/ROLE_COVERAGE_REPORT.md`; `dotnet` unavailable. |
 
 ## Blockers and known findings
 
@@ -35,7 +36,7 @@ Last updated: 2026-12-04 (UTC)
 
 ## Next task
 
-ROLE01: map learner, teacher, content and admin routes/workflows against current role policy; prioritize missing links and ownership risks.
+UI01: review responsive/accessibility/loading/error patterns across roles; run builds and browser checks where the runtime is available.
 
 ## Remaining queue
 

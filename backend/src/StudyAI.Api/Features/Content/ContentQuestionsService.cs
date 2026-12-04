@@ -932,6 +932,11 @@ public class ContentQuestionsService : IContentQuestionsService
             throw new ForbiddenException("Quy tắc kiểm duyệt độc lập (four-eyes): Người biên soạn không được tự xuất bản câu hỏi của chính mình.");
         }
 
+        if (question.Status != "approved")
+        {
+            throw new ForbiddenException("Chỉ câu hỏi đã qua bước phê duyệt độc lập mới được xuất bản.");
+        }
+
         question.Status = "published";
         question.ReviewedBy = currentUserId;
         question.RejectionReason = null;

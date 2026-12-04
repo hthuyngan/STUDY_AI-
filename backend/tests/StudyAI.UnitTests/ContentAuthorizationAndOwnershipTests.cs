@@ -283,4 +283,28 @@ public class ContentAuthorizationAndOwnershipTests
         Assert.Equal("approved", updated!.Status);
         Assert.Equal("usr_content_reviewer", updated.ReviewedBy);
     }
+
+    [Fact]
+    public async Task PublishQuestion_DraftCannotBypassApproval()
+    {
+        var (context, _, questionsController) = CreateControllers("content", "usr_content_reviewer");
+
+        var result = await questionsController.PublishQuestion("qst_author1");
+
+        var statusResult = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(StatusCodes.Status403Forbidden, statusResult.StatusCode);
+        Assert.Equal("in-review", (await context.ContentQuestions.FindAsync("qst_author1"))!.Status);
+    }
+
+    [Fact]
+    public async Task PublishQuestion_ApprovedQuestionCanBePublished()
+    {
+        var (context, _, questionsController) = CreateControllers("content", "usr_content_reviewer");
+        await questionsController.ApproveQuestion("qst_author1");
+
+        var result = await questionsController.PublishQuestion("qst_author1");
+
+        Assert.IsType<OkObjectResult>(result);
+        Assert.Equal("published", (await context.ContentQuestions.FindAsync("qst_author1"))!.Status);
+    }
 }
