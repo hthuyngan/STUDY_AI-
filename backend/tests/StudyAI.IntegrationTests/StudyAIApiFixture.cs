@@ -162,6 +162,13 @@ public class StudyAIApiFixture : WebApplicationFactory<Program>
                 services.Remove(descriptor);
             }
 
+            var emailDescriptor = services.SingleOrDefault(d => d.ServiceType == typeof(StudyAI.Features.Support.ISupportEmailService));
+            if (emailDescriptor != null)
+            {
+                services.Remove(emailDescriptor);
+            }
+            services.AddSingleton<StudyAI.Features.Support.ISupportEmailService, NoOpSupportEmailService>();
+
             services.AddDbContext<StudyAIDbContext>(options =>
             {
                 options.UseSqlServer(resolvedConn, sqlOptions =>
@@ -310,4 +317,10 @@ public class TestDatabaseSafetySaveChangesInterceptor : SaveChangesInterceptor
         var connStr = context.Database.GetDbConnection().ConnectionString;
         DatabaseSafetyGuard.EnsureSafeTestDatabase(connStr, "TestDatabaseSafetySaveChangesInterceptor");
     }
+}
+
+file sealed class NoOpSupportEmailService : StudyAI.Features.Support.ISupportEmailService
+{
+    public Task SendReplyAsync(string toEmail, string toName, string ticketCode, string ticketSubject, string replyBody, CancellationToken ct = default)
+        => Task.CompletedTask;
 }
