@@ -115,7 +115,8 @@ public sealed class FinancialService(StudyAIDbContext db)
         ValidateIdempotencyKey(idempotencyKey);
         return await InTransactionAsync(async () =>
         {
-            var refId = $"wallet-sub:{userId}:{idempotencyKey}";
+            var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{userId}:{idempotencyKey}")))[..32].ToLowerInvariant();
+            var refId = $"wsub_{hash}";
             var existing = await db.SubscriptionPurchases.SingleOrDefaultAsync(x => x.PaymentOrderId == refId, ct);
             if (existing != null)
             {
