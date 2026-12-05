@@ -2,14 +2,12 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using StudyAI.Data;
-using StudyAI.Models;
 
 namespace StudyAI.Features.Payments;
 
 [ApiController, Route("api/v1/payments")]
 [Authorize]
-public sealed class PaymentsController(StudyAIDbContext db, FinancialService financial) : ControllerBase
+public sealed class PaymentsController(IPaymentsQueryService queries, FinancialService financial) : ControllerBase
 {
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub") ?? "";
 
@@ -46,20 +44,14 @@ public sealed class PaymentsController(StudyAIDbContext db, FinancialService fin
 
     [HttpGet("orders")]
     [Authorize(Roles = "learner")]
-    public async Task<IActionResult> Mine(CancellationToken ct)
-    {
-        var now = DateTimeOffset.UtcNow;
-        await db.PaymentOrders.Where(x => x.UserId == UserId && x.Status == "pending_payment" && x.ExpiresAt <= now)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "expired"), ct);
-        return Ok(await db.PaymentOrders.AsNoTracking().Where(x => x.UserId == UserId).OrderByDescending(x => x.CreatedAt).Take(100).ToListAsync(ct));
-    }
+    public async Task<IActionResult> Mine(CancellationToken ct) =>
+        Ok(await queries.GetMyOrdersAsync(UserId, ct));
 
     [HttpGet("orders/{id}")]
     [Authorize(Roles = "learner")]
     public async Task<IActionResult> MineById(string id, CancellationToken ct)
     {
-        var order = await db.PaymentOrders.SingleOrDefaultAsync(x => x.Id == id && x.UserId == UserId, ct);
-        if (order?.Status == "pending_payment" && order.ExpiresAt <= DateTimeOffset.UtcNow) { order.Status = "expired"; await db.SaveChangesAsync(ct); }
+        var order = await queries.GetMyOrderByIdAsync(UserId, id, ct);
         return order == null ? NotFound() : Ok(order);
     }
 
@@ -67,7 +59,7 @@ public sealed class PaymentsController(StudyAIDbContext db, FinancialService fin
     [Authorize(Roles = "learner")]
     public async Task<IActionResult> VietQr(string id, CancellationToken ct)
     {
-        var order = await db.PaymentOrders.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.UserId == UserId, ct);
+        var order = await queries.GetMyOrderForVietQrAsync(UserId, id, ct);
         if (order == null) return NotFound();
         var payload = $"https://img.vietqr.io/image/{Uri.EscapeDataString(order.BankBinSnapshot)}-{Uri.EscapeDataString(order.AccountNumberSnapshot)}-compact2.png?amount={order.AmountVnd:0}&addInfo={Uri.EscapeDataString(order.TransferReference)}&accountName={Uri.EscapeDataString(order.AccountHolderSnapshot)}";
         return Ok(new { order.Id, order.AmountVnd, order.TransferReference, order.ExpiresAt, bankBin = order.BankBinSnapshot, accountNumber = order.AccountNumberSnapshot, accountHolder = order.AccountHolderSnapshot, qrImageUrl = payload });
@@ -96,21 +88,14 @@ public sealed class PaymentsController(StudyAIDbContext db, FinancialService fin
     public async Task<IActionResult> AdminOrders([FromQuery] string? status, [FromQuery] string? q, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, CancellationToken ct = default)
     {
         if (page < 1 || pageSize is < 1 or > 100) return BadRequest();
-        var now = DateTimeOffset.UtcNow;
-        await db.PaymentOrders.Where(x => x.Status == "pending_payment" && x.ExpiresAt <= now)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "expired"), ct);
-        var query = db.PaymentOrders.AsNoTracking().AsQueryable();
-        if (!string.IsNullOrWhiteSpace(status)) query = query.Where(x => x.Status == status);
-        if (!string.IsNullOrWhiteSpace(q)) query = query.Where(x => x.Id.Contains(q) || x.UserId.Contains(q) || x.TransferReference.Contains(q));
-        var total = await query.CountAsync(ct);
-        var items = await query.OrderByDescending(x => x.CreatedAt).Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        var (items, total) = await queries.GetAdminOrdersAsync(status, q, page, pageSize, ct);
         return Ok(new { items, total, page, pageSize });
     }
 
     [HttpGet("admin/late-transfers")]
     [Authorize(Roles = "admin")]
     public async Task<IActionResult> LateTransfers(CancellationToken ct) =>
-        Ok(await db.PaymentOrders.AsNoTracking().Where(x => x.Status == "expired" || x.Status == "cancelled").OrderByDescending(x => x.CreatedAt).Take(500).ToListAsync(ct));
+        Ok(await queries.GetLateTransfersAsync(ct));
 
     [HttpPost("admin/orders/{id}/late-transfer")]
     [Authorize(Roles = "admin")]
@@ -148,17 +133,13 @@ public sealed class PaymentsController(StudyAIDbContext db, FinancialService fin
 
     [HttpGet("admin/audit")]
     [Authorize(Roles = "admin")]
-    public async Task<IActionResult> Audit([FromQuery] string? entityId, CancellationToken ct)
-    {
-        var query = db.FinancialAuditLogs.AsNoTracking().AsQueryable();
-        if (!string.IsNullOrWhiteSpace(entityId)) query = query.Where(x => x.EntityId == entityId);
-        return Ok(await query.OrderByDescending(x => x.CreatedAt).Take(500).ToListAsync(ct));
-    }
+    public async Task<IActionResult> Audit([FromQuery] string? entityId, CancellationToken ct) =>
+        Ok(await queries.GetAuditLogsAsync(entityId, ct));
 
     [HttpGet("admin/bank-account")]
     [Authorize(Roles = "admin")]
     public async Task<IActionResult> BankAccount(CancellationToken ct) =>
-        Ok(await db.BankAccountConfigs.AsNoTracking().SingleOrDefaultAsync(x => x.Id == 1, ct));
+        Ok(await queries.GetBankAccountAsync(ct));
 
     [HttpPut("admin/bank-account")]
     [Authorize(Roles = "admin")]
@@ -168,13 +149,7 @@ public sealed class PaymentsController(StudyAIDbContext db, FinancialService fin
             string.IsNullOrWhiteSpace(body.AccountNumber) || body.AccountNumber.Length > 32 ||
             string.IsNullOrWhiteSpace(body.AccountHolder) || body.AccountHolder.Length > 128)
             return BadRequest(new { detail = "Thông tin tài khoản ngân hàng không hợp lệ." });
-        var row = await db.BankAccountConfigs.SingleOrDefaultAsync(x => x.Id == 1, ct);
-        if (row == null) { row = new BankAccountConfig { Id = 1 }; db.BankAccountConfigs.Add(row); }
-        row.BankBin = body.BankBin.Trim(); row.AccountNumber = body.AccountNumber.Trim();
-        row.AccountHolder = body.AccountHolder.Trim().ToUpperInvariant(); row.IsActive = body.IsActive; row.UpdatedAt = DateTimeOffset.UtcNow;
-        db.FinancialAuditLogs.Add(new FinancialAuditLog { ActorId = UserId, Action = "bank_account.update", EntityId = "bank:1", CreatedAt = row.UpdatedAt });
-        await db.SaveChangesAsync(ct);
-        return Ok(new { row.Id, row.BankBin, row.AccountNumber, row.AccountHolder, row.IsActive, row.UpdatedAt });
+        return Ok(await queries.UpdateBankAccountAsync(UserId, body.BankBin, body.AccountNumber, body.AccountHolder, body.IsActive, ct));
     }
 
     [HttpGet("admin/reconciliation")]
