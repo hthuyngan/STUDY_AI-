@@ -72,7 +72,7 @@ public static class AssessmentPublicationReadiness
             issues.Add(Issue("question_not_published", q.Id, $"Câu hỏi {q.Id} chưa được xuất bản (trạng thái: {q.Status}); hãy dùng quy trình duyệt câu hỏi được cấp quyền."));
         if (string.IsNullOrWhiteSpace(q.CorrectAnswer))
             issues.Add(Issue("question_ungraded", q.Id, $"Câu hỏi {q.Id} chưa có đáp án chấm điểm."));
-        if (NormalizeType(q.Type) is not ("multiple-choice" or "true-false" or "true-false-group" or "short-answer"))
+        if (NormalizeType(q.Type) is not ("multiple-choice" or "multiple-select" or "true-false" or "true-false-group" or "short-answer"))
             issues.Add(Issue("question_type_unsupported", q.Id, $"Câu hỏi {q.Id} có dạng '{q.Type}' chưa được hỗ trợ trong bài thi."));
         if ((!string.IsNullOrWhiteSpace(q.LessonId) && !string.Equals(q.LessonId, assessment.LessonId, StringComparison.Ordinal)) ||
             (string.IsNullOrWhiteSpace(q.LessonId) && !string.Equals(q.AssessmentId, assessment.Id, StringComparison.Ordinal)))
