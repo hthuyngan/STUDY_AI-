@@ -116,6 +116,13 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
     public DbSet<UserSubscription> UserSubscriptions => Set<UserSubscription>();
     public DbSet<SubscriptionRequest> SubscriptionRequests => Set<SubscriptionRequest>();
     public DbSet<SubscriptionHistory> SubscriptionHistories => Set<SubscriptionHistory>();
+    public DbSet<Wallet> Wallets => Set<Wallet>();
+    public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
+    public DbSet<PaymentOrder> PaymentOrders => Set<PaymentOrder>();
+    public DbSet<StudyAI.Features.Payments.RefundRequest> RefundRequests => Set<StudyAI.Features.Payments.RefundRequest>();
+    public DbSet<BankAccountConfig> BankAccountConfigs => Set<BankAccountConfig>();
+    public DbSet<FinancialAuditLog> FinancialAuditLogs => Set<FinancialAuditLog>();
+    public DbSet<SubscriptionPurchase> SubscriptionPurchases => Set<SubscriptionPurchase>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -128,6 +135,102 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
     {
 
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<Wallet>(entity =>
+        {
+            entity.ToTable("wallets", table => table.HasCheckConstraint("CK_wallets_BalanceVnd_NonNegative", "[BalanceVnd] >= 0"));
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.UserId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.BalanceVnd).HasColumnType("decimal(19,0)");
+            entity.Property(x => x.TotalDepositedVnd).HasColumnType("decimal(19,0)");
+            entity.Property(x => x.TotalSpentVnd).HasColumnType("decimal(19,0)");
+            entity.Property(x => x.RowVersion).IsRowVersion();
+            entity.HasIndex(x => x.UserId).IsUnique();
+            entity.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<WalletTransaction>(entity =>
+        {
+            entity.ToTable("wallet_transactions", table => table.HasCheckConstraint("CK_wallet_transactions_AmountVnd_Positive", "[AmountVnd] > 0"));
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.WalletId).HasMaxLength(64);
+            entity.Property(x => x.UserId).HasMaxLength(64);
+            entity.Property(x => x.Type).HasMaxLength(24);
+            entity.Property(x => x.AmountVnd).HasColumnType("decimal(19,0)");
+            entity.Property(x => x.BalanceAfterVnd).HasColumnType("decimal(19,0)");
+            entity.Property(x => x.Reference).HasMaxLength(96).IsRequired();
+            entity.Property(x => x.Description).HasMaxLength(500);
+            entity.HasIndex(x => x.Reference).IsUnique();
+            entity.HasIndex(x => new { x.UserId, x.CreatedAt });
+            entity.HasOne<Wallet>().WithMany().HasForeignKey(x => x.WalletId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<PaymentOrder>(entity =>
+        {
+            entity.ToTable("payment_orders", table => table.HasCheckConstraint("CK_payment_orders_AmountVnd_Positive", "[AmountVnd] > 0"));
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.UserId).HasMaxLength(64);
+            entity.Property(x => x.Purpose).HasMaxLength(32);
+            entity.Property(x => x.IdempotencyKey).HasMaxLength(128).IsRequired();
+            entity.Property(x => x.AmountVnd).HasColumnType("decimal(19,0)");
+            entity.Property(x => x.PlanIdSnapshot).HasMaxLength(32);
+            entity.Property(x => x.BenefitsJsonSnapshot).HasColumnType("nvarchar(max)");
+            entity.Property(x => x.PaymentSnapshot).HasColumnType("nvarchar(max)");
+            entity.Property(x => x.LateTransferReference).HasMaxLength(128);
+            entity.Property(x => x.LateTransferAmountVnd).HasColumnType("decimal(19,0)");
+            entity.Property(x => x.LateTransferEvidence).HasMaxLength(1000);
+            entity.Property(x => x.LateTransferResolution).HasMaxLength(40);
+            entity.Property(x => x.LateTransferResolvedBy).HasMaxLength(64);
+            entity.Property(x => x.BankBinSnapshot).HasMaxLength(16).IsRequired();
+            entity.Property(x => x.AccountNumberSnapshot).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.AccountHolderSnapshot).HasMaxLength(128).IsRequired();
+            entity.Property(x => x.TransferReference).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(32);
+            entity.Property(x => x.BankTransactionReference).HasMaxLength(128);
+            entity.Property(x => x.ReviewNote).HasMaxLength(500);
+            entity.Property(x => x.ReviewedBy).HasMaxLength(64);
+            entity.Property(x => x.RowVersion).IsRowVersion();
+            entity.HasIndex(x => x.TransferReference).IsUnique();
+            entity.HasIndex(x => new { x.UserId, x.IdempotencyKey }).IsUnique();
+            entity.HasIndex(x => x.BankTransactionReference).IsUnique().HasFilter("[BankTransactionReference] IS NOT NULL");
+            entity.HasIndex(x => new { x.UserId, x.CreatedAt });
+            entity.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<BankAccountConfig>(entity =>
+        {
+            entity.ToTable("bank_account_configs", table => table.HasCheckConstraint("CK_bank_account_configs_Singleton", "[Id] = 1"));
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.BankBin).HasMaxLength(16);
+            entity.Property(x => x.AccountNumber).HasMaxLength(32);
+            entity.Property(x => x.AccountHolder).HasMaxLength(128);
+        });
+        modelBuilder.Entity<FinancialAuditLog>(entity =>
+        {
+            entity.ToTable("financial_audit_logs");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.ActorId).HasMaxLength(64);
+            entity.Property(x => x.Action).HasMaxLength(64);
+            entity.Property(x => x.EntityId).HasMaxLength(64);
+            entity.Property(x => x.Detail).HasMaxLength(1000);
+            entity.HasIndex(x => new { x.EntityId, x.CreatedAt });
+        });
+        modelBuilder.Entity<SubscriptionPurchase>(entity =>
+        {
+            entity.ToTable("subscription_purchases");
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.UserId).HasMaxLength(64);
+            entity.Property(x => x.PlanId).HasMaxLength(32);
+            entity.Property(x => x.PaymentOrderId).HasMaxLength(64);
+            entity.Property(x => x.PaymentMethod).HasMaxLength(24);
+            entity.Property(x => x.AmountVnd).HasColumnType("decimal(19,0)");
+            entity.Property(x => x.BenefitsJson).HasColumnType("nvarchar(max)");
+            entity.Property(x => x.SubscriptionId).HasMaxLength(64);
+            entity.HasIndex(x => x.PaymentOrderId).IsUnique();
+            entity.HasIndex(x => new { x.UserId, x.PurchasedAt });
+            entity.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<SubscriptionPlan>().WithMany().HasForeignKey(x => x.PlanId).OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<SubscriptionPlan>(entity =>
         {
             entity.ToTable("subscription_plans");
@@ -145,6 +248,8 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
             entity.Property(x => x.UserId).HasMaxLength(64);
             entity.Property(x => x.PlanId).HasMaxLength(32);
             entity.Property(x => x.Status).HasMaxLength(24);
+            entity.Property(x => x.PurchaseId).HasMaxLength(64);
+            entity.Property(x => x.BenefitsSnapshotJson).HasColumnType("nvarchar(max)");
             entity.Property(x => x.RowVersion).IsRequired(false).IsRowVersion();
             entity.HasIndex(x => new { x.UserId, x.Status, x.ExpiresAt });
             entity.HasOne<SubscriptionPlan>().WithMany().HasForeignKey(x => x.PlanId).OnDelete(DeleteBehavior.Restrict);

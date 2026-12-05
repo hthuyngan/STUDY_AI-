@@ -7,16 +7,16 @@
     "chapters": 6,
     "lessons": 19,
     "lessonBlocks": 190,
-    "questions": 112,
+    "questions": 1200,
     "questionTypes": {
-      "multiple-choice": 60,
-      "true-false-group": 12,
-      "short-answer": 40
+      "multiple-choice": 600,
+      "true-false-group": 300,
+      "short-answer": 300
     },
-    "assessments": 12,
-    "materials": 6,
-    "knowledgeSources": 6,
-    "knowledgeChunks": 19,
+    "assessments": 34,
+    "materials": 30,
+    "knowledgeSources": 30,
+    "knowledgeChunks": 210,
     "sympyChecksPassed": 16
   }
 }

@@ -20,6 +20,8 @@ public sealed class UserSubscription
     public DateTimeOffset? ExpiresAt { get; set; }
     public string Status { get; set; } = "active";
     public byte[] RowVersion { get; set; } = Array.Empty<byte>();
+    public string? PurchaseId { get; set; }
+    public string? BenefitsSnapshotJson { get; set; }
 }
 
 public sealed class SubscriptionRequest

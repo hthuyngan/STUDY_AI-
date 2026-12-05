@@ -8,4 +8,16 @@ export default defineConfig({
     strictPort: true,
     proxy: { '/api': { target: process.env.AI_TUTOR_API_ORIGIN || 'http://127.0.0.1:8000', changeOrigin: true } },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom'],
+          'katex': ['katex'],
+          'mathlive': ['mathlive'],
+          'lucide': ['lucide-react'],
+        },
+      },
+    },
+  },
 })

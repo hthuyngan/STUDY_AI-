@@ -88,25 +88,30 @@ public class Math12TeacherWorkspaceTests : IClassFixture<StudyAIApiFixture>
         Assert.Equal(HttpStatusCode.Forbidden, crossExamResp.StatusCode);
 
         // Seed published ContentAssessment with 1 question for valid exam publishing
-        var srcSubjId = $"subj-{Guid.NewGuid():N}";
+        var srcSubjId = StudyAI.Common.Utilities.ProductScope.SubjectId;
         var srcChapId = $"chap-{Guid.NewGuid():N}";
         var srcLesId = $"les-{Guid.NewGuid():N}";
         var srcAssessmentId = $"asm-src-{Guid.NewGuid():N}";
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
-            db.ContentSubjects.Add(new ContentSubject
+            if (!await db.ContentSubjects.AnyAsync(s => s.Id == srcSubjId))
             {
-                Id = srcSubjId,
-                Name = "Toán 12",
-                Code = $"M12-{Guid.NewGuid():N}"[..10],
-                Grade = "12"
-            });
+                db.ContentSubjects.Add(new ContentSubject
+                {
+                    Id = srcSubjId,
+                    Name = "Toán 12",
+                    Code = $"M12-{Guid.NewGuid():N}"[..10],
+                    Grade = "12"
+                });
+            }
             db.ContentChapters.Add(new ContentChapter
             {
                 Id = srcChapId,
                 SubjectId = srcSubjId,
-                Title = "Chương 1"
+                Title = "Chương 1",
+                Status = "published",
+                IsActive = true
             });
             db.ContentLessons.Add(new ContentLesson
             {
@@ -130,7 +135,8 @@ public class Math12TeacherWorkspaceTests : IClassFixture<StudyAIApiFixture>
                 SubjectId = srcSubjId,
                 ChapterId = srcChapId,
                 Prompt = "Tìm cực đại của hàm số y = x^3 - 3x.",
-                CorrectAnswer = "x = -1"
+                CorrectAnswer = "x = -1",
+                Status = "published"
             });
             await db.SaveChangesAsync();
         }

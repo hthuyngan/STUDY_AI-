@@ -158,8 +158,8 @@ public class AiTutorUnitTests
         var fakeService = new AiTutorService(null!, new FakeLlmProvider(), NullLogger<AiTutorService>.Instance);
         var fakeStatus = fakeService.GetProviderStatus();
         Assert.Equal("fake", fakeStatus.Provider);
-        Assert.Equal("Chế độ mô phỏng", fakeStatus.DisplayName);
-        Assert.True(fakeStatus.IsReady);
+        Assert.Equal("Chế độ mô phỏng · không kết nối Provider", fakeStatus.DisplayName);
+        Assert.False(fakeStatus.IsReady);
 
         // 2. OpenAiLlmProvider with key
         var openAiConfig = new ConfigurationBuilder()
@@ -173,8 +173,8 @@ public class AiTutorUnitTests
         var openAiService = new AiTutorService(null!, openAiProvider, NullLogger<AiTutorService>.Instance, openAiConfig);
         var openAiStatus = openAiService.GetProviderStatus();
         Assert.Equal("openai", openAiStatus.Provider);
-        Assert.Equal("AI thật", openAiStatus.DisplayName);
-        Assert.True(openAiStatus.IsReady);
+        Assert.Equal("Đã cấu hình · chưa kiểm tra generation", openAiStatus.DisplayName);
+        Assert.False(openAiStatus.IsReady);
         Assert.Equal("gpt-4o-mini", openAiStatus.Model);
 
         // 3. Unconfigured Provider

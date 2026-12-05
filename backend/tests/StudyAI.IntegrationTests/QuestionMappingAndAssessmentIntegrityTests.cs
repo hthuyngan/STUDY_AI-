@@ -50,14 +50,38 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
 
         var key = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
 
-        // Setup Curriculum -> Edition -> Chapter -> Lesson + Skill
-        var grade = await (await admin.PostAsJsonAsync("/api/v1/content/catalog/grades", new { code = $"GP5_{key}", name = $"Khối P05 {key}" })).Content.ReadFromJsonAsync<JsonElement>();
-        var subj = await (await admin.PostAsJsonAsync("/api/v1/content/catalog/subjects", new { code = $"SP5_{key}", name = $"Vật lý P05 {key}" })).Content.ReadFromJsonAsync<JsonElement>();
+        // Setup Curriculum -> Edition -> Chapter -> Lesson + Skill using canonical Math 12 grade & subject
+        var grade = await (await admin.PostAsJsonAsync("/api/v1/content/catalog/grades", new { code = $"GP5_{key}", name = $"Lớp 12 P05 {key}" })).Content.ReadFromJsonAsync<JsonElement>();
+        string subjId = "sub_math12";
+        using (var seedScope = _fixture.Services.CreateScope())
+        {
+            var seedDb = seedScope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+            if (!await seedDb.CatalogSubjects.AnyAsync(s => s.Id == "sub_math12"))
+            {
+                seedDb.CatalogSubjects.Add(new CatalogSubject
+                {
+                    Id = "sub_math12",
+                    Code = "MATH12",
+                    Name = "Toán 12",
+                    Status = "active"
+                });
+            }
+            if (!await seedDb.ContentSubjects.AnyAsync(s => s.Id == "sub_math12"))
+            {
+                seedDb.ContentSubjects.Add(new ContentSubject
+                {
+                    Id = "sub_math12",
+                    Name = "Toán 12",
+                    Grade = "12"
+                });
+            }
+            await seedDb.SaveChangesAsync();
+        }
         var curr = await (await admin.PostAsJsonAsync("/api/v1/content/catalog/curricula", new
         {
             code = $"CP5_{key}",
             gradeLevelId = grade.GetProperty("id").GetString(),
-            subjectId = subj.GetProperty("id").GetString(),
+            subjectId = subjId,
             name = $"CT Lý {key}",
             framework = "E2E"
         })).Content.ReadFromJsonAsync<JsonElement>();
@@ -119,6 +143,7 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
         var createQResp = await reviewer.PostAsJsonAsync("/api/v1/content/questions", new
         {
             lessonId,
+            subjectId = subjId,
             prompt = $"Tính vận tốc P05 {key}?",
             options = new[] { "10 m/s", "20 m/s", "30 m/s", "40 m/s" },
             correctAnswer = "20 m/s",
@@ -174,7 +199,14 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
             items = new[] { new { questionId = qId, points = 2 } }
         });
         composeResp.EnsureSuccessStatusCode();
-        (await admin.PutAsJsonAsync($"/api/v1/content/assessments/{assessId}/status", new { status = "published" })).EnsureSuccessStatusCode();
+        {
+            var pubAssessResp = await admin.PutAsJsonAsync($"/api/v1/content/assessments/{assessId}/status", new { status = "published" });
+            if (!pubAssessResp.IsSuccessStatusCode)
+            {
+                var errBody = await pubAssessResp.Content.ReadAsStringAsync();
+                throw new Exception($"Publish assessment failed ({pubAssessResp.StatusCode}): {errBody}");
+            }
+        }
 
         // 7. Zero answer-key leak on learner question bank / lesson questions
         var learnerQuestions = await (await student.GetAsync($"/api/v1/curriculum/lessons/{lessonId}/questions")).Content.ReadAsStringAsync();
@@ -190,7 +222,7 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
         {
             assessmentId = assessId,
             lessonId,
-            subjectId = subj.GetProperty("id").GetString()!,
+            subjectId = subjId,
             completionStatus = "incomplete"
         });
         Assert.Equal(HttpStatusCode.Created, createAttResp.StatusCode);
@@ -237,7 +269,7 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
             id = attId,
             assessmentId = assessId,
             lessonId,
-            subjectId = subj.GetProperty("id").GetString()!,
+            subjectId = subjId,
             scoreRaw = 0.0
         });
         Assert.Equal(HttpStatusCode.Conflict, mutateFinalized.StatusCode);
@@ -276,6 +308,7 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
         var msQ = await (await reviewer.PostAsJsonAsync("/api/v1/content/questions", new
         {
             lessonId,
+            subjectId = subjId,
             type = "multiple-select",
             prompt = $"Chọn các số chẵn {key}",
             options = new[] { "A", "B", "C", "D" },
@@ -292,13 +325,20 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
         {
             items = new[] { new { questionId = msQId, points = 3 } }
         })).EnsureSuccessStatusCode();
-        (await admin.PutAsJsonAsync($"/api/v1/content/assessments/{assessId}/status", new { status = "published" })).EnsureSuccessStatusCode();
+        {
+            var pubAssessResp = await admin.PutAsJsonAsync($"/api/v1/content/assessments/{assessId}/status", new { status = "published" });
+            if (!pubAssessResp.IsSuccessStatusCode)
+            {
+                var errBody = await pubAssessResp.Content.ReadAsStringAsync();
+                throw new Exception($"Publish assessment failed ({pubAssessResp.StatusCode}): {errBody}");
+            }
+        }
 
         var att2 = await (await student.PostAsJsonAsync("/api/v1/me/assessment-attempts", new
         {
             assessmentId = assessId,
             lessonId,
-            subjectId = subj.GetProperty("id").GetString()!,
+            subjectId = subjId,
             completionStatus = "incomplete"
         })).Content.ReadFromJsonAsync<JsonElement>(JsonOpts);
         var att2Id = att2.GetProperty("id").GetString()!;
@@ -339,22 +379,35 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
             items = new[] { new { questionId = noSubjQId, points = 1 } }
         })).StatusCode);
 
+        // Re-pin updated msQId (now v2) before re-publishing assessId
+        (await admin.PutAsJsonAsync($"/api/v1/content/assessments/{assessId}/questions", new
+        {
+            items = new[] { new { questionId = msQId, points = 3 } }
+        })).EnsureSuccessStatusCode();
+
         // Start att3 on assessId (currently composed with published msQId), then unpublish msQId
-        (await admin.PutAsJsonAsync($"/api/v1/content/assessments/{assessId}/status", new { status = "published" })).EnsureSuccessStatusCode();
+        {
+            var pubAssessResp = await admin.PutAsJsonAsync($"/api/v1/content/assessments/{assessId}/status", new { status = "published" });
+            if (!pubAssessResp.IsSuccessStatusCode)
+            {
+                var errBody = await pubAssessResp.Content.ReadAsStringAsync();
+                throw new Exception($"Publish assessment failed ({pubAssessResp.StatusCode}): {errBody}");
+            }
+        }
         var att3 = await (await student.PostAsJsonAsync("/api/v1/me/assessment-attempts", new
         {
             assessmentId = assessId,
             lessonId,
-            subjectId = subj.GetProperty("id").GetString()!,
+            subjectId = subjId,
             completionStatus = "incomplete"
         })).Content.ReadFromJsonAsync<JsonElement>(JsonOpts);
         var att3Id = att3.GetProperty("id").GetString()!;
 
         (await otherUser.PostAsync($"/api/v1/content/questions/{msQId}/unpublish", null)).EnsureSuccessStatusCode();
 
-        // Publishing assessment with withdrawn/unpublished question fails (400)
+        // Publishing assessment with withdrawn/unpublished question fails (409 Conflict)
         var pubWithdrawn = await admin.PutAsJsonAsync($"/api/v1/content/assessments/{assessId}/status", new { status = "published" });
-        Assert.Equal(HttpStatusCode.BadRequest, pubWithdrawn.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, pubWithdrawn.StatusCode);
 
         // Finalizing attempt with withdrawn/unpublished question fails closed (409)
         var finWithdrawn = await student.PostAsJsonAsync($"/api/v1/me/assessment-attempts/{att3Id}/finalize", new
@@ -368,7 +421,7 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
         {
             assessmentId = assessId,
             lessonId,
-            subjectId = subj.GetProperty("id").GetString()!,
+            subjectId = subjId,
             completionStatus = "incomplete"
         });
         Assert.Equal(HttpStatusCode.Conflict, startWithdrawn.StatusCode);
@@ -380,7 +433,7 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
         {
             assessmentId = $"asm_missing_{key}",
             lessonId,
-            subjectId = subj.GetProperty("id").GetString()!,
+            subjectId = subjId,
             completionStatus = "incomplete"
         });
         Assert.Equal(HttpStatusCode.NotFound, missingAssessStart.StatusCode);
@@ -416,17 +469,18 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
         {
             assessmentId = emptyAssessId,
             lessonId = lesson2Id,
-            subjectId = subj.GetProperty("id").GetString()!
+            subjectId = subjId
         });
         Assert.Equal(HttpStatusCode.Conflict, draftStart.StatusCode);
 
-        // Publish empty assessment (0 questions) -> starting attempt still returns 409 Conflict
-        (await admin.PutAsJsonAsync($"/api/v1/content/assessments/{emptyAssessId}/status", new { status = "published" })).EnsureSuccessStatusCode();
+        // Publish empty assessment (0 questions) -> fails with 409 Conflict; starting attempt still returns 409 Conflict
+        var pubEmptyResp = await admin.PutAsJsonAsync($"/api/v1/content/assessments/{emptyAssessId}/status", new { status = "published" });
+        Assert.Equal(HttpStatusCode.Conflict, pubEmptyResp.StatusCode);
         var emptyStart = await student.PostAsJsonAsync("/api/v1/me/assessment-attempts", new
         {
             assessmentId = emptyAssessId,
             lessonId = lesson2Id,
-            subjectId = subj.GetProperty("id").GetString()!
+            subjectId = subjId
         });
         Assert.Equal(HttpStatusCode.Conflict, emptyStart.StatusCode);
 
@@ -438,14 +492,21 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
         {
             items = new[] { new { questionId = qId, points = 2 } }
         })).EnsureSuccessStatusCode();
-        (await admin.PutAsJsonAsync($"/api/v1/content/assessments/{assessId}/status", new { status = "published" })).EnsureSuccessStatusCode();
+        {
+            var pubAssessResp = await admin.PutAsJsonAsync($"/api/v1/content/assessments/{assessId}/status", new { status = "published" });
+            if (!pubAssessResp.IsSuccessStatusCode)
+            {
+                var errBody = await pubAssessResp.Content.ReadAsStringAsync();
+                throw new Exception($"Publish assessment failed ({pubAssessResp.StatusCode}): {errBody}");
+            }
+        }
 
         // LessonId mismatch -> 400 BadRequest
         var badLessonStart = await student.PostAsJsonAsync("/api/v1/me/assessment-attempts", new
         {
             assessmentId = assessId,
             lessonId = lesson2Id,
-            subjectId = subj.GetProperty("id").GetString()!
+            subjectId = subjId
         });
         Assert.Equal(HttpStatusCode.BadRequest, badLessonStart.StatusCode);
 
@@ -495,7 +556,7 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
         var unmappedCreate = await student.PostAsJsonAsync("/api/v1/me/assessment-attempts", new
         {
             lessonId,
-            subjectId = subj.GetProperty("id").GetString()!,
+            subjectId = subjId,
             completionStatus = "incomplete",
             progressMeasure = 0.5
         });

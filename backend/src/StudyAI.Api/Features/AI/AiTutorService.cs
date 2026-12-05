@@ -115,8 +115,8 @@ public class AiTutorService : IAiTutorService
         if (_llmProvider is OpenAiLlmProvider && _llmProvider.IsConfigured)
         {
             var model = _configuration?["Llm:Model"] ?? _llmProvider.DefaultModel ?? "gpt-4o-mini";
-            var provider = _llmProvider.ProviderName ?? "Gemini";
-            return new AiProviderStatusDto(provider.ToLowerInvariant(), "AI thật", true, model);
+            var provider = _llmProvider.ProviderName ?? "OpenAI";
+            return new AiProviderStatusDto(provider.ToLowerInvariant(), "Đã cấu hình · chưa kiểm tra generation", false, model);
         }
 
         if (_llmProvider is FakeLlmProvider)

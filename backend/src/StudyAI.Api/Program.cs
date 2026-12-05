@@ -21,6 +21,7 @@ using StudyAI.Features.Teacher;
 using StudyAI.Features.Student;
 using StudyAI.Features.Admin;
 using StudyAI.Features.AI;
+using StudyAI.Features.Payments;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -52,6 +53,9 @@ builder.Services.AddDbContext<StudyAIDbContext>((sp, options) =>
 });
 
 builder.Services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<StudyAIDbContext>());
+builder.Services.AddScoped<FinancialService>();
+builder.Services.AddScoped<RefundService>();
+builder.Services.AddHostedService<PaymentExpiryWorker>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 // 2. Security & Token Services
@@ -168,6 +172,12 @@ builder.Services.AddScoped<ITeacherSubmissionsService, TeacherSubmissionsService
 builder.Services.AddScoped<ITeacherAnalyticsService, TeacherAnalyticsService>();
 builder.Services.AddScoped<ITeacherManagementService, TeacherManagementService>();
 builder.Services.AddScoped<ITeachingRecommendationService, TeachingRecommendationService>();
+builder.Services.AddScoped<StudyAI.Features.Student.IWalletQueryService, StudyAI.Features.Student.WalletQueryService>();
+builder.Services.AddScoped<ITeacherQuestionBankService, TeacherQuestionBankService>();
+builder.Services.AddScoped<ITeacherExamResultsService, TeacherExamResultsService>();
+builder.Services.AddScoped<StudyAI.Features.Student.IClassroomExamsService, StudyAI.Features.Student.ClassroomExamsService>();
+builder.Services.AddScoped<StudyAI.Features.Payments.IPaymentsQueryService, StudyAI.Features.Payments.PaymentsQueryService>();
+builder.Services.AddScoped<StudyAI.Features.Student.ISubscriptionsService, StudyAI.Features.Student.SubscriptionsService>();
 
 // AI Tutor Services
 builder.Services.AddHttpClient();
