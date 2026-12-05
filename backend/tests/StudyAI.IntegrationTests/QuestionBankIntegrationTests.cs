@@ -352,6 +352,8 @@ public class QuestionBankIntegrationTests : IClassFixture<StudyAIApiFixture>
         // 5. Role Content has final editorial authority and CAN curate/publish the VNHSGE question in test DB (via independent Reviewer)
         var reviewerToken = await GetTokenAsync("content2@studyai.internal", "Content2@123456");
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", reviewerToken);
+        var approveRes = await _client.PostAsync($"/api/v1/content/questions/{importedId}/approve", null);
+        Assert.Equal(HttpStatusCode.OK, approveRes.StatusCode);
         var pubRes = await _client.PostAsync($"/api/v1/content/questions/{importedId}/publish", null);
         Assert.Equal(HttpStatusCode.OK, pubRes.StatusCode);
         var publishedItem = await pubRes.Content.ReadFromJsonAsync<ContentQuestionItemDto>();
