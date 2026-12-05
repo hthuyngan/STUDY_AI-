@@ -3,8 +3,8 @@
 Canonical ordered work queue: [GitHub Issue #43](https://github.com/hthuyngan/STUDY_AI-/issues/43)
 
 Branch: `feature/aitutor-payment-wallet-vietqr`  
-Checkpoint: local HEAD `8028a9d604379f9cd693486e7bc3d126e834dfa6` (not pushed; GitHub auth returned HTTP 401)
-Last updated: 2026-12-04 (UTC)
+Checkpoint: `a03d570f56ddd6dae5aa85172556c46234e3aa72` (pushed to `origin/feature/aitutor-payment-wallet-vietqr`; Draft PR [#44](https://github.com/hthuyngan/STUDY_AI-/pull/44))  
+Last updated: 2026-12-05 (UTC+7)
 
 ## Completed
 
