@@ -57,7 +57,7 @@ public sealed class PaymentsControllerTests
 
     private static PaymentsController Controller(StudyAIDbContext db, string userId)
     {
-        var controller = new PaymentsController(db, new StudyAI.Features.Payments.FinancialService(db));
+        var controller = new PaymentsController(new StudyAI.Features.Payments.PaymentsQueryService(db), new StudyAI.Features.Payments.FinancialService(db));
         controller.ControllerContext = new ControllerContext
         {
             HttpContext = new DefaultHttpContext

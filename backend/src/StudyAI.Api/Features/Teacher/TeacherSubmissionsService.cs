@@ -61,7 +61,7 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             cs => cs.ClassroomId == assignment.ClassroomId && cs.StudentId == userId,
             cancellationToken);
         if (!isEnrolled)
-            throw new ForbiddenException("Bạn không thuộc lớp học này.");
+            throw new NotFoundException("Không tìm thấy bài tập");
         if (assignment.Status == "draft")
             throw new ValidationException("Bài tập đang ở trạng thái bản nháp, chưa thể nộp bài.");
 

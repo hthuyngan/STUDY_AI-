@@ -176,6 +176,7 @@ builder.Services.AddScoped<ITeacherQuestionBankService, TeacherQuestionBankServi
 builder.Services.AddScoped<ITeacherExamResultsService, TeacherExamResultsService>();
 builder.Services.AddScoped<StudyAI.Features.Student.IClassroomExamsService, StudyAI.Features.Student.ClassroomExamsService>();
 builder.Services.AddScoped<StudyAI.Features.Payments.IPaymentsQueryService, StudyAI.Features.Payments.PaymentsQueryService>();
+builder.Services.AddScoped<StudyAI.Features.Student.ISubscriptionsService, StudyAI.Features.Student.SubscriptionsService>();
 
 // AI Tutor Services
 builder.Services.AddHttpClient();
