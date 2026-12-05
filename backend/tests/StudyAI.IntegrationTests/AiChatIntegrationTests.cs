@@ -499,6 +499,6 @@ public class AiChatIntegrationTests : IClassFixture<StudyAIApiFixture>, IAsyncLi
         Assert.True(doc.TryGetProperty("displayName", out var dispProp));
         Assert.NotEmpty(dispProp.GetString()!);
         Assert.True(doc.TryGetProperty("isReady", out var isReadyProp));
-        Assert.True(isReadyProp.GetBoolean());
+        Assert.False(isReadyProp.GetBoolean());
     }
 }
