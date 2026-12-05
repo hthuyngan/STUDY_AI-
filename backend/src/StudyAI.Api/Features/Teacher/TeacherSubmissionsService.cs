@@ -60,8 +60,10 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
         var isEnrolled = await _db.ClassroomStudents.AnyAsync(
             cs => cs.ClassroomId == assignment.ClassroomId && cs.StudentId == userId,
             cancellationToken);
-        if (!isEnrolled || assignment.Status == "draft")
-            throw new NotFoundException("Không tìm thấy bài tập");
+        if (!isEnrolled)
+            throw new ForbiddenException("Bạn không thuộc lớp học này.");
+        if (assignment.Status == "draft")
+            throw new ValidationException("Bài tập đang ở trạng thái bản nháp, chưa thể nộp bài.");
 
         if (assignment.Status is not ("active" or "published") || assignment.Classroom?.Status != "active")
             throw new ValidationException("Bài tập hoặc lớp đã đóng, không nhận thêm bài nộp");
