@@ -119,6 +119,7 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
     public DbSet<Wallet> Wallets => Set<Wallet>();
     public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
     public DbSet<PaymentOrder> PaymentOrders => Set<PaymentOrder>();
+    public DbSet<StudyAI.Features.Payments.RefundRequest> RefundRequests => Set<StudyAI.Features.Payments.RefundRequest>();
     public DbSet<BankAccountConfig> BankAccountConfigs => Set<BankAccountConfig>();
     public DbSet<FinancialAuditLog> FinancialAuditLogs => Set<FinancialAuditLog>();
     public DbSet<SubscriptionPurchase> SubscriptionPurchases => Set<SubscriptionPurchase>();
