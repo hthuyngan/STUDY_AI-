@@ -188,7 +188,7 @@ function assertOperationalSettings(v: unknown): asserts v is OperationalSettings
 
 export async function getAnalytics(range: Range, signal: AbortSignal): Promise<Analytics> {
   const data = await get(`analytics?range=${range}`, signal) as Analytics
-  if (!Array.isArray(data?.trends) || data.trends.some(point => !isNum(point.aiRequests) || !isNum(point.aiErrors) || !Number.isFinite(Date.parse(point.date)))) {
+  if (!Array.isArray(data?.trends) || data.trends.some(point => !isNum(point.aiRequests) || !isNum(point.aiErrors) || (!Number.isFinite(Date.parse(point.date)) && !/^\d{2}\/\d{2}$/.test(point.date)))) {
     throw new ApiError(502, 'Dữ liệu biểu đồ chưa đúng định dạng API.')
   }
   if (data.roleDistribution !== undefined) {

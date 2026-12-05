@@ -34,7 +34,7 @@ const NAV_GROUPS: { label: string; items: { view: AdminView; label: string; icon
 
 type Resource<T> = { kind: 'loading' } | { kind: 'error'; error: ApiError } | { kind: 'ready'; data: T }
 const number = (value: number) => new Intl.NumberFormat('vi-VN').format(value)
-const date = (value: string, withTime = false) => Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', ...(withTime ? { hour: '2-digit', minute: '2-digit' } as const : {}) }).format(new Date(value)) : 'Không rõ thời gian'
+const date = (value: string, withTime = false) => /^\d{2}\/\d{2}$/.test(value) ? value : Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', ...(withTime ? { hour: '2-digit', minute: '2-digit' } as const : {}) }).format(new Date(value)) : 'Không rõ thời gian'
 const ranges: Record<Range, string> = { '7d': '7 ngày gần nhất', '30d': '30 ngày gần nhất', '90d': '90 ngày gần nhất' }
 function Icon({ icon: Component, ...props }: { icon: LucideIcon; size?: number; className?: string }) { return <Component size={18} strokeWidth={1.8} aria-hidden="true" {...props} /> }
 function RangePicker({ value, onChange }: { value: Range; onChange: (value: Range) => void }) {
