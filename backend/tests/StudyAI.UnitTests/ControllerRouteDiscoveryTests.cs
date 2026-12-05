@@ -402,7 +402,12 @@ public class ControllerRouteDiscoveryTests
             "POST api/v1/admin/ai/providers/{param}/models",
             "POST api/v1/admin/ai/providers/{param}/test",
             "POST api/v1/admin/ai/providers/{param}/activate",
-            "PATCH api/v1/admin/ai/providers/{param}/enabled"
+            "PATCH api/v1/admin/ai/providers/{param}/enabled",
+            "POST api/v1/refunds",
+            "GET api/v1/refunds",
+            "GET api/v1/admin/refunds",
+            "POST api/v1/admin/refunds/{param}/execute",
+            "POST api/v1/admin/refunds/{param}/reject"
         };
 
         // Verify no unexpected extra endpoints outside baseline and approved extensions
