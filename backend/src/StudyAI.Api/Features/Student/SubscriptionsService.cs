@@ -14,6 +14,7 @@ public interface ISubscriptionsService
     Task<object> GetMeAsync(string userId, CancellationToken ct);
     Task<IActionResult> RequestPlanAsync(string userId, string planId, CancellationToken ct);
     Task<object> GetAdminOverviewAsync(CancellationToken ct);
+    Task<IActionResult> CreatePlanAsync(SubscriptionsController.PlanCreate body, CancellationToken ct);
     Task<IActionResult> UpdatePlanAsync(string id, SubscriptionsController.PlanUpdate body, CancellationToken ct);
     Task<IActionResult> ReviewRequestAsync(string actorId, string id, SubscriptionsController.ReviewRequest body, CancellationToken ct);
     Task<IActionResult> ChangeSubscriptionAsync(string actorId, string userId, SubscriptionsController.LifecycleRequest body, CancellationToken ct);
@@ -81,12 +82,47 @@ public sealed class SubscriptionsService(StudyAIDbContext db) : ISubscriptionsSe
         return new { plans, subscriptions, requests, history, usageToday, activePaid };
     }
 
+    public async Task<IActionResult> CreatePlanAsync(SubscriptionsController.PlanCreate body, CancellationToken ct)
+    {
+        var id = (body.Id ?? "").Trim().ToLowerInvariant();
+        var name = (body.Name ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(id) || id.Length > 50 || !id.All(c => char.IsLetterOrDigit(c) || c == '_' || c == '-'))
+            return new BadRequestObjectResult(new { detail = "Mã gói không hợp lệ." });
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 120)
+            return new BadRequestObjectResult(new { detail = "Tên gói không hợp lệ." });
+        if (body.PriceVndMonthly < 0 || body.DailyAiRequestLimit < 1 || body.DailyAiRequestLimit > 10000)
+            return new BadRequestObjectResult(new { detail = "Giá hoặc quota ngoài phạm vi hợp lệ." });
+        if (await db.SubscriptionPlans.AnyAsync(x => x.Id == id, ct))
+            return new ConflictObjectResult(new { detail = $"Gói '{id}' đã tồn tại." });
+
+        var plan = new SubscriptionPlan
+        {
+            Id = id,
+            Name = name,
+            PriceVndMonthly = body.PriceVndMonthly,
+            DailyAiRequestLimit = body.DailyAiRequestLimit,
+            BenefitsJson = JsonSerializer.Serialize(body.Benefits ?? []),
+            IsActive = body.IsActive,
+            UpdatedAt = DateTimeOffset.UtcNow
+        };
+        db.SubscriptionPlans.Add(plan);
+        await db.SaveChangesAsync(ct);
+        return new ObjectResult(plan) { StatusCode = 201 };
+    }
+
     public async Task<IActionResult> UpdatePlanAsync(string id, SubscriptionsController.PlanUpdate body, CancellationToken ct)
     {
         var p = await db.SubscriptionPlans.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (p == null) return new NotFoundResult();
         if ((id == "free" && (!body.IsActive || body.PriceVndMonthly != 0)) || body.PriceVndMonthly < 0 || body.DailyAiRequestLimit < 1 || body.DailyAiRequestLimit > 10000)
             return new BadRequestObjectResult(new { detail = "Giá hoặc quota ngoài phạm vi hợp lệ." });
+        if (body.Name != null)
+        {
+            var trimmedName = body.Name.Trim();
+            if (string.IsNullOrWhiteSpace(trimmedName) || trimmedName.Length > 120)
+                return new BadRequestObjectResult(new { detail = "Tên gói không hợp lệ." });
+            p.Name = trimmedName;
+        }
         p.PriceVndMonthly = body.PriceVndMonthly;
         p.DailyAiRequestLimit = body.DailyAiRequestLimit;
         p.BenefitsJson = JsonSerializer.Serialize(body.Benefits ?? []);

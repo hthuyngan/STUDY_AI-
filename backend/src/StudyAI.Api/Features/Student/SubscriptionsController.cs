@@ -59,6 +59,10 @@ public sealed class SubscriptionsController(ISubscriptionsService service, Finan
     [Authorize(Roles = "admin")]
     public async Task<IActionResult> Admin(CancellationToken ct) => Ok(await service.GetAdminOverviewAsync(ct));
 
+    [HttpPost("admin/plans")]
+    [Authorize(Roles = "admin")]
+    public Task<IActionResult> CreatePlan(PlanCreate body, CancellationToken ct) => service.CreatePlanAsync(body, ct);
+
     [HttpPut("admin/plans/{id}")]
     [Authorize(Roles = "admin")]
     public Task<IActionResult> UpdatePlan(string id, PlanUpdate body, CancellationToken ct) => service.UpdatePlanAsync(id, body, ct);
@@ -73,7 +77,8 @@ public sealed class SubscriptionsController(ISubscriptionsService service, Finan
 
     public sealed record LifecycleRequest(string Action, string? PlanId, int Days, byte[]? RowVersion);
     public sealed record PlanRequest(string PlanId);
-    public sealed record PlanUpdate(long PriceVndMonthly, int DailyAiRequestLimit, string[]? Benefits, bool IsActive);
+    public sealed record PlanCreate(string Id, string Name, long PriceVndMonthly, int DailyAiRequestLimit, string[]? Benefits, bool IsActive = true);
+    public sealed record PlanUpdate(long PriceVndMonthly, int DailyAiRequestLimit, string[]? Benefits, bool IsActive, string? Name = null);
     public sealed record ReviewRequest(bool Approve, string? Note);
     public sealed record PurchaseRequest(string PlanId);
 }
