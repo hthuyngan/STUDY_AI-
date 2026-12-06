@@ -354,7 +354,17 @@ public class ControllerRouteDiscoveryTests
             "POST api/v1/content/workspace/materials/upload",
             "GET api/v1/content/workspace/materials/{param}/download",
             "POST api/v1/teacher/workspace/materials/upload",
-            "GET api/v1/teacher/workspace/materials/{param}/download"
+            "GET api/v1/teacher/workspace/materials/{param}/download",
+            "POST api/v1/subscriptions/admin/plans",
+            "GET api/v1/teacher/courses",
+            "POST api/v1/teacher/courses",
+            "PUT api/v1/teacher/courses/{param}",
+            "POST api/v1/teacher/courses/{param}/submit",
+            "GET api/v1/student/courses",
+            "GET api/v1/admin/courses",
+            "GET api/v1/admin/courses/{param}",
+            "POST api/v1/admin/courses/{param}/approve",
+            "POST api/v1/admin/courses/{param}/reject"
         };
 
         // Verify total registered count is exactly 236 baseline + 5 approved extensions
