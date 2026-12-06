@@ -2044,4 +2044,207 @@ public class AdminUserManagementIntegrationTests : IClassFixture<StudyAIApiFixtu
         var putDeletedResp = await _client.SendAsync(putDeletedHttp);
         Assert.Equal(HttpStatusCode.NotFound, putDeletedResp.StatusCode);
     }
+
+    [Fact]
+    public async Task Admin_GetUserWallet_WhenNoWallet_ReturnsHasWalletFalse_WithoutCreatingWallet()
+    {
+        var adminToken = await GetAdminTokenAsync();
+        var studentId = $"usr_{Guid.NewGuid():N}";
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+            db.Users.Add(new User
+            {
+                Id = studentId,
+                Email = $"{studentId}@test.local",
+                EmailNormalized = $"{studentId}@test.local".ToUpperInvariant(),
+                DisplayName = "No Wallet Student",
+                Role = "learner",
+                Status = "active",
+                PasswordHash = "hash",
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var req = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/admin/users/{studentId}/wallet?page=1&pageSize=10");
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        var resp = await _client.SendAsync(req);
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        var root = doc.RootElement;
+        Assert.Equal(studentId, root.GetProperty("userId").GetString());
+        Assert.False(root.GetProperty("hasWallet").GetBoolean());
+        Assert.Equal(0m, root.GetProperty("balanceVnd").GetDecimal());
+        Assert.Equal(0, root.GetProperty("transactions").GetProperty("totalCount").GetInt32());
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+            var walletExists = await db.Wallets.AnyAsync(w => w.UserId == studentId);
+            Assert.False(walletExists);
+        }
+    }
+
+    [Fact]
+    public async Task Admin_GetUserWallet_WithWalletAndTransactions_ReturnsPaginatedLedger()
+    {
+        var adminToken = await GetAdminTokenAsync();
+        var studentId = $"usr_{Guid.NewGuid():N}";
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+            db.Users.Add(new User
+            {
+                Id = studentId,
+                Email = $"{studentId}@test.local",
+                EmailNormalized = $"{studentId}@test.local".ToUpperInvariant(),
+                DisplayName = "Wallet Student",
+                Role = "learner",
+                Status = "active",
+                PasswordHash = "hash",
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            });
+            var wallet = new Wallet
+            {
+                Id = $"wal_{Guid.NewGuid():N}",
+                UserId = studentId,
+                BalanceVnd = 150000m,
+                TotalDepositedVnd = 200000m,
+                TotalSpentVnd = 50000m,
+                UpdatedAt = DateTime.UtcNow
+            };
+            db.Wallets.Add(wallet);
+            db.WalletTransactions.AddRange(
+                new WalletTransaction
+                {
+                    WalletId = wallet.Id,
+                    UserId = studentId,
+                    Type = "deposit",
+                    AmountVnd = 200000m,
+                    BalanceAfterVnd = 200000m,
+                    Reference = "DEP-001",
+                    Description = "Nạp tiền VietQR",
+                    CreatedAt = DateTime.UtcNow.AddMinutes(-10)
+                },
+                new WalletTransaction
+                {
+                    WalletId = wallet.Id,
+                    UserId = studentId,
+                    Type = "purchase",
+                    AmountVnd = 50000m,
+                    BalanceAfterVnd = 150000m,
+                    Reference = "SUB-001",
+                    Description = "Mua gói tháng",
+                    CreatedAt = DateTime.UtcNow.AddMinutes(-5)
+                });
+            await db.SaveChangesAsync();
+        }
+
+        var req = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/admin/users/{studentId}/wallet?page=1&pageSize=1");
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        var resp = await _client.SendAsync(req);
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        var root = doc.RootElement;
+        Assert.True(root.GetProperty("hasWallet").GetBoolean());
+        Assert.Equal(150000m, root.GetProperty("balanceVnd").GetDecimal());
+        Assert.Equal(200000m, root.GetProperty("totalDepositedVnd").GetDecimal());
+        Assert.Equal(50000m, root.GetProperty("totalSpentVnd").GetDecimal());
+
+        var tx = root.GetProperty("transactions");
+        Assert.Equal(2, tx.GetProperty("totalCount").GetInt32());
+        Assert.Equal(1, tx.GetProperty("page").GetInt32());
+        Assert.Equal(1, tx.GetProperty("pageSize").GetInt32());
+        Assert.Equal(1, tx.GetProperty("items").GetArrayLength());
+        Assert.Equal("purchase", tx.GetProperty("items")[0].GetProperty("type").GetString());
+    }
+
+    [Fact]
+    public async Task Admin_GetUserSubscriptions_ReturnsActiveSubscriptionAndPaginatedHistory()
+    {
+        var adminToken = await GetAdminTokenAsync();
+        var studentId = $"usr_{Guid.NewGuid():N}";
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+            db.Users.Add(new User
+            {
+                Id = studentId,
+                Email = $"{studentId}@test.local",
+                EmailNormalized = $"{studentId}@test.local".ToUpperInvariant(),
+                DisplayName = "Sub Student",
+                Role = "learner",
+                Status = "active",
+                PasswordHash = "hash",
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            });
+            var plan = await db.SubscriptionPlans.FirstAsync();
+            var purchaseId = $"pur_{Guid.NewGuid():N}";
+            var subId = $"sub_{Guid.NewGuid():N}";
+            db.SubscriptionPurchases.Add(new SubscriptionPurchase
+            {
+                Id = purchaseId,
+                UserId = studentId,
+                PlanId = plan.Id,
+                PaymentOrderId = $"ord_{Guid.NewGuid():N}",
+                PaymentMethod = "wallet",
+                AmountVnd = plan.PriceVndMonthly,
+                DurationDays = 30,
+                BenefitsJson = plan.BenefitsJson,
+                SubscriptionId = subId,
+                PurchasedAt = DateTime.UtcNow.AddDays(-1)
+            });
+            db.UserSubscriptions.Add(new UserSubscription
+            {
+                Id = subId,
+                UserId = studentId,
+                PlanId = plan.Id,
+                Status = "active",
+                StartsAt = DateTime.UtcNow.AddDays(-1),
+                ExpiresAt = DateTime.UtcNow.AddDays(29),
+                PurchaseId = purchaseId,
+                BenefitsSnapshotJson = plan.BenefitsJson
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var req = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/admin/users/{studentId}/subscriptions?page=1&pageSize=10");
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        var resp = await _client.SendAsync(req);
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+
+        using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+        var root = doc.RootElement;
+        Assert.Equal(studentId, root.GetProperty("userId").GetString());
+        Assert.Equal("active", root.GetProperty("activeSubscription").GetProperty("status").GetString());
+        Assert.Equal(1, root.GetProperty("history").GetProperty("totalCount").GetInt32());
+        Assert.Equal(1, root.GetProperty("history").GetProperty("items").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Admin_GetUserWalletAndSubscriptions_UnknownUser_Returns404_AndLearner_Returns403()
+    {
+        var adminToken = await GetAdminTokenAsync();
+        var studentToken = await GetLearnerTokenAsync();
+
+        var notFoundWallet = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/admin/users/usr_missing_{Guid.NewGuid():N}/wallet");
+        notFoundWallet.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.SendAsync(notFoundWallet)).StatusCode);
+
+        var notFoundSub = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/admin/users/usr_missing_{Guid.NewGuid():N}/subscriptions");
+        notFoundSub.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.SendAsync(notFoundSub)).StatusCode);
+
+        var forbiddenWallet = new HttpRequestMessage(HttpMethod.Get, "/api/v1/admin/users/usr_any/wallet");
+        forbiddenWallet.Headers.Authorization = new AuthenticationHeaderValue("Bearer", studentToken);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendAsync(forbiddenWallet)).StatusCode);
+    }
 }
