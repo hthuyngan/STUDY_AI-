@@ -355,62 +355,20 @@ public class ControllerRouteDiscoveryTests
             "GET api/v1/content/workspace/materials/{param}/download",
             "POST api/v1/teacher/workspace/materials/upload",
             "GET api/v1/teacher/workspace/materials/{param}/download",
-            "POST api/v1/payments/orders",
-            "POST api/v1/payments/subscriptions/wallet",
-            "GET api/v1/payments/orders",
-            "GET api/v1/payments/orders/{param}",
-            "GET api/v1/payments/orders/{param}/vietqr",
-            "POST api/v1/payments/orders/{param}/report-transfer",
-            "POST api/v1/payments/orders/{param}/cancel",
-            "GET api/v1/payments/admin/orders",
-            "GET api/v1/payments/admin/late-transfers",
-            "POST api/v1/payments/admin/orders/{param}/late-transfer",
-            "POST api/v1/payments/admin/orders/{param}/late-transfer/resolve",
-            "POST api/v1/payments/admin/orders/{param}/review",
-            "GET api/v1/payments/admin/audit",
-            "GET api/v1/payments/admin/bank-account",
-            "PUT api/v1/payments/admin/bank-account",
-            "GET api/v1/payments/admin/reconciliation",
-            "GET api/v1/wallet",
-            "GET api/v1/wallet/transactions",
-            "GET api/v1/subscriptions/plans",
-            "GET api/v1/subscriptions/plans/{param}",
-            "GET api/v1/subscriptions/purchases",
-            "GET api/v1/subscriptions/entitlement",
-            "GET api/v1/subscriptions/me",
-            "POST api/v1/subscriptions/purchases/wallet",
-            "POST api/v1/subscriptions/requests",
-            "GET api/v1/subscriptions/admin",
-            "PUT api/v1/subscriptions/admin/plans/{param}",
-            "POST api/v1/subscriptions/admin/requests/{param}/review",
-            "POST api/v1/subscriptions/admin/users/{param}/subscription",
-            "GET api/v1/admin/users/{param}/wallet",
-            "GET api/v1/admin/users/{param}/subscriptions",
-            "GET api/v1/teacher/workspace/exams/{param}/results",
-            "GET api/v1/teacher/question-bank",
-            "GET api/v1/teacher/workspace/assessment-sources",
-            "GET api/v1/admin/support/tickets/stats",
-            "GET api/v1/learner/classroom-exams",
-            "GET api/v1/practice/blueprints",
-            "GET api/v1/practice/published-assessments",
-            "POST api/v1/practice/sessions/blueprints/{param}",
-            "POST api/v1/practice/sessions/assessments/{param}",
-            "POST api/v1/practice/sessions/classrooms/{param}",
-            "GET api/v1/content/assessments/{param}/readiness",
-            "PUT api/v1/auth/me",
-            "POST api/v1/auth/change-password",
-            "GET api/v1/admin/ai/providers",
-            "PUT api/v1/admin/ai/providers/{param}",
-            "POST api/v1/admin/ai/providers/{param}/models",
-            "POST api/v1/admin/ai/providers/{param}/test",
-            "POST api/v1/admin/ai/providers/{param}/activate",
-            "PATCH api/v1/admin/ai/providers/{param}/enabled",
-            "POST api/v1/refunds",
-            "GET api/v1/refunds",
-            "GET api/v1/admin/refunds",
-            "POST api/v1/admin/refunds/{param}/execute",
-            "POST api/v1/admin/refunds/{param}/reject"
+            "POST api/v1/subscriptions/admin/plans",
+            "GET api/v1/teacher/courses",
+            "POST api/v1/teacher/courses",
+            "PUT api/v1/teacher/courses/{param}",
+            "POST api/v1/teacher/courses/{param}/submit",
+            "GET api/v1/student/courses",
+            "GET api/v1/admin/courses",
+            "GET api/v1/admin/courses/{param}",
+            "POST api/v1/admin/courses/{param}/approve",
+            "POST api/v1/admin/courses/{param}/reject"
         };
+
+        // Verify total registered count is exactly 236 baseline + 5 approved extensions
+        Assert.Equal(236 + approvedExtensions.Count, actionDescriptors.Count);
 
         // Verify no unexpected extra endpoints outside baseline and approved extensions
         var extraEndpoints = registeredEndpoints
@@ -421,8 +379,5 @@ public class ControllerRouteDiscoveryTests
         Assert.True(extraEndpoints.Count == 0,
             $"API Contract Regression! {extraEndpoints.Count} unexpected extra endpoint(s) detected in assembly:\n" +
             string.Join("\n", extraEndpoints));
-
-        // Verify total registered count is exactly 236 baseline + approved extensions
-        Assert.Equal(236 + approvedExtensions.Count, actionDescriptors.Count);
     }
 }

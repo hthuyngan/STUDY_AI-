@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  BookOpen,
   Bot,
   ChevronDown,
   ChevronRight,
@@ -30,6 +29,7 @@ import './content.css'
 
 export type ContentView =
   | 'overview'
+  | 'learning-materials'
   | 'curriculum'
   | 'lessons'
   | 'questions'
@@ -40,8 +40,9 @@ export type ContentView =
 
 export const CONTENT_VIEW_LABELS: Record<ContentView, string> = {
   overview: 'Tổng quan',
-  curriculum: 'Chương trình học',
-  lessons: 'Bài học & Học liệu',
+  'learning-materials': 'Quản lý học liệu',
+  curriculum: 'Quản lý học liệu',
+  lessons: 'Quản lý học liệu',
   questions: 'Ngân hàng câu hỏi',
   assessments: 'Đề kiểm tra',
   'import-review': 'Import & Kiểm duyệt',
@@ -54,13 +55,12 @@ const NAV_GROUPS: { label: string; items: { view: ContentView; label: string; ic
     label: 'TỔNG QUAN',
     items: [
       { view: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
-      { view: 'curriculum', label: 'Chương trình học', icon: FolderTree },
+      { view: 'learning-materials', label: 'Quản lý học liệu', icon: FolderTree },
     ],
   },
   {
     label: 'HỌC LIỆU & ĐÁNH GIÁ',
     items: [
-      { view: 'lessons', label: 'Bài học & Học liệu', icon: BookOpen },
       { view: 'questions', label: 'Ngân hàng câu hỏi', icon: FileQuestion },
       { view: 'assessments', label: 'Đề kiểm tra', icon: ClipboardCheck },
     ],
@@ -77,6 +77,7 @@ const NAV_GROUPS: { label: string; items: { view: ContentView; label: string; ic
 
 function parseContentRoute(): ContentView {
   const path = location.pathname.replace(/^\/content\/?/, '').split('/')[0]
+  if (path === 'curriculum' || path === 'lessons') return 'learning-materials'
   if (path && path in CONTENT_VIEW_LABELS) return path as ContentView
   const view = new URLSearchParams(location.search).get('view')
   if (view && view in CONTENT_VIEW_LABELS) return view as ContentView
@@ -143,9 +144,14 @@ function AccountMenu({ user, onLogout }: { user: AuthUser; onLogout: () => Promi
 export default function ContentShell({ user, onLogout }: { user: AuthUser; onLogout: () => Promise<void> }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [activeView, setActiveView] = useState<ContentView>(parseContentRoute)
+  const [materialsSection, setMaterialsSection] = useState<'lessons' | 'curriculum'>(() => location.pathname.endsWith('/curriculum') ? 'curriculum' : 'lessons')
   const [subBreadcrumb, setSubBreadcrumb] = useState<string | null>(null)
 
   const navigate = (view: ContentView, sub?: string | null) => {
+    if (view === 'curriculum' || view === 'lessons') {
+      setMaterialsSection(view)
+      view = 'learning-materials'
+    }
     setActiveView(view)
     setSubBreadcrumb(sub ?? null)
     const nextUrl = `/content/${view}`
@@ -215,13 +221,17 @@ export default function ContentShell({ user, onLogout }: { user: AuthUser; onLog
 
         <main id="main" className="content-workspace">
           {activeView === 'overview' && <ContentOverviewPage onNavigate={v => navigate(v)} />}
-          {activeView === 'curriculum' && (
-            <ContentCurriculumPage
-              canManageCatalog={user.role === 'admin' || user.role === 'content' || user.role === 'content_admin'}
-              canPublish={user.role === 'admin' || user.role === 'content_admin'}
-            />
+          {activeView === 'learning-materials' && (
+            <>
+              <div className="cm-tabs" role="tablist" aria-label="Khu vực quản lý học liệu">
+                <button type="button" role="tab" aria-selected={materialsSection === 'lessons'} className={`cm-tab ${materialsSection === 'lessons' ? 'active' : ''}`} onClick={() => setMaterialsSection('lessons')}>Chương, bài học & tài liệu</button>
+                <button type="button" role="tab" aria-selected={materialsSection === 'curriculum'} className={`cm-tab ${materialsSection === 'curriculum' ? 'active' : ''}`} onClick={() => setMaterialsSection('curriculum')}>Cấu trúc học liệu</button>
+              </div>
+              {materialsSection === 'lessons'
+                ? <ContentLessonsPage />
+                : <ContentCurriculumPage canManageCatalog={user.role === 'admin' || user.role === 'content' || user.role === 'content_admin'} canPublish={user.role === 'admin' || user.role === 'content_admin'} />}
+            </>
           )}
-          {activeView === 'lessons' && <ContentLessonsPage />}
           {activeView === 'questions' && <ContentQuestionsPage />}
           {activeView === 'assessments' && <ContentAssessmentsPage />}
           {activeView === 'import-review' && (

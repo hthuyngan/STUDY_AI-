@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using StudyAI.Common.Utilities;
 
 namespace StudyAI.Features.Content;
 
@@ -35,26 +36,54 @@ public class ContentChaptersService(IApplicationDbContext db, IAuditWriter audit
     public async Task<ContentChapterItemDto> CreateChapterAsync(CreateChapterRequestDto req, string actor, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(req.Title)) throw new ValidationException("Title", "Tiêu đề chương không được để trống.");
-        Models.CurriculumEdition? edition = null; Models.ContentSubject? legacySubject = null;
+        Models.CurriculumEdition? edition = null;
         if (!string.IsNullOrWhiteSpace(req.CurriculumEditionId))
         {
-            edition = await db.CurriculumEditions.Include(x => x.Curriculum).FirstOrDefaultAsync(x => x.Id == req.CurriculumEditionId, ct)
+            edition = await db.CurriculumEditions.Include(x => x.Curriculum).ThenInclude(x => x!.GradeLevel)
+                .Include(x => x.Curriculum).ThenInclude(x => x!.Subject).FirstOrDefaultAsync(x => x.Id == req.CurriculumEditionId, ct)
                 ?? throw new ValidationException("CurriculumEditionId", "Phiên bản giáo trình không tồn tại.");
+            EnsureMath12EditionAsync(edition);
             if (edition.Status == "archived" || edition.Curriculum?.Status == "archived") throw new ValidationException("CurriculumEditionId", "Giáo trình đã lưu trữ.");
             if (string.IsNullOrWhiteSpace(req.Code)) throw new ValidationException("Code", "Mã chương là bắt buộc.");
         }
-        else if (!string.IsNullOrWhiteSpace(req.SubjectId))
-            legacySubject = await db.ContentSubjects.FindAsync([req.SubjectId], ct) ?? throw new ValidationException("SubjectId", "Môn học legacy không tồn tại.");
-        else throw new ValidationException("CurriculumEditionId", "Phải chọn phiên bản giáo trình.");
+        else
+        {
+            edition = await ResolveMath12EditionAsync(ct)
+                ?? throw new ValidationException("CurriculumEditionId", "Chưa cấu hình phiên bản giáo trình Toán 12 hợp lệ.");
+            if (string.IsNullOrWhiteSpace(req.Code)) throw new ValidationException("Code", "Mã chương là bắt buộc.");
+        }
         var code = Code(req.Code);
         if (edition != null && await db.ContentChapters.AnyAsync(x => x.CurriculumEditionId == edition.Id && x.Code == code && x.Status != "archived", ct)) throw new ConflictException("Mã chương đã tồn tại.");
         var now = clock.UtcNow;
-        var e = new Models.ContentChapter { Id = ids.NewId("chp"), SubjectId = legacySubject?.Id, CurriculumEditionId = edition?.Id, Code = code,
+        var e = new Models.ContentChapter { Id = ids.NewId("chp"), SubjectId = null, CurriculumEditionId = edition.Id, Code = code,
             Title = req.Title.Trim(), Description = req.Description?.Trim(), OrderIndex = req.OrderIndex, IsActive = req.IsActive,
-            Status = edition == null ? "published" : "draft", SourceName = req.SourceName?.Trim(), SourceUrl = req.SourceUrl?.Trim(), CreatedAt = now, UpdatedAt = now };
+            Status = "draft", SourceName = req.SourceName?.Trim(), SourceUrl = req.SourceUrl?.Trim(), CreatedAt = now, UpdatedAt = now };
         db.ContentChapters.Add(e);
         await SaveWithAuditAsync(() => WriteAudit("chapter_created", e, actor, null, ct), ct);
-        e.Subject = legacySubject; e.CurriculumEdition = edition; return Map(e);
+        e.CurriculumEdition = edition; return Map(e);
+    }
+
+    private async Task<Models.CurriculumEdition?> ResolveMath12EditionAsync(CancellationToken ct)
+    {
+        return await db.CurriculumEditions
+            .Include(x => x.Curriculum).ThenInclude(x => x!.GradeLevel)
+            .Include(x => x.Curriculum).ThenInclude(x => x!.Subject)
+            .Where(x => x.Curriculum != null && x.Curriculum.GradeLevel != null && x.Curriculum.Subject != null
+                && x.Curriculum.GradeLevel.Code == ProductScope.Grade
+                && x.Curriculum.Subject.Code == ProductScope.SubjectCode
+                && x.Curriculum.Framework == ProductScope.CurriculumFramework
+                && x.Status != "archived" && x.Curriculum.Status != "archived")
+            .OrderByDescending(x => x.Status == "published")
+            .ThenByDescending(x => x.PublicationYear)
+            .ThenByDescending(x => x.UpdatedAt)
+            .FirstOrDefaultAsync(ct);
+    }
+
+    private static void EnsureMath12EditionAsync(Models.CurriculumEdition edition)
+    {
+        var curriculum = edition.Curriculum;
+        if (curriculum?.GradeLevel?.Code != ProductScope.Grade || curriculum.Subject?.Code != ProductScope.SubjectCode || curriculum.Framework != ProductScope.CurriculumFramework)
+            throw new ValidationException("CurriculumEditionId", "Chương phải thuộc chương trình Toán 12 theo GDPT 2018.");
     }
 
     public async Task<ContentChapterItemDto> UpdateChapterAsync(string id, UpdateChapterRequestDto req, string actor, CancellationToken ct = default)

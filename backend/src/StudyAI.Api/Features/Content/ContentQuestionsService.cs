@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using StudyAI.Common.Utilities;
 using StudyAI.Models;
 
 namespace StudyAI.Features.Content;
@@ -318,6 +319,18 @@ public class ContentQuestionsService : IContentQuestionsService
 
         ProductScope.EnforceScope(req.SubjectId, req.Grade);
 
+        var targetChapterId = req.ChapterId?.Trim();
+        var targetLessonId = req.LessonId?.Trim();
+        if (!string.IsNullOrWhiteSpace(targetChapterId))
+            await EnsureMath12ChapterAsync(targetChapterId, ct);
+        if (!string.IsNullOrWhiteSpace(targetLessonId))
+        {
+            var lessonChapterId = await EnsureMath12LessonAsync(targetLessonId, ct);
+            if (targetChapterId != null && targetChapterId != lessonChapterId)
+                throw new ValidationException("ChapterId", "Bài học không thuộc chương đã chọn.");
+            targetChapterId ??= lessonChapterId;
+        }
+
         var qType = string.IsNullOrWhiteSpace(req.Type) ? "multiple-choice" : req.Type.ToLowerInvariant();
 
         if (qType == "multiple-choice" || qType == "single-choice")
@@ -347,19 +360,19 @@ public class ContentQuestionsService : IContentQuestionsService
                 throw new ValidationException("CorrectAnswer", "Câu hỏi trả lời ngắn yêu cầu kết quả mẫu/đáp án chuẩn.");
         }
 
-        string? resolvedSubjectId = req.SubjectId;
-        string? resolvedChapterId = req.ChapterId;
-        string? resolvedGrade = req.Grade;
+        string? resolvedSubjectId = ProductScope.ResolveSubjectId(req.SubjectId);
+        string? resolvedChapterId = targetChapterId;
+        string? resolvedGrade = ProductScope.ResolveGrade(req.Grade);
 
-        if (!string.IsNullOrWhiteSpace(req.LessonId))
+        if (!string.IsNullOrWhiteSpace(targetLessonId))
         {
             var lesson = await _db.ContentLessons
                 .Include(l => l.Chapter)
                     .ThenInclude(c => c!.Subject)
-                .FirstOrDefaultAsync(l => l.Id == req.LessonId, ct);
+                .FirstOrDefaultAsync(l => l.Id == targetLessonId, ct);
 
             if (lesson == null)
-                throw new NotFoundException($"Bài học '{req.LessonId}' không tồn tại.");
+                throw new NotFoundException($"Bài học '{targetLessonId}' không tồn tại.");
 
             resolvedChapterId ??= lesson.ChapterId;
             resolvedSubjectId ??= lesson.Chapter?.SubjectId;
@@ -391,8 +404,8 @@ public class ContentQuestionsService : IContentQuestionsService
         var dup = await _db.ContentQuestions.AsNoTracking()
             .Where(x => !x.IsDeleted && x.ContentFingerprint == fingerprint)
             .Where(x => (resolvedSubjectId != null && x.SubjectId == resolvedSubjectId) ||
-                        (req.LessonId != null && x.LessonId == req.LessonId) ||
-                        (resolvedSubjectId == null && req.LessonId == null && x.SubjectId == null))
+                        (targetLessonId != null && x.LessonId == targetLessonId) ||
+                        (resolvedSubjectId == null && targetLessonId == null && x.SubjectId == null))
             .Select(x => new { x.Id, x.QuestionKey })
             .FirstOrDefaultAsync(ct);
         if (dup != null)
@@ -415,7 +428,7 @@ public class ContentQuestionsService : IContentQuestionsService
             QuestionKey = _idGenerator.NewId("qkey"),
             ContentFingerprint = fingerprint,
             Code = code,
-            LessonId = req.LessonId,
+            LessonId = targetLessonId,
             ChapterId = resolvedChapterId,
             SubjectId = resolvedSubjectId,
             Grade = resolvedGrade,
@@ -519,20 +532,34 @@ public class ContentQuestionsService : IContentQuestionsService
         if (req.OrderIndex.HasValue) question.OrderIndex = req.OrderIndex.Value;
         if (req.ImageUrl != null) question.ImageUrl = req.ImageUrl;
         if (req.MetadataJson != null) question.MetadataJson = req.MetadataJson;
-        if (req.Grade != null) question.Grade = req.Grade.Trim();
-        if (req.SubjectId != null) question.SubjectId = req.SubjectId.Trim();
-        if (req.ChapterId != null) question.ChapterId = req.ChapterId.Trim();
-        if (req.LessonId != null)
+        var nextGrade = req.Grade ?? question.Grade;
+        var nextSubjectId = req.SubjectId ?? question.SubjectId;
+        ProductScope.EnforceScope(nextSubjectId, nextGrade);
+        if (req.ChapterId != null || req.LessonId != null)
         {
-            var trimmedLesson = req.LessonId.Trim();
-            if (!string.IsNullOrEmpty(trimmedLesson))
+            // A provided blank ID explicitly clears that relationship; omitted fields preserve it.
+            var nextChapterId = req.ChapterId != null
+                ? (string.IsNullOrWhiteSpace(req.ChapterId) ? null : req.ChapterId.Trim())
+                : question.ChapterId;
+            var nextLessonId = req.LessonId != null
+                ? (string.IsNullOrWhiteSpace(req.LessonId) ? null : req.LessonId.Trim())
+                : question.LessonId;
+            if (req.LessonId != null && !string.IsNullOrWhiteSpace(nextLessonId) && req.ChapterId == null)
+                nextChapterId = null; // derive the chapter from the newly selected lesson below
+            if (!string.IsNullOrWhiteSpace(nextChapterId))
+                await EnsureMath12ChapterAsync(nextChapterId, ct);
+            if (!string.IsNullOrWhiteSpace(nextLessonId))
             {
-                var lessonExists = await _db.ContentLessons.AnyAsync(l => l.Id == trimmedLesson, ct);
-                if (!lessonExists)
-                    throw new NotFoundException($"Bài học '{trimmedLesson}' không tồn tại.");
+                var lessonChapterId = await EnsureMath12LessonAsync(nextLessonId, ct);
+                if (!string.IsNullOrWhiteSpace(nextChapterId) && nextChapterId != lessonChapterId)
+                    throw new ValidationException("ChapterId", "Bài học không thuộc chương đã chọn.");
+                nextChapterId ??= lessonChapterId;
             }
-            question.LessonId = trimmedLesson;
+            question.ChapterId = string.IsNullOrWhiteSpace(nextChapterId) ? null : nextChapterId;
+            question.LessonId = string.IsNullOrWhiteSpace(nextLessonId) ? null : nextLessonId;
         }
+        if (req.Grade != null) question.Grade = ProductScope.ResolveGrade(req.Grade);
+        if (req.SubjectId != null) question.SubjectId = ProductScope.ResolveSubjectId(req.SubjectId);
 
         List<string> parsedOptions;
         try { parsedOptions = JsonSerializer.Deserialize<List<string>>(question.OptionsJson) ?? new List<string>(); } catch { parsedOptions = new List<string>(); }
@@ -1102,6 +1129,37 @@ public class ContentQuestionsService : IContentQuestionsService
         return FormatQuestion(question);
     }
 
+    private async Task EnsureMath12ChapterAsync(string chapterId, CancellationToken ct)
+    {
+        var chapter = await _db.ContentChapters
+            .Include(c => c.Subject)
+            .Include(c => c.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
+            .Include(c => c.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
+            .FirstOrDefaultAsync(c => c.Id == chapterId, ct)
+            ?? throw new NotFoundException($"Chương '{chapterId}' không tồn tại.");
+        var grade = chapter.CurriculumEdition?.Curriculum?.GradeLevel?.Code ?? chapter.Subject?.Grade;
+        var subject = chapter.CurriculumEdition?.Curriculum?.Subject?.Code ?? chapter.Subject?.Code;
+        if (string.IsNullOrWhiteSpace(grade) || string.IsNullOrWhiteSpace(subject))
+            throw new ValidationException("ChapterId", "Không thể xác minh chương thuộc phạm vi Toán 12.");
+        ProductScope.EnforceScope(subject, grade);
+        if (chapter.CurriculumEdition != null && chapter.CurriculumEdition.Curriculum?.Framework != ProductScope.CurriculumFramework)
+            throw new ValidationException("ChapterId", "Chương phải thuộc chương trình Toán 12 theo GDPT 2018.");
+    }
+
+    private async Task<string> EnsureMath12LessonAsync(string lessonId, CancellationToken ct)
+    {
+        var lesson = await _db.ContentLessons
+            .Include(l => l.Chapter).ThenInclude(c => c!.Subject)
+            .Include(l => l.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
+            .Include(l => l.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
+            .FirstOrDefaultAsync(l => l.Id == lessonId, ct)
+            ?? throw new NotFoundException($"Bài học '{lessonId}' không tồn tại.");
+        if (lesson.Chapter == null)
+            throw new ValidationException("LessonId", "Bài học chưa được gắn với chương hợp lệ.");
+        await EnsureMath12ChapterAsync(lesson.Chapter.Id, ct);
+        return lesson.ChapterId;
+    }
+
     public async Task<QuestionImportResultDto> ImportQuestionsAsync(QuestionImportBatchRequestDto req, string currentUserId, CancellationToken ct = default)
     {
         var batchId = $"batch_{Guid.NewGuid():N}"[..18];
@@ -1199,6 +1257,26 @@ public class ContentQuestionsService : IContentQuestionsService
                 continue;
             }
 
+            var chapterId = item.ChapterId?.Trim();
+            var lessonId = item.LessonId?.Trim();
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(chapterId)) await EnsureMath12ChapterAsync(chapterId, ct);
+                if (!string.IsNullOrWhiteSpace(lessonId))
+                {
+                    var lessonChapterId = await EnsureMath12LessonAsync(lessonId, ct);
+                    if (!string.IsNullOrWhiteSpace(chapterId) && chapterId != lessonChapterId)
+                        throw new ValidationException("ChapterId", "Bài học không thuộc chương đã chọn.");
+                    chapterId ??= lessonChapterId;
+                }
+            }
+            catch (Exception ex) when (ex is ValidationException or NotFoundException)
+            {
+                result.ErrorItems++;
+                result.Errors.Add($"Bản ghi #{i + 1}: {ex.Message}");
+                continue;
+            }
+
             var resolvedSubjectId = ProductScope.SubjectId;
 
             var now = _clock.UtcNow;
@@ -1213,10 +1291,10 @@ public class ContentQuestionsService : IContentQuestionsService
                 Topic = item.Topic?.Trim(),
                 Difficulty = string.IsNullOrWhiteSpace(item.Difficulty) ? "medium" : item.Difficulty,
                 Type = qType,
-                Grade = item.Grade,
+                Grade = ProductScope.ResolveGrade(item.Grade),
                 SubjectId = resolvedSubjectId,
-                ChapterId = item.ChapterId,
-                LessonId = item.LessonId,
+                ChapterId = chapterId,
+                LessonId = lessonId,
                 ImageUrl = item.ImageUrl,
                 MetadataJson = item.MetadataJson,
                 Status = initialStatus,

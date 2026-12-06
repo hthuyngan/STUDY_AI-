@@ -268,9 +268,16 @@ public class ContentLessonsService : IContentLessonsService
 
     public async Task<ContentLessonDetailDto> CreateLessonAsync(CreateLessonRequestDto req, string currentUserId, CancellationToken ct = default)
     {
-        var chapter = await _db.ContentChapters.FindAsync(new object[] { req.ChapterId }, ct);
+        var chapter = await _db.ContentChapters
+            .Include(c => c.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
+            .Include(c => c.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
+            .FirstOrDefaultAsync(c => c.Id == req.ChapterId, ct);
         if (chapter == null)
             throw new ValidationException("ChapterId", "Chương học không tồn tại.");
+        if (chapter.CurriculumEdition?.Curriculum?.GradeLevel?.Code != StudyAI.Common.Utilities.ProductScope.Grade
+            || chapter.CurriculumEdition.Curriculum.Subject?.Code != StudyAI.Common.Utilities.ProductScope.SubjectCode
+            || chapter.CurriculumEdition.Curriculum.Framework != StudyAI.Common.Utilities.ProductScope.CurriculumFramework)
+            throw new ValidationException("ChapterId", "Bài học phải thuộc chương trình Toán 12 theo GDPT 2018.");
         if (chapter.Status == "archived")
             throw new ValidationException("ChapterId", "Không thể tạo bài học trong chương đã lưu trữ.");
 
