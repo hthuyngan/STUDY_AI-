@@ -35,9 +35,9 @@
 - `GET /api/v1/payments/admin/reconciliation`
 
 ## 4. BE06 — AI Providers (`AdminAiProvidersController`, `[Authorize(Policy = "AdminOnly")]`)
-- `GET /api/v1/admin/ai-providers`
-- `PUT /api/v1/admin/ai-providers/{id}`
-- `POST /api/v1/admin/ai-providers/{id}/models`
-- `POST /api/v1/admin/ai-providers/{id}/test`
-- `POST /api/v1/admin/ai-providers/{id}/activate`
-- `PATCH /api/v1/admin/ai-providers/{id}/enabled`
+- `GET /api/v1/admin/ai/providers`
+- `PUT /api/v1/admin/ai/providers/{id}`
+- `POST /api/v1/admin/ai/providers/{id}/models`
+- `POST /api/v1/admin/ai/providers/{id}/test`
+- `POST /api/v1/admin/ai/providers/{id}/activate`
+- `PATCH /api/v1/admin/ai/providers/{id}/enabled`

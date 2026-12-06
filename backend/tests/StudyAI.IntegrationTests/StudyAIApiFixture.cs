@@ -21,6 +21,7 @@ namespace StudyAI.IntegrationTests;
 
 public class StudyAIApiFixture : WebApplicationFactory<Program>
 {
+    protected virtual bool UseFakeLlmProvider => true;
     private string? _ownedDisposableDbName;
     private string? _ownedMasterConnStr;
     private string? _ownedRunId;
@@ -179,13 +180,16 @@ public class StudyAIApiFixture : WebApplicationFactory<Program>
                 options.AddInterceptors(new TestDatabaseSafetySaveChangesInterceptor());
             });
 
-            // Force deterministic FakeLlmProvider for all integration tests
-            var llmDescriptor = services.SingleOrDefault(d => d.ServiceType == typeof(ILlmProvider));
-            if (llmDescriptor != null)
+            // Keep ordinary integration tests deterministic; provider-routing tests opt into RuntimeLlmProvider.
+            if (UseFakeLlmProvider)
             {
-                services.Remove(llmDescriptor);
+                var llmDescriptor = services.SingleOrDefault(d => d.ServiceType == typeof(ILlmProvider));
+                if (llmDescriptor != null)
+                {
+                    services.Remove(llmDescriptor);
+                }
+                services.AddScoped<ILlmProvider, FakeLlmProvider>();
             }
-            services.AddScoped<ILlmProvider, FakeLlmProvider>();
 
             // 3. Register SaveChanges Interceptor for defense-in-depth on all write operations
             services.AddSingleton<ISaveChangesInterceptor, TestDatabaseSafetySaveChangesInterceptor>();

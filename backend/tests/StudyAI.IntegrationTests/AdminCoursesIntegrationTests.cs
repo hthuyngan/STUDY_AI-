@@ -110,6 +110,21 @@ public class AdminCoursesIntegrationTests : IClassFixture<StudyAIApiFixture>
         approveReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
         Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(approveReq)).StatusCode);
 
+        // Approved courses are immutable to their owner; edits require a new review cycle.
+        var editApprovedReq = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/teacher/courses/{courseId}")
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new
+            {
+                title = "Toán 12 đã sửa sau duyệt",
+                description = "Nội dung thay đổi",
+                subject = "Toán",
+                grade = "12",
+                priceVnd = 299000
+            }), Encoding.UTF8, "application/json")
+        };
+        editApprovedReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
+        Assert.Equal(HttpStatusCode.Conflict, (await _client.SendAsync(editApprovedReq)).StatusCode);
+
         // 9. Double approve -> 409 Conflict
         var doubleApproveReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/admin/courses/{courseId}/approve");
         doubleApproveReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
