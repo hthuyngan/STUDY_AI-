@@ -68,6 +68,7 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
     public DbSet<AiMessage> AiMessages => Set<AiMessage>();
 
     public DbSet<Classroom> Classrooms => Set<Classroom>();
+    public DbSet<TeacherCourse> TeacherCourses => Set<TeacherCourse>();
 
     public DbSet<ClassroomStudent> ClassroomStudents => Set<ClassroomStudent>();
 
@@ -1082,6 +1083,14 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
         });
 
         // Phase 20: Classrooms
+        modelBuilder.Entity<TeacherCourse>(entity =>
+        {
+            entity.ToTable("teacher_courses");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => e.TeacherId);
+            entity.HasIndex(e => e.Status);
+            entity.Property(e => e.RowVersion).IsRowVersion();
+        });
         modelBuilder.Entity<Classroom>(entity =>
         {
             entity.ToTable("classrooms");
