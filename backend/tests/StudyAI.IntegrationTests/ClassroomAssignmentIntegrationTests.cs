@@ -211,7 +211,7 @@ public class ClassroomAssignmentIntegrationTests : IClassFixture<StudyAIApiFixtu
         Assert.Equal(HttpStatusCode.Created, asgResp.StatusCode);
         var asgDto = JsonSerializer.Deserialize<AssignmentDto>(await asgResp.Content.ReadAsStringAsync(), JsonOpts)!;
 
-        // 4. Outsider learner tries to submit -> 403 Forbidden
+        // 4. Outsider learner tries to submit -> 404 NotFound (restricted-resource protection)
         var outsiderSubReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/assignments/{asgDto.Id}/submissions")
         {
             Content = new StringContent(JsonSerializer.Serialize(new CreateSubmissionRequestDto
@@ -221,7 +221,7 @@ public class ClassroomAssignmentIntegrationTests : IClassFixture<StudyAIApiFixtu
         };
         outsiderSubReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", outsiderToken);
         var outsiderResp = await _client.SendAsync(outsiderSubReq);
-        Assert.Equal(HttpStatusCode.Forbidden, outsiderResp.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, outsiderResp.StatusCode);
 
         // 5. Enrolled learner submits assignment -> 201 Created
         var submitReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/assignments/{asgDto.Id}/submissions")

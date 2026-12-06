@@ -74,6 +74,48 @@ export default function ContentImportReviewPage({
     }
   }, [tab, canReview])
 
+  const handleApprovalAction = async (id: string, action: 'approve' | 'reject') => {
+    if (pending) return
+    const reason = action === 'reject' ? window.prompt('Nhập lý do từ chối:') : undefined
+    if (action === 'reject' && !reason?.trim()) return
+    setPending(true)
+    setError(null)
+    setNotice(null)
+    try {
+      await contentRequest(`/api/v1/content/approvals/${id}/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(action === 'reject' ? { reason: reason!.trim() } : {}),
+      })
+      setNotice(action === 'approve' ? 'Đã phê duyệt mục nội dung.' : 'Đã từ chối mục nội dung.')
+      await loadTab()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể xử lý yêu cầu kiểm duyệt.')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  const handlePublishItem = async (r: ReviewItem) => {
+    if (pending) return
+    setPending(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const entityId = r.id.replace(/^apr_q_/, '')
+      const endpoint = (r.type || '').includes('lesson')
+        ? `/api/v1/content/lessons/${entityId}/publish`
+        : `/api/v1/content/questions/${entityId}/publish`
+      await contentRequest(endpoint, { method: 'POST' })
+      setNotice('Đã xuất bản nội dung.')
+      await loadTab()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể xuất bản nội dung.')
+    } finally {
+      setPending(false)
+    }
+  }
+
   useEffect(() => {
     const controller = new AbortController()
     void loadTab(controller.signal)
@@ -239,19 +281,34 @@ export default function ContentImportReviewPage({
           <div className="cm-table-wrap">
             <table className="cm-table">
               <thead>
-                <tr><th>Hàng đợi duyệt</th><th>Loại</th><th>Trạng thái</th></tr>
+                <tr><th>Hàng đợi duyệt</th><th>Loại</th><th>Trạng thái</th>{canPublish && <th>Thao tác</th>}</tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={3}>Đang tải…</td></tr>
+                  <tr><td colSpan={canPublish ? 4 : 3}>Đang tải…</td></tr>
                 ) : !approvals.length ? (
-                  <tr><td colSpan={3}>Không có mục chờ duyệt.</td></tr>
+                  <tr><td colSpan={canPublish ? 4 : 3}>Không có mục chờ duyệt.</td></tr>
                 ) : (
                   approvals.map(r => (
                     <tr key={r.id}>
                       <td><div className="content-review-entry"><strong>{r.title || r.id}</strong>{(r.contentPreview?.prompt || r.contentPreview?.introduction) && <MathRenderer content={r.contentPreview.prompt || r.contentPreview.introduction} className="content-review-preview" />}</div></td>
                       <td>{r.type || 'content'}</td>
                       <td><span className={`cm-badge ${contentStatusClass(r.status || 'pending')}`}>{contentStatusLabel(r.status || 'pending')}</span></td>
+                      {canPublish && (
+                        <td>
+                          <div className="cm-actions">
+                            {(r.status === 'pending' || r.status === 'in-review') && (
+                              <>
+                                <button type="button" className="cm-btn cm-btn-primary" disabled={pending} onClick={() => void handleApprovalAction(r.id, 'approve')}>Phê duyệt</button>
+                                <button type="button" className="cm-btn" disabled={pending} onClick={() => void handleApprovalAction(r.id, 'reject')}>Từ chối</button>
+                              </>
+                            )}
+                            {r.status === 'approved' && (
+                              <button type="button" className="cm-btn cm-btn-primary" disabled={pending} onClick={() => void handlePublishItem(r)}>Xuất bản</button>
+                            )}
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   ))
                 )}

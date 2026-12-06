@@ -20,7 +20,7 @@ function enclosingDelimiter(value: string): Delimiter | undefined {
 
 function stripNestedWrappers(value: string): string {
   let inner = value.trim()
-  let outer = enclosingDelimiter(inner)
+  const outer = enclosingDelimiter(inner)
   if (!outer) return inner
   inner = inner.slice(outer.open.length, -outer.close.length).trim()
   while (enclosingDelimiter(inner)) {

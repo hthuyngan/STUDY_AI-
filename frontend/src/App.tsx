@@ -10,14 +10,16 @@ import SupportManagement from './SupportManagement'
 import AuditLogsManagement from './AuditLogsManagement'
 import SystemSettingsManagement from './SystemSettingsManagement'
 import SubscriptionsManagement from './SubscriptionsManagement'
+import PaymentsManagement from './PaymentsManagement'
 
-type AdminView = 'dashboard' | 'statistics' | 'users' | 'permissions' | 'subscriptions' | 'ai' | 'support' | 'audit' | 'settings'
+type AdminView = 'dashboard' | 'statistics' | 'users' | 'permissions' | 'subscriptions' | 'finance' | 'ai' | 'support' | 'audit' | 'settings'
 const VIEW_LABELS: Record<AdminView, string> = {
   dashboard: 'Tổng quan',
   statistics: 'Thống kê',
   users: 'Người dùng',
   permissions: 'Phân quyền',
   subscriptions: 'Gói đăng ký',
+  finance: 'Tài chính',
   ai: 'API & Model AI',
   support: 'Hỗ trợ',
   audit: 'Nhật ký',
@@ -25,14 +27,14 @@ const VIEW_LABELS: Record<AdminView, string> = {
 }
 const NAV_GROUPS: { label: string; items: { view: AdminView; label: string; icon: LucideIcon }[] }[] = [
   { label: 'TỔNG QUAN', items: [{ view: 'dashboard', label: 'Tổng quan', icon: LayoutDashboard }, { view: 'statistics', label: 'Thống kê', icon: BarChart3 }] },
-  { label: 'QUẢN LÝ', items: [{ view: 'users', label: 'Người dùng', icon: Users }, { view: 'permissions', label: 'Phân quyền', icon: KeyRound }, { view: 'subscriptions', label: 'Gói đăng ký', icon: CreditCard }] },
+  { label: 'QUẢN LÝ', items: [{ view: 'users', label: 'Người dùng', icon: Users }, { view: 'permissions', label: 'Phân quyền', icon: KeyRound }, { view: 'subscriptions', label: 'Gói đăng ký', icon: CreditCard }, { view: 'finance', label: 'Tài chính', icon: CreditCard }] },
   { label: 'VẬN HÀNH', items: [{ view: 'ai', label: 'API & Model AI', icon: Bot }, { view: 'support', label: 'Hỗ trợ', icon: LifeBuoy }] },
   { label: 'HỆ THỐNG', items: [{ view: 'audit', label: 'Nhật ký', icon: History }, { view: 'settings', label: 'Cài đặt', icon: Settings2 }] },
 ]
 
 type Resource<T> = { kind: 'loading' } | { kind: 'error'; error: ApiError } | { kind: 'ready'; data: T }
 const number = (value: number) => new Intl.NumberFormat('vi-VN').format(value)
-const date = (value: string, withTime = false) => Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', ...(withTime ? { hour: '2-digit', minute: '2-digit' } as const : {}) }).format(new Date(value)) : 'Không rõ thời gian'
+const date = (value: string, withTime = false) => /^\d{2}\/\d{2}$/.test(value) ? value : Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', ...(withTime ? { hour: '2-digit', minute: '2-digit' } as const : {}) }).format(new Date(value)) : 'Không rõ thời gian'
 const ranges: Record<Range, string> = { '7d': '7 ngày gần nhất', '30d': '30 ngày gần nhất', '90d': '90 ngày gần nhất' }
 function Icon({ icon: Component, ...props }: { icon: LucideIcon; size?: number; className?: string }) { return <Component size={18} strokeWidth={1.8} aria-hidden="true" {...props} /> }
 function RangePicker({ value, onChange }: { value: Range; onChange: (value: Range) => void }) {
@@ -127,7 +129,7 @@ export default function App({ user, onLogout }: { user: AuthUser; onLogout: () =
     {menu && <button className="sidebar-backdrop" aria-label="Đóng điều hướng" onClick={() => setMenu(false)} />}
     <aside className={`sidebar ${menu ? 'open' : ''}`} aria-label="Điều hướng quản trị"><a className="brand" href="/admin"><span className="brand-mark"><Icon icon={GraduationCap} size={24} /></span><span>AI TUTOR<small>Không gian quản trị</small></span></a><button className="mobile-close icon-button" aria-label="Đóng menu" onClick={() => setMenu(false)}><Icon icon={X} /></button><div className="sidebar-content"><div className="workspace"><span className="workspace-icon"><Icon icon={ShieldCheck} /></span><div>Quản trị hệ thống<small>AI Tutor · Toán 12</small></div></div><nav>{NAV_GROUPS.map(group => <div key={group.label}><p className="nav-label">{group.label}</p>{group.items.map(item => <button key={item.view} className={`nav-item ${activePage === item.view ? 'active' : ''}`} onClick={() => { setPage(item.view); setMenu(false) }} aria-current={activePage === item.view ? 'page' : undefined}><Icon icon={item.icon} /><span>{item.label}</span>{activePage === item.view && <span className="active-dot" />}</button>)}</div>)}</nav></div><div className="sidebar-footer"><div className="footer-rule" /><span className="footer-brand">AI TUTOR <span>/</span> ADMIN</span><p>Không gian vận hành học tập</p></div></aside>
     <div className="main-shell"><header className="topbar"><div className="breadcrumb"><button className="mobile-menu icon-button" aria-label="Mở menu" aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon icon={Menu} /></button><span>Không gian quản trị</span><Icon icon={ChevronRight} size={14} /><strong>{VIEW_LABELS[activePage]}</strong></div><AccountMenu user={user} onLogout={onLogout} /></header>
-    <main id="main">{activePage==='permissions'?<PermissionsManagement/>:activePage==='users'?<UserManagement/>:activePage==='statistics'?<StatisticsManagement/>:activePage==='ai'?<AiManagement/>:activePage==='support'?<SupportManagement/>:activePage==='audit'?<AuditLogsManagement/>:activePage==='settings'?<SystemSettingsManagement/>:activePage==='subscriptions'?<SubscriptionsManagement/>:activePage==='dashboard'?<><div className="page-heading"><div><div className="eyebrow">TỔNG QUAN HỆ THỐNG</div><h1>Trung tâm quản trị</h1><p>Theo dõi hoạt động, nắm bắt những điều cần quan tâm.</p></div><div className="page-actions"><RangePicker value={range} onChange={setRange} /><button className="refresh-button" onClick={() => setReload(n => n + 1)} disabled={isLoading}><Icon icon={RefreshCw} className={isLoading ? 'spin' : ''} size={16} /><span>Tải lại</span></button></div></div>
+    <main id="main">{activePage==='permissions'?<PermissionsManagement/>:activePage==='users'?<UserManagement/>:activePage==='statistics'?<StatisticsManagement/>:activePage==='ai'?<AiManagement/>:activePage==='support'?<SupportManagement/>:activePage==='audit'?<AuditLogsManagement/>:activePage==='settings'?<SystemSettingsManagement/>:activePage==='subscriptions'?<SubscriptionsManagement/>:activePage==='finance'?<PaymentsManagement/>:activePage==='dashboard'?<><div className="page-heading"><div><div className="eyebrow">TỔNG QUAN HỆ THỐNG</div><h1>Trung tâm quản trị</h1><p>Theo dõi hoạt động, nắm bắt những điều cần quan tâm.</p></div><div className="page-actions"><RangePicker value={range} onChange={setRange} /><button className="refresh-button" onClick={() => setReload(n => n + 1)} disabled={isLoading}><Icon icon={RefreshCw} className={isLoading ? 'spin' : ''} size={16} /><span>Tải lại</span></button></div></div>
     <div className="status-row"><span className={`status ${dashboard.kind === 'ready' && metrics?.systemStatus === 'healthy' ? 'healthy' : ''}`}><span className="status-dot" />{status}</span><span className="updated">{updated ? `Cập nhật lúc ${date(updated, true)}` : 'Nguồn dữ liệu · API hệ thống'}</span></div>
     {dashboard.kind === 'error' && <div className="error-banner" role="alert"><Icon icon={CircleAlert} size={20} /><div><strong>{dashboard.error.status === 401 ? 'Phiên đăng nhập chưa sẵn sàng' : dashboard.error.status === 403 ? 'Không có quyền truy cập' : 'Chưa kết nối được dữ liệu'}</strong><p>{dashboard.error.message} Các chỉ số chưa xác minh được giữ trống.</p></div></div>}
     <section className="metrics" aria-label="Chỉ số tổng quan" aria-busy={dashboard.kind === 'loading'}>{cards.map(card => <div className="metric" key={card.label}><div className="metric-label">{card.label}<Icon icon={card.icon} size={19} /></div>{dashboard.kind === 'loading' ? <div className="metric-skeleton skeleton" /> : <div className={`metric-value ${card.value == null ? 'unknown' : ''}`}>{card.value == null ? <span aria-label="Chưa có dữ liệu">—</span> : number(card.value)}</div>}<p>{card.note}</p></div>)}</section>

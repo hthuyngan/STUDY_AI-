@@ -41,6 +41,11 @@ export default function ContentCurriculumPage({
   const [creating, setCreating] = useState(false)
   const [newTitle, setNewTitle] = useState('')
   const [newCode, setNewCode] = useState('')
+  const [framework, setFramework] = useState('GDPT 2018')
+  const [grades, setGrades] = useState<CatalogNode[]>([])
+  const [subjects, setSubjects] = useState<CatalogNode[]>([])
+  const [selectedGradeId, setSelectedGradeId] = useState('')
+  const [selectedSubjectId, setSelectedSubjectId] = useState('')
   const [search, setSearch] = useState('')
 
   const currentTab = TABS.find(t => t.id === tab) ?? TABS[0]
@@ -70,20 +75,54 @@ export default function ContentCurriculumPage({
     return () => controller.abort()
   }, [load])
 
+  useEffect(() => {
+    if (tab !== 'curricula') return
+    const controller = new AbortController()
+    Promise.all([
+      contentRequest<unknown>('/api/v1/content/catalog/grades', { signal: controller.signal }).then(r => expectArray<CatalogNode>(r, 'Khối lớp')).catch(() => []),
+      contentRequest<unknown>('/api/v1/content/catalog/subjects', { signal: controller.signal }).then(r => expectArray<CatalogNode>(r, 'Môn học')).catch(() => []),
+    ]).then(([gList, sList]) => {
+      if (controller.signal.aborted) return
+      setGrades(gList)
+      setSubjects(sList)
+      if (gList.length > 0 && !selectedGradeId) setSelectedGradeId(gList[0].id)
+      if (sList.length > 0 && !selectedSubjectId) {
+        const math12 = sList.find(s => s.id === 'sub_math12' || s.code?.toUpperCase() === 'MATH12')
+        setSelectedSubjectId((math12 ?? sList[0]).id)
+      }
+    })
+    return () => controller.abort()
+  }, [tab, selectedGradeId, selectedSubjectId])
+
   const handleCreate = async () => {
     if (!newTitle.trim() || pending) return
+    if (tab === 'curricula') {
+      if (!newCode.trim()) { setError('Vui lòng nhập mã chương trình.'); return }
+      if (!selectedGradeId) { setError('Vui lòng chọn khối lớp (tạo khối lớp ở tab Khối lớp nếu chưa có).'); return }
+      if (!selectedSubjectId) { setError('Vui lòng chọn môn học (tạo môn học ở tab Môn học nếu chưa có).'); return }
+      if (!framework.trim()) { setError('Vui lòng nhập khung chương trình (ví dụ: GDPT 2018).'); return }
+    }
     setPending(true)
     setError(null)
     setNotice(null)
     try {
+      const payload = tab === 'curricula'
+        ? {
+            code: newCode.trim(),
+            gradeLevelId: selectedGradeId,
+            subjectId: selectedSubjectId,
+            name: newTitle.trim(),
+            framework: framework.trim(),
+          }
+        : {
+            name: newTitle.trim(),
+            title: newTitle.trim(),
+            code: newCode.trim() || undefined,
+          }
       await contentRequest(currentTab.endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: newTitle.trim(),
-          title: newTitle.trim(),
-          code: newCode.trim() || undefined,
-        }),
+        body: JSON.stringify(payload),
       })
       setNewTitle('')
       setNewCode('')
@@ -176,10 +215,43 @@ export default function ContentCurriculumPage({
             <input
               className="cm-input"
               aria-label="Mã danh mục"
-              placeholder="Mã (tuỳ chọn)…"
+              placeholder={tab === 'curricula' ? 'Mã chương trình (bắt buộc)…' : 'Mã (tuỳ chọn)…'}
               value={newCode}
               onChange={e => setNewCode(e.target.value)}
             />
+            {tab === 'curricula' && (
+              <>
+                <select
+                  className="cm-input"
+                  aria-label="Khối lớp"
+                  value={selectedGradeId}
+                  onChange={e => setSelectedGradeId(e.target.value)}
+                >
+                  <option value="">-- Chọn khối lớp --</option>
+                  {grades.map(g => (
+                    <option key={g.id} value={g.id}>{g.name || g.title || g.code || g.id}</option>
+                  ))}
+                </select>
+                <select
+                  className="cm-input"
+                  aria-label="Môn học"
+                  value={selectedSubjectId}
+                  onChange={e => setSelectedSubjectId(e.target.value)}
+                >
+                  <option value="">-- Chọn môn học --</option>
+                  {subjects.map(s => (
+                    <option key={s.id} value={s.id}>{s.name || s.title || s.code || s.id}</option>
+                  ))}
+                </select>
+                <input
+                  className="cm-input"
+                  aria-label="Khung chương trình"
+                  placeholder="Khung chương trình (VD: GDPT 2018)"
+                  value={framework}
+                  onChange={e => setFramework(e.target.value)}
+                />
+              </>
+            )}
             <button type="button" className="cm-btn cm-btn-primary" onClick={() => void handleCreate()}>
               Lưu
             </button>

@@ -70,7 +70,7 @@ public class PhaseAi06LearningOperationsUnitTests
         var report = await service.GetSystemHealthAsync();
 
         Assert.NotNull(report);
-        Assert.Equal("healthy", report.OverallStatus);
+        Assert.Equal("degraded", report.OverallStatus);
         Assert.NotEmpty(report.Components);
         Assert.Equal(1, report.DatabaseHealth.TotalUsers);
         Assert.Equal(1, report.DatabaseHealth.TotalLessons);

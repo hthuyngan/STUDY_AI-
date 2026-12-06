@@ -121,7 +121,7 @@ async function get(path: string, signal: AbortSignal): Promise<unknown> {
     if (response.status === 401) throw new ApiError(401, 'Bạn cần một phiên đăng nhập hợp lệ để xem dữ liệu quản trị.')
     if (response.status === 403) throw new ApiError(403, 'Tài khoản hiện tại không có quyền truy cập dữ liệu quản trị.')
     let detail = ''
-    try { const body = await response.clone().json(); if (typeof body?.detail === 'string') detail = body.detail } catch {}
+    try { const body = await response.clone().json(); if (typeof body?.detail === 'string') detail = body.detail } catch { /* ignore non-JSON error body */ }
     throw new ApiError(response.status, detail || 'Máy chủ chưa trả về dữ liệu. Vui lòng thử lại sau.')
   }
   try { return await response.json() } catch { throw new ApiError(502, 'Phản hồi API không hợp lệ. Chưa thể hiển thị số liệu.') }
@@ -130,7 +130,7 @@ async function mutate(path:string, method:string, body?:unknown, timeoutMs=12000
   const response=await authenticatedFetch(`/api/v1/admin/${path}`, AbortSignal.timeout(timeoutMs), {method, headers: body ? {'Content-Type':'application/json'} : undefined, body: body ? JSON.stringify(body) : undefined})
   if(!response.ok) {
     let serverMsg = ''
-    try { const errBody = await response.json(); if (errBody && typeof errBody.detail === 'string') serverMsg = errBody.detail; else if (errBody && typeof errBody.message === 'string') serverMsg = errBody.message } catch {}
+    try { const errBody = await response.json(); if (errBody && typeof errBody.detail === 'string') serverMsg = errBody.detail; else if (errBody && typeof errBody.message === 'string') serverMsg = errBody.message } catch { /* ignore non-JSON error body */ }
     throw new ApiError(response.status, response.status===403?'Bạn không có quyền thực hiện thao tác này.':response.status===409?'Dữ liệu đã thay đổi trên máy chủ (409 Conflict).':(serverMsg || 'Máy chủ chưa xử lý được thao tác.'))
   }
   if(response.status===204) return null
@@ -188,7 +188,7 @@ function assertOperationalSettings(v: unknown): asserts v is OperationalSettings
 
 export async function getAnalytics(range: Range, signal: AbortSignal): Promise<Analytics> {
   const data = await get(`analytics?range=${range}`, signal) as Analytics
-  if (!Array.isArray(data?.trends) || data.trends.some(point => !isNum(point.aiRequests) || !isNum(point.aiErrors) || !Number.isFinite(Date.parse(point.date)))) {
+  if (!Array.isArray(data?.trends) || data.trends.some(point => !isNum(point.aiRequests) || !isNum(point.aiErrors) || (!Number.isFinite(Date.parse(point.date)) && !/^\d{2}\/\d{2}$/.test(point.date)))) {
     throw new ApiError(502, 'Dữ liệu biểu đồ chưa đúng định dạng API.')
   }
   if (data.roleDistribution !== undefined) {
@@ -228,7 +228,7 @@ export async function getAiProviderModels(id: string, provider: string, apiKey: 
     { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider, apiKey: apiKey || null }) })
   if (!response.ok) {
     let detail = ''
-    try { const body = await response.json(); if (typeof body?.detail === 'string') detail = body.detail } catch {}
+    try { const body = await response.json(); if (typeof body?.detail === 'string') detail = body.detail } catch { /* ignore non-JSON error body */ }
     throw new ApiError(response.status, detail || 'Không tải được danh sách model từ Provider.')
   }
   const data: unknown = await response.json()
