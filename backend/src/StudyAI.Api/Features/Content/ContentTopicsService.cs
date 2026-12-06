@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using StudyAI.Common.Utilities;
 
 namespace StudyAI.Features.Content;
 
@@ -92,9 +93,16 @@ public class ContentTopicsService : IContentTopicsService
         if (string.IsNullOrWhiteSpace(req.ChapterId) || string.IsNullOrWhiteSpace(req.Title))
             throw new ValidationException("ChapterId/Title", "ChapterId và Tiêu đề chủ đề không được để trống.");
 
-        var chapter = await _db.ContentChapters.FindAsync(new object[] { req.ChapterId }, ct);
+        var chapter = await _db.ContentChapters
+            .Include(c => c.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
+            .Include(c => c.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
+            .FirstOrDefaultAsync(c => c.Id == req.ChapterId, ct);
         if (chapter == null)
             throw new ValidationException("ChapterId", "Chương học không tồn tại.");
+        if (chapter.CurriculumEdition?.Curriculum?.GradeLevel?.Code != ProductScope.Grade
+            || chapter.CurriculumEdition.Curriculum.Subject?.Code != ProductScope.SubjectCode
+            || chapter.CurriculumEdition.Curriculum.Framework != ProductScope.CurriculumFramework)
+            throw new ValidationException("ChapterId", "Chủ đề phải thuộc chương trình Toán 12 theo GDPT 2018.");
 
         var now = _clock.UtcNow;
         var topic = new ContentTopic

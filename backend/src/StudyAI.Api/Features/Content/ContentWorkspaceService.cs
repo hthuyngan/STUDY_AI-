@@ -17,16 +17,6 @@ public class ContentWorkspaceService : IContentWorkspaceService
     private readonly StudyAIDbContext _db;
     private readonly IAuditWriter _auditWriter;
 
-    private static readonly (string Code, string Title)[] Math12Chapters =
-    [
-        ("M12-C1", "Ứng dụng đạo hàm để khảo sát và vẽ đồ thị hàm số"),
-        ("M12-C2", "Vectơ và hệ tọa độ trong không gian"),
-        ("M12-C3", "Các số đặc trưng đo mức độ phân tán của mẫu số liệu ghép nhóm"),
-        ("M12-C4", "Nguyên hàm và tích phân"),
-        ("M12-C5", "Phương pháp tọa độ trong không gian"),
-        ("M12-C6", "Xác suất có điều kiện"),
-    ];
-
     private static readonly HashSet<string> AllowedMaterialCategories = new(StringComparer.OrdinalIgnoreCase)
     {
         "pdf", "formula_sheet", "chapter_doc", "topic_doc", "reference_exam", "diagram"
@@ -71,17 +61,30 @@ public class ContentWorkspaceService : IContentWorkspaceService
     public async Task<ContentWorkspaceDashboardDto> GetDashboardAsync(CancellationToken ct = default)
     {
         var lessons = await _db.ContentLessons.AsNoTracking()
+            .Where(l => l.Chapter != null && l.Chapter.CurriculumEdition != null
+                && l.Chapter.CurriculumEdition.Curriculum != null
+                && l.Chapter.CurriculumEdition.Curriculum.GradeLevel!.Code == StudyAI.Common.Utilities.ProductScope.Grade
+                && l.Chapter.CurriculumEdition.Curriculum.Subject!.Code == StudyAI.Common.Utilities.ProductScope.SubjectCode
+                && l.Chapter.CurriculumEdition.Curriculum.Framework == StudyAI.Common.Utilities.ProductScope.CurriculumFramework)
             .Select(l => new { l.Id, l.Status, l.ChapterId })
             .ToListAsync(ct);
 
         var chapters = await _db.ContentChapters.AsNoTracking()
-            .Include(c => c.Subject)
-            .Where(c => c.Subject != null && c.Subject.Grade == "12" &&
-                        (c.Subject.Code.ToUpper().Contains("MATH") || c.Subject.Name.Contains("Toán")))
-            .Select(c => new { c.Id, c.Title, c.OrderIndex })
+            .Where(c => c.CurriculumEdition != null && c.CurriculumEdition.Curriculum != null
+                && c.CurriculumEdition.Curriculum.GradeLevel!.Code == StudyAI.Common.Utilities.ProductScope.Grade
+                && c.CurriculumEdition.Curriculum.Subject!.Code == StudyAI.Common.Utilities.ProductScope.SubjectCode
+                && c.CurriculumEdition.Curriculum.Framework == StudyAI.Common.Utilities.ProductScope.CurriculumFramework
+                && c.Status != "archived")
+            .Select(c => new { c.Id, c.Title, c.Code, c.OrderIndex })
             .ToListAsync(ct);
 
         var questions = await _db.ContentQuestions.AsNoTracking()
+            .Where(q => q.Lesson != null && q.Lesson.Chapter != null
+                && q.Lesson.Chapter.CurriculumEdition != null
+                && q.Lesson.Chapter.CurriculumEdition.Curriculum != null
+                && q.Lesson.Chapter.CurriculumEdition.Curriculum.GradeLevel!.Code == StudyAI.Common.Utilities.ProductScope.Grade
+                && q.Lesson.Chapter.CurriculumEdition.Curriculum.Subject!.Code == StudyAI.Common.Utilities.ProductScope.SubjectCode
+                && q.Lesson.Chapter.CurriculumEdition.Curriculum.Framework == StudyAI.Common.Utilities.ProductScope.CurriculumFramework)
             .Select(q => new { q.Id, q.ChapterId, q.Status })
             .ToListAsync(ct);
 
@@ -93,19 +96,14 @@ public class ContentWorkspaceService : IContentWorkspaceService
         var aiIndexed = await _db.AiKnowledgeSources.AsNoTracking().CountAsync(s => s.Status == "indexed", ct);
         var aiFailed = await _db.AiKnowledgeSources.AsNoTracking().CountAsync(s => s.Status == "failed", ct);
 
-        var chapterStats = Math12Chapters.Select((ch, idx) =>
+        var chapterStats = chapters.OrderBy(c => c.OrderIndex).ThenBy(c => c.Id).Select(ch =>
         {
-            var matchedChapterIds = chapters
-                .Where(c => c.OrderIndex == idx + 1)
-                .Select(c => c.Id)
-                .ToHashSet();
-
             return new ContentChapterQuestionStatDto
             {
-                ChapterCode = ch.Code,
+                ChapterCode = ch.Code ?? string.Empty,
                 ChapterTitle = ch.Title,
-                QuestionCount = questions.Count(q => q.ChapterId != null && matchedChapterIds.Contains(q.ChapterId)),
-                LessonCount = lessons.Count(l => matchedChapterIds.Contains(l.ChapterId)),
+                QuestionCount = questions.Count(q => q.ChapterId == ch.Id),
+                LessonCount = lessons.Count(l => l.ChapterId == ch.Id),
             };
         }).ToList();
 
@@ -131,7 +129,7 @@ public class ContentWorkspaceService : IContentWorkspaceService
             TotalMaterials = materialsCount,
             PublishedCount = lessons.Count(l => l.Status == "published"),
             DraftCount = lessons.Count(l => l.Status == "draft"),
-            PendingReviewCount = lessons.Count(l => l.Status == "pending_review" || l.Status == "in_review"),
+            PendingReviewCount = lessons.Count(l => l.Status == "pending_review" || l.Status == "in_review" || l.Status == "in-review"),
             OpenErrorReportsCount = openErrorReports,
             AiSourcesIndexedCount = aiIndexed,
             AiSourcesFailedCount = aiFailed,
