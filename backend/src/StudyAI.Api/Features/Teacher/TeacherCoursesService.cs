@@ -1,0 +1,151 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using StudyAI.Common.Utilities;
+using StudyAI.Data;
+using StudyAI.Models;
+
+namespace StudyAI.Features.Teacher;
+
+public interface ITeacherCoursesService
+{
+    Task<IReadOnlyList<TeacherCourse>> ListMineAsync(string teacherId, CancellationToken cancellationToken);
+    Task<CourseWorkflowResult<TeacherCourse>> CreateAsync(string teacherId, SaveCourseRequest request, CancellationToken cancellationToken);
+    Task<CourseWorkflowResult<TeacherCourse>> UpdateAsync(string teacherId, string id, SaveCourseRequest request, CancellationToken cancellationToken);
+    Task<CourseWorkflowResult<TeacherCourse>> SubmitAsync(string teacherId, string id, CancellationToken cancellationToken);
+    Task<IReadOnlyList<TeacherCourse>> ListPublishedAsync(CancellationToken cancellationToken);
+    Task<(IReadOnlyList<TeacherCourse> Items, int TotalCount)> ListForAdminAsync(string? status, int page, int pageSize, CancellationToken cancellationToken);
+    Task<CourseWorkflowResult<AdminCourseDetail>> GetAdminDetailAsync(string id, CancellationToken cancellationToken);
+    Task<CourseWorkflowResult<TeacherCourse>> ApproveAsync(string reviewerId, string id, CancellationToken cancellationToken);
+    Task<CourseWorkflowResult<TeacherCourse>> RejectAsync(string reviewerId, string id, string reason, CancellationToken cancellationToken);
+}
+
+public sealed record SaveCourseRequest(string Title, string? Description, string? Subject, string? Grade, decimal PriceVnd);
+public sealed record RejectCourseRequest(string Reason);
+public sealed record AdminCourseDetail(TeacherCourse Course, object? Teacher);
+public sealed record CourseWorkflowResult<T>(T? Value, CourseWorkflowStatus Status, string? Detail = null)
+{
+    public static CourseWorkflowResult<T> Success(T value) => new(value, CourseWorkflowStatus.Success);
+    public static CourseWorkflowResult<T> NotFound() => new(default, CourseWorkflowStatus.NotFound);
+    public static CourseWorkflowResult<T> Forbidden() => new(default, CourseWorkflowStatus.Forbidden);
+    public static CourseWorkflowResult<T> Conflict(string detail) => new(default, CourseWorkflowStatus.Conflict, detail);
+    public static CourseWorkflowResult<T> Invalid(string detail) => new(default, CourseWorkflowStatus.Invalid, detail);
+}
+
+public enum CourseWorkflowStatus { Success, NotFound, Forbidden, Conflict, Invalid }
+
+public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter auditWriter) : ITeacherCoursesService
+{
+    public async Task<IReadOnlyList<TeacherCourse>> ListMineAsync(string teacherId, CancellationToken cancellationToken) =>
+        await db.TeacherCourses.AsNoTracking().Where(c => c.TeacherId == teacherId)
+            .OrderByDescending(c => c.UpdatedAt).ToListAsync(cancellationToken);
+
+    public async Task<CourseWorkflowResult<TeacherCourse>> CreateAsync(string teacherId, SaveCourseRequest request, CancellationToken cancellationToken)
+    {
+        var validation = Validate(request);
+        if (validation is not null) return CourseWorkflowResult<TeacherCourse>.Invalid(validation);
+        var now = DateTime.UtcNow;
+        var course = new TeacherCourse
+        {
+            Id = $"crs_{Guid.NewGuid():N}", TeacherId = teacherId, Title = request.Title.Trim(),
+            Description = (request.Description ?? "").Trim(), Subject = (request.Subject ?? "").Trim(),
+            Grade = (request.Grade ?? "").Trim(), PriceVnd = request.PriceVnd, Status = "draft",
+            CreatedAt = now, UpdatedAt = now
+        };
+        db.TeacherCourses.Add(course);
+        await db.SaveChangesAsync(cancellationToken);
+        return CourseWorkflowResult<TeacherCourse>.Success(course);
+    }
+
+    public async Task<CourseWorkflowResult<TeacherCourse>> UpdateAsync(string teacherId, string id, SaveCourseRequest request, CancellationToken cancellationToken)
+    {
+        var course = await db.TeacherCourses.FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+        if (course is null) return CourseWorkflowResult<TeacherCourse>.NotFound();
+        if (course.TeacherId != teacherId) return CourseWorkflowResult<TeacherCourse>.Forbidden();
+        if (course.Status is not ("draft" or "rejected")) return CourseWorkflowResult<TeacherCourse>.Conflict("Chỉ có thể chỉnh sửa khóa học ở trạng thái nháp hoặc bị từ chối.");
+        var validation = Validate(request);
+        if (validation is not null) return CourseWorkflowResult<TeacherCourse>.Invalid(validation);
+        Apply(course, request);
+        course.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+        return CourseWorkflowResult<TeacherCourse>.Success(course);
+    }
+
+    public async Task<CourseWorkflowResult<TeacherCourse>> SubmitAsync(string teacherId, string id, CancellationToken cancellationToken)
+    {
+        var course = await db.TeacherCourses.FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+        if (course is null) return CourseWorkflowResult<TeacherCourse>.NotFound();
+        if (course.TeacherId != teacherId) return CourseWorkflowResult<TeacherCourse>.Forbidden();
+        if (course.Status is not ("draft" or "rejected")) return CourseWorkflowResult<TeacherCourse>.Conflict("Chỉ có thể gửi duyệt khóa học ở trạng thái nháp hoặc bị từ chối.");
+        course.Status = "pending";
+        course.RejectionReason = null;
+        course.SubmittedAt = DateTime.UtcNow;
+        course.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(cancellationToken);
+        return CourseWorkflowResult<TeacherCourse>.Success(course);
+    }
+
+    public async Task<IReadOnlyList<TeacherCourse>> ListPublishedAsync(CancellationToken cancellationToken) =>
+        await db.TeacherCourses.AsNoTracking().Where(c => c.Status == "approved")
+            .OrderByDescending(c => c.PublishedAt).ToListAsync(cancellationToken);
+
+    public async Task<(IReadOnlyList<TeacherCourse> Items, int TotalCount)> ListForAdminAsync(string? status, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var query = db.TeacherCourses.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(status)) query = query.Where(c => c.Status == status.Trim().ToLowerInvariant());
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await query.OrderByDescending(c => c.SubmittedAt ?? c.UpdatedAt)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
+        return (items, totalCount);
+    }
+
+    public async Task<CourseWorkflowResult<AdminCourseDetail>> GetAdminDetailAsync(string id, CancellationToken cancellationToken)
+    {
+        var course = await db.TeacherCourses.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+        if (course is null) return CourseWorkflowResult<AdminCourseDetail>.NotFound();
+        var teacher = await db.Users.AsNoTracking().Where(u => u.Id == course.TeacherId)
+            .Select(u => new { u.Id, u.DisplayName, u.Email }).FirstOrDefaultAsync(cancellationToken);
+        return CourseWorkflowResult<AdminCourseDetail>.Success(new AdminCourseDetail(course, teacher));
+    }
+
+    public Task<CourseWorkflowResult<TeacherCourse>> ApproveAsync(string reviewerId, string id, CancellationToken cancellationToken) =>
+        ReviewAsync(reviewerId, id, null, cancellationToken);
+
+    public Task<CourseWorkflowResult<TeacherCourse>> RejectAsync(string reviewerId, string id, string reason, CancellationToken cancellationToken) =>
+        ReviewAsync(reviewerId, id, reason, cancellationToken);
+
+    private async Task<CourseWorkflowResult<TeacherCourse>> ReviewAsync(string reviewerId, string id, string? reason, CancellationToken cancellationToken)
+    {
+        var course = await db.TeacherCourses.FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+        if (course is null) return CourseWorkflowResult<TeacherCourse>.NotFound();
+        if (course.TeacherId == reviewerId) return CourseWorkflowResult<TeacherCourse>.Forbidden();
+        if (course.Status != "pending") return CourseWorkflowResult<TeacherCourse>.Conflict(reason is null
+            ? "Chỉ có thể phê duyệt khóa học đang chờ duyệt." : "Chỉ có thể từ chối khóa học đang chờ duyệt.");
+        var now = DateTime.UtcNow;
+        course.Status = reason is null ? "approved" : "rejected";
+        course.RejectionReason = reason;
+        course.ReviewedBy = reviewerId;
+        course.ReviewedAt = now;
+        if (reason is null) course.PublishedAt = now;
+        course.UpdatedAt = now;
+        try { await db.SaveChangesAsync(cancellationToken); }
+        catch (DbUpdateConcurrencyException) { return CourseWorkflowResult<TeacherCourse>.Conflict("Khóa học đã bị thay đổi đồng thời. Vui lòng tải lại."); }
+        await auditWriter.WriteStaffAuditAsync(reason is null ? "admin_approve_course" : "admin_reject_course",
+            "teacher_course", course.Id, JsonSerializer.Serialize(new { status = "pending" }),
+            reason is null ? JsonSerializer.Serialize(new { status = "approved" }) : JsonSerializer.Serialize(new { status = "rejected", reason }), cancellationToken);
+        return CourseWorkflowResult<TeacherCourse>.Success(course);
+    }
+
+    private static string? Validate(SaveCourseRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Title) || request.Title.Trim().Length > 200) return "Tiêu đề khóa học không hợp lệ.";
+        if (request.PriceVnd < 0) return "Giá khóa học không được âm.";
+        return null;
+    }
+
+    private static void Apply(TeacherCourse course, SaveCourseRequest request)
+    {
+        course.Title = request.Title.Trim(); course.Description = (request.Description ?? "").Trim();
+        course.Subject = (request.Subject ?? "").Trim(); course.Grade = (request.Grade ?? "").Trim();
+        course.PriceVnd = request.PriceVnd;
+    }
+}

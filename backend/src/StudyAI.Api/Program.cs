@@ -166,6 +166,7 @@ builder.Services.AddScoped<IExamReadinessService, ExamReadinessService>();
 
 // Teacher Services
 builder.Services.AddScoped<ITeacherClassroomsService, TeacherClassroomsService>();
+builder.Services.AddScoped<ITeacherCoursesService, TeacherCoursesService>();
 builder.Services.AddScoped<ITeacherStudentsService, TeacherStudentsService>();
 builder.Services.AddScoped<ITeacherAssignmentsService, TeacherAssignmentsService>();
 builder.Services.AddScoped<ITeacherSubmissionsService, TeacherSubmissionsService>();
