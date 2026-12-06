@@ -560,4 +560,126 @@ public class AdminUsersService : IAdminUsersService
 
         return null;
     }
+
+    public async Task<object> GetUserWalletAsync(string userId, int page, int pageSize, CancellationToken ct = default)
+    {
+        var userExists = await _db.Users.AsNoTracking().AnyAsync(u => u.Id == userId, ct);
+        if (!userExists) throw new NotFoundException("Người dùng", userId);
+
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var wallet = await _db.Wallets.AsNoTracking().FirstOrDefaultAsync(w => w.UserId == userId, ct);
+        if (wallet == null)
+        {
+            return new
+            {
+                userId,
+                hasWallet = false,
+                balanceVnd = 0m,
+                totalDepositedVnd = 0m,
+                totalSpentVnd = 0m,
+                transactions = new
+                {
+                    items = Array.Empty<object>(),
+                    totalCount = 0,
+                    page,
+                    pageSize
+                }
+            };
+        }
+
+        var txQuery = _db.WalletTransactions.AsNoTracking().Where(t => t.WalletId == wallet.Id);
+        var totalCount = await txQuery.CountAsync(ct);
+        var items = await txQuery
+            .OrderByDescending(t => t.CreatedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(t => new
+            {
+                t.Id,
+                t.Type,
+                t.AmountVnd,
+                t.BalanceAfterVnd,
+                t.Reference,
+                t.Description,
+                createdAt = t.CreatedAt.ToString("o")
+            })
+            .ToListAsync(ct);
+
+        return new
+        {
+            userId,
+            hasWallet = true,
+            walletId = wallet.Id,
+            balanceVnd = wallet.BalanceVnd,
+            totalDepositedVnd = wallet.TotalDepositedVnd,
+            totalSpentVnd = wallet.TotalSpentVnd,
+            updatedAt = wallet.UpdatedAt.ToString("o"),
+            transactions = new
+            {
+                items,
+                totalCount,
+                page,
+                pageSize
+            }
+        };
+    }
+
+    public async Task<object> GetUserSubscriptionsAsync(string userId, int page, int pageSize, CancellationToken ct = default)
+    {
+        var userExists = await _db.Users.AsNoTracking().AnyAsync(u => u.Id == userId, ct);
+        if (!userExists) throw new NotFoundException("Người dùng", userId);
+
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var activeSub = await _db.UserSubscriptions.AsNoTracking()
+            .Where(s => s.UserId == userId && s.Status == "active")
+            .OrderByDescending(s => s.ExpiresAt)
+            .Select(s => new
+            {
+                s.Id,
+                s.PlanId,
+                s.Status,
+                startsAt = s.StartsAt.ToString("o"),
+                expiresAt = s.ExpiresAt.HasValue ? s.ExpiresAt.Value.ToString("o") : null,
+                s.PurchaseId,
+                s.BenefitsSnapshotJson
+            })
+            .FirstOrDefaultAsync(ct);
+
+        var historyQuery = _db.SubscriptionPurchases.AsNoTracking().Where(p => p.UserId == userId);
+        var totalCount = await historyQuery.CountAsync(ct);
+        var history = await historyQuery
+            .OrderByDescending(p => p.PurchasedAt)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .Select(p => new
+            {
+                p.Id,
+                p.PlanId,
+                p.PaymentOrderId,
+                p.PaymentMethod,
+                p.AmountVnd,
+                p.DurationDays,
+                p.BenefitsJson,
+                p.SubscriptionId,
+                purchasedAt = p.PurchasedAt.ToString("o")
+            })
+            .ToListAsync(ct);
+
+        return new
+        {
+            userId,
+            activeSubscription = activeSub,
+            history = new
+            {
+                items = history,
+                totalCount,
+                page,
+                pageSize
+            }
+        };
+    }
 }

@@ -96,6 +96,20 @@ public class AdminUsersController : ControllerBase
         return Ok(new { message = $"Đã xóa người dùng '{userId}' thành công." });
     }
 
+    [HttpGet("users/{userId}/wallet")]
+    public async Task<IActionResult> GetUserWallet(string userId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
+    {
+        var result = await _usersService.GetUserWalletAsync(userId, page, pageSize, ct);
+        return Ok(result);
+    }
+
+    [HttpGet("users/{userId}/subscriptions")]
+    public async Task<IActionResult> GetUserSubscriptions(string userId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
+    {
+        var result = await _usersService.GetUserSubscriptionsAsync(userId, page, pageSize, ct);
+        return Ok(result);
+    }
+
     [HttpGet("roles")]
     public IActionResult GetRoles()
     {

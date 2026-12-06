@@ -12,5 +12,7 @@ public interface IAdminUsersService
     Task<int> RevokeUserSessionsAsync(string userId, string currentUserId, CancellationToken ct = default);
     Task<ResetPasswordResponseDto> ResetUserPasswordAsync(string userId, ResetPasswordRequestDto? req, string currentUserId, CancellationToken ct = default);
     Task<bool> DeleteUserAsync(string userId, string currentUserId, CancellationToken ct = default);
+    Task<object> GetUserWalletAsync(string userId, int page, int pageSize, CancellationToken ct = default);
+    Task<object> GetUserSubscriptionsAsync(string userId, int page, int pageSize, CancellationToken ct = default);
     object GetRoles();
 }
