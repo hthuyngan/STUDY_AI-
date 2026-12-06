@@ -384,6 +384,8 @@ public class ControllerRouteDiscoveryTests
             "PUT api/v1/subscriptions/admin/plans/{param}",
             "POST api/v1/subscriptions/admin/requests/{param}/review",
             "POST api/v1/subscriptions/admin/users/{param}/subscription",
+            "GET api/v1/admin/users/{param}/wallet",
+            "GET api/v1/admin/users/{param}/subscriptions",
             "GET api/v1/teacher/workspace/exams/{param}/results",
             "GET api/v1/teacher/question-bank",
             "GET api/v1/teacher/workspace/assessment-sources",
