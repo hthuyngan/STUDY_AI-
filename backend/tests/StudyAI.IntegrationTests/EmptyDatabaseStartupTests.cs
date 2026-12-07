@@ -74,7 +74,8 @@ public class EmptyDatabaseStartupTests
             using var scope = factory.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
 
-            Assert.Equal(0, await db.ContentSubjects.CountAsync());
+            // Canonical Math 12 subject metadata may be ensured on startup; no demo/learning data should be created.
+            Assert.True(await db.ContentSubjects.AllAsync(s => s.Id == "sub_math12"));
             Assert.Equal(0, await db.ContentChapters.CountAsync());
             Assert.Equal(0, await db.ContentLessons.CountAsync());
             Assert.Equal(0, await db.ContentQuestions.CountAsync());
@@ -268,7 +269,8 @@ public class EmptyDatabaseStartupTests
             var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
 
             Assert.Equal(0, await db.Users.CountAsync());
-            Assert.Equal(0, await db.ContentSubjects.CountAsync());
+            // Canonical Math 12 subject metadata may be ensured on startup; no demo/learning data should be created.
+            Assert.True(await db.ContentSubjects.AllAsync(s => s.Id == "sub_math12"));
             Assert.Equal(0, await db.ContentChapters.CountAsync());
             Assert.Equal(0, await db.ContentLessons.CountAsync());
         }

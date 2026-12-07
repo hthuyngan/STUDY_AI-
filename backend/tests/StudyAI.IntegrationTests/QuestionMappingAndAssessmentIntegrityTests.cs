@@ -50,52 +50,27 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
 
         var key = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
 
-        // Setup Curriculum -> Edition -> Chapter -> Lesson + Skill using canonical Math 12 grade & subject
-        var grade = await (await admin.PostAsJsonAsync("/api/v1/content/catalog/grades", new { code = $"GP5_{key}", name = $"Lớp 12 P05 {key}" })).Content.ReadFromJsonAsync<JsonElement>();
+        // Setup Chapter -> Lesson + Skill using canonical Math 12 edition & subject from fixture
+        var edId = _fixture.Math12EditionId;
         string subjId = "sub_math12";
+        string currId;
         using (var seedScope = _fixture.Services.CreateScope())
         {
             var seedDb = seedScope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
-            if (!await seedDb.CatalogSubjects.AnyAsync(s => s.Id == "sub_math12"))
-            {
-                seedDb.CatalogSubjects.Add(new CatalogSubject
-                {
-                    Id = "sub_math12",
-                    Code = "MATH12",
-                    Name = "Toán 12",
-                    Status = "active"
-                });
-            }
-            if (!await seedDb.ContentSubjects.AnyAsync(s => s.Id == "sub_math12"))
+            var edEntity = await seedDb.CurriculumEditions.AsNoTracking().FirstAsync(x => x.Id == edId);
+            currId = edEntity.CurriculumId;
+            if (!await seedDb.ContentSubjects.AnyAsync(s => s.Id == "sub_math12" || s.Code == "MATH12"))
             {
                 seedDb.ContentSubjects.Add(new ContentSubject
                 {
                     Id = "sub_math12",
+                    Code = "MATH12",
                     Name = "Toán 12",
                     Grade = "12"
                 });
+                await seedDb.SaveChangesAsync();
             }
-            await seedDb.SaveChangesAsync();
         }
-        var curr = await (await admin.PostAsJsonAsync("/api/v1/content/catalog/curricula", new
-        {
-            code = $"CP5_{key}",
-            gradeLevelId = grade.GetProperty("id").GetString(),
-            subjectId = subjId,
-            name = $"CT Lý {key}",
-            framework = "E2E"
-        })).Content.ReadFromJsonAsync<JsonElement>();
-        var currId = curr.GetProperty("id").GetString()!;
-        (await admin.PostAsJsonAsync($"/api/v1/content/catalog/curricula/{currId}/publish", new { rowVersion = curr.GetProperty("rowVersion").GetString() })).EnsureSuccessStatusCode();
-
-        var ed = await (await admin.PostAsJsonAsync("/api/v1/content/catalog/editions", new
-        {
-            code = $"EP5_{key}",
-            curriculumId = currId,
-            editionName = $"Bản P05 {key}"
-        })).Content.ReadFromJsonAsync<JsonElement>();
-        var edId = ed.GetProperty("id").GetString()!;
-        (await admin.PostAsJsonAsync($"/api/v1/content/catalog/editions/{edId}/publish", new { rowVersion = ed.GetProperty("rowVersion").GetString() })).EnsureSuccessStatusCode();
 
         var ch = await (await admin.PostAsJsonAsync("/api/v1/content/chapters", new { curriculumEditionId = edId, code = $"CHP5_{key}", title = $"Chương P05 {key}" })).Content.ReadFromJsonAsync<JsonElement>();
         var chId = ch.GetProperty("id").GetString()!;
@@ -143,7 +118,6 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
         var createQResp = await reviewer.PostAsJsonAsync("/api/v1/content/questions", new
         {
             lessonId,
-            subjectId = subjId,
             prompt = $"Tính vận tốc P05 {key}?",
             options = new[] { "10 m/s", "20 m/s", "30 m/s", "40 m/s" },
             correctAnswer = "20 m/s",
@@ -222,7 +196,6 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
         {
             assessmentId = assessId,
             lessonId,
-            subjectId = subjId,
             completionStatus = "incomplete"
         });
         Assert.Equal(HttpStatusCode.Created, createAttResp.StatusCode);
@@ -338,7 +311,6 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
         {
             assessmentId = assessId,
             lessonId,
-            subjectId = subjId,
             completionStatus = "incomplete"
         })).Content.ReadFromJsonAsync<JsonElement>(JsonOpts);
         var att2Id = att2.GetProperty("id").GetString()!;
@@ -398,7 +370,6 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
         {
             assessmentId = assessId,
             lessonId,
-            subjectId = subjId,
             completionStatus = "incomplete"
         })).Content.ReadFromJsonAsync<JsonElement>(JsonOpts);
         var att3Id = att3.GetProperty("id").GetString()!;

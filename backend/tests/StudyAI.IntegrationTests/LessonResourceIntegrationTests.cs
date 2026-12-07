@@ -48,28 +48,8 @@ public class LessonResourceIntegrationTests : IClassFixture<StudyAIApiFixture>
 
         var key = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
 
-        // Setup published Grade -> Subject -> Curriculum -> Edition -> Chapter -> Lesson
-        var grade = await (await admin.PostAsJsonAsync("/api/v1/content/catalog/grades", new { code = $"GR_{key}", name = $"Khối {key}" })).Content.ReadFromJsonAsync<JsonElement>();
-        var subj = await (await admin.PostAsJsonAsync("/api/v1/content/catalog/subjects", new { code = $"SR_{key}", name = $"Toán {key}" })).Content.ReadFromJsonAsync<JsonElement>();
-        var curr = await (await admin.PostAsJsonAsync("/api/v1/content/catalog/curricula", new
-        {
-            code = $"CR_{key}",
-            gradeLevelId = grade.GetProperty("id").GetString(),
-            subjectId = subj.GetProperty("id").GetString(),
-            name = $"CT {key}",
-            framework = "E2E"
-        })).Content.ReadFromJsonAsync<JsonElement>();
-        var currId = curr.GetProperty("id").GetString()!;
-        (await admin.PostAsJsonAsync($"/api/v1/content/catalog/curricula/{currId}/publish", new { rowVersion = curr.GetProperty("rowVersion").GetString() })).EnsureSuccessStatusCode();
-
-        var edition = await (await admin.PostAsJsonAsync("/api/v1/content/catalog/editions", new
-        {
-            code = $"EDR_{key}",
-            curriculumId = currId,
-            editionName = $"Bản {key}"
-        })).Content.ReadFromJsonAsync<JsonElement>();
-        var editionId = edition.GetProperty("id").GetString()!;
-        (await admin.PostAsJsonAsync($"/api/v1/content/catalog/editions/{editionId}/publish", new { rowVersion = edition.GetProperty("rowVersion").GetString() })).EnsureSuccessStatusCode();
+        // Use canonical Math 12 GDPT 2018 edition from fixture
+        var editionId = _fixture.Math12EditionId;
 
         var ch = await (await admin.PostAsJsonAsync("/api/v1/content/chapters", new
         {

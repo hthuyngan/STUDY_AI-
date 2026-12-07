@@ -19,7 +19,7 @@ public static class AssessmentPublicationReadiness
         var assessmentSubjectId = chapter?.SubjectId ?? curriculum?.SubjectId;
         if (string.IsNullOrWhiteSpace(assessmentSubjectId))
             issues.Add(Issue("assessment_scope_missing", null, "Không xác định được môn học của đề; hãy liên kết đề với chương trình Toán 12 đã xuất bản."));
-        else if (!ProductScope.IsSupportedSubjectId(assessmentSubjectId))
+        else if (!ProductScope.IsSupportedSubjectId(chapter?.SubjectId ?? curriculum?.Subject?.Code ?? assessmentSubjectId))
             issues.Add(Issue("assessment_scope_unsupported", null, "Bài đánh giá nằm ngoài phạm vi Toán lớp 12 được hỗ trợ."));
         if (edition != null && (edition.Status != "published" || curriculum?.Status != "published"))
             issues.Add(Issue("curriculum_unpublished", null, "Chương trình hoặc phiên bản chương trình liên kết chưa được xuất bản."));
@@ -80,8 +80,8 @@ public static class AssessmentPublicationReadiness
         var chapterId = assessment.Lesson?.ChapterId;
         if (!string.IsNullOrWhiteSpace(q.ChapterId) && !string.Equals(q.ChapterId, chapterId, StringComparison.Ordinal))
             issues.Add(Issue("question_scope_mismatch", q.Id, $"Câu hỏi {q.Id} không thuộc chương của đề đánh giá này."));
-        var subjectId = assessment.Lesson?.Chapter?.SubjectId ?? assessment.Lesson?.Chapter?.CurriculumEdition?.Curriculum?.SubjectId;
-        if (!string.IsNullOrWhiteSpace(subjectId) && !string.Equals(q.SubjectId, subjectId, StringComparison.Ordinal))
+        var subjectId = assessment.Lesson?.Chapter?.SubjectId;
+        if (!string.IsNullOrWhiteSpace(subjectId) && !string.IsNullOrWhiteSpace(q.SubjectId) && !string.Equals(q.SubjectId, subjectId, StringComparison.Ordinal))
             issues.Add(Issue("question_subject_mismatch", q.Id, $"Câu hỏi {q.Id} không thuộc đúng môn học của đề."));
         if (!ProductScope.IsSupportedGrade(q.Grade))
             issues.Add(Issue("question_grade_mismatch", q.Id, $"Câu hỏi {q.Id} nằm ngoài phạm vi lớp 12."));
