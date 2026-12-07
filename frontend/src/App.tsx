@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Activity, ArrowDownLeft, ArrowUpRight, BarChart3, BookOpen, Bot, CalendarDays, Check, CheckCheck, ChevronDown, ChevronRight, CircleAlert, CircleHelp, CreditCard, GraduationCap, History, LayoutDashboard, LifeBuoy, LogOut, Menu, RefreshCw, ServerOff, Settings2, ShieldCheck, Users, X, KeyRound, BookCheck, type LucideIcon } from 'lucide-react'
+import { Activity, ArrowDownLeft, ArrowUpRight, BarChart3, BookOpen, Bot, CalendarDays, Check, CheckCheck, ChevronDown, ChevronRight, CircleAlert, CircleHelp, CreditCard, GraduationCap, History, LayoutDashboard, LifeBuoy, LogOut, Menu, RefreshCw, ServerOff, Settings2, ShieldCheck, Users, X, BookCheck, type LucideIcon } from 'lucide-react'
 import { ApiError, getAnalytics, getDashboard, type Analytics, type Dashboard, type Range } from './api'
 import type { AuthUser } from './auth'
 import UserManagement from './UserManagement'
