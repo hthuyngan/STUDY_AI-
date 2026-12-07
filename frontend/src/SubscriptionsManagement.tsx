@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
+import { Plus, RefreshCw, X } from 'lucide-react'
 import { planBenefits, subscriptionRequest, subscriptionStatus, type AdminSubscriptions, type Plan } from './subscriptionApi'
 import { errorText, fmt, fmtDate, useResource } from './student/studentShared'
 
+const vnd = (value: number) => `${new Intl.NumberFormat('vi-VN').format(value)} ₫`
 export default function SubscriptionsManagement() {
   const { state, reload } = useResource(signal => subscriptionRequest<AdminSubscriptions>('admin', signal))
   const [busy, setBusy] = useState(false)
@@ -10,115 +12,48 @@ export default function SubscriptionsManagement() {
   const [userId, setUserId] = useState('')
   const [planId, setPlanId] = useState('')
   const [days, setDays] = useState(30)
-  const [editing, setEditing] = useState<Plan | null>(null)
+  const [editing, setEditing] = useState<Plan | 'new' | null>(null)
+  const data = state.kind === 'ready' ? state.data : null
 
   async function write(path: string, body: unknown, method = 'POST') {
-    setBusy(true)
-    setError('')
-    setSuccess('')
+    setBusy(true); setError(''); setSuccess('')
     try {
       await subscriptionRequest(path, AbortSignal.timeout(12000), body, method)
-      setSuccess('Đã lưu thay đổi.')
-      setEditing(null)
-      reload()
-    } catch (err) {
-      setError(errorText(err))
-    } finally {
-      setBusy(false)
+      setSuccess('Đã lưu thay đổi.'); setEditing(null); await reload()
+    } catch (err) { setError(errorText(err)) } finally { setBusy(false) }
+  }
+  function savePlan(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (busy) return
+    const values = new FormData(event.currentTarget)
+    const id = String(values.get('id') || '').trim().toLowerCase()
+    const name = String(values.get('name') || '').trim()
+    const priceVndMonthly = Number(values.get('price'))
+    const dailyAiRequestLimit = Number(values.get('limit'))
+    const benefits = String(values.get('benefits') || '').split('\n').map(x => x.trim()).filter(Boolean)
+    if (!name || !Number.isSafeInteger(priceVndMonthly) || priceVndMonthly < 0 || !Number.isInteger(dailyAiRequestLimit) || dailyAiRequestLimit < 1 || dailyAiRequestLimit > 10000) {
+      setError('Kiểm tra tên, giá VND nguyên và quota từ 1 đến 10.000 lượt/ngày.'); return
+    }
+    if (editing === 'new') {
+      if (!/^[a-z0-9_-]{1,50}$/.test(id)) { setError('Mã gói chỉ gồm chữ thường, số, dấu gạch ngang hoặc gạch dưới (tối đa 50 ký tự).'); return }
+      void write('admin/plans', { id, name, priceVndMonthly, dailyAiRequestLimit, benefits, isActive: values.has('active') })
+    } else if (editing) {
+      if (!editing.isActive && values.has('active') || editing.isActive && !values.has('active')) {
+        if (!window.confirm(values.has('active') ? 'Mở bán gói này?' : 'Ngừng bán gói này? Quyền lợi và snapshot các giao dịch đã mua không đổi.')) return
+      }
+      void write(`admin/plans/${encodeURIComponent(editing.id)}`, { name, priceVndMonthly, dailyAiRequestLimit, benefits, isActive: values.has('active') }, 'PUT')
     }
   }
 
-  function savePlan(event: FormEvent<HTMLFormElement>, plan: Plan) {
-    event.preventDefault()
-    const values = new FormData(event.currentTarget)
-    void write('admin/plans/' + encodeURIComponent(plan.id), {
-      priceVndMonthly: plan.id === 'free' ? 0 : Number(values.get('price')),
-      dailyAiRequestLimit: Number(values.get('limit')),
-      benefits: String(values.get('benefits')).split('\n').map(line => line.trim()).filter(Boolean),
-      isActive: plan.id === 'free' || values.has('active'),
-    }, 'PUT')
-  }
-
-  const data = state.kind === 'ready' ? state.data : null
-  const learnerPath = (id: string) => 'admin/users/' + encodeURIComponent(id) + '/subscription'
   return <div className="admin-page">
-    <div className="page-heading"><h1>Gói đăng ký</h1><button className="um-btn-secondary" onClick={reload} disabled={busy}>Tải lại</button></div>
-    {state.kind === 'loading' && <p role="status">Đang tải gói đăng ký…</p>}
-    {state.kind === 'error' && <p className="error-banner" role="alert">{state.message}</p>}
-    {error && <p className="error-banner" role="alert">{error}</p>}
-    {success && <p role="status">{success}</p>}
+    <div className="page-heading"><div><div className="eyebrow">GÓI VÀ QUYỀN LỢI</div><h1>Gói đăng ký</h1><p>Quản lý giá và quota theo cấu hình backend; thay đổi không sửa snapshot giao dịch đã mua.</p></div><div className="page-actions"><button className="um-btn-secondary" onClick={reload} disabled={busy}><RefreshCw size={15}/> Làm mới</button><button className="um-btn-primary" onClick={() => setEditing('new')} disabled={busy}><Plus size={15}/> Tạo gói</button></div></div>
+    {state.kind === 'loading' && <p role="status">Đang tải gói đăng ký…</p>}{state.kind === 'error' && <p className="error-banner" role="alert">{state.message}</p>}{error && <p className="error-banner" role="alert">{error}</p>}{success && <p role="status">{success}</p>}
     {data && <>
-      <section className="panel">
-        <h2>Danh mục gói</h2><p>{fmt(data.activePaid)} gói trả phí đang áp dụng · {fmt(data.usageToday)} lượt AI thành công hôm nay (UTC)</p>
-        {data.plans.map(plan => <div key={plan.id}>
-          <p>{plan.name} · {fmt(plan.priceVndMonthly)} ₫/tháng · {fmt(plan.dailyAiRequestLimit)} lượt/ngày · {plan.isActive ? 'Đang mở' : 'Đã ngừng'}</p>
-          <button className="um-btn-secondary" disabled={busy} onClick={() => setEditing(plan)}>Sửa gói {plan.name}</button>
-        </div>)}
-        {editing && <form className="cm-form-group" key={editing.id} onSubmit={event => savePlan(event, editing)}>
-          <h3>Sửa gói {editing.name}</h3>
-          <label>Giá tháng (₫)<input className="cm-input" name="price" type="number" min={0} defaultValue={editing.priceVndMonthly} disabled={editing.id === 'free'} required /></label>
-          <label>Lượt AI mỗi ngày<input className="cm-input" name="limit" type="number" min={1} max={10000} defaultValue={editing.dailyAiRequestLimit} required /></label>
-          <label>Quyền lợi (mỗi dòng một mục)<textarea className="cm-textarea" name="benefits" defaultValue={planBenefits(editing).join('\n')} /></label>
-          <label><input type="checkbox" name="active" defaultChecked={editing.isActive} disabled={editing.id === 'free'} /> Đang mở đăng ký</label>
-          <div className="um-toolbar">
-            <button className="um-btn-primary" disabled={busy}>Lưu gói</button>
-            <button className="um-btn-secondary" type="button" disabled={busy} onClick={() => setEditing(null)}>Đóng</button>
-          </div>
-        </form>}
-      </section>
-      <section className="panel">
-        <h2>Cấp hoặc chuyển gói học sinh</h2>
-        <form className="cm-form-group" onSubmit={event => {
-          event.preventDefault()
-          void write(learnerPath(userId.trim()), { action: 'grant', planId, days })
-        }}>
-          <label>Mã học sinh<input className="cm-input" value={userId} onChange={event => setUserId(event.target.value)} required /></label>
-          <label>Gói<select className="cm-select" value={planId} onChange={event => setPlanId(event.target.value)} required>
-            <option value="">Chọn gói</option>
-            {data.plans.filter(plan => plan.id !== 'free' && plan.isActive).map(plan => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
-          </select></label>
-          <label>Số ngày cấp hoặc gia hạn<input className="cm-input" type="number" min={1} max={366} value={days} onChange={event => setDays(event.target.valueAsNumber)} required /></label>
-          <button className="um-btn-primary" disabled={busy || !userId.trim() || !planId}>Cấp gói</button>
-        </form>
-        <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Học sinh</th><th>Gói</th><th>Hết hạn</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
-          {!data.subscriptions.length && <tr><td colSpan={5}>Chưa có đăng ký.</td></tr>}
-          {data.subscriptions.map(item => {
-            const status = item.status === 'active' && item.expiresAt && Date.parse(item.expiresAt) <= Date.now() ? 'expired' : item.status
-            return <tr key={item.id}><td>{item.userId}</td><td>{data.plans.find(plan => plan.id === item.planId)?.name ?? item.planId}</td><td>{fmtDate(item.expiresAt)}</td><td>{subscriptionStatus[status] ?? status}</td>
-              <td>{status === 'active' && <>
-                <button className="um-btn-secondary" disabled={busy || !Number.isInteger(days) || days < 1 || days > 366} onClick={() => void write(learnerPath(item.userId), { action: 'renew', days, rowVersion: item.rowVersion })}>Gia hạn {days} ngày</button>
-                <button className="um-btn-secondary" disabled={busy} onClick={() => {
-                  if (window.confirm('Hủy gói đang áp dụng cho học sinh này?')) void write(learnerPath(item.userId), { action: 'cancel', rowVersion: item.rowVersion })
-                }}>Hủy gói</button>
-              </>}</td></tr>
-          })}
-        </tbody></table></div>
-      </section>
-      <section className="panel">
-        <h2>Yêu cầu chờ duyệt</h2>
-        {!data.requests.length && <p>Không có yêu cầu chờ duyệt.</p>}
-        {data.requests.map(request => <div key={request.id}>
-          <p>{request.userId} · {data.plans.find(plan => plan.id === request.planId)?.name ?? request.planId} · {fmtDate(request.createdAt)}</p>
-          <div className="um-toolbar">
-            <button className="um-btn-primary" disabled={busy} onClick={() => void write('admin/requests/' + encodeURIComponent(request.id) + '/review', { approve: true })}>Duyệt</button>
-            <button className="um-btn-secondary" disabled={busy} onClick={() => void write('admin/requests/' + encodeURIComponent(request.id) + '/review', { approve: false })}>Từ chối</button>
-          </div>
-        </div>)}
-      </section>
-      <section className="panel">
-        <h2>Lịch sử thay đổi gói</h2>
-        <div className="cm-table-wrap"><table className="cm-table">
-          <thead><tr><th scope="col">Học sinh</th><th scope="col">Thao tác</th><th scope="col">Gói mới</th><th scope="col">Ngày</th></tr></thead>
-          <tbody>
-            {!data.history.length && <tr><td colSpan={4}>Chưa có thay đổi gói.</td></tr>}
-            {data.history.map(item => <tr key={item.id}>
-              <td>{item.userId}</td><td>{subscriptionStatus[item.action] ?? item.action}</td>
-              <td>{data.plans.find(plan => plan.id === item.toPlanId)?.name ?? item.toPlanId}</td>
-              <td>{fmtDate(item.createdAt)}</td>
-            </tr>)}
-          </tbody>
-        </table></div>
-      </section>
+      <section className="metrics" aria-label="Tổng quan đăng ký"><article className="metric"><span className="metric-label">Gói trả phí đang dùng</span><strong className="metric-value">{fmt(data.activePaid)}</strong></article><article className="metric"><span className="metric-label">Lượt AI thành công hôm nay</span><strong className="metric-value">{fmt(data.usageToday)}</strong><small>Theo UTC, từ API</small></article></section>
+      <section className="panel"><header className="panel-header"><div><h2>Danh mục gói</h2><p>Giá tháng, giới hạn AI/ngày và quyền lợi do API cấu hình cung cấp.</p></div></header><div className="um-table-wrap"><table className="um-table"><thead><tr><th>GÓI</th><th>GIÁ THÁNG</th><th>QUOTA AI</th><th>QUYỀN LỢI</th><th>TRẠNG THÁI</th><th></th></tr></thead><tbody>{data.plans.map(plan=><tr key={plan.id}><td><strong>{plan.name}</strong><small>{plan.id}</small></td><td>{vnd(plan.priceVndMonthly)}</td><td>{fmt(plan.dailyAiRequestLimit)} lượt/ngày</td><td>{planBenefits(plan).length?planBenefits(plan).join(' · '):'—'}</td><td><span className={`um-status ${plan.isActive?'active':'disabled'}`}>{plan.isActive?'Đang mở':'Đã ngừng'}</span></td><td><button className="um-btn-secondary" disabled={busy} onClick={()=>setEditing(plan)}>Chỉnh sửa</button></td></tr>)}</tbody></table></div></section>
+      {editing && <section className="panel" aria-labelledby="plan-editor-title"><header className="panel-header"><div><h2 id="plan-editor-title">{editing==='new'?'Tạo gói mới':`Chỉnh sửa ${editing.name}`}</h2><p>Mã gói chỉ được đặt khi tạo mới. Backend chưa có trường thời hạn riêng; gói hiện hành dùng giá tháng.</p></div><button className="um-icon" aria-label="Đóng biểu mẫu" onClick={()=>setEditing(null)}><X size={17}/></button></header><form className="um-form" onSubmit={savePlan} key={editing==='new'?'new':editing.id}><div className="um-form-grid">{editing==='new'&&<label>Mã gói<input name="id" required maxLength={50} pattern="[a-zA-Z0-9_-]+" placeholder="premium_monthly"/></label>}<label>Tên gói<input name="name" required maxLength={120} defaultValue={editing==='new'?'':editing.name}/></label><label>Giá tháng (VND)<input name="price" type="number" min="0" step="1" required defaultValue={editing==='new'?'':editing.priceVndMonthly} disabled={editing!=='new'&&editing.id==='free'}/></label><label>Giới hạn lượt AI/ngày<input name="limit" type="number" min="1" max="10000" step="1" required defaultValue={editing==='new'?'':editing.dailyAiRequestLimit}/></label><label className="um-form-wide">Quyền lợi (mỗi dòng một quyền lợi)<textarea name="benefits" rows={4} defaultValue={editing==='new'?'':planBenefits(editing).join('\n')}/></label><label className="um-checkbox"><input type="checkbox" name="active" defaultChecked={editing==='new'||editing.isActive} disabled={editing!=='new'&&editing.id==='free'}/> Đang mở đăng ký</label></div><div className="um-form-actions"><button type="button" className="um-secondary" onClick={()=>setEditing(null)} disabled={busy}>Hủy</button><button className="um-btn-primary" disabled={busy}>{busy?'Đang lưu…':'Lưu gói'}</button></div></form></section>}
+      <section className="panel"><header className="panel-header"><div><h2>Người đăng ký gần đây</h2><p>{data.subscriptions.length} bản ghi được API trả về (tối đa 500).</p></div></header><div className="um-table-wrap"><table className="um-table"><thead><tr><th>HỌC VIÊN</th><th>GÓI</th><th>HẾT HẠN</th><th>TRẠNG THÁI</th><th>THAO TÁC</th></tr></thead><tbody>{!data.subscriptions.length&&<tr><td colSpan={5} className="um-empty">Chưa có đăng ký.</td></tr>}{data.subscriptions.map(item=>{const actual=item.status==='active'&&item.expiresAt&&Date.parse(item.expiresAt)<=Date.now()?'expired':item.status;return <tr key={item.id}><td>{item.userId}</td><td>{data.plans.find(p=>p.id===item.planId)?.name??item.planId}</td><td>{fmtDate(item.expiresAt)}</td><td>{subscriptionStatus[actual]??actual}</td><td>{actual==='active'&&<button className="um-btn-secondary" disabled={busy||!Number.isInteger(days)||days<1||days>366} onClick={()=>void write(`admin/users/${encodeURIComponent(item.userId)}/subscription`,{action:'renew',days,rowVersion:item.rowVersion})}>Gia hạn</button>}</td></tr>})}</tbody></table></div><div className="um-toolbar"><label>Số ngày gia hạn<input className="cm-input" type="number" min={1} max={366} value={days} onChange={e=>setDays(e.target.valueAsNumber)}/></label></div></section>
+      <section className="panel"><h2>Yêu cầu gói</h2>{!data.requests.length?<p>Không có yêu cầu chờ duyệt.</p>:data.requests.map(request=><div className="um-course-request" key={request.id}><span>{request.userId} · {data.plans.find(p=>p.id===request.planId)?.name??request.planId} · {fmtDate(request.createdAt)}</span><div><button className="um-btn-primary" disabled={busy} onClick={()=>window.confirm('Duyệt yêu cầu gói này? Backend sẽ cấp theo lifecycle đã cấu hình.')&&void write(`admin/requests/${encodeURIComponent(request.id)}/review`,{approve:true})}>Duyệt</button><button className="um-btn-secondary" disabled={busy} onClick={()=>window.confirm('Từ chối yêu cầu gói này?')&&void write(`admin/requests/${encodeURIComponent(request.id)}/review`,{approve:false})}>Từ chối</button></div></div>)}</section>
+      <section className="panel"><h2>Lịch sử thay đổi</h2><div className="um-table-wrap"><table className="um-table"><thead><tr><th>HỌC VIÊN</th><th>THAO TÁC</th><th>GÓI MỚI</th><th>NGÀY</th></tr></thead><tbody>{data.history.map(item=><tr key={item.id}><td>{item.userId}</td><td>{subscriptionStatus[item.action]??item.action}</td><td>{data.plans.find(p=>p.id===item.toPlanId)?.name??item.toPlanId}</td><td>{fmtDate(item.createdAt)}</td></tr>)}{!data.history.length&&<tr><td colSpan={4}>Chưa có thay đổi gói.</td></tr>}</tbody></table></div></section>
     </>}
   </div>
 }
