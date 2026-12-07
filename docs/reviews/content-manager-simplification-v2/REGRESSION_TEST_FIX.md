@@ -27,5 +27,4 @@ The four targeted integration classes were not run in this turn. The fixture req
 
 ## Remaining blockers
 
-- Provide an approved isolated SQL connection, run the four targeted classes, capture failure bodies, then run all four classes once as the final gate.
-- Push remains pending until integration verification and push authorization are available.
+- **QA Run (`e4cf53fe` on `StudyAIDb_Clean_{GUID}`):** **10/23 PASS, 13 FAIL, 0 SKIPPED**. Xem chi tiết tại `CONTENT_V3_SQL_QA_REPORT.md` và `CONTENT_V3_QA_FINDINGS.md`.
