@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using StudyAI.Data;
+using StudyAI.Models;
 
 namespace StudyAI.Features.Payments;
 
@@ -58,7 +59,7 @@ public sealed record RejectRefundRequestDto(string Reason);
 
 public sealed class RefundService(StudyAIDbContext db)
 {
-    public async Task<RefundRequest> CreateRequestAsync(
+    public Task<RefundRequest> CreateRequestAsync(
         string userId,
         CreateRefundRequestDto dto,
         string idempotencyKey,
@@ -75,44 +76,46 @@ public sealed class RefundService(StudyAIDbContext db)
         if (string.IsNullOrWhiteSpace(dto.Reason) || dto.Reason.Trim().Length < 5)
             throw new ArgumentException("Reason must be at least 5 characters.");
 
-        var existing = await db.RefundRequests.SingleOrDefaultAsync(
-            x => x.UserId == userId && x.IdempotencyKey == idempotencyKey, ct);
-        if (existing != null)
+        return InTransactionAsync(async () =>
         {
-            if (existing.PaymentOrderId != dto.PaymentOrderId || existing.AmountVnd != dto.AmountVnd)
-                throw new InvalidOperationException("Idempotency-Key was already used for a different refund request.");
-            return existing;
-        }
+            // The confirmed order row is the serialization anchor for every reservation on this order.
+            var order = await db.PaymentOrders.SingleOrDefaultAsync(
+                x => x.Id == dto.PaymentOrderId && x.UserId == userId, ct)
+                ?? throw new KeyNotFoundException("Payment order not found.");
 
-        var order = await db.PaymentOrders.SingleOrDefaultAsync(
-            x => x.Id == dto.PaymentOrderId && x.UserId == userId, ct)
-            ?? throw new KeyNotFoundException("Payment order not found.");
+            var existing = await db.RefundRequests.SingleOrDefaultAsync(
+                x => x.UserId == userId && x.IdempotencyKey == idempotencyKey, ct);
+            if (existing != null)
+            {
+                if (existing.PaymentOrderId != dto.PaymentOrderId || existing.AmountVnd != dto.AmountVnd)
+                    throw new InvalidOperationException("Idempotency-Key was already used for a different refund request.");
+                return existing;
+            }
 
-        if (order.Status != "confirmed")
-            throw new InvalidOperationException("Only confirmed payment orders can be requested for refund.");
+            if (order.Status != "confirmed")
+                throw new InvalidOperationException("Only confirmed payment orders can be requested for refund.");
 
-        var alreadyRequested = await db.RefundRequests
-            .Where(x => x.PaymentOrderId == order.Id && x.Status != "rejected")
-            .SumAsync(x => (long?)x.AmountVnd, ct) ?? 0L;
+            var reserved = await db.RefundRequests
+                .Where(x => x.PaymentOrderId == order.Id && x.Status != "rejected")
+                .SumAsync(x => (long?)x.AmountVnd, ct) ?? 0L;
 
-        if (alreadyRequested + dto.AmountVnd > order.AmountVnd)
-            throw new InvalidOperationException("Requested refund exceeds remaining refundable order amount.");
+            // Subtraction avoids overflow when untrusted amounts approach Int64.MaxValue.
+            if (reserved > (long)order.AmountVnd || dto.AmountVnd > (long)order.AmountVnd - reserved)
+                throw new InvalidOperationException("Requested refund exceeds remaining refundable order amount.");
 
-        var req = new RefundRequest
-        {
-            UserId = userId,
-            PaymentOrderId = order.Id,
-            AmountVnd = dto.AmountVnd,
-            Destination = dto.Destination,
-            Reason = dto.Reason.Trim(),
-            Status = "pending_policy_gate",
-            IdempotencyKey = idempotencyKey,
-            CreatedAt = DateTimeOffset.UtcNow,
-            UpdatedAt = DateTimeOffset.UtcNow,
-        };
-        db.RefundRequests.Add(req);
-        await db.SaveChangesAsync(ct);
-        return req;
+            var now = DateTimeOffset.UtcNow;
+            var req = new RefundRequest
+            {
+                UserId = userId, PaymentOrderId = order.Id, AmountVnd = dto.AmountVnd,
+                Destination = dto.Destination, Reason = dto.Reason.Trim(),
+                Status = "pending_policy_gate", IdempotencyKey = idempotencyKey,
+                CreatedAt = now, UpdatedAt = now,
+            };
+            db.RefundRequests.Add(req);
+            AddAudit("refund_request_created", userId, req, null, req.Status, req.Reason, now);
+            await db.SaveChangesAsync(ct);
+            return req;
+        }, ct);
     }
 
     public Task<List<RefundRequest>> GetMyRequestsAsync(string userId, CancellationToken ct) =>
@@ -133,24 +136,60 @@ public sealed class RefundService(StudyAIDbContext db)
         throw new InvalidOperationException("Refund monetary execution is gated until owner refund policy and authorization rules are defined.");
     }
 
-    public async Task<RefundRequest> RejectRequestAsync(string adminId, string refundId, string reason, CancellationToken ct)
+    public Task<RefundRequest> RejectRequestAsync(string adminId, string refundId, string reason, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(reason))
             throw new ArgumentException("Rejection reason is required.");
+        var note = reason.Trim();
+        if (note.Length > 500) throw new ArgumentException("Rejection reason must be at most 500 characters.");
 
-        var req = await db.RefundRequests.SingleOrDefaultAsync(x => x.Id == refundId, ct)
-            ?? throw new KeyNotFoundException("Refund request not found.");
+        return InTransactionAsync(async () =>
+        {
+            var req = await db.RefundRequests.SingleOrDefaultAsync(x => x.Id == refundId, ct)
+                ?? throw new KeyNotFoundException("Refund request not found.");
+            if (req.Status == "completed")
+                throw new InvalidOperationException("Completed refund cannot be rejected.");
+            var previous = req.Status;
+            var now = DateTimeOffset.UtcNow;
+            req.Status = "rejected"; req.ReviewerId = adminId; req.ReviewNote = note; req.UpdatedAt = now;
+            AddAudit("refund_request_rejected", adminId, req, previous, req.Status, note, now);
+            await db.SaveChangesAsync(ct);
+            return req;
+        }, ct);
+    }
 
-        if (req.Status == "completed")
-            throw new InvalidOperationException("Completed refund cannot be rejected.");
+    private async Task<T> InTransactionAsync<T>(Func<Task<T>> action, CancellationToken ct)
+    {
+        if (!db.Database.IsRelational())
+        {
+            db.ChangeTracker.Clear();
+            var result = await action();
+            await db.SaveChangesAsync(ct);
+            return result;
+        }
+        return await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear();
+            await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+            var result = await action();
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return result;
+        });
+    }
 
-        req.Status = "rejected";
-        req.ReviewerId = adminId;
-        req.ReviewNote = reason.Trim();
-        req.UpdatedAt = DateTimeOffset.UtcNow;
-
-        await db.SaveChangesAsync(ct);
-        return req;
+    private void AddAudit(string action, string actorId, RefundRequest request, string? previous, string current, string reason, DateTimeOffset at)
+    {
+        db.StaffAuditLogs.Add(new StaffAuditLog
+        {
+            Id = $"audit_{Guid.NewGuid():N}", ActorUserId = actorId, Action = action,
+            TargetType = "refund_request", TargetId = request.Id, CreatedAt = at,
+            Payload = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                paymentOrderId = request.PaymentOrderId, previousState = previous, newState = current,
+                amountVnd = request.AmountVnd, reason
+            })
+        });
     }
 }
 
