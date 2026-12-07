@@ -291,7 +291,11 @@ export default function ContentLessonsPage() {
     setError(null)
     setNotice(null)
     try {
-      await contentRequest(`/api/v1/content/lessons/${selected.id}/${action}`, { method: 'POST' })
+      await contentRequest(`/api/v1/content/lessons/${selected.id}/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rowVersion }),
+      })
       setNotice(`Đã thực hiện thao tác: ${action}.`)
       await loadLessons()
     } catch (err) {

@@ -19,3 +19,15 @@ Remaining condition: perform isolated integration/browser acceptance before rele
 - Live database verification: PENDING by safety policy
 
 **Verdict: APPROVED WITH CONDITIONS.** Unconditional approval requires the remaining cross-role browser gates and any explicitly authorized live database verification. No protected database access was performed.
+
+## Environment and acceptance recovery — 2026-12-07
+
+- Source HEAD reviewed: `291c89cffea2eebd11530990b58a8f25a96abd26`. No source code changed. Historical tested SHAs remain those in the individual verification reports; this recovery pass did not rerun tests.
+- ENV01: SQL Server service and Browser are running, but `sqlcmd` to both instance names fails with error 53; Shared Memory fails with error 87; SQL ERRORLOG access is denied and no SQL listener was observed. Instance/database identity therefore remains unverified.
+- ENV02/ENV03: no Testing API (`localhost:8000`) or Vite (`127.0.0.1:5173`) listener was present. Testing connection is blank by default and fail-closed. No app was started against the Development connection.
+- FA07: prior authenticated composition/responsive evidence remains; complete cross-role author/reviewer/teacher/student approval, publication, visibility and RBAC gates are BLOCKED / NOT RUN in this recovery pass. Browser QA is not claimed complete.
+- FA08: PENDING; no query or connection to `StudyAIDb` was made.
+- FA09: prior results retained: backend unit 407/407; targeted SQL integration 23/23; frontend 19/19; builds/lint/typecheck PASS; EF pending model changes NONE. Full integration status and DNS-dependent YouTube/Khan checks remain outstanding as previously documented.
+- No application defect was newly confirmed. Environment blockers and the detailed diagnostics are recorded in [LOCAL_ENVIRONMENT_RECOVERY_REPORT.md](LOCAL_ENVIRONMENT_RECOVERY_REPORT.md).
+
+**Current verdict: CHANGES REQUIRED.** AR01 (Lesson `RowVersion`) và AR02 (Teacher provisioning) đã **CLOSED** và PASS qua Browser E2E. Còn lại AR03 (Student `GET /api/v1/curriculum/subjects?grade=12` trả `[]` trên DB cô lập thiếu canonical `sub_math12` seed). Xem chi tiết tại [CONTENT_V3_ANTIGRAVITY_REMEDIATION_REPORT.md](CONTENT_V3_ANTIGRAVITY_REMEDIATION_REPORT.md).
