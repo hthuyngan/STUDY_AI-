@@ -109,8 +109,15 @@ public class AdminUsersController : ControllerBase
         [FromQuery] string? status = null, [FromQuery] string? sortBy = null, [FromQuery] string? sortOrder = null,
         CancellationToken ct = default)
     {
-        var result = await _usersService.ListWalletsAsync(search, page, pageSize, status, sortBy, sortOrder, ct);
-        return Ok(result);
+        try
+        {
+            var result = await _usersService.ListWalletsAsync(search, page, pageSize, status, sortBy, sortOrder, ct);
+            return Ok(result);
+        }
+        catch (StudyAI.Common.Exceptions.ValidationException ex)
+        {
+            return BadRequest(new { detail = ex.Message });
+        }
     }
 
     [HttpGet("users/{userId}/subscriptions")]

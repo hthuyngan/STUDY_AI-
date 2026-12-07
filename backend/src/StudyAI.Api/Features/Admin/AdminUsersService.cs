@@ -675,7 +675,11 @@ public class AdminUsersService : IAdminUsersService
                 user = new { x.user.DisplayName, x.user.Email, x.user.Role, status = x.user.Status },
                 balanceVnd = x.wallet.BalanceVnd, updatedAt = x.wallet.UpdatedAt
             }).ToListAsync(ct);
-        return new { items, page, pageSize, total, totalPages = (int)Math.Ceiling(total / (double)pageSize) };
+        return new
+        {
+            items, page, pageSize, total,
+            totalPages = (int)Math.Ceiling(total / (double)pageSize)
+        };
     }
 
     public async Task<object> GetUserSubscriptionsAsync(string userId, int page, int pageSize, CancellationToken ct = default)
@@ -730,7 +734,8 @@ public class AdminUsersService : IAdminUsersService
                 items = history,
                 totalCount,
                 page,
-                pageSize
+                pageSize,
+                totalPages = (int)Math.Ceiling(totalCount / (double)pageSize)
             }
         };
     }
