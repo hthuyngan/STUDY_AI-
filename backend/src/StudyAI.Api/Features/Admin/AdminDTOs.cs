@@ -32,6 +32,7 @@ public class UpdateRoleRequestDto
 public class UpdateStatusRequestDto
 {
     public string Status { get; set; } = string.Empty;
+    public string? Reason { get; set; }
 }
 
 public class ResetPasswordRequestDto

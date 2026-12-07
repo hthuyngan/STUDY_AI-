@@ -103,6 +103,16 @@ public class AdminUsersController : ControllerBase
         return Ok(result);
     }
 
+    [HttpGet("wallets")]
+    public async Task<IActionResult> ListWallets(
+        [FromQuery] string? search = null, [FromQuery] int page = 1, [FromQuery] int pageSize = 20,
+        [FromQuery] string? status = null, [FromQuery] string? sortBy = null, [FromQuery] string? sortOrder = null,
+        CancellationToken ct = default)
+    {
+        var result = await _usersService.ListWalletsAsync(search, page, pageSize, status, sortBy, sortOrder, ct);
+        return Ok(result);
+    }
+
     [HttpGet("users/{userId}/subscriptions")]
     public async Task<IActionResult> GetUserSubscriptions(string userId, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
     {
