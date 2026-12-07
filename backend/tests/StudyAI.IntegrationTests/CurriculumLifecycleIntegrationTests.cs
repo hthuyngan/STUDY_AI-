@@ -46,12 +46,7 @@ public class CurriculumLifecycleIntegrationTests : IClassFixture<StudyAIApiFixtu
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var admin = await Login("admin@studyai.internal", "Admin@123456");
         var reviewer = await Login("content@studyai.internal", "Content@123456");
-        var grade = await Send<GradeLevelDto>(HttpMethod.Post, "/api/v1/content/catalog/grades", admin, new { code = $"G{suffix}", name = $"Khối {suffix}", orderIndex = 1 });
-        var subject = await Send<CatalogSubjectDto>(HttpMethod.Post, "/api/v1/content/catalog/subjects", admin, new { code = $"S{suffix}", name = $"Môn {suffix}" });
-        var curriculum = await Send<CurriculumDto>(HttpMethod.Post, "/api/v1/content/catalog/curricula", admin, new { code = $"C{suffix}", gradeLevelId = grade.Id, subjectId = subject.Id, name = $"Chương trình {suffix}", framework = "Test isolation" });
-        curriculum = await Send<CurriculumDto>(HttpMethod.Post, $"/api/v1/content/catalog/curricula/{curriculum.Id}/publish", admin, new { curriculum.RowVersion });
-        var edition = await Send<CurriculumEditionDto>(HttpMethod.Post, "/api/v1/content/catalog/editions", admin, new { code = $"E{suffix}", curriculumId = curriculum.Id, editionName = $"Edition {suffix}" });
-        edition = await Send<CurriculumEditionDto>(HttpMethod.Post, $"/api/v1/content/catalog/editions/{edition.Id}/publish", admin, new { edition.RowVersion });
+        var edition = new CurriculumEditionDto(_fixture.Math12EditionId, "", "", "", null, null, "", null, null, null, "published", null, null, null, "", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
 
         var chapter = await Send<ContentChapterItemDto>(HttpMethod.Post, "/api/v1/content/chapters", admin, new { curriculumEditionId = edition.Id, code = "CH01", title = "Chương tích hợp", orderIndex = 1 });
         var staleChapterVersion = chapter.RowVersion;
@@ -98,12 +93,7 @@ public class CurriculumLifecycleIntegrationTests : IClassFixture<StudyAIApiFixtu
         await Send<JsonElement>(HttpMethod.Post, "/api/v1/admin/users", admin, new { email = teacherEmail, displayName = "Teacher Test", password = "Teacher@123456", role = "teacher" });
         var teacher = await Login(teacherEmail, "Teacher@123456");
 
-        var grade = await Send<GradeLevelDto>(HttpMethod.Post, "/api/v1/content/catalog/grades", admin, new { code = $"GL{suffix}", name = $"Khối {suffix}", orderIndex = 2 });
-        var subject = await Send<CatalogSubjectDto>(HttpMethod.Post, "/api/v1/content/catalog/subjects", admin, new { code = $"SL{suffix}", name = $"Sử {suffix}" });
-        var curriculum = await Send<CurriculumDto>(HttpMethod.Post, "/api/v1/content/catalog/curricula", admin, new { code = $"CL{suffix}", gradeLevelId = grade.Id, subjectId = subject.Id, name = $"CT {suffix}", framework = "CT2018" });
-        curriculum = await Send<CurriculumDto>(HttpMethod.Post, $"/api/v1/content/catalog/curricula/{curriculum.Id}/publish", admin, new { curriculum.RowVersion });
-        var edition = await Send<CurriculumEditionDto>(HttpMethod.Post, "/api/v1/content/catalog/editions", admin, new { code = $"EL{suffix}", curriculumId = curriculum.Id, editionName = $"Bản {suffix}" });
-        edition = await Send<CurriculumEditionDto>(HttpMethod.Post, $"/api/v1/content/catalog/editions/{edition.Id}/publish", admin, new { edition.RowVersion });
+        var edition = new CurriculumEditionDto(_fixture.Math12EditionId, "", "", "", null, null, "", null, null, null, "published", null, null, null, "", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
 
         // Teacher cannot mutate chapter
         using (var teacherReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/chapters") { Content = JsonContent.Create(new { curriculumEditionId = edition.Id, code = "TCH", title = "Denied", orderIndex = 1 }) })
@@ -185,10 +175,7 @@ public class CurriculumLifecycleIntegrationTests : IClassFixture<StudyAIApiFixtu
         // Create a real edition first via normal service
         var suffix = Guid.NewGuid().ToString("N")[..6].ToUpperInvariant();
         var admin = await Login("admin@studyai.internal", "Admin@123456");
-        var grade = await Send<GradeLevelDto>(HttpMethod.Post, "/api/v1/content/catalog/grades", admin, new { code = $"GA{suffix}", name = $"Khối {suffix}", orderIndex = 9 });
-        var subject = await Send<CatalogSubjectDto>(HttpMethod.Post, "/api/v1/content/catalog/subjects", admin, new { code = $"SA{suffix}", name = $"Môn {suffix}" });
-        var curriculum = await Send<CurriculumDto>(HttpMethod.Post, "/api/v1/content/catalog/curricula", admin, new { code = $"CA{suffix}", gradeLevelId = grade.Id, subjectId = subject.Id, name = $"CT {suffix}", framework = "Audit" });
-        var edition = await Send<CurriculumEditionDto>(HttpMethod.Post, "/api/v1/content/catalog/editions", admin, new { code = $"EA{suffix}", curriculumId = curriculum.Id, editionName = $"Ed {suffix}" });
+        var edition = new CurriculumEditionDto(_fixture.Math12EditionId, "", "", "", null, null, "", null, null, null, "published", null, null, null, "", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             svc.CreateChapterAsync(new CreateChapterRequestDto { CurriculumEditionId = edition.Id, Code = code, Title = "Must Rollback", OrderIndex = 1 }, "usr_admin"));
@@ -274,12 +261,7 @@ public class CurriculumLifecycleIntegrationTests : IClassFixture<StudyAIApiFixtu
         var admin = await Login("admin@studyai.internal", "Admin@123456");
         var reviewer = await Login("content@studyai.internal", "Content@123456");
 
-        var grade = await Send<GradeLevelDto>(HttpMethod.Post, "/api/v1/content/catalog/grades", admin, new { code = $"GR{suffix}", name = $"Khối {suffix}", orderIndex = 1 });
-        var subject = await Send<CatalogSubjectDto>(HttpMethod.Post, "/api/v1/content/catalog/subjects", admin, new { code = $"SR{suffix}", name = $"Môn {suffix}" });
-        var curriculum = await Send<CurriculumDto>(HttpMethod.Post, "/api/v1/content/catalog/curricula", admin, new { code = $"CR{suffix}", gradeLevelId = grade.Id, subjectId = subject.Id, name = $"CT {suffix}", framework = "CT2018" });
-        curriculum = await Send<CurriculumDto>(HttpMethod.Post, $"/api/v1/content/catalog/curricula/{curriculum.Id}/publish", admin, new { curriculum.RowVersion });
-        var edition = await Send<CurriculumEditionDto>(HttpMethod.Post, "/api/v1/content/catalog/editions", admin, new { code = $"ER{suffix}", curriculumId = curriculum.Id, editionName = $"Bản {suffix}" });
-        edition = await Send<CurriculumEditionDto>(HttpMethod.Post, $"/api/v1/content/catalog/editions/{edition.Id}/publish", admin, new { edition.RowVersion });
+        var edition = new CurriculumEditionDto(_fixture.Math12EditionId, "", "", "", null, null, "", null, null, null, "published", null, null, null, "", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
 
         var ch = await Send<ContentChapterItemDto>(HttpMethod.Post, "/api/v1/content/chapters", admin, new { curriculumEditionId = edition.Id, code = "CHR1", title = "Chương R1", orderIndex = 1 });
         ch = await Send<ContentChapterItemDto>(HttpMethod.Post, $"/api/v1/content/chapters/{ch.Id}/submit-review", admin, new { ch.RowVersion });
@@ -351,12 +333,7 @@ public class CurriculumLifecycleIntegrationTests : IClassFixture<StudyAIApiFixtu
         var admin = await Login("admin@studyai.internal", "Admin@123456");
         var reviewer = await Login("content@studyai.internal", "Content@123456");
 
-        var grade = await Send<GradeLevelDto>(HttpMethod.Post, "/api/v1/content/catalog/grades", admin, new { code = $"GF{suffix}", name = $"Khối {suffix}", orderIndex = 3 });
-        var subject = await Send<CatalogSubjectDto>(HttpMethod.Post, "/api/v1/content/catalog/subjects", admin, new { code = $"SF{suffix}", name = $"Sinh {suffix}" });
-        var curriculum = await Send<CurriculumDto>(HttpMethod.Post, "/api/v1/content/catalog/curricula", admin, new { code = $"CF{suffix}", gradeLevelId = grade.Id, subjectId = subject.Id, name = $"CT {suffix}", framework = "CT2018" });
-        curriculum = await Send<CurriculumDto>(HttpMethod.Post, $"/api/v1/content/catalog/curricula/{curriculum.Id}/publish", admin, new { curriculum.RowVersion });
-        var edition = await Send<CurriculumEditionDto>(HttpMethod.Post, "/api/v1/content/catalog/editions", admin, new { code = $"EF{suffix}", curriculumId = curriculum.Id, editionName = $"Ed {suffix}" });
-        edition = await Send<CurriculumEditionDto>(HttpMethod.Post, $"/api/v1/content/catalog/editions/{edition.Id}/publish", admin, new { edition.RowVersion });
+        var edition = new CurriculumEditionDto(_fixture.Math12EditionId, "", "", "", null, null, "", null, null, null, "published", null, null, null, "", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
         var chapter = await Send<ContentChapterItemDto>(HttpMethod.Post, "/api/v1/content/chapters", admin, new { curriculumEditionId = edition.Id, code = $"CHF{suffix}", title = "Chương F04/F05", orderIndex = 1 });
         chapter = await Send<ContentChapterItemDto>(HttpMethod.Post, $"/api/v1/content/chapters/{chapter.Id}/submit-review", admin, new { chapter.RowVersion });
         chapter = await Send<ContentChapterItemDto>(HttpMethod.Post, $"/api/v1/content/chapters/{chapter.Id}/approve", reviewer, new { chapter.RowVersion });
@@ -407,12 +384,7 @@ public class CurriculumLifecycleIntegrationTests : IClassFixture<StudyAIApiFixtu
         var reviewer = await Login("content@studyai.internal", "Content@123456");
         var learner = await Login("learner@studyai.internal", "Learner@123456");
 
-        var grade = await Send<GradeLevelDto>(HttpMethod.Post, "/api/v1/content/catalog/grades", admin, new { code = $"GQ{suffix}", name = $"Khối {suffix}", orderIndex = 4 });
-        var subject = await Send<CatalogSubjectDto>(HttpMethod.Post, "/api/v1/content/catalog/subjects", admin, new { code = $"SQ{suffix}", name = $"Địa {suffix}" });
-        var curriculum = await Send<CurriculumDto>(HttpMethod.Post, "/api/v1/content/catalog/curricula", admin, new { code = $"CQ{suffix}", gradeLevelId = grade.Id, subjectId = subject.Id, name = $"CT {suffix}", framework = "CT2018" });
-        curriculum = await Send<CurriculumDto>(HttpMethod.Post, $"/api/v1/content/catalog/curricula/{curriculum.Id}/publish", admin, new { curriculum.RowVersion });
-        var edition = await Send<CurriculumEditionDto>(HttpMethod.Post, "/api/v1/content/catalog/editions", admin, new { code = $"EQ{suffix}", curriculumId = curriculum.Id, editionName = $"Ed {suffix}" });
-        edition = await Send<CurriculumEditionDto>(HttpMethod.Post, $"/api/v1/content/catalog/editions/{edition.Id}/publish", admin, new { edition.RowVersion });
+        var edition = new CurriculumEditionDto(_fixture.Math12EditionId, "", "", "", null, null, "", null, null, null, "published", null, null, null, "", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
 
         var chapter = await Send<ContentChapterItemDto>(HttpMethod.Post, "/api/v1/content/chapters", admin, new { curriculumEditionId = edition.Id, code = $"CHQ{suffix}", title = "Chương canonical", orderIndex = 1 });
         chapter = await Send<ContentChapterItemDto>(HttpMethod.Post, $"/api/v1/content/chapters/{chapter.Id}/submit-review", admin, new { chapter.RowVersion });
@@ -427,6 +399,7 @@ public class CurriculumLifecycleIntegrationTests : IClassFixture<StudyAIApiFixtu
         using (var scope = _fixture.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+            var subject = await db.ContentSubjects.SingleAsync(x => x.Code == "MATH12" && x.Grade == "12");
             db.ContentQuestions.Add(new Models.ContentQuestion
             {
                 Id = $"q_{suffix.ToLowerInvariant()}",

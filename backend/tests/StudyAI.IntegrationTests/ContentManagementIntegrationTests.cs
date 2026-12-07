@@ -92,7 +92,7 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
             });
             await db.SaveChangesAsync();
         }
-        return "sub_math12";
+        return _factory.Math12EditionId;
     }
 
     [Fact]
@@ -147,7 +147,8 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
             Headers = { Authorization = contentAuthHeader },
             Content = JsonContent.Create(new
             {
-                subjectId = subjectId,
+                curriculumEditionId = subjectId,
+                code = $"CH-{Guid.NewGuid():N}"[..10],
                 title = "Chương 1: Dao động cơ",
                 description = "Các dạng dao động điều hòa",
                 orderIndex = 1
@@ -167,6 +168,7 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
             {
                 chapterId = chapterId,
                 title = "Bài 1: Dao động điều hòa",
+                code = $"L-{Guid.NewGuid():N}"[..10],
                 slug = $"dao-dong-dieu-hoa-{Guid.NewGuid():N}"[..25],
                 orderIndex = 1,
                 introduction = "Phương trình dao động điều hòa $x = A \\cos(\\omega t + \\varphi)$",
@@ -383,7 +385,7 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
         var chpRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/chapters")
         {
             Headers = { Authorization = contentAuthHeader },
-            Content = JsonContent.Create(new { subjectId = subId, title = "Chương Nháp", orderIndex = 1 })
+            Content = JsonContent.Create(new { curriculumEditionId = subId, code = $"CH-{Guid.NewGuid():N}"[..10], title = "Chương Nháp", orderIndex = 1 })
         });
         chpRes.EnsureSuccessStatusCode();
         var chpId = (await chpRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
@@ -395,6 +397,7 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
             {
                 chapterId = chpId,
                 title = "Bài Học Chưa Duyệt",
+                code = $"L-{Guid.NewGuid():N}"[..10],
                 slug = $"bai-nhap-{Guid.NewGuid():N}"[..25],
                 orderIndex = 1,
                 introduction = "Nội dung bí mật"
@@ -502,7 +505,7 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
         var chpRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/chapters")
         {
             Headers = { Authorization = contentAuthHeader },
-            Content = JsonContent.Create(new { subjectId = subId, title = "Chương Bảo Mật", orderIndex = 1 })
+            Content = JsonContent.Create(new { curriculumEditionId = subId, code = $"CH-{Guid.NewGuid():N}"[..10], title = "Chương Bảo Mật", orderIndex = 1 })
         });
         chpRes.EnsureSuccessStatusCode();
         var chpId = (await chpRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
@@ -510,7 +513,7 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
         var lesRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/lessons")
         {
             Headers = { Authorization = contentAuthHeader },
-            Content = JsonContent.Create(new { chapterId = chpId, title = "Bài Bảo Mật", slug = $"sec-les-{Guid.NewGuid():N}"[..25], orderIndex = 1 })
+            Content = JsonContent.Create(new { chapterId = chpId, code = $"L-{Guid.NewGuid():N}"[..10], title = "Bài Bảo Mật", slug = $"sec-les-{Guid.NewGuid():N}"[..25], orderIndex = 1 })
         });
         lesRes.EnsureSuccessStatusCode();
         var lesId = (await lesRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
@@ -584,7 +587,7 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
         var chpRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/chapters")
         {
             Headers = { Authorization = contentAuthHeader },
-            Content = JsonContent.Create(new { subjectId = subId, title = "Chương Patch Security", orderIndex = 1 })
+            Content = JsonContent.Create(new { curriculumEditionId = subId, code = $"CH-{Guid.NewGuid():N}"[..10], title = "Chương Patch Security", orderIndex = 1 })
         });
         chpRes.EnsureSuccessStatusCode();
         var chpId = (await chpRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
@@ -634,7 +637,7 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
         var chpARes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/chapters")
         {
             Headers = { Authorization = contentAuthHeader },
-            Content = JsonContent.Create(new { subjectId = subAId, title = "Chương A", orderIndex = 1 })
+            Content = JsonContent.Create(new { curriculumEditionId = subAId, code = $"CH-{Guid.NewGuid():N}"[..10], title = "Chương A", orderIndex = 1 })
         });
         chpARes.EnsureSuccessStatusCode();
         var chpAId = (await chpARes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
@@ -651,7 +654,7 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
         var chpBRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/chapters")
         {
             Headers = { Authorization = contentAuthHeader },
-            Content = JsonContent.Create(new { subjectId = subAId, title = "Chương B", orderIndex = 2 })
+            Content = JsonContent.Create(new { curriculumEditionId = subAId, code = $"CH-{Guid.NewGuid():N}"[..10], title = "Chương B", orderIndex = 2 })
         });
         chpBRes.EnsureSuccessStatusCode();
         var chpBId = (await chpBRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
@@ -664,8 +667,11 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
         lesBRes.EnsureSuccessStatusCode();
         var lesBId = (await lesBRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
 
-        // Query lessons with subjectId = subAId & chapterId = chpAId
-        var listRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Get, $"/api/v1/content/lessons?subjectId={subAId}&chapterId={chpAId}")
+        // Query lessons with canonical catalog subject ID and chapterId.
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+        var subjectId = await db.CatalogSubjects.Where(s => s.Code == "MATH12").Select(s => s.Id).FirstAsync();
+        var listRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Get, $"/api/v1/content/lessons?subjectId={subjectId}&chapterId={chpAId}")
         {
             Headers = { Authorization = contentAuthHeader }
         });
@@ -700,7 +706,7 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
         var chpRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/chapters")
         {
             Headers = { Authorization = contentAuthHeader },
-            Content = JsonContent.Create(new { subjectId = subId, title = "Chương Cấu Trúc", orderIndex = 1 })
+            Content = JsonContent.Create(new { curriculumEditionId = subId, code = $"CH-{Guid.NewGuid():N}"[..10], title = "Chương Cấu Trúc", orderIndex = 1 })
         });
         chpRes.EnsureSuccessStatusCode();
         var chpId = (await chpRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
@@ -783,7 +789,7 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
         var chpRes = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/chapters")
         {
             Headers = { Authorization = contentAuthHeader },
-            Content = JsonContent.Create(new { subjectId = subId, title = "Chương 1", orderIndex = 1 })
+            Content = JsonContent.Create(new { curriculumEditionId = subId, code = $"CH-{Guid.NewGuid():N}"[..10], title = "Chương 1", orderIndex = 1 })
         });
         chpRes.EnsureSuccessStatusCode();
         var chpId = (await chpRes.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString()!;
@@ -796,6 +802,7 @@ public class ContentManagementIntegrationTests : IClassFixture<StudyAIApiFixture
             {
                 chapterId = chpId,
                 title = "Bài 1 Kiểm Thử Hiển Thị",
+                code = $"L-{Guid.NewGuid():N}"[..10],
                 slug = $"bai-1-visibility-{Guid.NewGuid():N}"[..25],
                 orderIndex = 1,
                 introduction = "Mô tả bài học"

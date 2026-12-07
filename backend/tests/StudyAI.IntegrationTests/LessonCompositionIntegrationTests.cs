@@ -75,21 +75,15 @@ public class LessonCompositionIntegrationTests : IClassFixture<StudyAIApiFixture
         var bioCurr = await bioCurrResp.Content.ReadFromJsonAsync<JsonElement>();
         var bioCurrId = bioCurr.GetProperty("id").GetString()!;
 
-        var edition = await (await admin.PostAsJsonAsync("/api/v1/content/catalog/editions", new
-        {
-            code = $"ED_{key}",
-            curriculumId = histCurrId,
-            editionName = $"Bản {key}"
-        })).Content.ReadFromJsonAsync<JsonElement>();
-        var editionId = edition.GetProperty("id").GetString()!;
-        await admin.PostAsJsonAsync($"/api/v1/content/catalog/editions/{editionId}/publish", new { rowVersion = edition.GetProperty("rowVersion").GetString() });
-
-        var ch = await (await admin.PostAsJsonAsync("/api/v1/content/chapters", new
+        var editionId = _fixture.Math12EditionId;
+        var chResponse = await admin.PostAsJsonAsync("/api/v1/content/chapters", new
         {
             curriculumEditionId = editionId,
             code = $"CH_{key}",
             title = "Chương P03"
-        })).Content.ReadFromJsonAsync<JsonElement>();
+        });
+        chResponse.EnsureSuccessStatusCode();
+        var ch = await chResponse.Content.ReadFromJsonAsync<JsonElement>();
         var chId = ch.GetProperty("id").GetString()!;
         var chSub = await (await admin.PostAsJsonAsync($"/api/v1/content/chapters/{chId}/submit-review", new { rowVersion = ch.GetProperty("rowVersion").GetString() })).Content.ReadFromJsonAsync<JsonElement>();
         var chApp = await (await reviewer.PostAsJsonAsync($"/api/v1/content/chapters/{chId}/approve", new { rowVersion = chSub.GetProperty("rowVersion").GetString() })).Content.ReadFromJsonAsync<JsonElement>();

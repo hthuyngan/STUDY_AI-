@@ -29,6 +29,8 @@ public class StudyAIApiFixture : WebApplicationFactory<Program>
     private string? _resolvedConnStr;
     private bool _disposed;
 
+    public string Math12EditionId { get; private set; } = string.Empty;
+
     /// <summary>
     /// Explicit override for testing the database safety guard.
     /// When null, defaults to environment variable ConnectionStrings__DefaultConnection (if pointing to StudyAIDb_Clean_{GUID})
@@ -292,6 +294,38 @@ public class StudyAIApiFixture : WebApplicationFactory<Program>
         }
 
         db.SaveChanges();
+
+        // Catalog edition used by current Content Manager integration scenarios.
+        // Keep legacy subjects/chapters for compatibility tests, but new chapter
+        // creation must be rooted in the canonical Math 12 GDPT 2018 catalog.
+        var grade12 = db.GradeLevels.FirstOrDefault(x => x.Code == "12");
+        if (grade12 == null)
+        {
+            grade12 = new StudyAI.Models.GradeLevel { Id = "grade_12", Code = "12", Name = "Khối 12", OrderIndex = 12, Status = "active", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow };
+            db.GradeLevels.Add(grade12);
+        }
+        var catalogMath12 = db.CatalogSubjects.FirstOrDefault(x => x.Code == "MATH12");
+        if (catalogMath12 == null)
+        {
+            catalogMath12 = new StudyAI.Models.CatalogSubject { Id = "catalog_math12", Code = "MATH12", Name = "Toán 12", Status = "active", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow };
+            db.CatalogSubjects.Add(catalogMath12);
+        }
+        db.SaveChanges();
+        var math12Curriculum = db.Curricula.FirstOrDefault(x => x.GradeLevelId == grade12.Id && x.SubjectId == catalogMath12.Id && x.Framework == "GDPT 2018");
+        if (math12Curriculum == null)
+        {
+            math12Curriculum = new StudyAI.Models.Curriculum { Id = "curr_math12_gdpt2018_test", Code = "CURR_MATH12_GDPT2018_TEST", GradeLevelId = grade12.Id, SubjectId = catalogMath12.Id, Name = "Toán 12 GDPT 2018 (Integration Tests)", Framework = "GDPT 2018", Status = "published", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow };
+            db.Curricula.Add(math12Curriculum);
+        }
+        db.SaveChanges();
+        var math12Edition = db.CurriculumEditions.FirstOrDefault(x => x.CurriculumId == math12Curriculum.Id);
+        if (math12Edition == null)
+        {
+            math12Edition = new StudyAI.Models.CurriculumEdition { Id = "edition_math12_gdpt2018_test", Code = "ED_MATH12_GDPT2018_TEST", CurriculumId = math12Curriculum.Id, EditionName = "GDPT 2018 Integration Test Edition", Status = "published", CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow };
+            db.CurriculumEditions.Add(math12Edition);
+        }
+        db.SaveChanges();
+        Math12EditionId = math12Edition.Id;
 
         return host;
     }

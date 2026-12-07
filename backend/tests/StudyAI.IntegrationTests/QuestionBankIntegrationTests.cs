@@ -166,6 +166,7 @@ public class QuestionBankIntegrationTests : IClassFixture<StudyAIApiFixture>
             Explanation = "Giải thích mẫu",
             Difficulty = "easy",
             Type = "multiple-choice",
+            Grade = "12",
             Status = "draft"
         };
         var createRes = await _client.PostAsJsonAsync("/api/v1/content/questions", createReq);
@@ -231,6 +232,7 @@ public class QuestionBankIntegrationTests : IClassFixture<StudyAIApiFixture>
         var createReq = new CreateQuestionRequestDto
         {
             Prompt = $"Workflow Question {Guid.NewGuid():N}",
+            Grade = "12",
             Options = new List<string> { "X", "Y" },
             CorrectAnswer = "X",
             Status = "draft"
@@ -372,6 +374,7 @@ public class QuestionBankIntegrationTests : IClassFixture<StudyAIApiFixture>
         var createRes = await _client.PostAsJsonAsync("/api/v1/content/questions", new CreateQuestionRequestDto
         {
             Prompt = $"Content Primacy Test Question {Guid.NewGuid():N}",
+            Grade = "12",
             Options = new List<string> { "A", "B", "C", "D" },
             CorrectAnswer = "A",
             Status = "draft"
@@ -425,6 +428,7 @@ public class QuestionBankIntegrationTests : IClassFixture<StudyAIApiFixture>
         await _client.PostAsJsonAsync("/api/v1/content/questions", new CreateQuestionRequestDto
         {
             Prompt = uniquePrompt,
+            Grade = "12",
             Options = new List<string> { "A", "B" },
             CorrectAnswer = "A"
         });
@@ -439,12 +443,14 @@ public class QuestionBankIntegrationTests : IClassFixture<StudyAIApiFixture>
                 new()
                 {
                     Prompt = uniquePrompt, // Duplicate
+                    Grade = "12",
                     Options = new List<string> { "A", "B" },
                     CorrectAnswer = "A"
                 },
                 new()
                 {
                     Prompt = $"Brand New Prompt {Guid.NewGuid():N}", // Unique
+                    Grade = "12",
                     Options = new List<string> { "X", "Y" },
                     CorrectAnswer = "X"
                 }
@@ -474,6 +480,7 @@ public class QuestionBankIntegrationTests : IClassFixture<StudyAIApiFixture>
         var createRes = await _client.PostAsJsonAsync("/api/v1/content/questions", new CreateQuestionRequestDto
         {
             Prompt = "Learner question hack attempt",
+            Grade = "12",
             Options = new List<string> { "A", "B" },
             CorrectAnswer = "A"
         });
