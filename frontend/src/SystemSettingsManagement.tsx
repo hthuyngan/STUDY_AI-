@@ -246,6 +246,7 @@ export default function SystemSettingsManagement() {
           </div>
         )}
       </section>
+      {confirmReload && <div className="um-modal-backdrop" onMouseDown={event => event.target === event.currentTarget && setConfirmReload(false)}><section className="um-modal" role="dialog" aria-modal="true" aria-labelledby="settings-reload-title"><header><div><h2 id="settings-reload-title">Tải lại cấu hình?</h2><p>Các thay đổi chưa lưu sẽ bị bỏ.</p></div></header><div className="um-form-actions" style={{ padding: '0 24px 20px' }}><button className="um-secondary" onClick={() => setConfirmReload(false)}>Tiếp tục chỉnh sửa</button><button className="um-btn-primary" onClick={() => { setConfirmReload(false); setReload(n => n + 1) }}>Bỏ thay đổi và tải lại</button></div></section></div>}
     </div>
   )
 }
