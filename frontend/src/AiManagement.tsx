@@ -59,6 +59,7 @@ const historyLabel = (item: AdminAiProviderHistory) => ({
 }[item.action] ?? item.action)
 
 export default function AiManagement() {
+  const [tab, setTab] = useState<'provider'|'usage'>('provider')
   const [days, setDays] = useState<number>(30)
   const [reload, setReload] = useState(0)
   const [status, setStatus] = useState<Resource<AiStatus>>({ kind: 'loading' })
@@ -274,7 +275,7 @@ export default function AiManagement() {
           <h1>API &amp; Model AI</h1>
           <p>Quản lý Provider runtime, xác minh khả năng sinh nội dung và theo dõi hoạt động AI.</p>
         </div>
-        <div className="page-actions">
+        {tab === 'usage' && <div className="page-actions">
           <select className="um-select" aria-label="Khoảng thời gian AI" value={days} onChange={e => setDays(Number(e.target.value))}>
             <option value={7}>7 ngày gần nhất</option>
             <option value={30}>30 ngày gần nhất</option>
@@ -284,8 +285,10 @@ export default function AiManagement() {
             <RefreshCw size={16} className={isLoading ? 'spin' : ''} aria-hidden="true" />
             <span>Tải lại</span>
           </button>
-        </div>
+        </div>}
       </div>
+
+      <nav className="admin-tabs" aria-label="Quản trị AI"><button className={tab==='provider'?'active':''} aria-current={tab==='provider'?'page':undefined} onClick={()=>setTab('provider')}>Provider &amp; model</button><button className={tab==='usage'?'active':''} aria-current={tab==='usage'?'page':undefined} onClick={()=>setTab('usage')}>Sử dụng &amp; nhật ký</button></nav>
 
       {us?.budgetWarning && (
         <div className="error-banner" role="alert">
@@ -297,7 +300,7 @@ export default function AiManagement() {
         </div>
       )}
 
-      <section className="panel ai-provider-panel" style={{ marginBottom: 20 }}>
+      {tab === 'provider' && <><section className="panel ai-provider-panel" style={{ marginBottom: 20 }}>
         <header className="panel-header">
           <div>
             <h2><Cpu size={18} aria-hidden="true" />Nhà cung cấp AI</h2>
@@ -351,7 +354,7 @@ export default function AiManagement() {
                 <button className="um-btn-secondary" type="button" onClick={() => void runProviderTest()} disabled={!providerDraftSaved || !providerDraft.model || providerTesting}><TestTube2 size={15} />{providerTesting ? 'Đang kiểm tra…' : 'Kiểm tra & sinh thử'}</button>
                 <button className="um-btn-secondary" type="button" onClick={() => void activateProvider()} disabled={!providerDraftSaved || providerActivating}><CheckCircle2 size={15} />{providerActivating ? 'Đang kích hoạt…' : 'Kích hoạt'}</button>
               </div>
-              <p className="ai-provider-footnote">Kích hoạt cần một kết quả generation thật thành công trong 15 phút gần nhất. Chuyển đổi có hiệu lực với request AI mới.</p>
+              <p className="ai-provider-footnote">Kích hoạt cần một kết quả generation thật thành công trong 15 phút gần nhất. Chuyển đổi có hiệu lực với request AI mới. Base URL, timeout và routing không được hỗ trợ bởi API hiện tại.</p>
             </div>
           </div>
           <div className="ai-history">
@@ -359,8 +362,9 @@ export default function AiManagement() {
             {!providerState.data.history.length ? <p className="ai-provider-empty">Chưa có lịch sử cấu hình.</p> : providerState.data.history.slice(0, 12).map(item => <div className="ai-history-row" key={item.id}><span>{historyLabel(item)} <small>{item.providerName} · {item.model || 'chưa chọn model'} · {item.actor}</small>{item.note && <small>{item.note}</small>}</span><time>{fmtTime(item.createdAt)}</time></div>)}
           </div>
         </>}
-      </section>
+      </section></>}
 
+      {tab === 'usage' && <>
       <section className="metrics" aria-label="Chỉ số sử dụng AI" aria-busy={stats.kind === 'loading'}>
         {[
           { label: 'Tổng lượt gọi AI', value: us ? num(us.totalRequests) : cr ? num(cr.totalAiRequests) : null, icon: Bot, note: us ? `${num(us.errorCount)} lỗi · ${num(us.fallbackCount)} fallback` : 'Trong kỳ đã chọn' },
@@ -549,6 +553,7 @@ export default function AiManagement() {
           </div>
         )}
       </section>
+      </>}
 
       {pendingToggle && (
         <div className="um-modal-backdrop" onClick={() => setPendingToggle(null)}>
