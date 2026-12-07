@@ -268,18 +268,8 @@ public class ContentLessonsService : IContentLessonsService
 
     public async Task<ContentLessonDetailDto> CreateLessonAsync(CreateLessonRequestDto req, string currentUserId, CancellationToken ct = default)
     {
-        var chapter = await _db.ContentChapters
-            .Include(c => c.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
-            .Include(c => c.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
-            .FirstOrDefaultAsync(c => c.Id == req.ChapterId, ct);
-        if (chapter == null)
-            throw new ValidationException("ChapterId", "Chương học không tồn tại.");
-        if (chapter.CurriculumEdition?.Curriculum?.GradeLevel?.Code != StudyAI.Common.Utilities.ProductScope.Grade
-            || chapter.CurriculumEdition.Curriculum.Subject?.Code != StudyAI.Common.Utilities.ProductScope.SubjectCode
-            || chapter.CurriculumEdition.Curriculum.Framework != StudyAI.Common.Utilities.ProductScope.CurriculumFramework)
-            throw new ValidationException("ChapterId", "Bài học phải thuộc chương trình Toán 12 theo GDPT 2018.");
-        if (chapter.Status == "archived")
-            throw new ValidationException("ChapterId", "Không thể tạo bài học trong chương đã lưu trữ.");
+        var chapter = await GetAuthoringChapterAsync(req.ChapterId, ct);
+        var topicId = await ValidateTopicAsync(req.TopicId, chapter.Id, ct);
 
         if (string.IsNullOrWhiteSpace(req.Title) || string.IsNullOrWhiteSpace(req.Slug))
             throw new ValidationException("Title/Slug", "Tiêu đề và Slug của bài học không được để trống.");
@@ -301,7 +291,7 @@ public class ContentLessonsService : IContentLessonsService
             Id = lessonId,
             ChapterId = req.ChapterId,
             Code = code,
-            TopicId = string.IsNullOrWhiteSpace(req.TopicId) ? null : req.TopicId,
+            TopicId = topicId,
             Title = req.Title.Trim(),
             Slug = req.Slug.Trim().ToLowerInvariant(),
             OrderIndex = req.OrderIndex,
@@ -368,17 +358,16 @@ public class ContentLessonsService : IContentLessonsService
 
         ApplyExpectedRowVersion(les, req.RowVersion);
 
-        if (req.ChapterId != null && req.ChapterId != les.ChapterId)
-        {
-            var targetChapter = await _db.ContentChapters.FindAsync(new object[] { req.ChapterId }, ct);
-            if (targetChapter == null)
-                throw new ValidationException("ChapterId", "Chương học đích không tồn tại.");
-            if (targetChapter.Status == "archived")
-                throw new ValidationException("ChapterId", "Không thể chuyển bài học sang chương đã lưu trữ.");
-            les.ChapterId = req.ChapterId;
-        }
+        var destinationChapterId = req.ChapterId ?? les.ChapterId;
+        var chapterChanged = destinationChapterId != les.ChapterId;
+        if (chapterChanged)
+            await GetAuthoringChapterAsync(destinationChapterId, ct);
+
+        if (req.TopicId != null || chapterChanged)
+            les.TopicId = await ValidateTopicAsync(req.TopicId ?? les.TopicId, destinationChapterId, ct);
+
+        les.ChapterId = destinationChapterId;
         if (req.Code != null) les.Code = string.IsNullOrWhiteSpace(req.Code) ? null : req.Code.Trim().ToUpperInvariant();
-        if (req.TopicId != null) les.TopicId = string.IsNullOrWhiteSpace(req.TopicId) ? null : req.TopicId;
         if (req.Title != null) les.Title = req.Title.Trim();
         if (req.Slug != null) les.Slug = req.Slug.Trim().ToLowerInvariant();
         if (!string.IsNullOrWhiteSpace(les.Code) && await _db.ContentLessons.AnyAsync(l => l.Id != les.Id && l.ChapterId == les.ChapterId && l.Code == les.Code && l.Status != "archived", ct))
@@ -408,6 +397,34 @@ public class ContentLessonsService : IContentLessonsService
             JsonSerializer.Serialize(new { title = les.Title }),
             ct);
         return FormatLesson(les, les.Author);
+    }
+
+    private async Task<ContentChapter> GetAuthoringChapterAsync(string chapterId, CancellationToken ct)
+    {
+        var chapter = await _db.ContentChapters
+            .Include(c => c.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
+            .Include(c => c.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
+            .FirstOrDefaultAsync(c => c.Id == chapterId, ct);
+        if (chapter == null)
+            throw new ValidationException("ChapterId", "Chương học không tồn tại.");
+
+        var curriculum = chapter.CurriculumEdition?.Curriculum;
+        if (curriculum?.GradeLevel?.Code != StudyAI.Common.Utilities.ProductScope.Grade
+            || curriculum.Subject?.Code != StudyAI.Common.Utilities.ProductScope.SubjectCode
+            || curriculum.Framework != StudyAI.Common.Utilities.ProductScope.CurriculumFramework)
+            throw new ValidationException("ChapterId", "Bài học phải thuộc chương trình Toán 12 theo GDPT 2018.");
+        if (chapter.Status == "archived" || chapter.CurriculumEdition?.Status == "archived" || curriculum.Status == "archived")
+            throw new ValidationException("ChapterId", "Chương hoặc giáo trình đã lưu trữ.");
+        return chapter;
+    }
+
+    private async Task<string?> ValidateTopicAsync(string? topicId, string chapterId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(topicId)) return null;
+        var normalized = topicId.Trim();
+        if (!await _db.ContentTopics.AnyAsync(topic => topic.Id == normalized && topic.ChapterId == chapterId, ct))
+            throw new ValidationException("TopicId", "Chủ đề không thuộc chương đã chọn.");
+        return normalized;
     }
 
     public async Task<bool> DeleteLessonAsync(string lessonId, string currentUserId, bool isContentStaffOrAdmin, CancellationToken ct = default)

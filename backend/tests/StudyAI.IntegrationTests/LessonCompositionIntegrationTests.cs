@@ -45,23 +45,10 @@ public class LessonCompositionIntegrationTests : IClassFixture<StudyAIApiFixture
 
         var key = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
 
-        // 1. Setup 2 curricula (History & Biology) to verify subject-neutrality and cross-curriculum rejection
+        // 1. Use Toán 12 and a separate Biology curriculum to verify subject-neutrality and cross-curriculum rejection
         var grade = await (await admin.PostAsJsonAsync("/api/v1/content/catalog/grades", new { code = $"G{key}", name = $"Khối {key}" })).Content.ReadFromJsonAsync<JsonElement>();
-        var histSubj = await (await admin.PostAsJsonAsync("/api/v1/content/catalog/subjects", new { code = $"HIST_{key}", name = $"Lịch sử {key}" })).Content.ReadFromJsonAsync<JsonElement>();
         var bioSubj = await (await admin.PostAsJsonAsync("/api/v1/content/catalog/subjects", new { code = $"BIO_{key}", name = $"Sinh học {key}" })).Content.ReadFromJsonAsync<JsonElement>();
-
-        var histCurrResp = await admin.PostAsJsonAsync("/api/v1/content/catalog/curricula", new
-        {
-            code = $"C_HIST_{key}",
-            gradeLevelId = grade.GetProperty("id").GetString(),
-            subjectId = histSubj.GetProperty("id").GetString(),
-            name = $"CT Sử {key}",
-            framework = "E2E"
-        });
-        histCurrResp.EnsureSuccessStatusCode();
-        var histCurr = await histCurrResp.Content.ReadFromJsonAsync<JsonElement>();
-        var histCurrId = histCurr.GetProperty("id").GetString()!;
-        (await admin.PostAsJsonAsync($"/api/v1/content/catalog/curricula/{histCurrId}/publish", new { rowVersion = histCurr.GetProperty("rowVersion").GetString() })).EnsureSuccessStatusCode();
+        var mathCurrId = _fixture.Math12CurriculumId;
 
         var bioCurrResp = await admin.PostAsJsonAsync("/api/v1/content/catalog/curricula", new
         {
@@ -100,30 +87,30 @@ public class LessonCompositionIntegrationTests : IClassFixture<StudyAIApiFixture
 
         // 3. Create curriculum-scoped Objective, KnowledgeUnit, Skill (+ Bio objective for cross-curriculum test)
         // P03-REV-001: Nodes start as draft; publishing requires provenance and authorized reviewer
-        var objNoProv = await (await admin.PostAsJsonAsync($"/api/v1/content/curricula/{histCurrId}/objectives", new { code = $"OBJ_{key}", title = "Phân tích sự kiện" })).Content.ReadFromJsonAsync<JsonElement>();
+        var objNoProv = await (await admin.PostAsJsonAsync($"/api/v1/content/curricula/{mathCurrId}/objectives", new { code = $"OBJ_{key}", title = "Phân tích sự kiện" })).Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("draft", objNoProv.GetProperty("status").GetString());
-        var pubNoProv = await reviewer.PostAsync($"/api/v1/content/curricula/{histCurrId}/objectives/{objNoProv.GetProperty("id").GetString()}/publish", null);
+        var pubNoProv = await reviewer.PostAsync($"/api/v1/content/curricula/{mathCurrId}/objectives/{objNoProv.GetProperty("id").GetString()}/publish", null);
         Assert.Equal(HttpStatusCode.BadRequest, pubNoProv.StatusCode);
 
-        var objHist = await (await admin.PostAsJsonAsync($"/api/v1/content/curricula/{histCurrId}/objectives", new { code = $"OBJ2_{key}", title = "Phân tích sự kiện 1945", sourceName = "SGK Sử 12", sourceLicense = "Internal-Approved" })).Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal("draft", objHist.GetProperty("status").GetString());
-        Assert.Equal(HttpStatusCode.Forbidden, (await student.PostAsync($"/api/v1/content/curricula/{histCurrId}/objectives/{objHist.GetProperty("id").GetString()}/publish", null)).StatusCode);
-        var pubObjResp = await reviewer.PostAsync($"/api/v1/content/curricula/{histCurrId}/objectives/{objHist.GetProperty("id").GetString()}/publish", null);
+        var mathObjective = await (await admin.PostAsJsonAsync($"/api/v1/content/curricula/{mathCurrId}/objectives", new { code = $"OBJ2_{key}", title = "Phân tích đồ thị hàm số", sourceName = "SGK Toán 12", sourceLicense = "Internal-Approved" })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("draft", mathObjective.GetProperty("status").GetString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await student.PostAsync($"/api/v1/content/curricula/{mathCurrId}/objectives/{mathObjective.GetProperty("id").GetString()}/publish", null)).StatusCode);
+        var pubObjResp = await reviewer.PostAsync($"/api/v1/content/curricula/{mathCurrId}/objectives/{mathObjective.GetProperty("id").GetString()}/publish", null);
         pubObjResp.EnsureSuccessStatusCode();
         Assert.Equal("published", (await pubObjResp.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
 
-        var kuHist = await (await admin.PostAsJsonAsync($"/api/v1/content/curricula/{histCurrId}/knowledge-units", new { code = $"KU_{key}", title = "Mốc 1945", sourceName = "SGK Sử 12", sourceLicense = "Internal-Approved" })).Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal("draft", kuHist.GetProperty("status").GetString());
-        (await reviewer.PostAsync($"/api/v1/content/curricula/{histCurrId}/knowledge-units/{kuHist.GetProperty("id").GetString()}/publish", null)).EnsureSuccessStatusCode();
+        var mathKnowledgeUnit = await (await admin.PostAsJsonAsync($"/api/v1/content/curricula/{mathCurrId}/knowledge-units", new { code = $"KU_{key}", title = "Các điểm cực trị", sourceName = "SGK Toán 12", sourceLicense = "Internal-Approved" })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("draft", mathKnowledgeUnit.GetProperty("status").GetString());
+        (await reviewer.PostAsync($"/api/v1/content/curricula/{mathCurrId}/knowledge-units/{mathKnowledgeUnit.GetProperty("id").GetString()}/publish", null)).EnsureSuccessStatusCode();
 
-        var skHist = await (await admin.PostAsJsonAsync($"/api/v1/content/curricula/{histCurrId}/skills", new { code = $"SK_{key}", title = "Đọc dòng thời gian", sourceName = "SGK Sử 12", sourceLicense = "Internal-Approved" })).Content.ReadFromJsonAsync<JsonElement>();
-        Assert.Equal("draft", skHist.GetProperty("status").GetString());
-        (await reviewer.PostAsync($"/api/v1/content/curricula/{histCurrId}/skills/{skHist.GetProperty("id").GetString()}/publish", null)).EnsureSuccessStatusCode();
+        var mathSkill = await (await admin.PostAsJsonAsync($"/api/v1/content/curricula/{mathCurrId}/skills", new { code = $"SK_{key}", title = "Đọc bảng biến thiên", sourceName = "SGK Toán 12", sourceLicense = "Internal-Approved" })).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("draft", mathSkill.GetProperty("status").GetString());
+        (await reviewer.PostAsync($"/api/v1/content/curricula/{mathCurrId}/skills/{mathSkill.GetProperty("id").GetString()}/publish", null)).EnsureSuccessStatusCode();
 
         var objBio = await (await admin.PostAsJsonAsync($"/api/v1/content/curricula/{bioCurrId}/objectives", new { code = $"OBJB_{key}", title = "Tế bào" })).Content.ReadFromJsonAsync<JsonElement>();
 
         // Duplicate code -> 409 Conflict
-        var dupObj = await admin.PostAsJsonAsync($"/api/v1/content/curricula/{histCurrId}/objectives", new { code = $"obj2_{key.ToLowerInvariant()}", title = "Trùng mã" });
+        var dupObj = await admin.PostAsJsonAsync($"/api/v1/content/curricula/{mathCurrId}/objectives", new { code = $"obj2_{key.ToLowerInvariant()}", title = "Trùng mã" });
         Assert.Equal(HttpStatusCode.Conflict, dupObj.StatusCode);
 
         // 4. Reject invalid block type, cross-curriculum objective, and stale RowVersion
@@ -161,9 +148,9 @@ public class LessonCompositionIntegrationTests : IClassFixture<StudyAIApiFixture
                 new { blockType = "timeline", schemaVersion = 1, payload = new { events = new[] { new { date = "1945", title = "Cách mạng tháng Tám" } } } },
                 new { blockType = "exercise", schemaVersion = 1, payload = new { prompt = "Nêu ý nghĩa?", hint = "Xem mốc 1945", solution = "Đáp án mật", answerKey = "SECRET_KEY" } }
             },
-            objectiveIds = new[] { objHist.GetProperty("id").GetString()! },
-            knowledgeUnitIds = new[] { kuHist.GetProperty("id").GetString()! },
-            skillIds = new[] { skHist.GetProperty("id").GetString()! },
+            objectiveIds = new[] { mathObjective.GetProperty("id").GetString()! },
+            knowledgeUnitIds = new[] { mathKnowledgeUnit.GetProperty("id").GetString()! },
+            skillIds = new[] { mathSkill.GetProperty("id").GetString()! },
             prerequisiteLessonIds = Array.Empty<string>(),
             reason = "Soạn P03 v1"
         });

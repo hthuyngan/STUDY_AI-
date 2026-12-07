@@ -40,6 +40,13 @@ public class CurriculumLifecycleIntegrationTests : IClassFixture<StudyAIApiFixtu
         return JsonSerializer.Deserialize<T>(text, _json)!;
     }
 
+    private async Task<CurriculumEditionDto> CreatePublishedMath12EditionAsync(string admin, string suffix)
+    {
+        var edition = await Send<CurriculumEditionDto>(HttpMethod.Post, "/api/v1/content/catalog/editions", admin,
+            new { code = $"EM{suffix}", curriculumId = _fixture.Math12CurriculumId, editionName = $"Toán 12 {suffix}", version = suffix });
+        return await Send<CurriculumEditionDto>(HttpMethod.Post, $"/api/v1/content/catalog/editions/{edition.Id}/publish", admin, new { edition.RowVersion });
+    }
+
     [Fact]
     public async Task Management_ToSql_ToLearner_PublishedChain_IsRealAndEditionScoped()
     {
@@ -48,7 +55,7 @@ public class CurriculumLifecycleIntegrationTests : IClassFixture<StudyAIApiFixtu
         var reviewer = await Login("content@studyai.internal", "Content@123456");
         var edition = new CurriculumEditionDto(_fixture.Math12EditionId, "", "", "", null, null, "", null, null, null, "published", null, null, null, "", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
 
-        var chapter = await Send<ContentChapterItemDto>(HttpMethod.Post, "/api/v1/content/chapters", admin, new { curriculumEditionId = edition.Id, code = "CH01", title = "Chương tích hợp", orderIndex = 1 });
+        var chapter = await Send<ContentChapterItemDto>(HttpMethod.Post, "/api/v1/content/chapters", admin, new { curriculumEditionId = edition.Id, code = $"CH{suffix}", title = "Chương tích hợp", orderIndex = 1 });
         var staleChapterVersion = chapter.RowVersion;
         var learnerToken = await Login("learner@studyai.internal", "Learner@123456");
         using (var forbidden = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/content/chapters/{chapter.Id}") { Content = JsonContent.Create(new { title = "Không được phép", rowVersion = chapter.RowVersion }) })
@@ -93,7 +100,7 @@ public class CurriculumLifecycleIntegrationTests : IClassFixture<StudyAIApiFixtu
         await Send<JsonElement>(HttpMethod.Post, "/api/v1/admin/users", admin, new { email = teacherEmail, displayName = "Teacher Test", password = "Teacher@123456", role = "teacher" });
         var teacher = await Login(teacherEmail, "Teacher@123456");
 
-        var edition = new CurriculumEditionDto(_fixture.Math12EditionId, "", "", "", null, null, "", null, null, null, "published", null, null, null, "", DateTimeOffset.UtcNow, DateTimeOffset.UtcNow);
+        var edition = await CreatePublishedMath12EditionAsync(admin, suffix);
 
         // Teacher cannot mutate chapter
         using (var teacherReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/chapters") { Content = JsonContent.Create(new { curriculumEditionId = edition.Id, code = "TCH", title = "Denied", orderIndex = 1 }) })
@@ -161,6 +168,7 @@ public class CurriculumLifecycleIntegrationTests : IClassFixture<StudyAIApiFixtu
         Assert.Equal("archived", ch2.Status);
         ch2 = await Send<ContentChapterItemDto>(HttpMethod.Post, $"/api/v1/content/chapters/{ch2.Id}/reactivate", reviewer, new { ch2.RowVersion });
         Assert.Equal("draft", ch2.Status);
+        await Send<CurriculumEditionDto>(HttpMethod.Post, $"/api/v1/content/catalog/editions/{edition.Id}/archive", admin, new { edition.RowVersion });
     }
 
     [Fact]
@@ -185,73 +193,58 @@ public class CurriculumLifecycleIntegrationTests : IClassFixture<StudyAIApiFixtu
     }
 
     [Fact]
-    public async Task EditionAwareLearnerProjection_MultiSubjectIsolation_OptionalVideo_And_PublishedChain_AreEnforced()
+    public async Task EditionAwareLearnerProjection_RejectsUnsupportedAuthoring_AndEnforcesPublishedChain()
     {
         var suffix = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
         var admin = await Login("admin@studyai.internal", "Admin@123456");
         var reviewer = await Login("content@studyai.internal", "Content@123456");
 
         var grade = await Send<GradeLevelDto>(HttpMethod.Post, "/api/v1/content/catalog/grades", admin, new { code = $"GM{suffix}", name = $"Khối {suffix}", orderIndex = 1 });
-        var histSub = await Send<CatalogSubjectDto>(HttpMethod.Post, "/api/v1/content/catalog/subjects", admin, new { code = $"HIST{suffix}", name = $"Lịch sử {suffix}" });
-        var bioSub = await Send<CatalogSubjectDto>(HttpMethod.Post, "/api/v1/content/catalog/subjects", admin, new { code = $"BIO{suffix}", name = $"Sinh học {suffix}" });
+        var history = await Send<CatalogSubjectDto>(HttpMethod.Post, "/api/v1/content/catalog/subjects", admin, new { code = $"HIST{suffix}", name = $"Lịch sử {suffix}" });
+        var historyCurriculum = await Send<CurriculumDto>(HttpMethod.Post, "/api/v1/content/catalog/curricula", admin, new { code = $"CH{suffix}", gradeLevelId = grade.Id, subjectId = history.Id, name = $"CT Sử {suffix}", framework = "CT2018" });
+        historyCurriculum = await Send<CurriculumDto>(HttpMethod.Post, $"/api/v1/content/catalog/curricula/{historyCurriculum.Id}/publish", admin, new { historyCurriculum.RowVersion });
+        var historyEdition = await Send<CurriculumEditionDto>(HttpMethod.Post, "/api/v1/content/catalog/editions", admin, new { code = $"EH{suffix}", curriculumId = historyCurriculum.Id, editionName = $"Bản Sử {suffix}" });
+        historyEdition = await Send<CurriculumEditionDto>(HttpMethod.Post, $"/api/v1/content/catalog/editions/{historyEdition.Id}/publish", admin, new { historyEdition.RowVersion });
 
-        var histCur = await Send<CurriculumDto>(HttpMethod.Post, "/api/v1/content/catalog/curricula", admin, new { code = $"CH{suffix}", gradeLevelId = grade.Id, subjectId = histSub.Id, name = $"CT Sử {suffix}", framework = "CT2018" });
-        histCur = await Send<CurriculumDto>(HttpMethod.Post, $"/api/v1/content/catalog/curricula/{histCur.Id}/publish", admin, new { histCur.RowVersion });
-        var histEd = await Send<CurriculumEditionDto>(HttpMethod.Post, "/api/v1/content/catalog/editions", admin, new { code = $"EH{suffix}", curriculumId = histCur.Id, editionName = $"Bản Sử {suffix}" });
-        histEd = await Send<CurriculumEditionDto>(HttpMethod.Post, $"/api/v1/content/catalog/editions/{histEd.Id}/publish", admin, new { histEd.RowVersion });
+        using var unsupportedChapter = new HttpRequestMessage(HttpMethod.Post, "/api/v1/content/chapters")
+        {
+            Headers = { Authorization = new AuthenticationHeaderValue("Bearer", admin) },
+            Content = JsonContent.Create(new { curriculumEditionId = historyEdition.Id, code = $"HCH{suffix}", title = "Chương Sử", orderIndex = 1 })
+        };
+        var rejected = await _client.SendAsync(unsupportedChapter);
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+        var scopeError = await rejected.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Contains("Toán 12", scopeError.GetProperty("detail").GetString());
 
-        var bioCur = await Send<CurriculumDto>(HttpMethod.Post, "/api/v1/content/catalog/curricula", admin, new { code = $"CB{suffix}", gradeLevelId = grade.Id, subjectId = bioSub.Id, name = $"CT Sinh {suffix}", framework = "CT2018" });
-        bioCur = await Send<CurriculumDto>(HttpMethod.Post, $"/api/v1/content/catalog/curricula/{bioCur.Id}/publish", admin, new { bioCur.RowVersion });
-        var bioEd = await Send<CurriculumEditionDto>(HttpMethod.Post, "/api/v1/content/catalog/editions", admin, new { code = $"EB{suffix}", curriculumId = bioCur.Id, editionName = $"Bản Sinh {suffix}" });
-        bioEd = await Send<CurriculumEditionDto>(HttpMethod.Post, $"/api/v1/content/catalog/editions/{bioEd.Id}/publish", admin, new { bioEd.RowVersion });
+        var mathEdition = await CreatePublishedMath12EditionAsync(admin, suffix);
+        var editionId = mathEdition.Id;
+        var chapter = await Send<ContentChapterItemDto>(HttpMethod.Post, "/api/v1/content/chapters", admin, new { curriculumEditionId = editionId, code = $"MCH{suffix}", title = "Chương Toán", orderIndex = 1 });
+        chapter = await Send<ContentChapterItemDto>(HttpMethod.Post, $"/api/v1/content/chapters/{chapter.Id}/submit-review", admin, new { chapter.RowVersion });
+        chapter = await Send<ContentChapterItemDto>(HttpMethod.Post, $"/api/v1/content/chapters/{chapter.Id}/approve", reviewer, new { chapter.RowVersion });
+        chapter = await Send<ContentChapterItemDto>(HttpMethod.Post, $"/api/v1/content/chapters/{chapter.Id}/publish", reviewer, new { chapter.RowVersion });
 
-        var histCh = await Send<ContentChapterItemDto>(HttpMethod.Post, "/api/v1/content/chapters", admin, new { curriculumEditionId = histEd.Id, code = "HCH1", title = "Chương Sử 1", orderIndex = 1 });
-        histCh = await Send<ContentChapterItemDto>(HttpMethod.Post, $"/api/v1/content/chapters/{histCh.Id}/submit-review", admin, new { histCh.RowVersion });
-        histCh = await Send<ContentChapterItemDto>(HttpMethod.Post, $"/api/v1/content/chapters/{histCh.Id}/approve", reviewer, new { histCh.RowVersion });
-        histCh = await Send<ContentChapterItemDto>(HttpMethod.Post, $"/api/v1/content/chapters/{histCh.Id}/publish", reviewer, new { histCh.RowVersion });
+        var lesson = await Send<ContentLessonDetailDto>(HttpMethod.Post, "/api/v1/content/lessons", admin, new { chapterId = chapter.Id, code = "ML1", title = "Bài Toán xuất bản", slug = $"ml1-{suffix}", orderIndex = 1 });
+        lesson = await Send<ContentLessonDetailDto>(HttpMethod.Post, $"/api/v1/content/lessons/{lesson.Id}/submit-review", admin, new { lesson.RowVersion });
+        lesson = await Send<ContentLessonDetailDto>(HttpMethod.Post, $"/api/v1/content/lessons/{lesson.Id}/approve", reviewer, new { lesson.RowVersion });
+        lesson = await Send<ContentLessonDetailDto>(HttpMethod.Post, $"/api/v1/content/lessons/{lesson.Id}/publish", reviewer, new { lesson.RowVersion });
+        var draft = await Send<ContentLessonDetailDto>(HttpMethod.Post, "/api/v1/content/lessons", admin, new { chapterId = chapter.Id, code = "ML2", title = "Bài Toán nháp", slug = $"ml2-{suffix}", orderIndex = 2 });
 
-        var bioCh = await Send<ContentChapterItemDto>(HttpMethod.Post, "/api/v1/content/chapters", admin, new { curriculumEditionId = bioEd.Id, code = "BCH1", title = "Chương Sinh 1", orderIndex = 1 });
-        bioCh = await Send<ContentChapterItemDto>(HttpMethod.Post, $"/api/v1/content/chapters/{bioCh.Id}/submit-review", admin, new { bioCh.RowVersion });
-        bioCh = await Send<ContentChapterItemDto>(HttpMethod.Post, $"/api/v1/content/chapters/{bioCh.Id}/approve", reviewer, new { bioCh.RowVersion });
-        bioCh = await Send<ContentChapterItemDto>(HttpMethod.Post, $"/api/v1/content/chapters/{bioCh.Id}/publish", reviewer, new { bioCh.RowVersion });
+        var projection = await _client.GetFromJsonAsync<List<LearnerChapterDto>>($"/api/v1/curriculum/editions/{editionId}/chapters", _json);
+        var projectedChapter = Assert.Single(projection!, item => item.Id == chapter.Id);
+        Assert.Equal(_fixture.Math12CurriculumId, projectedChapter.CurriculumId);
+        Assert.Equal(editionId, projectedChapter.CurriculumEditionId);
+        Assert.Equal(lesson.Id, Assert.Single(projectedChapter.Lessons).Id);
 
-        var histPubLesson = await Send<ContentLessonDetailDto>(HttpMethod.Post, "/api/v1/content/lessons", admin, new { chapterId = histCh.Id, code = "HL1", title = "Bài Sử Published", slug = $"hl1-{suffix}", orderIndex = 1 });
-        histPubLesson = await Send<ContentLessonDetailDto>(HttpMethod.Post, $"/api/v1/content/lessons/{histPubLesson.Id}/submit-review", admin, new { histPubLesson.RowVersion });
-        histPubLesson = await Send<ContentLessonDetailDto>(HttpMethod.Post, $"/api/v1/content/lessons/{histPubLesson.Id}/approve", reviewer, new { histPubLesson.RowVersion });
-        histPubLesson = await Send<ContentLessonDetailDto>(HttpMethod.Post, $"/api/v1/content/lessons/{histPubLesson.Id}/publish", reviewer, new { histPubLesson.RowVersion });
+        var historyProjection = await _client.GetFromJsonAsync<List<LearnerChapterDto>>($"/api/v1/curriculum/editions/{historyEdition.Id}/chapters", _json);
+        Assert.Empty(historyProjection!);
+        var detail = await _client.GetFromJsonAsync<LearnerLessonDetailDto>($"/api/v1/curriculum/lessons/{lesson.Id}", _json);
+        Assert.Equal(editionId, detail!.CurriculumEditionId);
+        Assert.Empty(detail.Videos);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/v1/curriculum/lessons/{draft.Id}")).StatusCode);
 
-        var histDraftLesson = await Send<ContentLessonDetailDto>(HttpMethod.Post, "/api/v1/content/lessons", admin, new { chapterId = histCh.Id, code = "HL2", title = "Bài Sử Draft", slug = $"hl2-{suffix}", orderIndex = 2 });
-
-        var bioPubLesson = await Send<ContentLessonDetailDto>(HttpMethod.Post, "/api/v1/content/lessons", admin, new { chapterId = bioCh.Id, code = "BL1", title = "Bài Sinh Published", slug = $"bl1-{suffix}", orderIndex = 1 });
-        bioPubLesson = await Send<ContentLessonDetailDto>(HttpMethod.Post, $"/api/v1/content/lessons/{bioPubLesson.Id}/submit-review", admin, new { bioPubLesson.RowVersion });
-        bioPubLesson = await Send<ContentLessonDetailDto>(HttpMethod.Post, $"/api/v1/content/lessons/{bioPubLesson.Id}/approve", reviewer, new { bioPubLesson.RowVersion });
-        bioPubLesson = await Send<ContentLessonDetailDto>(HttpMethod.Post, $"/api/v1/content/lessons/{bioPubLesson.Id}/publish", reviewer, new { bioPubLesson.RowVersion });
-
-        // Exact-once & multi-subject isolation
-        var histResp = await _client.GetFromJsonAsync<List<LearnerChapterDto>>($"/api/v1/curriculum/editions/{histEd.Id}/chapters", _json);
-        Assert.NotNull(histResp);
-        Assert.Single(histResp);
-        Assert.Equal(grade.Id, histResp[0].GradeLevelId);
-        Assert.Equal(histSub.Id, histResp[0].CatalogSubjectId);
-        Assert.Equal(histCur.Id, histResp[0].CurriculumId);
-        Assert.Equal(histEd.Id, histResp[0].CurriculumEditionId);
-        Assert.Single(histResp[0].Lessons);
-        Assert.Equal(histPubLesson.Id, histResp[0].Lessons[0].Id);
-        Assert.DoesNotContain(histResp[0].Lessons, l => l.Id == histDraftLesson.Id || l.Id == bioPubLesson.Id);
-
-        // Optional video: published lesson with 0 videos succeeds and returns empty videos list
-        var detailResp = await _client.GetFromJsonAsync<LearnerLessonDetailDto>($"/api/v1/curriculum/lessons/{histPubLesson.Id}", _json);
-        Assert.NotNull(detailResp);
-        Assert.Equal(histEd.Id, detailResp.CurriculumEditionId);
-        Assert.Empty(detailResp.Videos);
-
-        // Draft lesson is 404
-        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/v1/curriculum/lessons/{histDraftLesson.Id}")).StatusCode);
-
-        // Archiving parent edition hides its published lesson
-        await Send<CurriculumEditionDto>(HttpMethod.Post, $"/api/v1/content/catalog/editions/{histEd.Id}/archive", admin, new { histEd.RowVersion });
-        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/v1/curriculum/editions/{histEd.Id}/chapters")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/v1/curriculum/lessons/{histPubLesson.Id}")).StatusCode);
+        await Send<CurriculumEditionDto>(HttpMethod.Post, $"/api/v1/content/catalog/editions/{editionId}/archive", admin, new { mathEdition.RowVersion });
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/v1/curriculum/editions/{editionId}/chapters")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync($"/api/v1/curriculum/lessons/{lesson.Id}")).StatusCode);
     }
 
     [Fact]

@@ -34,6 +34,7 @@ interface LessonItem {
 
 interface ChapterOrTopic {
   id: string
+  chapterId?: string
   title?: string
   name?: string
 }
@@ -675,7 +676,7 @@ export default function ContentLessonsPage() {
           <div className="cm-grid-2">
             <div className="cm-form-group">
               <label>Chương</label>
-              <select className="cm-select" value={newChapterId} onChange={e => setNewChapterId(e.target.value)}>
+              <select className="cm-select" value={newChapterId} onChange={e => { setNewChapterId(e.target.value); setNewTopicId('') }}>
                 <option value="">-- Chọn chương --</option>
                 {chapters.map(c => <option key={c.id} value={c.id}>{c.title || c.name || c.id}</option>)}
               </select>
@@ -684,7 +685,7 @@ export default function ContentLessonsPage() {
               <label>Chủ đề (tuỳ chọn)</label>
               <select className="cm-select" value={newTopicId} onChange={e => setNewTopicId(e.target.value)}>
                 <option value="">-- Không chọn --</option>
-                {topics.map(t => <option key={t.id} value={t.id}>{t.title || t.name || t.id}</option>)}
+                {topics.filter(t => t.chapterId === newChapterId).map(t => <option key={t.id} value={t.id}>{t.title || t.name || t.id}</option>)}
               </select>
             </div>
           </div>

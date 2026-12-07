@@ -13,6 +13,7 @@ interface CatalogNode {
   status?: string
   orderIndex?: number
   description?: string
+  rowVersion?: string
 }
 
 const TABS: { id: CatalogTab; label: string; endpoint: string }[] = [
@@ -28,6 +29,7 @@ export default function ContentCurriculumPage({
   canPublish: boolean
 }) {
   const [tab, setTab] = useState<CatalogTab>('chapters')
+  const [chapters, setChapters] = useState<CatalogNode[]>([])
   const [items, setItems] = useState<CatalogNode[]>([])
   const [selected, setSelected] = useState<CatalogNode | null>(null)
   const [loading, setLoading] = useState(true)
@@ -50,7 +52,7 @@ export default function ContentCurriculumPage({
       const res = await contentRequest<unknown>(currentTab.endpoint, { signal })
       const list = expectArray<CatalogNode>(res, currentTab.label)
       setItems(list)
-      setSelected(list[0] ?? null)
+      setSelected(previous => list.find(item => item.id === previous?.id) ?? list[0] ?? null)
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
       setError(err instanceof Error ? err.message : 'Không tải được danh mục chương trình.')
@@ -67,6 +69,21 @@ export default function ContentCurriculumPage({
     return () => controller.abort()
   }, [load])
 
+  useEffect(() => {
+    if (tab !== 'topics' || !creating) return
+    const controller = new AbortController()
+    void (async () => {
+      setChapters([])
+      try {
+        const result = await contentRequest('/api/v1/content/chapters?pageSize=100', { signal: controller.signal })
+        setChapters(expectArray<CatalogNode>(result, 'chương').filter(chapter => chapter.status !== 'archived'))
+      } catch (err) {
+        if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'Không tải được danh sách chương.')
+      }
+    })()
+    return () => controller.abort()
+  }, [tab, creating])
+
   const handleCreate = async () => {
     if (!newTitle.trim() || pending) return
     if (tab === 'chapters' && !newCode.trim()) {
@@ -74,7 +91,7 @@ export default function ContentCurriculumPage({
       return
     }
     if (tab === 'topics' && !newTopicChapterId.trim()) {
-      setError('Vui lòng nhập mã chương để gắn chủ đề.')
+      setError('Vui lòng chọn chương để gắn chủ đề.')
       return
     }
     setPending(true)
@@ -101,14 +118,18 @@ export default function ContentCurriculumPage({
     }
   }
 
-  const handleLifecycle = async (id: string, action: 'publish' | 'archive') => {
-    if (pending) return
+  const handleLifecycle = async (chapter: CatalogNode, action: 'submit-review' | 'approve' | 'publish') => {
+    if (pending || tab !== 'chapters') return
     setPending(true)
     setError(null)
     setNotice(null)
     try {
-      await contentRequest(`${currentTab.endpoint}/${id}/${action}`, { method: 'POST' })
-      setNotice(action === 'publish' ? 'Đã xuất bản.' : 'Đã lưu trữ.')
+      await contentRequest(`/api/v1/content/chapters/${encodeURIComponent(chapter.id)}/${action}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rowVersion: chapter.rowVersion }),
+      })
+      setNotice('Đã cập nhật trạng thái chương.')
       await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể cập nhật trạng thái.')
@@ -146,7 +167,8 @@ export default function ContentCurriculumPage({
             role="tab"
             aria-selected={tab === t.id}
             className={`cm-tab ${tab === t.id ? 'active' : ''}`}
-            onClick={() => setTab(t.id)}
+            disabled={pending}
+            onClick={() => { if (t.id === tab) return; setTab(t.id); setSelected(null); setItems([]); setNewTopicChapterId('') }}
           >
             {t.label}
           </button>
@@ -177,15 +199,15 @@ export default function ContentCurriculumPage({
               value={newTitle}
               onChange={e => setNewTitle(e.target.value)}
             />
-            <input
-              className="cm-input"
-              aria-label="Mã danh mục"
-              placeholder="Mã (tuỳ chọn)…"
-              value={newCode}
-              onChange={e => setNewCode(e.target.value)}
-            />
-            {tab === 'topics' && <input className="cm-input" aria-label="Mã chương chứa chủ đề" placeholder="Mã chương…" value={newTopicChapterId} onChange={e => setNewTopicChapterId(e.target.value)} />}
-            <button type="button" className="cm-btn cm-btn-primary" onClick={() => void handleCreate()}>
+            {tab === 'chapters' ? (
+              <input className="cm-input" aria-label="Mã chương" placeholder="Mã chương…" value={newCode} onChange={e => setNewCode(e.target.value)} />
+            ) : (
+              <select className="cm-select" aria-label="Chương chứa chủ đề" value={newTopicChapterId} onChange={e => setNewTopicChapterId(e.target.value)}>
+                <option value="">-- Chọn chương --</option>
+                {chapters.map(chapter => <option key={chapter.id} value={chapter.id}>{chapter.title || chapter.name}</option>)}
+              </select>
+            )}
+            <button type="button" className="cm-btn cm-btn-primary" disabled={pending} onClick={() => void handleCreate()}>
               Lưu
             </button>
             <button type="button" className="cm-btn" onClick={() => setCreating(false)}>
@@ -233,7 +255,19 @@ export default function ContentCurriculumPage({
                 <div className="cm-detail-row"><dt>Trạng thái</dt><dd><span className={`cm-badge ${contentStatusClass(selected.status)}`}>{contentStatusLabel(selected.status || 'active')}</span></dd></div>
                 {selected.description && <div className="cm-detail-row"><dt>Mô tả</dt><dd>{selected.description}</dd></div>}
               </dl>
-
+              {tab === 'chapters' && (
+                <div className="cm-actions">
+                  {canManageCatalog && (selected.status === 'draft' || selected.status === 'changes-requested') && (
+                    <button type="button" className="cm-btn" disabled={pending} onClick={() => void handleLifecycle(selected, 'submit-review')}>Gửi duyệt</button>
+                  )}
+                  {canPublish && selected.status === 'in-review' && (
+                    <button type="button" className="cm-btn" disabled={pending} onClick={() => void handleLifecycle(selected, 'approve')}>Phê duyệt</button>
+                  )}
+                  {canPublish && selected.status === 'approved' && (
+                    <button type="button" className="cm-btn cm-btn-primary" disabled={pending} onClick={() => void handleLifecycle(selected, 'publish')}>Xuất bản</button>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </section>

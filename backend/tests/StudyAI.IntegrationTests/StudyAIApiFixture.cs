@@ -12,6 +12,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
+using StudyAI.Common.Utilities;
 using StudyAI.Data;
 using Xunit;
 
@@ -29,6 +30,7 @@ public class StudyAIApiFixture : WebApplicationFactory<Program>
     private string? _resolvedConnStr;
     private bool _disposed;
 
+    public string Math12CurriculumId { get; private set; } = string.Empty;
     public string Math12EditionId { get; private set; } = string.Empty;
 
     /// <summary>
@@ -295,6 +297,20 @@ public class StudyAIApiFixture : WebApplicationFactory<Program>
 
         db.SaveChanges();
 
+        // Question authoring resolves omitted scope to the canonical content subject.
+        if (!db.ContentSubjects.Any(x => x.Id == ProductScope.SubjectId))
+        {
+            db.ContentSubjects.Add(new StudyAI.Models.ContentSubject
+            {
+                Id = ProductScope.SubjectId,
+                Code = ProductScope.SubjectCode,
+                Grade = ProductScope.Grade,
+                Name = "Toán 12",
+                IsActive = true,
+                CreatedAt = DateTimeOffset.UtcNow
+            });
+        }
+
         // Catalog edition used by current Content Manager integration scenarios.
         // Keep legacy subjects/chapters for compatibility tests, but new chapter
         // creation must be rooted in the canonical Math 12 GDPT 2018 catalog.
@@ -325,6 +341,7 @@ public class StudyAIApiFixture : WebApplicationFactory<Program>
             db.CurriculumEditions.Add(math12Edition);
         }
         db.SaveChanges();
+        Math12CurriculumId = math12Curriculum.Id;
         Math12EditionId = math12Edition.Id;
 
         return host;

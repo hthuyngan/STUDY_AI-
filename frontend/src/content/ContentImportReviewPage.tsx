@@ -15,7 +15,9 @@ interface ErrorReportItem {
 interface ReviewItem {
   id: string
   title?: string
-  type?: string
+  contentType: 'lesson' | 'assessment'
+  contentId: string
+  rowVersion?: string
   status?: string
   contentPreview?: { introduction?: string; prompt?: string; formulas?: string; summary?: string; definitions?: string }
 }
@@ -33,9 +35,11 @@ interface PreviewSummary {
 export default function ContentImportReviewPage({
   canReview,
   canPublish,
+  canPublishQuestions,
 }: {
   canReview: boolean
   canPublish: boolean
+  canPublishQuestions: boolean
 }) {
   const [tab, setTab] = useState<'import' | 'review' | 'errors'>('import')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
@@ -74,43 +78,29 @@ export default function ContentImportReviewPage({
     }
   }, [tab, canReview])
 
-  const handleApprovalAction = async (id: string, action: 'approve' | 'reject') => {
+  const handleReviewAction = async (item: ReviewItem, action: 'approve' | 'reject' | 'publish') => {
     if (pending) return
-    const reason = action === 'reject' ? window.prompt('Nhập lý do từ chối:') : undefined
-    if (action === 'reject' && !reason?.trim()) return
+    const reason = action === 'reject' ? window.prompt('Nhập lý do từ chối:')?.trim() : undefined
+    if (action === 'reject' && !reason) return
     setPending(true)
     setError(null)
     setNotice(null)
     try {
-      await contentRequest(`/api/v1/content/approvals/${id}/${action}`, {
+      const entity = item.contentType === 'lesson' ? 'lessons' : 'questions'
+      await contentRequest(`/api/v1/content/${entity}/${encodeURIComponent(item.contentId)}/${action}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(action === 'reject' ? { reason: reason!.trim() } : {}),
+        body: JSON.stringify({ reason, rowVersion: item.rowVersion }),
       })
-      setNotice(action === 'approve' ? 'Đã phê duyệt mục nội dung.' : 'Đã từ chối mục nội dung.')
+      const messages = {
+        approve: 'Đã phê duyệt mục nội dung.',
+        reject: 'Đã từ chối mục nội dung.',
+        publish: 'Đã xuất bản nội dung.',
+      }
+      setNotice(messages[action])
       await loadTab()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể xử lý yêu cầu kiểm duyệt.')
-    } finally {
-      setPending(false)
-    }
-  }
-
-  const handlePublishItem = async (r: ReviewItem) => {
-    if (pending) return
-    setPending(true)
-    setError(null)
-    setNotice(null)
-    try {
-      const entityId = r.id.replace(/^apr_q_/, '')
-      const endpoint = (r.type || '').includes('lesson')
-        ? `/api/v1/content/lessons/${entityId}/publish`
-        : `/api/v1/content/questions/${entityId}/publish`
-      await contentRequest(endpoint, { method: 'POST' })
-      setNotice('Đã xuất bản nội dung.')
-      await loadTab()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể xuất bản nội dung.')
     } finally {
       setPending(false)
     }
@@ -292,19 +282,21 @@ export default function ContentImportReviewPage({
                   approvals.map(r => (
                     <tr key={r.id}>
                       <td><div className="content-review-entry"><strong>{r.title || r.id}</strong>{(r.contentPreview?.prompt || r.contentPreview?.introduction) && <MathRenderer content={r.contentPreview.prompt || r.contentPreview.introduction} className="content-review-preview" />}</div></td>
-                      <td>{r.type || 'content'}</td>
+                      <td>{r.contentType === 'lesson' ? 'Bài học' : 'Câu hỏi'}</td>
                       <td><span className={`cm-badge ${contentStatusClass(r.status || 'pending')}`}>{contentStatusLabel(r.status || 'pending')}</span></td>
                       {canPublish && (
                         <td>
                           <div className="cm-actions">
                             {(r.status === 'pending' || r.status === 'in-review') && (
                               <>
-                                <button type="button" className="cm-btn cm-btn-primary" disabled={pending} onClick={() => void handleApprovalAction(r.id, 'approve')}>Phê duyệt</button>
-                                <button type="button" className="cm-btn" disabled={pending} onClick={() => void handleApprovalAction(r.id, 'reject')}>Từ chối</button>
+                                {(r.contentType === 'lesson' || canPublishQuestions) && (
+                                  <button type="button" className="cm-btn cm-btn-primary" disabled={pending} onClick={() => void handleReviewAction(r, 'approve')}>Phê duyệt</button>
+                                )}
+                                <button type="button" className="cm-btn" disabled={pending} onClick={() => void handleReviewAction(r, 'reject')}>Từ chối</button>
                               </>
                             )}
-                            {r.status === 'approved' && (
-                              <button type="button" className="cm-btn cm-btn-primary" disabled={pending} onClick={() => void handlePublishItem(r)}>Xuất bản</button>
+                            {r.status === 'approved' && (r.contentType === 'lesson' || canPublishQuestions) && (
+                              <button type="button" className="cm-btn cm-btn-primary" disabled={pending} onClick={() => void handleReviewAction(r, 'publish')}>Xuất bản</button>
                             )}
                           </div>
                         </td>
@@ -330,7 +322,7 @@ export default function ContentImportReviewPage({
                   publications.map(p => (
                     <tr key={p.id}>
                       <td>{p.title || p.id}</td>
-                      <td>{p.type || 'content'}</td>
+                      <td>{p.contentType === 'lesson' ? 'Bài học' : 'Câu hỏi'}</td>
                       <td><span className={`cm-badge ${contentStatusClass(p.status || 'published')}`}>{contentStatusLabel(p.status || 'published')}</span></td>
                     </tr>
                   ))

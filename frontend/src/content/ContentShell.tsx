@@ -229,7 +229,7 @@ export default function ContentShell({ user, onLogout }: { user: AuthUser; onLog
               </div>
               {materialsSection === 'lessons'
                 ? <ContentLessonsPage />
-                : <ContentCurriculumPage canManageCatalog={user.role === 'admin' || user.role === 'content' || user.role === 'content_admin'} canPublish={user.role === 'admin' || user.role === 'content_admin'} />}
+                : <ContentCurriculumPage canManageCatalog={user.role === 'admin' || user.role === 'content' || user.role === 'content_admin'} canPublish={user.role === 'admin' || user.role === 'content' || user.role === 'content_admin'} />}
             </>
           )}
           {activeView === 'questions' && <ContentQuestionsPage />}
@@ -237,7 +237,8 @@ export default function ContentShell({ user, onLogout }: { user: AuthUser; onLog
           {activeView === 'import-review' && (
             <ContentImportReviewPage
               canReview={user.role === 'admin' || user.role === 'content' || user.role === 'content_admin'}
-              canPublish={user.role === 'admin' || user.role === 'content_admin'}
+              canPublishQuestions={user.role === 'content' || user.role === 'content_admin'}
+              canPublish={user.role === 'admin' || user.role === 'content' || user.role === 'content_admin'}
             />
           )}
           {activeView === 'knowledge-sources' && <ContentKnowledgePage />}

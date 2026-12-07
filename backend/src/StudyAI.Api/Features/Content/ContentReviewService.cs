@@ -92,6 +92,7 @@ public class ContentReviewService : IContentReviewService
                 results.Add(new
                 {
                     id = $"apr_l_{l.Id}",
+                    rowVersion = Convert.ToBase64String(l.RowVersion),
                     title = l.Title,
                     contentType = "lesson",
                     contentId = l.Id,

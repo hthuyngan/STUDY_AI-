@@ -23,14 +23,9 @@ export async function contentRequest<T>(path: string, init?: RequestInit): Promi
   }
 
   if (!response.ok) {
-    const msg =
-      typeof payload === 'object' && payload !== null && 'message' in payload
-        ? String((payload as { message: unknown }).message)
-        : typeof payload === 'object' && payload !== null && 'error' in payload
-          ? String((payload as { error: unknown }).error)
-          : typeof payload === 'object' && payload !== null && 'title' in payload
-            ? String((payload as { title: unknown }).title)
-            : `Yêu cầu thất bại (${response.status})`
+    const problem = payload && typeof payload === 'object' ? payload as Record<string, unknown> : {}
+    const message = problem.message ?? problem.detail ?? problem.error ?? problem.title
+    const msg = typeof message === 'string' && message.trim() ? message : `Yêu cầu thất bại (${response.status})`
     throw new ApiError(response.status, msg)
   }
 

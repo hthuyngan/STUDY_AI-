@@ -238,6 +238,7 @@ public class QuestionBankIntegrationTests : IClassFixture<StudyAIApiFixture>
             Status = "draft"
         };
         var createRes = await _client.PostAsJsonAsync("/api/v1/content/questions", createReq);
+        Assert.True(createRes.StatusCode == HttpStatusCode.Created, await createRes.Content.ReadAsStringAsync());
         var question = await createRes.Content.ReadFromJsonAsync<ContentQuestionItemDto>();
         var qId = question!.Id;
 
@@ -425,13 +426,15 @@ public class QuestionBankIntegrationTests : IClassFixture<StudyAIApiFixture>
         var uniquePrompt = $"Deduplication Test Prompt {Guid.NewGuid():N}";
 
         // Create an existing question
-        await _client.PostAsJsonAsync("/api/v1/content/questions", new CreateQuestionRequestDto
+        var existing = await _client.PostAsJsonAsync("/api/v1/content/questions", new CreateQuestionRequestDto
         {
             Prompt = uniquePrompt,
             Grade = "12",
             Options = new List<string> { "A", "B" },
             CorrectAnswer = "A"
         });
+
+        Assert.True(existing.StatusCode == HttpStatusCode.Created, await existing.Content.ReadAsStringAsync());
 
         // Attempt batch import with the same prompt
         var importReq = new QuestionImportBatchRequestDto
