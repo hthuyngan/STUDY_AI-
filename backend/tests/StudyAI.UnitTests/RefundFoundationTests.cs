@@ -50,4 +50,19 @@ public class RefundFoundationTests
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             svc.ExecuteGatedRefundAsync("admin_1", r1.Id, CancellationToken.None));
     }
+
+    [Fact]
+    public async Task CreateAndReject_WriteRefundAuditTransitions()
+    {
+        await using var db = CreateDb();
+        db.PaymentOrders.Add(new PaymentOrder { Id = "pay_audit", UserId = "u_audit", Purpose = "wallet_topup", AmountVnd = 1000, Status = "confirmed", TransferReference = "REF-AUDIT", IdempotencyKey = "k-audit" });
+        await db.SaveChangesAsync();
+        var svc = new RefundService(db);
+        var request = await svc.CreateRequestAsync("u_audit", new CreateRefundRequestDto("pay_audit", 500, "wallet", "Audit reason"), "idem-audit", CancellationToken.None);
+        await svc.RejectRequestAsync("admin_audit", request.Id, "Rejected by policy", CancellationToken.None);
+        var audits = await db.StaffAuditLogs.OrderBy(x => x.CreatedAt).ToListAsync();
+        Assert.Equal(2, audits.Count);
+        Assert.Contains(audits, x => x.Action == "refund_request_created" && x.TargetId == request.Id);
+        Assert.Contains(audits, x => x.Action == "refund_request_rejected" && x.ActorUserId == "admin_audit");
+    }
 }
