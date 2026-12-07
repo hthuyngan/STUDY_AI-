@@ -21,6 +21,8 @@ export interface Analytics {
 export interface AdminUser { id:string; email:string; displayName:string; grade:string; role:string; status:string; isDeleted:boolean; deletedAt:string|null; createdAt:string; lastLoginAt:string|null }
 export interface AdminUserDetail extends AdminUser { totalCompletedLessons:number; averageScore:number; learningProgress:{completedLessons:number; totalLessons:number; streakDays:number; recentSubjects:{name:string; progress:number; lastStudied:string}[]} | null; activities:{id:string; action:string; actor:string; targetType:string; targetId:string; timestamp:string}[] }
 export interface AdminUsersResponse { items:AdminUser[]; page:number; pageSize:number; total:number; totalPages:number }
+export interface AdminWalletData { userId:string; hasWallet:boolean; balanceVnd:number; totalDepositedVnd:number; totalSpentVnd:number; updatedAt?:string|null; transactions:{items:{id:string;type:string;amountVnd:number;balanceAfterVnd:number;reference?:string|null;description?:string|null;createdAt:string}[];totalCount:number;page:number;pageSize:number} }
+export interface AdminUserSubscriptions { userId:string; activeSubscription:{id:string;planId:string;status:string;startsAt:string;expiresAt:string|null;purchaseId:string;benefitsSnapshotJson:string}|null; history:{items:{id:string;planId:string;paymentOrderId:string|null;paymentMethod:string;amountVnd:number;durationDays:number;benefitsJson:string;subscriptionId:string|null;purchasedAt:string}[];totalCount:number;page:number;pageSize:number} }
 export interface AdminRole { role:string; name:string; policy:string; isCoreProtected:boolean; description:string; permissions:string[] }
 export interface AdminRolesResponse { roles:AdminRole[]; isDynamicConfigEnabled:boolean; message:string }
 export interface SubjectProgressReport { subject: string; progress: number; learnersCount: number }
@@ -138,6 +140,8 @@ async function mutate(path:string, method:string, body?:unknown, timeoutMs=12000
 }
 export async function listUsers(params:Record<string,string|number|boolean>, signal:AbortSignal){ const q=new URLSearchParams(Object.entries(params).filter(([,v])=>v!==''&&v!==undefined).map(([k,v])=>[k,String(v)])); return await get(`users?${q}`,signal) as AdminUsersResponse }
 export async function getUserDetail(id:string, includeDeleted:boolean, signal:AbortSignal){ return await get(`users/${encodeURIComponent(id)}?includeDeleted=${includeDeleted}`,signal) as AdminUserDetail }
+export async function getAdminUserWallet(id:string,page=1,pageSize=20,signal=AbortSignal.timeout(12000)){ return await get(`users/${encodeURIComponent(id)}/wallet?page=${page}&pageSize=${pageSize}`,signal) as AdminWalletData }
+export async function getAdminUserSubscriptions(id:string,page=1,pageSize=20,signal=AbortSignal.timeout(12000)){ return await get(`users/${encodeURIComponent(id)}/subscriptions?page=${page}&pageSize=${pageSize}`,signal) as AdminUserSubscriptions }
 export async function getAdminRoles(signal:AbortSignal){ const data=await get('roles',signal) as AdminRolesResponse; if(!Array.isArray(data?.roles)) throw new ApiError(502,'Dữ liệu vai trò chưa đúng định dạng API.'); return data }
 export const createUser=(body:unknown)=>mutate('users','POST',body)
 export const updateUser=(id:string,body:unknown)=>mutate(`users/${encodeURIComponent(id)}`,'PATCH',body)
