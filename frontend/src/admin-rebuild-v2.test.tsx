@@ -21,12 +21,36 @@ import SubscriptionsManagement from './SubscriptionsManagement'
 import PaymentsManagement from './PaymentsManagement'
 import AdminCoursesManagement from './AdminCoursesManagement'
 import StudentSubscriptionPage from './student/StudentSubscriptionPage'
+import StatisticsManagement from './StatisticsManagement'
 import { saveAiProvider } from './api'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 const page = { plans: [], subscriptions: [], subscriptionPage: 1, subscriptionPageSize: 20, subscriptionTotal: 0, subscriptionTotalPages: 0, requests: [], requestPage: 1, requestPageSize: 20, requestsTotal: 0, requestsTotalPages: 0, history: [], historyPage: 1, historyPageSize: 20, historyTotal: 0, historyTotalPages: 0, usageToday: 0, activePaid: 0 }
 
 describe('Admin V2 frontend API workflows', () => {
+  it('keeps user detail open for pointer interactions and closes only from the backdrop', async () => {
+    apiMocks.listUsers.mockResolvedValue({ items: [{ id: 'u1', email: 'learner@example.test', displayName: 'An', role: 'learner', status: 'active', isDeleted: false, createdAt: '2026-01-01' }], page: 1, pageSize: 10, total: 1, totalPages: 1 })
+    apiMocks.getUserDetail.mockResolvedValue({ id: 'u1', email: 'learner@example.test', displayName: 'An', role: 'learner', status: 'active', isDeleted: false, createdAt: '2026-01-01', learningProgress: null })
+    render(<UserManagement />)
+    fireEvent.click(await screen.findByText('learner@example.test'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Tài khoản' }))
+    expect(screen.getByRole('complementary', { name: 'Chi tiết người dùng' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng chi tiết' }))
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Chi tiết người dùng' })).toBeNull())
+  })
+
+  it('renders the support metrics block once', () => {
+    render(<StatisticsManagement />)
+    expect(screen.getAllByLabelText('Thống kê hỗ trợ')).toHaveLength(1)
+  })
+
+  it('shows finite subscription pagination when server page metadata is missing', async () => {
+    const missingMetadata = { ...page, subscriptionTotalPages: undefined, requestsTotalPages: undefined, historyTotalPages: undefined } as unknown as typeof page
+    subscriptionMocks.subscriptionRequest.mockResolvedValue(missingMetadata)
+    render(<SubscriptionsManagement />)
+    expect(await screen.findByText(/đăng ký 1\/1 · yêu cầu 1\/1 · lịch sử 1\/1/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Tiếp' }) as HTMLButtonElement).disabled).toBe(true)
+  })
   it('loads user wallet only when its detail tab is selected and renders no-wallet state', async () => {
     apiMocks.listUsers.mockResolvedValue({ items: [{ id: 'u1', email: 'learner@example.test', displayName: 'An', role: 'learner', status: 'active', isDeleted: false, createdAt: '2026-01-01' }], page: 1, pageSize: 10, total: 1, totalPages: 1 })
     apiMocks.getUserDetail.mockResolvedValue({ id: 'u1', email: 'learner@example.test', displayName: 'An', role: 'learner', status: 'active', isDeleted: false, createdAt: '2026-01-01', learningProgress: null })
