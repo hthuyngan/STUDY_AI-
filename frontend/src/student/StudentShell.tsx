@@ -5,10 +5,10 @@ import StudentWorkspace from './StudentWorkspace'
 import '../content/content.css'
 import './student.css'
 
-export type StudentView = 'overview' | 'learn' | 'practice' | 'assessments' | 'assignments' | 'path' | 'ai-tutor' | 'classrooms' | 'progress' | 'review' | 'notes' | 'support' | 'profile' | 'subscription' | 'wallet' | 'settings'
-export const STUDENT_LABELS: Record<StudentView, string> = { overview: 'Tổng quan', learn: 'Học Toán 12', practice: 'Luyện tập', assessments: 'Bài đánh giá', assignments: 'Bài tập được giao', path: 'Lộ trình học tập', 'ai-tutor': 'Gia sư AI', classrooms: 'Lớp học', progress: 'Kết quả học tập', review: 'Ôn lỗi sai', notes: 'Ghi chú', support: 'Hỗ trợ', profile: 'Hồ sơ học tập', subscription: 'Gói học tập', wallet: 'Ví học tập', settings: 'Cài đặt tài khoản' }
+export type StudentView = 'overview' | 'learn' | 'courses' | 'practice' | 'assessments' | 'assignments' | 'path' | 'ai-tutor' | 'classrooms' | 'progress' | 'review' | 'notes' | 'support' | 'profile' | 'subscription' | 'wallet' | 'settings'
+export const STUDENT_LABELS: Record<StudentView, string> = { overview: 'Tổng quan', learn: 'Học Toán 12', courses:'Khóa học giáo viên', practice: 'Luyện tập', assessments: 'Bài đánh giá', assignments: 'Bài tập được giao', path: 'Lộ trình học tập', 'ai-tutor': 'Gia sư AI', classrooms: 'Lớp học', progress: 'Kết quả học tập', review: 'Ôn lỗi sai', notes: 'Ghi chú', support: 'Hỗ trợ', profile: 'Hồ sơ học tập', subscription: 'Gói học tập', wallet: 'Ví học tập', settings: 'Cài đặt tài khoản' }
 const groups: { label: string; items: { view: StudentView; icon: LucideIcon }[] }[] = [
-  { label: 'HỌC TẬP', items: [{ view: 'overview', icon: LayoutDashboard }, { view: 'learn', icon: BookOpen }, { view: 'path', icon: Target }] },
+  { label: 'HỌC TẬP', items: [{ view: 'overview', icon: LayoutDashboard }, { view: 'learn', icon: BookOpen }, { view: 'courses', icon: School }, { view: 'path', icon: Target }] },
   { label: 'LUYỆN TẬP & ĐÁNH GIÁ', items: [{ view: 'practice', icon: ClipboardCheck }, { view: 'assessments', icon: CalendarDays }, { view: 'assignments', icon: ClipboardCheck }, { view: 'review', icon: Activity }, { view: 'progress', icon: Trophy }] },
   { label: 'KHÔNG GIAN CỦA TÔI', items: [{ view: 'ai-tutor', icon: Bot }, { view: 'classrooms', icon: School }, { view: 'notes', icon: NotebookPen }, { view: 'support', icon: LifeBuoy }] },
   { label: 'TÀI KHOẢN', items: [{ view: 'profile', icon: UserRound }, { view: 'subscription', icon: CreditCard }, { view: 'wallet', icon: CreditCard }, { view: 'settings', icon: Settings2 }] },
@@ -16,7 +16,8 @@ const groups: { label: string; items: { view: StudentView; icon: LucideIcon }[] 
 function routeView(): StudentView {
   const pathname = location.pathname
   if (pathname === '/ai-tutor' || pathname.startsWith('/ai-tutor/')) return 'ai-tutor'
-  if (pathname === '/learn' || pathname.startsWith('/learn/') || pathname === '/subjects' || pathname.startsWith('/subjects/') || pathname === '/courses' || pathname.startsWith('/courses/')) return 'learn'
+  if (pathname === '/courses' || pathname.startsWith('/courses/')) return 'courses'
+  if (pathname === '/learn' || pathname.startsWith('/learn/') || pathname === '/subjects' || pathname.startsWith('/subjects/')) return 'learn'
   if (pathname === '/learning-path') return 'path'
   if (pathname === '/profile') return 'profile'
   if (pathname === '/settings') return 'settings'

@@ -41,3 +41,18 @@
 - `POST /api/v1/admin/ai/providers/{id}/test`
 - `POST /api/v1/admin/ai/providers/{id}/activate`
 - `PATCH /api/v1/admin/ai/providers/{id}/enabled`
+
+## 5. Teacher course approval (verified from current backend source)
+- `GET /api/v1/admin/courses?status=&page=1&pageSize=20` — AdminOnly; returns `{ items, totalCount, page, pageSize }`.
+- `GET /api/v1/admin/courses/{id}` — AdminOnly; returns `{ course, teacher }`.
+- `POST /api/v1/admin/courses/{id}/approve` — AdminOnly; only a pending course can be approved.
+- `POST /api/v1/admin/courses/{id}/reject` — AdminOnly; JSON `{ reason }`, required, max 1000 characters.
+- Teacher integration: `GET|POST /api/v1/teacher/courses`, `PUT /api/v1/teacher/courses/{id}`, `POST /api/v1/teacher/courses/{id}/submit`; Teacher role.
+- Learner integration: `GET /api/v1/student/courses`; Learner role; returns approved course metadata only. There is no course enrollment/purchase API in the verified controller.
+
+## Verified contract gaps
+- The user wallet/subscription detail endpoints exist in source. The admin user list DTO does not contain a current plan field; plan display is available only from the detail subscription endpoint.
+- Account status update accepts `{ status }` only; it has no reason field. The frontend cannot persist a reason unless backend adds a contract-supported field.
+- Finance source has no admin refunds list/review endpoint and no global wallet listing API. Refund UI and whole-system wallet listing cannot be wired to a real endpoint.
+- Subscription plan DTO has `PriceVndMonthly` and AI quota/benefits, but no separate duration field or subscription-count aggregate endpoint. The subscription admin overview returns only the most recent 500 subscriptions and 50 histories.
+- AI provider save supports name/provider/model/apiKey/enabled/version. Base URL, timeout, and routing are not configurable through the current backend contract, so the frontend does not expose unsupported controls.

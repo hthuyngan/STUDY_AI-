@@ -11,6 +11,7 @@ import StudentSubscriptionPage from './StudentSubscriptionPage'
 import StudentWalletPage from './StudentWalletPage'
 import StudentExamWorkspace from './StudentExamWorkspace'
 import { StudentProfilePage, StudentSettingsPage } from './StudentAccountPages'
+import StudentCoursesPage from './StudentCoursesPage'
 
 export default function StudentWorkspace({ view, user, navigate, routeKey }: { view: StudentView; user: AuthUser; navigate: (view: StudentView) => void; routeKey: string }) {
   const [lessonId, setLessonId] = useState<string | null>(() => new URLSearchParams(window.location.search).get('lessonId'))
@@ -42,6 +43,7 @@ export default function StudentWorkspace({ view, user, navigate, routeKey }: { v
     return <StudentOverviewPage user={user} navigate={navigate} openLesson={setLessonId} openPractice={() => navigate('practice')} openPath={() => navigate('path')} onAi={() => navigate('ai-tutor')} />
   }
   if (view === 'learn') return <StudentLearnPage navigate={navigate} lessonId={lessonId} setLessonId={setLessonId} />
+  if (view === 'courses') return <StudentCoursesPage />
   if (view === 'practice') return <StudentPracticePage initialSessionId={practiceSessionId} setSessionId={setPracticeSessionId} initialMode={practiceMode} initialLessonId={practiceLessonId} initialSkillId={practiceSkillId} initialCount={practiceCount} />
   if (view === 'path' || view === 'progress') return <StudentLearningProgressPage view={view} navigate={navigate} openLesson={setLessonId} setPracticeMode={setPracticeMode} setPracticeTarget={(id, skill, count) => { setPracticeLessonId(id); setPracticeSkillId(skill); setPracticeCount(count) }} />
   if (view === 'ai-tutor') return <StudentAiTutorPage user={user} activeId={aiConversationId} setActiveId={setAiConversationId} contextTopic={aiContextTopic} />

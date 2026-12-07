@@ -22,7 +22,8 @@ function learnerDestination(pathname: string, search: string) {
   if (pathname === '/learn') return '/student/learn'
   const lesson = pathname.match(/^\/subjects\/[^/]+\/lessons\/([^/]+)$/) ?? pathname.match(/^\/learn\/[^/]+\/([^/]+)$/)
   if (lesson) return `/student/learn?lessonId=${encodeURIComponent(decodeURIComponent(lesson[1]))}`
-  if (pathname === '/subjects' || pathname.startsWith('/subjects/') || pathname === '/courses' || pathname.startsWith('/courses/')) return '/student/learn'
+  if (pathname === '/courses' || pathname.startsWith('/courses/')) return '/student/courses'
+  if (pathname === '/subjects' || pathname.startsWith('/subjects/')) return '/student/learn'
   if (pathname === '/learning-path') return '/student/path'
   if (pathname === '/achievements') return '/student/progress'
   if (pathname === '/ai-tutor') {

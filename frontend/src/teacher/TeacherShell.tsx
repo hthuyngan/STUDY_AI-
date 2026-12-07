@@ -16,17 +16,19 @@ import TeacherAiAssistantPage from './TeacherAiAssistantPage'
 import TeacherSupportPage from './TeacherSupportPage'
 import TeacherQuestionBankPage from './TeacherQuestionBankPage'
 import TeacherProfilePage from './TeacherProfilePage'
+import TeacherCoursesPage from './TeacherCoursesPage'
 import '../content/content.css'
 import './teacher.css'
 
 export type TeacherView =
-  | 'overview' | 'schedule' | 'classrooms' | 'assignments' | 'materials'
+  | 'overview' | 'schedule' | 'classrooms' | 'courses' | 'assignments' | 'materials'
   | 'grading' | 'analytics' | 'ai-assistant' | 'support' | 'question-bank' | 'profile'
 
 export const TEACHER_VIEW_LABELS: Record<TeacherView, string> = {
   overview: 'Tổng quan',
   schedule: 'Lịch giảng dạy',
   classrooms: 'Lớp học',
+  courses: 'Khóa học của tôi',
   assignments: 'Bài tập & Đề kiểm tra',
   materials: 'Học liệu',
   grading: 'Chấm điểm & Kết quả',
@@ -42,6 +44,7 @@ const NAV_GROUPS: { label: string; items: { view: TeacherView; label: string; ic
     { view: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
     { view: 'schedule', label: 'Lịch giảng dạy', icon: CalendarDays },
     { view: 'classrooms', label: 'Lớp học', icon: School },
+    { view: 'courses', label: 'Khóa học của tôi', icon: BookOpen },
   ] },
   { label: 'HỌC LIỆU & ĐÁNH GIÁ', items: [
     { view: 'assignments', label: 'Bài tập & Đề kiểm tra', icon: FileText },
@@ -154,6 +157,7 @@ export default function TeacherShell({ user, onLogout }: { user: AuthUser; onLog
         {activeView === 'overview' && <TeacherOverviewPage onNavigate={navigate} />}
         {activeView === 'schedule' && <TeacherSchedulePage />}
         {activeView === 'classrooms' && <TeacherClassroomsPage />}
+        {activeView === 'courses' && <TeacherCoursesPage />}
         {activeView === 'assignments' && <TeacherAssignmentsPage />}
         {activeView === 'materials' && <TeacherMaterialsPage />}
         {activeView === 'grading' && <TeacherGradingPage />}
