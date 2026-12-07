@@ -37,8 +37,12 @@ export default function AdminCoursesManagement() {
       if (filter) query.set('status', filter)
       const result = await request<Page>(`?${query}`)
       setData(result)
-      const statuses = ['pending', 'approved', 'rejected']
+      const statuses = ['total', 'pending', 'approved', 'rejected']
       const summaries = await Promise.all(statuses.map(async status => {
+        if (status === 'total') {
+          const response = await request<Page>('?page=1&pageSize=1')
+          return [status, response.totalCount] as const
+        }
         const response = await request<Page>(`?${new URLSearchParams({ status, page: '1', pageSize: '1' })}`)
         return [status, response.totalCount] as const
       }))
@@ -69,7 +73,7 @@ export default function AdminCoursesManagement() {
   }
   return <div className="admin-page">
     <div className="page-heading"><div><div className="eyebrow">KIỂM DUYỆT NỘI DUNG</div><h1>Khóa học giáo viên</h1><p>Rà soát khóa học do giáo viên gửi duyệt trước khi hiển thị cho học viên.</p></div><button className="um-btn-secondary" onClick={() => void load()} disabled={busy}><RefreshCw size={15} className={busy ? 'spin' : ''} /> Tải lại</button></div>
-    <section className="metrics" aria-label="Số khóa học theo trạng thái">{[['pending','Chờ duyệt'],['approved','Đã duyệt'],['rejected','Từ chối']].map(([key,label]) => <article className="metric" key={key}><span className="metric-label">{label}</span><strong className="metric-value">{counts[key] ?? '—'}</strong></article>)}</section>
+    <section className="metrics" aria-label="Số khóa học theo trạng thái">{[['total','Tổng khóa học'],['pending','Chờ duyệt'],['approved','Đã duyệt'],['rejected','Từ chối']].map(([key,label]) => <article className="metric" key={key}><span className="metric-label">{label}</span><strong className="metric-value">{counts[key] ?? '—'}</strong></article>)}</section>
     {error && <div className="error-banner" role="alert"><CircleAlert size={17}/><span>{error}</span></div>}{notice && <p role="status">{notice}</p>}
     <section className="panel"><header className="panel-header"><div><h2>Danh sách khóa học</h2><p>{data ? `${data.totalCount.toLocaleString('vi-VN')} kết quả` : 'Đang tải dữ liệu từ API quản trị.'}</p></div><label>Lọc trạng thái <select value={filter} onChange={e => { setFilter(e.target.value); setPage(1) }}><option value="">Tất cả</option>{Object.entries(statusLabels).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label></header>
       {busy && !data ? <p role="status">Đang tải khóa học…</p> : <div className="um-table-wrap"><table className="um-table"><thead><tr><th>KHÓA HỌC</th><th>GIÁO VIÊN</th><th>TRẠNG THÁI</th><th>GỬI DUYỆT</th><th>GIÁ</th><th></th></tr></thead><tbody>{data?.items.map(course => <tr key={course.id} onClick={() => void open(course)} className="clickable"><td><strong>{course.title}</strong><small>{course.subject || 'Chưa phân môn'} · Lớp {course.grade || '—'}</small></td><td>{course.teacherId}</td><td><span className={`um-status ${course.status}`}>{statusLabels[course.status] || course.status}</span></td><td>{date(course.submittedAt)}</td><td>{money(course.priceVnd)}</td><td><button className="um-btn-secondary" onClick={e => { e.stopPropagation(); void open(course) }}>Chi tiết</button></td></tr>)}{!data?.items.length && <tr><td colSpan={6} className="um-empty">Không có khóa học phù hợp.</td></tr>}</tbody></table></div>}
