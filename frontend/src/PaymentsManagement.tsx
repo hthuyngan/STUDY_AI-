@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { authenticatedFetch } from './auth'
+import AdminWalletsPanel from './AdminWalletsPanel'
+import RefundRequestsPanel from './RefundRequestsPanel'
 
 type Order = { id: string; userId: string; purpose: string; amountVnd: number; planIdSnapshot?: string | null; transferReference: string; status: string; expiresAt: string; createdAt: string; bankTransactionReference?: string | null; lateTransferReference?: string | null; lateTransferAmountVnd?: number | null; lateTransferEvidence?: string | null; lateTransferResolution?: string | null }
 type Page = { items: Order[]; total: number; page: number; pageSize: number }
@@ -31,7 +33,7 @@ export default function PaymentsManagement() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
-  const [tab, setTab] = useState<'overview'|'orders'|'late'|'bank'|'audit'>('overview')
+  const [tab, setTab] = useState<'overview'|'orders'|'late'|'wallets'|'refunds'|'bank'|'audit'>('overview')
   const [summary, setSummary] = useState<{total:number; pending:number; confirmed:number; rejected:number}|null>(null)
 
   const reload = useCallback(async () => {
@@ -86,8 +88,10 @@ export default function PaymentsManagement() {
   return <div className="admin-page">
     <div className="page-heading"><div><h1>Đối soát tài chính</h1><p>Thanh toán VietQR, ví học tập và giao dịch cần xử lý.</p></div><button className="um-btn-secondary" disabled={loading} onClick={() => void reload()}>Làm mới</button></div>
     {error && <p className="error-banner" role="alert">{error}</p>}{message && <p role="status">{message}</p>}
-    <nav className="admin-tabs" aria-label="Phân hệ tài chính">{([['overview','Tổng quan'],['orders','Giao dịch'],['late','Nạp VietQR'],['bank','Cấu hình ngân hàng'],['audit','Đối soát & nhật ký']] as const).map(([key,label])=><button key={key} aria-current={tab===key?'page':undefined} className={tab===key?'active':''} onClick={()=>setTab(key)}>{label}</button>)}</nav>
-    {tab==='overview'&&<section className="metrics" aria-label="Chỉ số giao dịch tài chính">{[{label:'Tổng giao dịch',value:summary?.total},{label:'Chờ xác nhận',value:summary?.pending},{label:'Đã xác nhận',value:summary?.confirmed},{label:'Đã từ chối',value:summary?.rejected}].map(item=><article className="metric" key={item.label}><span className="metric-label">{item.label}</span><strong className="metric-value">{item.value==null?'—':new Intl.NumberFormat('vi-VN').format(item.value)}</strong></article>)}<p className="um-muted">Chỉ số đếm do API trả về. Pending không được tính là doanh thu. Tiền nạp ví là khoản phải trả đến khi được sử dụng. API yêu cầu hoàn tiền chưa được cung cấp.</p></section>}
+    <nav className="admin-tabs" aria-label="Phân hệ tài chính">{([['overview','Tổng quan'],['orders','Giao dịch'],['late','Nạp VietQR'],['wallets','Ví người dùng'],['refunds','Hoàn tiền'],['bank','Cấu hình ngân hàng'],['audit','Đối soát & nhật ký']] as const).map(([key,label])=><button key={key} aria-current={tab===key?'page':undefined} className={tab===key?'active':''} onClick={()=>setTab(key)}>{label}</button>)}</nav>
+    {tab==='overview'&&<section className="metrics" aria-label="Chỉ số giao dịch tài chính">{[{label:'Tổng giao dịch',value:summary?.total},{label:'Chờ xác nhận',value:summary?.pending},{label:'Đã xác nhận',value:summary?.confirmed},{label:'Đã từ chối',value:summary?.rejected}].map(item=><article className="metric" key={item.label}><span className="metric-label">{item.label}</span><strong className="metric-value">{item.value==null?'—':new Intl.NumberFormat('vi-VN').format(item.value)}</strong></article>)}<p className="um-muted">Chỉ số đếm do API trả về. Pending không được tính là doanh thu. Tiền nạp ví là khoản phải trả đến khi được sử dụng. Hoàn tiền chỉ hỗ trợ xem và từ chối; thực hiện vẫn bị khóa.</p></section>}
+    {tab==='wallets'&&<AdminWalletsPanel/>}
+    {tab==='refunds'&&<RefundRequestsPanel/>}
     {tab==='orders'&&<section className="panel"><h2>Đơn thanh toán</h2><p>Tiền nạp ví là khoản phải trả cho người dùng cho đến khi sử dụng; không xem tổng đơn nạp là doanh thu.</p>
       <div className="um-toolbar"><label>Tìm kiếm<input className="um-search" value={search} onChange={e => { setSearch(e.target.value); setPageNumber(1) }} placeholder="Mã đơn, người dùng, mã chuyển khoản" /></label><label>Trạng thái<select className="cm-select" value={status} onChange={e => { setStatus(e.target.value); setPageNumber(1) }}><option value="">Tất cả</option>{['pending_payment', 'awaiting_verification', 'confirmed', 'rejected', 'expired', 'cancelled'].map(value => <option key={value}>{value}</option>)}</select></label></div>
       {loading ? <p role="status">Đang tải đơn thanh toán…</p> : <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Đơn / Người dùng</th><th>Loại</th><th>Số tiền</th><th>Trạng thái</th><th>Tham chiếu ngân hàng</th><th>Ngày tạo</th><th>Thao tác</th></tr></thead><tbody>{!page?.items.length && <tr><td colSpan={7}>Không có đơn phù hợp.</td></tr>}{page?.items.map(order => <tr key={order.id}><td>{order.id}<small>{order.userId}</small></td><td>{order.purpose === 'wallet_topup' ? 'Nạp ví (khoản phải trả)' : `Gói ${order.planIdSnapshot ?? ''}`}</td><td>{money(order.amountVnd)}</td><td>{order.status}</td><td>{order.bankTransactionReference || '—'}</td><td>{date(order.createdAt)}</td><td>{order.status === 'awaiting_verification' && <button className="um-btn-primary" disabled={busy} onClick={() => setReview(order)}>Đối soát</button>}</td></tr>)}</tbody></table></div>}

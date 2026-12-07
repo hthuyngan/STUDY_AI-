@@ -22,6 +22,9 @@ export interface AdminUser { id:string; email:string; displayName:string; grade:
 export interface AdminUserDetail extends AdminUser { totalCompletedLessons:number; averageScore:number; learningProgress:{completedLessons:number; totalLessons:number; streakDays:number; recentSubjects:{name:string; progress:number; lastStudied:string}[]} | null; activities:{id:string; action:string; actor:string; targetType:string; targetId:string; timestamp:string}[] }
 export interface AdminUsersResponse { items:AdminUser[]; page:number; pageSize:number; total:number; totalPages:number }
 export interface AdminWalletData { userId:string; hasWallet:boolean; balanceVnd:number; totalDepositedVnd:number; totalSpentVnd:number; updatedAt?:string|null; transactions:{items:{id:string;type:string;amountVnd:number;balanceAfterVnd:number;reference?:string|null;description?:string|null;createdAt:string}[];totalCount:number;page:number;pageSize:number} }
+export interface AdminGlobalWalletItem { walletId:string; userId:string; user:{displayName:string|null;email:string|null;role:string;status:string}; balanceVnd:number; updatedAt:string }
+export interface AdminGlobalWalletsResponse { items:AdminGlobalWalletItem[]; page:number; pageSize:number; total:number; totalPages:number }
+export interface AdminRefundRequest { id:string; userId:string; paymentOrderId:string; amountVnd:number; destination:string; reason:string; status:'pending_policy_gate'|'rejected'|'completed'|string; reviewerId:string|null; reviewNote:string|null; bankRefundEvidenceRef:string|null; createdAt:string; updatedAt:string }
 export interface AdminUserSubscriptions { userId:string; activeSubscription:{id:string;planId:string;status:string;startsAt:string;expiresAt:string|null;purchaseId:string;benefitsSnapshotJson:string}|null; history:{items:{id:string;planId:string;paymentOrderId:string|null;paymentMethod:string;amountVnd:number;durationDays:number;benefitsJson:string;subscriptionId:string|null;purchasedAt:string}[];totalCount:number;page:number;pageSize:number;totalPages:number} }
 export interface AdminRole { role:string; name:string; policy:string; isCoreProtected:boolean; description:string; permissions:string[] }
 export interface AdminRolesResponse { roles:AdminRole[]; isDynamicConfigEnabled:boolean; message:string }
@@ -142,10 +145,13 @@ export async function listUsers(params:Record<string,string|number|boolean>, sig
 export async function getUserDetail(id:string, includeDeleted:boolean, signal:AbortSignal){ return await get(`users/${encodeURIComponent(id)}?includeDeleted=${includeDeleted}`,signal) as AdminUserDetail }
 export async function getAdminUserWallet(id:string,page=1,pageSize=20,signal=AbortSignal.timeout(12000)){ return await get(`users/${encodeURIComponent(id)}/wallet?page=${page}&pageSize=${pageSize}`,signal) as AdminWalletData }
 export async function getAdminUserSubscriptions(id:string,page=1,pageSize=20,signal=AbortSignal.timeout(12000)){ return await get(`users/${encodeURIComponent(id)}/subscriptions?page=${page}&pageSize=${pageSize}`,signal) as AdminUserSubscriptions }
+export async function listAdminWallets(params:{search?:string;page:number;pageSize:number;status?:string;sortBy:'balance'|'updatedAt';sortOrder:'asc'|'desc'},signal:AbortSignal){ const q=new URLSearchParams(Object.entries(params).filter(([,v])=>v!==''&&v!==undefined).map(([k,v])=>[k,String(v)])); return await get(`wallets?${q}`,signal) as AdminGlobalWalletsResponse }
+export async function listAdminRefunds(signal:AbortSignal){ const data=await get('refunds',signal); if(!Array.isArray(data)) throw new ApiError(502,'Danh sách yêu cầu hoàn tiền chưa đúng định dạng API.'); return data as AdminRefundRequest[] }
+export const rejectAdminRefund=(id:string,reason:string)=>mutate(`refunds/${encodeURIComponent(id)}/reject`,'POST',{reason})
 export async function getAdminRoles(signal:AbortSignal){ const data=await get('roles',signal) as AdminRolesResponse; if(!Array.isArray(data?.roles)) throw new ApiError(502,'Dữ liệu vai trò chưa đúng định dạng API.'); return data }
 export const createUser=(body:unknown)=>mutate('users','POST',body)
 export const updateUser=(id:string,body:unknown)=>mutate(`users/${encodeURIComponent(id)}`,'PATCH',body)
-export const updateUserStatus=(id:string,status:string)=>mutate(`users/${encodeURIComponent(id)}/status`,'PATCH',{status})
+export const updateUserStatus=(id:string,status:string,reason?:string)=>mutate(`users/${encodeURIComponent(id)}/status`,'PATCH',{status,...(reason ? {reason} : {})})
 export const updateUserRole=(id:string,role:string)=>mutate(`users/${encodeURIComponent(id)}/role`,'PATCH',{role})
 export const revokeSessions=(id:string)=>mutate(`users/${encodeURIComponent(id)}/revoke-sessions`,'POST')
 export const resetPassword=(id:string,newPassword?:string)=>mutate(`users/${encodeURIComponent(id)}/reset-password`,'POST',newPassword?{newPassword}:null)

@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 
 const apiMocks = vi.hoisted(() => ({
   listUsers: vi.fn(), getUserDetail: vi.fn(), getAdminUserWallet: vi.fn(), getAdminUserSubscriptions: vi.fn(),
+  listAdminWallets: vi.fn(), listAdminRefunds: vi.fn(), rejectAdminRefund: vi.fn(),
   createUser: vi.fn(), deleteUser: vi.fn(), resetPassword: vi.fn(), revokeSessions: vi.fn(), updateUser: vi.fn(), updateUserStatus: vi.fn(), updateUserRole: vi.fn(),
 }))
 vi.mock('./api', async importOriginal => ({ ...(await importOriginal<typeof import('./api')>()), ...apiMocks, ApiError: class ApiError extends Error { constructor(public status: number, message: string) { super(message) } } }))
@@ -14,9 +15,12 @@ const contentMocks = vi.hoisted(() => ({ contentRequest: vi.fn() }))
 vi.mock('./content/contentApi', () => ({ ...contentMocks }))
 
 import UserManagement from './UserManagement'
+import AdminWalletsPanel from './AdminWalletsPanel'
+import RefundRequestsPanel from './RefundRequestsPanel'
 import SubscriptionsManagement from './SubscriptionsManagement'
 import PaymentsManagement from './PaymentsManagement'
 import AdminCoursesManagement from './AdminCoursesManagement'
+import StudentSubscriptionPage from './student/StudentSubscriptionPage'
 import { saveAiProvider } from './api'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
@@ -37,9 +41,79 @@ describe('Admin V2 frontend API workflows', () => {
     expect(apiMocks.getAdminUserWallet).toHaveBeenCalledWith('u1', 1, 10)
   })
 
+  it('sends an optional account status reason through the V3 endpoint after confirmation', async () => {
+    apiMocks.listUsers.mockResolvedValue({ items: [{ id: 'u1', email: 'learner@example.test', displayName: 'An', role: 'learner', status: 'active', isDeleted: false, createdAt: '2026-01-01' }], page: 1, pageSize: 10, total: 1, totalPages: 1 })
+    apiMocks.getUserDetail.mockResolvedValue({ id: 'u1', email: 'learner@example.test', displayName: 'An', role: 'learner', status: 'active', isDeleted: false, createdAt: '2026-01-01', learningProgress: null })
+    apiMocks.updateUserStatus.mockResolvedValue({})
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<UserManagement />)
+    fireEvent.click(await screen.findByText('learner@example.test'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Tài khoản' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Tạm khóa tài khoản' }))
+    fireEvent.change(screen.getByLabelText(/Lý do/), { target: { value: 'Rà soát theo yêu cầu hỗ trợ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận thay đổi' }))
+    await waitFor(() => expect(apiMocks.updateUserStatus).toHaveBeenCalledWith('u1', 'suspended', 'Rà soát theo yêu cầu hỗ trợ'))
+    expect(window.confirm).toHaveBeenCalled()
+  })
+
+  it('allows an empty optional account status reason without sending a placeholder', async () => {
+    apiMocks.listUsers.mockResolvedValue({ items: [{ id: 'u1', email: 'learner@example.test', displayName: 'An', role: 'learner', status: 'active', isDeleted: false, createdAt: '2026-01-01' }], page: 1, pageSize: 10, total: 1, totalPages: 1 })
+    apiMocks.getUserDetail.mockResolvedValue({ id: 'u1', email: 'learner@example.test', displayName: 'An', role: 'learner', status: 'active', isDeleted: false, createdAt: '2026-01-01', learningProgress: null })
+    apiMocks.updateUserStatus.mockResolvedValue({})
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<UserManagement />)
+    fireEvent.click(await screen.findByText('learner@example.test'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Tài khoản' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Tạm khóa tài khoản' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận thay đổi' }))
+    await waitFor(() => expect(apiMocks.updateUserStatus).toHaveBeenCalledWith('u1', 'suspended', undefined))
+  })
+
+  it('uses API paging, account filters and read-only detail for global wallets', async () => {
+    apiMocks.listAdminWallets.mockImplementation((params: { page: number }) => Promise.resolve({ items: [{ walletId: 'w1', userId: 'u1', user: { displayName: 'An', email: 'a@example.test', role: 'learner', status: 'suspended' }, balanceVnd: 125000, updatedAt: '2026-01-01T00:00:00Z' }], page: params.page, pageSize: 20, total: 21, totalPages: 2 }))
+    apiMocks.getAdminUserWallet.mockResolvedValue({ userId: 'u1', hasWallet: true, balanceVnd: 125000, totalDepositedVnd: 200000, totalSpentVnd: 75000, updatedAt: '2026-01-01T00:00:00Z', transactions: { items: [{ id: 'tx1', type: 'deposit', amountVnd: 200000, balanceAfterVnd: 200000, createdAt: '2026-01-01T00:00:00Z' }], totalCount: 1, page: 1, pageSize: 10 } })
+    render(<AdminWalletsPanel />)
+    expect(await screen.findByText('a@example.test · u1')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Trạng thái tài khoản'), { target: { value: 'suspended' } })
+    await waitFor(() => expect(apiMocks.listAdminWallets).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'suspended', page: 1 }), expect.any(AbortSignal)))
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp' }))
+    await waitFor(() => expect(apiMocks.listAdminWallets).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'suspended', page: 2 }), expect.any(AbortSignal)))
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem ví' }))
+    expect(await screen.findByText('Số dư hiện tại')).toBeTruthy()
+    expect(apiMocks.getAdminUserWallet).toHaveBeenCalledWith('u1', 1, 10, expect.any(AbortSignal))
+    expect(screen.queryByRole('button', { name: /chỉnh số dư/i })).toBeNull()
+  })
+
+  it('lists pending policy-gated refund requests and only submits a rejection', async () => {
+    const refund = { id: 'ref1', userId: 'u1', paymentOrderId: 'ord1', amountVnd: 25000, destination: 'wallet', reason: 'Đã thanh toán nhầm', status: 'pending_policy_gate', reviewerId: null, reviewNote: null, bankRefundEvidenceRef: null, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }
+    apiMocks.listAdminRefunds.mockResolvedValue([refund])
+    apiMocks.rejectAdminRefund.mockResolvedValue({ ...refund, status: 'rejected', reviewerId: 'admin', reviewNote: 'Không đủ điều kiện' })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<RefundRequestsPanel />)
+    expect(await screen.findByText('Chờ chính sách xử lý')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Chi tiết' }))
+    expect(screen.getByText(/pending_policy_gate/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /thực hiện hoàn tiền/i })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Từ chối yêu cầu' }))
+    fireEvent.change(screen.getByLabelText('Lý do từ chối'), { target: { value: 'Không đủ điều kiện' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận từ chối' }))
+    await waitFor(() => expect(apiMocks.rejectAdminRefund).toHaveBeenCalledWith('ref1', 'Không đủ điều kiện'))
+    expect(window.confirm).toHaveBeenCalled()
+  })
+
+  it('consumes the V3 learner purchase page envelope and advances with API page metadata', async () => {
+    const current = { plan: { id: 'free', name: 'Free', priceVndMonthly: 0, dailyAiRequestLimit: 5, benefitsJson: '[]', isActive: true }, used: 0, remaining: 5, subscription: null, requests: { items: [], page: 1, pageSize: 10, total: 0, totalPages: 0 }, history: { items: [], page: 1, pageSize: 10, total: 0, totalPages: 0 } }
+    subscriptionMocks.subscriptionRequest.mockImplementation((path: string) => path.startsWith('me?') ? Promise.resolve(current) : path === 'plans' ? Promise.resolve([]) : path.startsWith('purchases?') ? Promise.resolve({ items: [], page: Number(new URLSearchParams(path.split('?')[1]).get('page')), pageSize: 10, total: 11, totalPages: 2 }) : Promise.resolve({}))
+    authMocks.authenticatedFetch.mockImplementation(async (url: string) => new Response(JSON.stringify(url.endsWith('/wallet') ? { balanceVnd: 0 } : []), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    render(<StudentSubscriptionPage />)
+    expect(await screen.findByText('Trang 1/2 · 11 giao dịch')).toBeTruthy()
+    fireEvent.click(within(screen.getByLabelText('Phân trang lịch sử mua gói')).getByRole('button', { name: 'Tiếp' }))
+    await waitFor(() => expect(subscriptionMocks.subscriptionRequest).toHaveBeenCalledWith('purchases?page=2&pageSize=10', expect.any(AbortSignal)))
+  })
+
   it('creates a subscription plan through the backend contract and blocks repeat submit while busy', async () => {
     let finishWrite: ((value: unknown) => void) | undefined
-    subscriptionMocks.subscriptionRequest.mockImplementation((path: string) => path === 'admin' ? Promise.resolve(page) : new Promise(resolve => { finishWrite = resolve }))
+    subscriptionMocks.subscriptionRequest.mockImplementation((path: string) => path.startsWith('admin?') ? Promise.resolve(page) : new Promise(resolve => { finishWrite = resolve }))
     render(<SubscriptionsManagement />)
     await screen.findByText('Danh mục gói')
     fireEvent.click(screen.getByRole('button', { name: /Tạo gói/ }))
@@ -54,6 +128,15 @@ describe('Admin V2 frontend API workflows', () => {
     expect((saving as HTMLButtonElement).disabled).toBe(true)
     expect(subscriptionMocks.subscriptionRequest.mock.calls.filter(([path]) => path === 'admin/plans')).toHaveLength(1)
     finishWrite?.({})
+  })
+
+  it('uses server page metadata in Admin subscription collections', async () => {
+    const secondPage = { ...page, subscriptionPage: 2, subscriptionPageSize: 20, subscriptionTotal: 25, subscriptionTotalPages: 2, requestsTotalPages: 1, historyTotalPages: 1 }
+    subscriptionMocks.subscriptionRequest.mockImplementation((path: string) => Promise.resolve(path.includes('page=2') ? secondPage : { ...page, subscriptionPageSize: 20, subscriptionTotal: 25, subscriptionTotalPages: 2 }))
+    render(<SubscriptionsManagement />)
+    expect(await screen.findByText(/đang hiển thị 0 trên 25 bản ghi/i)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp' }))
+    await waitFor(() => expect(subscriptionMocks.subscriptionRequest).toHaveBeenCalledWith('admin?page=2&pageSize=20', expect.any(AbortSignal)))
   })
 
   it('requires a bank reference and confirms before reviewing a VietQR order', async () => {
