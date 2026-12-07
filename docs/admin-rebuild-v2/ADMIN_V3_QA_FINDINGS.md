@@ -1,6 +1,9 @@
 # ADMIN V3 QA FINDINGS
 
 ## V3-F01 — Route contract chưa đăng ký `GET api/v1/admin/wallets`
+- **Trạng thái:** CLOSED
+- **Đóng tại:** `test(admin): register global wallet route in baseline contract`
+- **Xác minh:** Route được thêm vào `approvedExtensions`; controller dùng `[Authorize(Policy = "AdminOnly")]`. Route discovery và full unit suite PASS (407/407).
 - **Severity:** P1
 - **Test Name:** `StudyAI.UnitTests.ControllerRouteDiscoveryTests.BaselineRouteContract_All236EndpointsMustBePresentAndMatchExactly`
 - **File:** `backend/tests/StudyAI.UnitTests/ControllerRouteDiscoveryTests.cs:426`
