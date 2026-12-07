@@ -7,10 +7,15 @@
 | CMV2-03 | P2 | Curriculum/catalog and lesson authoring are separate top-level navigation destinations. | Resolved |
 | CMV2-04 | P1 | Live database target, duplicate/orphan catalog data and Math 12 row identity have not been verified. | Unverified; guarded DB |
 
-## Cloud remediation checkpoint — 2026-12-07
+## Content Manager V3 source remediation
 
-- Branch baseline `8f89b10dec50335bb20cab8e08cbfca49f4cad30` verified; V2 baseline remains ancestor.
-- Current recorded SQL result remains **10/23 PASS, 13 FAIL**. Cloud does not have `dotnet` or isolated SQL Server; no safe per-test reproduction was possible.
-- Runtime and fixture hypotheses are classified in `CONTENT_V3_ROOT_CAUSE_REPORT.md`; none of the 13 is claimed fixed-and-verified.
-- No source, database, migration, or RBAC changes in this pass.
-- Status: **CHANGES REQUIRED**; next step is isolated Windows Local failure capture as documented in `CONTENT_V3_LOCAL_REVIEW_HANDOFF.md`.
+| ID | Finding | Status |
+|---|---|---|
+| CM-F01 | Out-of-scope positive fixture | SOURCE_FIXED_RUNTIME_UNVERIFIED |
+| CM-F02 | Shared edition chapter-code collision and reorder assumptions | SOURCE_FIXED_RUNTIME_UNVERIFIED |
+| CM-F03 | Missing canonical content subject in fixture host | SOURCE_FIXED_RUNTIME_UNVERIFIED |
+| CM-F04 | Question setup failures and downstream status/count assertions | SOURCE_FIXED_RUNTIME_UNVERIFIED |
+| CM-F05 | Versioned lesson workflow and mismatched composition nodes | SOURCE_FIXED_RUNTIME_UNVERIFIED |
+| SQL and browser | Isolated targeted SQL and authenticated browser verification | BLOCKED |
+
+See [source remediation](CONTENT_V3_SOURCE_REMEDIATION_REPORT.md) and [Local verification](CONTENT_V3_LOCAL_REVIEW_HANDOFF.md).
