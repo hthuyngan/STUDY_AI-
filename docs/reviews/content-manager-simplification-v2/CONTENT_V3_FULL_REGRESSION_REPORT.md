@@ -7,6 +7,7 @@
 - Frontend tests: PASS, 19/19
 - Frontend production build: PASS
 - `git diff --check`: PASS
-- Browser E2E: BLOCKED (no authenticated session)
+- Browser QA: PARTIAL PASS on authenticated isolated session; composition CRUD and responsive evidence captured. Full cross-role and publication flows remain pending.
 - Live `StudyAIDb` verification: PENDING and intentionally not attempted
 - YouTube/Khan verification: not rerun in this pass; prior failures are DNS/environment dependent
+- Additional affected-frontend checks after the composition fix: typecheck PASS, build PASS, tests 19/19 PASS, lint PASS with the same 8 existing warnings.

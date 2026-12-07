@@ -1,3 +1,3 @@
 # Content Manager V3 Cross Role Verification
 
-Status: **PENDING AUTHENTICATED E2E**. SQL integration coverage verifies authorization, four-eyes review, publication state and learner projection for the targeted workflows. Student, teacher and content-manager direct browser/API cross-role checks were not run in this local pass.
+Status: **CONDITIONAL / PARTIAL**. The authenticated content-author browser session verified the content workspace and successful composition saves on the isolated QA database. Targeted SQL integration verifies authorization, four-eyes review, publication state and learner projection (23/23 PASS). Direct reviewer, teacher and student browser/API checks, including learner visibility and unauthorized Content Manager access, remain pending.

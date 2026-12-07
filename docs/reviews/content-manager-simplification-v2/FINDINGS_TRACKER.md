@@ -16,10 +16,10 @@
 | CM-F03 | Missing canonical content subject in fixture host | SOURCE_FIXED_RUNTIME_UNVERIFIED |
 | CM-F04 | Question setup failures and downstream status/count assertions | SOURCE_FIXED_RUNTIME_UNVERIFIED |
 | CM-F05 | Versioned lesson workflow and mismatched composition nodes | SOURCE_FIXED_RUNTIME_UNVERIFIED |
-| SQL and browser | Isolated targeted SQL and authenticated browser verification | BLOCKED |
+| SQL and browser | Isolated targeted SQL and authenticated browser verification | SQL PASS; browser PARTIAL (composition/responsive PASS, cross-role pending) |
 
 See [source remediation](CONTENT_V3_SOURCE_REMEDIATION_REPORT.md) and [Local verification](CONTENT_V3_LOCAL_REVIEW_HANDOFF.md).
 
 ## Local independent retest (2026-12-07)
 
-CM-F01 through CM-F05: CLOSED. Targeted isolated SQL suite passed 23/23 at `13f95d0d`. Browser QA and live StudyAIDb verification remain pending.
+CM-F01 through CM-F05: CLOSED. Targeted isolated SQL suite passed 23/23 at `13f95d0d`. Authenticated isolated browser composition/responsive checks pass; cross-role browser QA and live StudyAIDb verification remain pending.

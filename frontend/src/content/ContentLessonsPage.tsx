@@ -93,6 +93,14 @@ function toSlug(text: string): string {
     .replace(/^-+|-+$/g, '')
 }
 
+function emptyBlockPayload(blockType: string): Record<string, unknown> {
+  switch (blockType) {
+    case 'formula': return { latex: '', displayMode: true }
+    case 'example': return { title: '', prompt: '' }
+    default: return { content: '' }
+  }
+}
+
 export default function ContentLessonsPage() {
   const [lessons, setLessons] = useState<LessonItem[]>([])
   const [total, setTotal] = useState(0)
@@ -246,7 +254,12 @@ export default function ContentLessonsPage() {
           id: b.id ?? null,
           blockType: b.blockType,
           schemaVersion: b.schemaVersion || 1,
-          payload: b.payload,
+          // `text` blocks intentionally expose a title field in the editor as
+          // local UI metadata, but the versioned API contract only accepts
+          // `content` for this block type. Do not send that editor-only field.
+          payload: b.blockType === 'text'
+            ? Object.fromEntries(Object.entries(b.payload).filter(([key]) => key !== 'title'))
+            : b.payload,
           orderIndex: idx,
         })),
         objectiveIds,
@@ -485,27 +498,43 @@ export default function ContentLessonsPage() {
                     <select
                       className="cm-select"
                       value={block.blockType}
-                      onChange={e =>
-                        setBlocks(prev => prev.map((b, i) => (i === idx ? { ...b, blockType: e.target.value } : b)))
-                      }
+                      onChange={e => {
+                        const blockType = e.target.value
+                        setBlocks(prev => prev.map((b, i) => (i === idx
+                          ? { ...b, blockType, payload: emptyBlockPayload(blockType) }
+                          : b)))
+                      }}
                     >
                       <option value="text">Văn bản / Lý thuyết</option>
                       <option value="formula">Công thức</option>
                       <option value="example">Ví dụ</option>
-                      <option value="note">Lưu ý</option>
                     </select>
-                    <input
-                      className="cm-input"
-                      placeholder="Tiêu đề block…"
-                      value={String(block.payload?.title ?? '')}
-                      onChange={e =>
-                        setBlocks(prev =>
-                          prev.map((b, i) =>
-                            i === idx ? { ...b, payload: { ...b.payload, title: e.target.value } } : b
+                    {block.blockType === 'example' && (
+                      <input
+                        className="cm-input"
+                        placeholder="Tiêu đề ví dụ…"
+                        value={String(block.payload?.title ?? '')}
+                        onChange={e =>
+                          setBlocks(prev =>
+                            prev.map((b, i) =>
+                              i === idx ? { ...b, payload: { ...b.payload, title: e.target.value } } : b
+                            )
                           )
-                        )
-                      }
-                    />
+                        }
+                      />
+                    )}
+                    {block.blockType === 'formula' && (
+                      <input
+                        className="cm-input"
+                        placeholder="Chú thích công thức…"
+                        value={String(block.payload?.caption ?? '')}
+                        onChange={e =>
+                          setBlocks(prev => prev.map((b, i) => (i === idx
+                            ? { ...b, payload: { ...b.payload, caption: e.target.value } }
+                            : b)))
+                        }
+                      />
+                    )}
                   </div>
                   <button
                     type="button"
@@ -517,11 +546,25 @@ export default function ContentLessonsPage() {
                   </button>
                 </div>
                 <MathEditor
-                  value={String(block.payload?.content ?? block.payload?.markdown ?? block.payload?.text ?? '')}
+                  value={String(
+                    block.blockType === 'formula'
+                      ? block.payload?.latex ?? ''
+                      : block.blockType === 'example'
+                        ? block.payload?.prompt ?? ''
+                        : block.payload?.content ?? block.payload?.markdown ?? block.payload?.text ?? ''
+                  )}
                   onChange={next =>
                     setBlocks(prev =>
                       prev.map((b, i) =>
-                        i === idx ? { ...b, payload: { ...b.payload, content: next } } : b
+                        i === idx
+                          ? {
+                              ...b,
+                              payload: {
+                                ...b.payload,
+                                [b.blockType === 'formula' ? 'latex' : b.blockType === 'example' ? 'prompt' : 'content']: next,
+                              },
+                            }
+                          : b
                       )
                     )
                   }
@@ -530,8 +573,20 @@ export default function ContentLessonsPage() {
                 <details className="content-block-preview">
                   <summary>Xem trước bài học</summary>
                   <div className="content-block-preview-body">
-                    {String(block.payload?.content ?? block.payload?.markdown ?? block.payload?.text ?? '').trim()
-                      ? <ContentMarkdownPreview content={String(block.payload?.content ?? block.payload?.markdown ?? block.payload?.text ?? '')} />
+                    {String(
+                      block.blockType === 'formula'
+                        ? block.payload?.latex ?? ''
+                        : block.blockType === 'example'
+                          ? block.payload?.prompt ?? ''
+                          : block.payload?.content ?? block.payload?.markdown ?? block.payload?.text ?? ''
+                    ).trim()
+                      ? <ContentMarkdownPreview content={String(
+                          block.blockType === 'formula'
+                            ? `$${String(block.payload?.latex ?? '')}$`
+                            : block.blockType === 'example'
+                              ? block.payload?.prompt ?? ''
+                              : block.payload?.content ?? block.payload?.markdown ?? block.payload?.text ?? ''
+                        )} />
                       : <span className="cm-muted-text">Chưa có nội dung xem trước.</span>}
                   </div>
                 </details>
@@ -544,7 +599,7 @@ export default function ContentLessonsPage() {
                 onClick={() =>
                   setBlocks(prev => [
                     ...prev,
-                    { blockType: 'text', schemaVersion: 1, payload: { title: `Block ${prev.length + 1}`, content: '' } },
+                    { blockType: 'text', schemaVersion: 1, payload: emptyBlockPayload('text') },
                   ])
                 }
               >
