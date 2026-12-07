@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, Check, FolderTree, Plus, RefreshCw, Search } from 'lucide-react'
-import { contentRequest, expectArray } from './contentApi'
+import { contentRequest, expectArray, listContentChapters } from './contentApi'
 import { contentStatusClass, contentStatusLabel } from './contentStatus'
 
 type CatalogTab = 'chapters' | 'topics'
@@ -49,8 +49,9 @@ export default function ContentCurriculumPage({
     setLoading(true)
     setError(null)
     try {
-      const res = await contentRequest<unknown>(currentTab.endpoint, { signal })
-      const list = expectArray<CatalogNode>(res, currentTab.label)
+      const list = tab === 'chapters'
+        ? await listContentChapters<CatalogNode>(signal)
+        : expectArray<CatalogNode>(await contentRequest(currentTab.endpoint, { signal }), currentTab.label)
       setItems(list)
       setSelected(previous => list.find(item => item.id === previous?.id) ?? list[0] ?? null)
     } catch (err) {
@@ -61,7 +62,7 @@ export default function ContentCurriculumPage({
     } finally {
       setLoading(false)
     }
-  }, [currentTab.endpoint, currentTab.label])
+  }, [currentTab.endpoint, currentTab.label, tab])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -75,8 +76,8 @@ export default function ContentCurriculumPage({
     void (async () => {
       setChapters([])
       try {
-        const result = await contentRequest('/api/v1/content/chapters?pageSize=100', { signal: controller.signal })
-        setChapters(expectArray<CatalogNode>(result, 'chương').filter(chapter => chapter.status !== 'archived'))
+        const list = await listContentChapters<CatalogNode>(controller.signal)
+        if (!controller.signal.aborted) setChapters(list.filter(chapter => chapter.status !== 'archived'))
       } catch (err) {
         if (!controller.signal.aborted) setError(err instanceof Error ? err.message : 'Không tải được danh sách chương.')
       }

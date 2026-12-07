@@ -13,7 +13,7 @@ import {
   Send,
   Trash2,
 } from 'lucide-react'
-import { contentRequest, expectArray, expectObject, expectPaged } from './contentApi'
+import { contentRequest, expectArray, expectObject, expectPaged, listContentChapters } from './contentApi'
 import MathEditor from './MathEditor'
 import MathRenderer from './MathRenderer'
 import ContentMarkdownPreview from './ContentMarkdownPreview'
@@ -34,6 +34,7 @@ interface LessonItem {
 
 interface ChapterOrTopic {
   id: string
+  status?: string
   chapterId?: string
   title?: string
   name?: string
@@ -165,21 +166,24 @@ export default function ContentLessonsPage() {
   }, [loadLessons])
 
   const openCreateModal = async () => {
-    setCreating(v => !v)
-    if (!chapters.length) {
-      try {
-        const [chRes, tpRes] = await Promise.all([
-          contentRequest<unknown>('/api/v1/content/chapters'),
-          contentRequest<unknown>('/api/v1/content/topics'),
-        ])
-        const chList = expectArray<ChapterOrTopic>(chRes, 'chapters')
-        const tpList = expectArray<ChapterOrTopic>(tpRes, 'topics')
-        setChapters(chList)
-        setTopics(tpList)
-        if (chList[0]) setNewChapterId(chList[0].id)
-      } catch {
-        // Handled when submitting if chapters are missing
-      }
+    setCreating(!creating)
+    if (creating) return
+    setError(null)
+    setChapters([])
+    setTopics([])
+    setNewChapterId('')
+    setNewTopicId('')
+    try {
+      const [chList, tpRes] = await Promise.all([
+        listContentChapters<ChapterOrTopic>(),
+        contentRequest<unknown>('/api/v1/content/topics'),
+      ])
+      const activeChapters = chList.filter(chapter => chapter.status !== 'archived')
+      setChapters(activeChapters)
+      setTopics(expectArray<ChapterOrTopic>(tpRes, 'chủ đề'))
+      setNewChapterId(activeChapters[0]?.id ?? '')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không tải được danh sách chương và chủ đề.')
     }
   }
 

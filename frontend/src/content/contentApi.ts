@@ -62,3 +62,18 @@ export function expectPaged<T>(data: unknown, context: string): { items: T[]; to
     pageSize: typeof obj.pageSize === 'number' ? obj.pageSize : 20,
   }
 }
+
+
+export async function listContentChapters<T>(signal?: AbortSignal): Promise<T[]> {
+  const items: T[] = []
+  const pageSize = 100
+  let total = 0
+  for (let page = 1; page === 1 || (page - 1) * pageSize < total; page++) {
+    const response = await contentRequest(`/api/v1/content/chapters?page=${page}&pageSize=${pageSize}`, { signal })
+    const result = expectPaged<T>(response, 'chương')
+    items.push(...result.items)
+    total = result.total
+    if (!result.items.length) break
+  }
+  return items
+}
