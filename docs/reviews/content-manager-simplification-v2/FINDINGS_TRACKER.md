@@ -19,3 +19,7 @@
 | SQL and browser | Isolated targeted SQL and authenticated browser verification | BLOCKED |
 
 See [source remediation](CONTENT_V3_SOURCE_REMEDIATION_REPORT.md) and [Local verification](CONTENT_V3_LOCAL_REVIEW_HANDOFF.md).
+
+## Local independent retest (2026-12-07)
+
+CM-F01 through CM-F05: CLOSED. Targeted isolated SQL suite passed 23/23 at `13f95d0d`. Browser QA and live StudyAIDb verification remain pending.
