@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'bun:test'
+import { afterEach, expect, test } from 'vitest'
 import { authenticatedFetch, login, logout } from '../src/auth'
 
 // Transport-only tests: no network, real account, backend process or database calls.
