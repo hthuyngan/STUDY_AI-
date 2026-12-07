@@ -28,9 +28,9 @@
 
 ## Handoff findings and next step
 
-See `FRONTEND_API_MAPPING.md` for verified routes and limits. Account-status reason, global wallet listing, refund review, independent plan duration, subscription-wide pagination, AI advanced routing fields and learner course enrollment are absent from the current API. These require Backend contract work; this frontend does not emulate them.
+This section records V2 limitations and is superseded by [`FRONTEND_V3_HANDOFF.md`](FRONTEND_V3_HANDOFF.md). Backend V3 added account status reasons, global wallet listing and subscription pagination; the current frontend now consumes those contracts and provides refund request review without enabling refund execution. Independent plan duration, advanced AI routing fields and learner course enrollment remain unavailable under the current API contract.
 
-Next: create a separate independent fullstack review task against this branch and the verified Backend base. Complete browser/API acceptance in an authenticated test environment; do not merge `main`.
+Next: complete authenticated browser/API acceptance and responsive checks in an isolated environment; do not merge `main`.
 
 ## V3 paging compatibility
 

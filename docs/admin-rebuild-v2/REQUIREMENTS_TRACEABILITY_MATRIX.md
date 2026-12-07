@@ -1,19 +1,24 @@
-# Admin V2 Requirements Traceability
+# Admin Frontend V3 Requirements Traceability
 
-Review target FE `2a00851301e0d62488de6a25fd69f6c56a5cea57`; BE `b9e37c61fad1fae0bc3047fab4db0c58ce408533`.
+Frontend implementation branch: `feature/admin-v2-frontend`; integrated backend SHA: `39249b69246ad6d14836600cc215fa3b04cbcf4b`. Frontend implementation commit is recorded in `FRONTEND_V3_HANDOFF.md`.
 
-| Area | Source/contract evidence | Tests/evidence | Result |
+| Work item | Evidence | Verification | Status |
 |---|---|---|---|
-| User management | AdminUsersController and AdminUsersService; per-user wallet and subscription endpoints | FE component tests; backend reports claim targeted tests, not rerun here | Partial: status reason absent (F05); no global wallet UI (F06) |
-| RBAC/navigation | AdminOnly/role attributes; FE route hides Permissions entry | Static inspection; no authenticated browser test | Partial: runtime role regression not independently accepted |
-| Subscription packages | SubscriptionsController / SubscriptionsService; plan DTO lacks term; overview capped | FE form test; backend reports historical targeted integration | Partial: duration and paged subscriber history absent (F07) |
-| Finance/refunds | Payments routes; RefundFoundation provides request/list/reject, gated execute | Historical backend reports; no current isolated SQL verification | Changes required: refund concurrency (F01), global wallet listing (F06); execution deliberately gated |
-| Teacher course workflow | TeacherCoursesService and AdminCoursesController; owner checks, pending transitions, audit, concurrency token | Historical course integration test report; no current run | Partial: no student enrollment/purchase route (F08); browser E2E blocked |
-| AI provider | AdminAiProvidersController and provider management service; key write-only behavior mapped in FE | Historical routing integration report; FE blank-key test | Partial: no independent live provider test; advanced fields unsupported |
-| Build/typecheck | `frontend/package.json` scripts | Recorded PASS at d27bbf0 | PASS, bundle size warning |
-| Frontend tests | `frontend/src/admin-rebuild-v2.test.tsx`, auth tests | Recorded 2 files / 10 tests | PASS for component/client behavior only |
-| Backend full suite / SQL | Historical docs conflict; latest QA has architecture and pending-model failures | Not runnable: `dotnet` absent; no SQL Server connection | BLOCKED |
-| Browser/API acceptance | No browser session or authenticated backend configured | No screenshots or live requests | BLOCKED |
-| Content Manager merge | Merge `4f28d28`; content service/page changes included in reviewed diff | Historical build and diff-check only | Static review; regression acceptance BLOCKED |
+| FV3-00 Backend integration | Git merge of backend V3; merge-base ancestry check | `git merge-base --is-ancestor 39249b69 HEAD` PASS | PASS |
+| FV3-01 Account status reason | `UserManagement.tsx`, `api.ts`; optional `{status, reason?}`, confirmation, validation, loading/error/success states | Component tests with reason and blank optional reason; frontend test suite | PASS |
+| FV3-02 Global wallets | `AdminWalletsPanel.tsx`; API client maps search/status/sort/page and read-only per-user detail | Component test covers filter, page navigation, detail; no balance-write API in UI | PASS |
+| FV3-03 Refund management | `RefundRequestsPanel.tsx`; list/detail/reject; exact `pending_policy_gate` state; no execute API call | Component test covers status, detail, reject confirmation and rejection request | PASS with policy gate retained |
+| FV3-04–05 Subscription contract | Admin, user detail and learner clients consume V3 page metadata/envelopes | Admin collection paging and learner purchase envelope component tests | PASS |
+| FV3-06 UI refinement | Existing ivory/sage tokens, tables, modal, drawer and paging primitives reused; finance panels and responsive detail styling added | Build/typecheck pass; responsive browser run blocked without authenticated backend/browser | PARTIAL |
+| FV3-07 Frontend verification | `FRONTEND_V3_TEST_REPORT.md` | Lint 0 errors / 10 warnings; typecheck pass; build pass; 16 tests pass; diff check pass | PASS |
+| FV3-07 Backend / browser regression | Upstream `ADMIN_V3_QA_REPORT.md`; this workspace has no .NET/SQL or authenticated browser environment | Upstream report says 407/407 unit pass; 89/89 targeted Admin/financial SQL tests pass plus one Content Manager failure in broader run. Not rerun in this FE task. Browser acceptance unavailable. | BLOCKED for independent rerun |
+| FV3-08 Handoff | `FRONTEND_V3_HANDOFF.md`, `FRONTEND_V3_TEST_REPORT.md`, this matrix and API mapping | Docs updated to integrated contract and current frontend behavior | PASS |
 
-No test result in this matrix implies production data was queried or mutated.
+## Remaining work
+
+- Browser checks at 375/768/1440 px and authenticated UI-to-API acceptance remain BLOCKED.
+- Refund execution remains disabled until policy and authorization rules are approved; no UI execution control exists.
+- Admin refund response contains only IDs, not expanded user/payment data; full identity/transaction enrichment requires a backend contract change.
+- Subscription plan term is still not represented by the backend plan model; this UI does not invent it.
+- Learner course enrollment/purchase remains outside the available API and policy.
+- Backend SQL acceptance relies on the committed Backend QA report and was not rerun from this frontend environment.
