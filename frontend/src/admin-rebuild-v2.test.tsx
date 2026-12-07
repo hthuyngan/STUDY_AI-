@@ -20,7 +20,7 @@ import AdminCoursesManagement from './AdminCoursesManagement'
 import { saveAiProvider } from './api'
 
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
-const page = { plans: [], subscriptions: [], requests: [], history: [], usageToday: 0, activePaid: 0 }
+const page = { plans: [], subscriptions: [], subscriptionPage: 1, subscriptionPageSize: 20, subscriptionTotal: 0, subscriptionTotalPages: 0, requests: [], requestPage: 1, requestPageSize: 20, requestsTotal: 0, requestsTotalPages: 0, history: [], historyPage: 1, historyPageSize: 20, historyTotal: 0, historyTotalPages: 0, usageToday: 0, activePaid: 0 }
 
 describe('Admin V2 frontend API workflows', () => {
   it('loads user wallet only when its detail tab is selected and renders no-wallet state', async () => {

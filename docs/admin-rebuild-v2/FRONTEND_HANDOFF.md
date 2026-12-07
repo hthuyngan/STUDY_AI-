@@ -31,3 +31,7 @@
 See `FRONTEND_API_MAPPING.md` for verified routes and limits. Account-status reason, global wallet listing, refund review, independent plan duration, subscription-wide pagination, AI advanced routing fields and learner course enrollment are absent from the current API. These require Backend contract work; this frontend does not emulate them.
 
 Next: create a separate independent fullstack review task against this branch and the verified Backend base. Complete browser/API acceptance in an authenticated test environment; do not merge `main`.
+
+## V3 paging compatibility
+
+Frontend subscription consumers now pass page parameters and read the V3 response envelopes for learner purchase history and request/history collections. Admin subscription, request, and history lists use the backend's shared page window and separate totals. See `FRONTEND_API_MAPPING.md`. This client update does not change backend behavior or resolve blocked live browser/API acceptance.

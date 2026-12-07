@@ -20,14 +20,35 @@ export type Subscription = {
 
 export type PlanRequest = { id: string; userId: string; planId: string; status: string; createdAt: string }
 export type PlanHistory = { id: number; userId: string; action: string; fromPlanId: string; toPlanId: string; createdAt: string }
-export type AdminSubscriptions = { plans: Plan[]; subscriptions: Subscription[]; requests: PlanRequest[]; history: PlanHistory[]; usageToday: number; activePaid: number }
+export type Page<T> = { items: T[]; page: number; pageSize: number; total: number; totalPages: number }
+export type AdminSubscriptions = {
+  plans: Plan[]
+  subscriptions: Subscription[]
+  subscriptionPage: number
+  subscriptionPageSize: number
+  subscriptionTotal: number
+  subscriptionTotalPages: number
+  requests: PlanRequest[]
+  requestPage: number
+  requestPageSize: number
+  requestsTotal: number
+  requestsTotalPages: number
+  history: PlanHistory[]
+  historyPage: number
+  historyPageSize: number
+  historyTotal: number
+  historyTotalPages: number
+  usageToday: number
+  activePaid: number
+}
+export type SubscriptionPurchase = { id: string; planId: string; paymentMethod: string; amountVnd: number; purchasedAt: string }
 export type StudentSubscription = {
   plan: Plan
   used: number
   remaining: number
   subscription: Subscription | null
-  requests: PlanRequest[]
-  history: PlanHistory[]
+  requests: Page<PlanRequest>
+  history: Page<PlanHistory>
 }
 
 export async function subscriptionRequest<T>(path: string, signal: AbortSignal, body?: unknown, method = 'POST'): Promise<T> {

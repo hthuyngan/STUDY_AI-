@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import { authenticatedFetch } from '../auth'
-import { planBenefits, subscriptionRequest, subscriptionStatus, type Plan, type StudentSubscription } from '../subscriptionApi'
+import { planBenefits, subscriptionRequest, subscriptionStatus, type Plan, type StudentSubscription, type SubscriptionPurchase, type Page } from '../subscriptionApi'
 import { ErrorState, PageHeader, errorText, fmt, fmtDate, useResource } from './studentShared'
 
 export default function StudentSubscriptionPage() {
+  const [recordsPage, setRecordsPage] = useState(1)
+  const [purchasesPage, setPurchasesPage] = useState(1)
+  const pageSize = 10
   const { state, reload } = useResource(async signal => {
     const [current, plans, wallet, purchases] = await Promise.all([
-      subscriptionRequest<StudentSubscription>('me', signal),
+      subscriptionRequest<StudentSubscription>(`me?page=${recordsPage}&pageSize=${pageSize}`, signal),
       subscriptionRequest<Plan[]>('plans', signal),
       authenticatedFetch('/api/v1/wallet', signal).then(async response => { if (!response.ok) throw new Error('Không thể tải số dư ví.'); return response.json() as Promise<{ balanceVnd: number }> }),
-      subscriptionRequest<{ id: string; planId: string; paymentMethod: string; amountVnd: number; purchasedAt: string }[]>('purchases', signal),
+      subscriptionRequest<Page<SubscriptionPurchase>>(`purchases?page=${purchasesPage}&pageSize=${pageSize}`, signal),
     ])
     return { current, plans, wallet, purchases }
-  })
+  }, [recordsPage, purchasesPage])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
@@ -114,7 +117,7 @@ export default function StudentSubscriptionPage() {
   }
 
   const data = state.kind === 'ready' ? state.data : null
-  const pending = data?.current.requests.some(item => item.status === 'pending')
+  const pending = data?.current.requests.items.some(item => item.status === 'pending')
   const name = (id: string) => data?.plans.find(plan => plan.id === id)?.name ?? id
   return <div className="student-page">
     <PageHeader title="Gói học tập" description="Theo dõi hạn mức AI và gửi yêu cầu đổi gói." />
@@ -149,13 +152,16 @@ export default function StudentSubscriptionPage() {
       {qr && <section className="student-surface student-wallet-qr" aria-live="polite"><h2>Thanh toán gói qua VietQR</h2><p>Trạng thái: {qr.status === 'awaiting_verification' ? 'Đang chờ đối soát' : qr.status === 'confirmed' ? 'Đã xác nhận' : qr.status === 'expired' ? 'Đã hết hạn' : qr.status === 'cancelled' ? 'Đã hủy' : qr.status}</p><p>Giá gói: <strong>{fmt(qr.amountVnd)} ₫</strong></p><p>Ngân hàng: {qr.bankBin} · Tài khoản: {qr.accountNumber} · {qr.accountHolder}</p><p>Nội dung chuyển khoản: <strong>{qr.transferReference}</strong> <button type="button" className="cm-btn" onClick={() => void navigator.clipboard.writeText(qr.transferReference).catch(() => setError('Không thể sao chép. Vui lòng chọn và sao chép nội dung chuyển khoản.'))}>Sao chép</button></p><p>Hạn thanh toán: {fmtDate(qr.expiresAt)}</p><img src={qr.qrImageUrl} alt="Mã VietQR thanh toán gói" width="240" height="240" /><p>Gói chỉ được kích hoạt sau khi khoản thanh toán được quản trị viên xác nhận.</p>{qr.status === 'pending_payment' && <><button type="button" className="cm-btn cm-btn-primary" disabled={checkoutBusy} onClick={() => void reportSubscriptionTransfer()}>Tôi đã chuyển khoản</button><button type="button" className="cm-btn" disabled={checkoutBusy} onClick={() => void cancelSubscriptionOrder()}>Hủy đơn</button></>}</section>}
       <section className="student-surface student-settings-card">
         <h2>Lịch sử mua gói</h2>
-        {data.purchases.length ? <ul>{data.purchases.map(item => <li key={item.id}>{name(item.planId)} · {fmt(item.amountVnd)} ₫ · {item.paymentMethod === 'wallet' ? 'Ví học tập' : 'VietQR'} · {fmtDate(item.purchasedAt)}</li>)}</ul> : <p>Chưa có giao dịch mua gói.</p>}
+        {data.purchases.items.length ? <ul>{data.purchases.items.map(item => <li key={item.id}>{name(item.planId)} · {fmt(item.amountVnd)} ₫ · {item.paymentMethod === 'wallet' ? 'Ví học tập' : 'VietQR'} · {fmtDate(item.purchasedAt)}</li>)}</ul> : <p>{data.purchases.total ? 'Không có giao dịch trên trang này.' : 'Chưa có giao dịch mua gói.'}</p>}
+        <div className="student-pagination" aria-label="Phân trang lịch sử mua gói"><span>Trang {data.purchases.page}/{Math.max(data.purchases.totalPages, 1)} · {fmt(data.purchases.total)} giao dịch</span><button type="button" className="cm-btn cm-btn-sm" disabled={data.purchases.page <= 1 || state.kind === 'loading'} onClick={() => setPurchasesPage(value => Math.max(1, value - 1))}>Trước</button><button type="button" className="cm-btn cm-btn-sm" disabled={state.kind === 'loading' || data.purchases.page >= data.purchases.totalPages} onClick={() => setPurchasesPage(value => value + 1)}>Tiếp</button></div>
       </section>
       <section className="student-surface student-settings-card">
         <h2>Yêu cầu đã gửi</h2>
-        {data.current.requests.length ? <ul>{data.current.requests.map(item => <li key={item.id}>{name(item.planId)} · {subscriptionStatus[item.status] ?? item.status} · {fmtDate(item.createdAt)}</li>)}</ul> : <p>Bạn chưa gửi yêu cầu.</p>}
+        {data.current.requests.items.length ? <ul>{data.current.requests.items.map(item => <li key={item.id}>{name(item.planId)} · {subscriptionStatus[item.status] ?? item.status} · {fmtDate(item.createdAt)}</li>)}</ul> : <p>{data.current.requests.total ? 'Không có yêu cầu trên trang này.' : 'Bạn chưa gửi yêu cầu.'}</p>}
+        <div className="student-pagination" aria-label="Phân trang yêu cầu đăng ký"><span>Trang {data.current.requests.page}/{Math.max(data.current.requests.totalPages, 1)} · {fmt(data.current.requests.total)} yêu cầu</span><button type="button" className="cm-btn cm-btn-sm" disabled={data.current.requests.page <= 1 || state.kind === 'loading'} onClick={() => setRecordsPage(value => Math.max(1, value - 1))}>Trước</button><button type="button" className="cm-btn cm-btn-sm" disabled={state.kind === 'loading' || data.current.requests.page >= data.current.requests.totalPages} onClick={() => setRecordsPage(value => value + 1)}>Tiếp</button></div>
         <h2>Lịch sử thay đổi</h2>
-        {data.current.history.length ? <ul>{data.current.history.map(item => <li key={item.id}>{subscriptionStatus[item.action] ?? item.action} · {name(item.fromPlanId)} → {name(item.toPlanId)} · {fmtDate(item.createdAt)}</li>)}</ul> : <p>Chưa có thay đổi gói.</p>}
+        {data.current.history.items.length ? <ul>{data.current.history.items.map(item => <li key={item.id}>{subscriptionStatus[item.action] ?? item.action} · {name(item.fromPlanId)} → {name(item.toPlanId)} · {fmtDate(item.createdAt)}</li>)}</ul> : <p>{data.current.history.total ? 'Không có thay đổi trên trang này.' : 'Chưa có thay đổi gói.'}</p>}
+        <div className="student-pagination" aria-label="Phân trang lịch sử đăng ký"><span>Trang {data.current.history.page}/{Math.max(data.current.history.totalPages, 1)} · {fmt(data.current.history.total)} thay đổi</span><button type="button" className="cm-btn cm-btn-sm" disabled={data.current.history.page <= 1 || state.kind === 'loading'} onClick={() => setRecordsPage(value => Math.max(1, value - 1))}>Trước</button><button type="button" className="cm-btn cm-btn-sm" disabled={state.kind === 'loading' || data.current.history.page >= data.current.history.totalPages} onClick={() => setRecordsPage(value => value + 1)}>Tiếp</button></div>
       </section>
     </>}
   </div>
