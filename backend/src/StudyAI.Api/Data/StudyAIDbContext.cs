@@ -197,6 +197,29 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
             entity.HasIndex(x => new { x.UserId, x.CreatedAt });
             entity.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         });
+        modelBuilder.Entity<StudyAI.Features.Payments.RefundRequest>(entity =>
+        {
+            entity.ToTable("refund_requests", table =>
+            {
+                table.HasCheckConstraint("CK_refund_requests_AmountVnd_Positive", "[AmountVnd] > 0");
+                table.HasCheckConstraint("CK_refund_requests_Status_Allowed", "[Status] IN ('pending_policy_gate', 'rejected', 'completed')");
+            });
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.UserId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.PaymentOrderId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.Destination).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.Reason).HasMaxLength(500).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(32).IsRequired();
+            entity.Property(x => x.IdempotencyKey).HasMaxLength(128).IsRequired();
+            entity.Property(x => x.ReviewerId).HasMaxLength(64);
+            entity.Property(x => x.ReviewNote).HasMaxLength(500);
+            entity.Property(x => x.BankRefundEvidenceRef).HasMaxLength(128);
+            entity.Property(x => x.RowVersion).IsRowVersion();
+            entity.HasIndex(x => new { x.UserId, x.IdempotencyKey }).IsUnique();
+            entity.HasIndex(x => new { x.PaymentOrderId, x.Status });
+            entity.HasOne<PaymentOrder>().WithMany().HasForeignKey(x => x.PaymentOrderId).OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<BankAccountConfig>(entity =>
         {
             entity.ToTable("bank_account_configs", table => table.HasCheckConstraint("CK_bank_account_configs_Singleton", "[Id] = 1"));

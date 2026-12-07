@@ -381,6 +381,9 @@ public class AdminUsersService : IAdminUsersService
 
         var newStatus = (req.Status ?? "").Trim().ToLowerInvariant();
         if (!AllowedStatuses.Contains(newStatus)) throw new ValidationException("Status", $"Trạng thái '{req.Status}' không hợp lệ.");
+        var reason = req.Reason?.Trim();
+        if (reason?.Length > 500) throw new ValidationException("Reason", "Lý do không được vượt quá 500 ký tự.");
+        if (reason?.Any(char.IsControl) == true) throw new ValidationException("Reason", "Lý do chứa ký tự không hợp lệ.");
 
         if (user.Role == "admin" && newStatus != "active")
         {
@@ -397,23 +400,29 @@ public class AdminUsersService : IAdminUsersService
         }
 
         var oldStatus = user.Status;
+        var now = _clock.UtcNow;
         user.Status = newStatus;
-        user.UpdatedAt = _clock.UtcNow;
+        user.UpdatedAt = now;
 
         if (newStatus is "suspended" or "disabled")
         {
-            await RevokeUserSessionsAsync(userId, currentUserId, ct);
+            var sessions = await _db.RefreshSessions
+                .Where(s => s.UserId == userId && s.RevokedAt == null)
+                .ToListAsync(ct);
+            foreach (var session in sessions) session.RevokedAt = now;
         }
 
+        _db.StaffAuditLogs.Add(new StaffAuditLog
+        {
+            Id = _idGenerator.NewId("audit"),
+            ActorUserId = currentUserId,
+            Action = "admin_change_status",
+            TargetType = "user",
+            TargetId = user.Id,
+            Payload = JsonSerializer.Serialize(new { before = new { status = oldStatus }, after = new { status = newStatus, reason }, timestamp = now }),
+            CreatedAt = now
+        });
         await _db.SaveChangesAsync(ct);
-
-        await _auditWriter.WriteStaffAuditAsync(
-            "admin_change_status",
-            "user",
-            user.Id,
-            JsonSerializer.Serialize(new { status = oldStatus }),
-            JsonSerializer.Serialize(new { status = newStatus }),
-            ct);
 
         return FormatUser(user);
     }
@@ -626,6 +635,53 @@ public class AdminUsersService : IAdminUsersService
         };
     }
 
+    public async Task<object> ListWalletsAsync(string? search, int page, int pageSize, string? status, string? sortBy, string? sortOrder, CancellationToken ct = default)
+    {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        var query = from wallet in _db.Wallets.AsNoTracking()
+                    join user in _db.Users.AsNoTracking() on wallet.UserId equals user.Id
+                    select new { wallet, user };
+        query = query.Where(x => !x.user.IsDeleted);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            query = query.Where(x => x.user.Id.Contains(term) ||
+                (x.user.Email != null && x.user.Email.Contains(term)) ||
+                (x.user.DisplayName != null && x.user.DisplayName.Contains(term)));
+        }
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var normalized = status.Trim().ToLowerInvariant();
+            if (normalized is not ("active" or "suspended" or "disabled"))
+                throw new ValidationException("Status", "Trạng thái ví không hợp lệ.");
+            query = query.Where(x => x.user.Status == normalized);
+        }
+        var desc = string.Equals(sortOrder, "desc", StringComparison.OrdinalIgnoreCase);
+        query = (sortBy?.Trim().ToLowerInvariant(), desc) switch
+        {
+            ("balance", false) => query.OrderBy(x => x.wallet.BalanceVnd).ThenBy(x => x.wallet.Id),
+            ("balance", true) => query.OrderByDescending(x => x.wallet.BalanceVnd).ThenBy(x => x.wallet.Id),
+            ("updatedat", false) => query.OrderBy(x => x.wallet.UpdatedAt).ThenBy(x => x.wallet.Id),
+            ("updatedat", true) => query.OrderByDescending(x => x.wallet.UpdatedAt).ThenBy(x => x.wallet.Id),
+            (_, false) => query.OrderBy(x => x.wallet.Id),
+            _ => query.OrderByDescending(x => x.wallet.UpdatedAt).ThenBy(x => x.wallet.Id)
+        };
+        var total = await query.CountAsync(ct);
+        var items = await query.Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(x => new
+            {
+                walletId = x.wallet.Id, userId = x.user.Id,
+                user = new { x.user.DisplayName, x.user.Email, x.user.Role, status = x.user.Status },
+                balanceVnd = x.wallet.BalanceVnd, updatedAt = x.wallet.UpdatedAt
+            }).ToListAsync(ct);
+        return new
+        {
+            items, page, pageSize, total,
+            totalPages = (int)Math.Ceiling(total / (double)pageSize)
+        };
+    }
+
     public async Task<object> GetUserSubscriptionsAsync(string userId, int page, int pageSize, CancellationToken ct = default)
     {
         var userExists = await _db.Users.AsNoTracking().AnyAsync(u => u.Id == userId, ct);
@@ -678,7 +734,8 @@ public class AdminUsersService : IAdminUsersService
                 items = history,
                 totalCount,
                 page,
-                pageSize
+                pageSize,
+                totalPages = (int)Math.Ceiling(totalCount / (double)pageSize)
             }
         };
     }

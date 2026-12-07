@@ -10,10 +10,10 @@ public interface ISubscriptionsService
 {
     Task<List<SubscriptionPlan>> GetActivePlansAsync(CancellationToken ct);
     Task<SubscriptionPlan?> GetActivePlanAsync(string id, CancellationToken ct);
-    Task<List<SubscriptionPurchase>> GetPurchasesAsync(string userId, CancellationToken ct);
-    Task<object> GetMeAsync(string userId, CancellationToken ct);
+    Task<object> GetPurchasesAsync(string userId, int page, int pageSize, CancellationToken ct);
+    Task<object> GetMeAsync(string userId, int page, int pageSize, CancellationToken ct);
     Task<IActionResult> RequestPlanAsync(string userId, string planId, CancellationToken ct);
-    Task<object> GetAdminOverviewAsync(CancellationToken ct);
+    Task<object> GetAdminOverviewAsync(int page, int pageSize, CancellationToken ct);
     Task<IActionResult> CreatePlanAsync(SubscriptionsController.PlanCreate body, CancellationToken ct);
     Task<IActionResult> UpdatePlanAsync(string id, SubscriptionsController.PlanUpdate body, CancellationToken ct);
     Task<IActionResult> ReviewRequestAsync(string actorId, string id, SubscriptionsController.ReviewRequest body, CancellationToken ct);
@@ -28,29 +28,43 @@ public sealed class SubscriptionsService(StudyAIDbContext db) : ISubscriptionsSe
     public Task<SubscriptionPlan?> GetActivePlanAsync(string id, CancellationToken ct) =>
         db.SubscriptionPlans.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.IsActive, ct);
 
-    public Task<List<SubscriptionPurchase>> GetPurchasesAsync(string userId, CancellationToken ct) =>
-        db.SubscriptionPurchases.AsNoTracking().Where(x => x.UserId == userId).OrderByDescending(x => x.PurchasedAt).Take(100).ToListAsync(ct);
-
-    public async Task<object> GetMeAsync(string userId, CancellationToken ct)
+    public async Task<object> GetPurchasesAsync(string userId, int page, int pageSize, CancellationToken ct)
     {
+        page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
+        var query = db.SubscriptionPurchases.AsNoTracking().Where(x => x.UserId == userId);
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderByDescending(x => x.PurchasedAt).ThenByDescending(x => x.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        return new { items, page, pageSize, total, totalPages = (int)Math.Ceiling(total / (double)pageSize) };
+    }
+
+    public async Task<object> GetMeAsync(string userId, int page, int pageSize, CancellationToken ct)
+    {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
         var now = DateTimeOffset.UtcNow;
         var subscription = await StudentSubscriptionEntitlement.Current(db, userId, now).FirstOrDefaultAsync(ct);
         var plan = await StudentSubscriptionEntitlement.GetPlanAsync(db, subscription?.PlanId, ct);
         var start = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
         var used = await StudentSubscriptionEntitlement.CountedUsage(db.AiUsageLogs)
             .CountAsync(x => x.UserId == userId && x.CreatedAt >= start, ct);
-        var requests = await db.SubscriptionRequests.AsNoTracking().Where(x => x.UserId == userId)
-            .OrderByDescending(x => x.CreatedAt).Take(20).ToListAsync(ct);
-        var history = await db.SubscriptionHistories.AsNoTracking().Where(x => x.UserId == userId)
-            .OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id).Take(50).ToListAsync(ct);
+        var requestsQuery = db.SubscriptionRequests.AsNoTracking().Where(x => x.UserId == userId);
+        var requestsTotal = await requestsQuery.CountAsync(ct);
+        var requests = await requestsQuery.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        var historyQuery = db.SubscriptionHistories.AsNoTracking().Where(x => x.UserId == userId);
+        var historyTotal = await historyQuery.CountAsync(ct);
+        var history = await historyQuery
+            .OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         return new
         {
             plan,
             used,
             remaining = Math.Max(0, plan.DailyAiRequestLimit - used),
             subscription = plan.Id == subscription?.PlanId ? subscription : null,
-            requests,
-            history
+            requests = new { items = requests, page, pageSize, total = requestsTotal, totalPages = (int)Math.Ceiling(requestsTotal / (double)pageSize) },
+            history = new { items = history, page, pageSize, total = historyTotal, totalPages = (int)Math.Ceiling(historyTotal / (double)pageSize) }
         };
     }
 
@@ -63,23 +77,30 @@ public sealed class SubscriptionsService(StudyAIDbContext db) : ISubscriptionsSe
         return new OkObjectResult(entity);
     }, ct);
 
-    public async Task<object> GetAdminOverviewAsync(CancellationToken ct)
+    public async Task<object> GetAdminOverviewAsync(int page, int pageSize, CancellationToken ct)
     {
+        page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
         var now = DateTimeOffset.UtcNow;
         var dayStart = new DateTimeOffset(now.UtcDateTime.Date, TimeSpan.Zero);
         var plans = await db.SubscriptionPlans.AsNoTracking().OrderBy(x => x.PriceVndMonthly).ToListAsync(ct);
-        var subscriptions = await db.UserSubscriptions.AsNoTracking()
-            .OrderByDescending(x => x.StartsAt).ThenByDescending(x => x.Id).Take(500).ToListAsync(ct);
-        var requests = await db.SubscriptionRequests.AsNoTracking().Where(x => x.Status == "pending")
-            .OrderBy(x => x.CreatedAt).ToListAsync(ct);
+        var subscriptionQuery = db.UserSubscriptions.AsNoTracking();
+        var subscriptionTotal = await subscriptionQuery.CountAsync(ct);
+        var subscriptions = await subscriptionQuery.OrderByDescending(x => x.StartsAt).ThenByDescending(x => x.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        var requestsQuery = db.SubscriptionRequests.AsNoTracking().Where(x => x.Status == "pending");
+        var requestsTotal = await requestsQuery.CountAsync(ct);
+        var requests = await requestsQuery.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         var activePaid = await db.UserSubscriptions.Where(s => s.Status == "active" && s.StartsAt <= now &&
                 (s.ExpiresAt == null || s.ExpiresAt > now) &&
                 db.SubscriptionPlans.Any(p => p.Id == s.PlanId && p.Id != "free" && p.IsActive))
             .Select(s => s.UserId).Distinct().CountAsync(ct);
-        var history = await db.SubscriptionHistories.AsNoTracking().OrderByDescending(x => x.CreatedAt)
-            .ThenByDescending(x => x.Id).Take(50).ToListAsync(ct);
+        var historyQuery = db.SubscriptionHistories.AsNoTracking();
+        var historyTotal = await historyQuery.CountAsync(ct);
+        var history = await historyQuery.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         var usageToday = await db.AiUsageLogs.CountAsync(x => x.CreatedAt >= dayStart && x.Status == "success", ct);
-        return new { plans, subscriptions, requests, history, usageToday, activePaid };
+        return new { plans, subscriptions, subscriptionPage = page, subscriptionPageSize = pageSize, subscriptionTotal, subscriptionTotalPages = (int)Math.Ceiling(subscriptionTotal / (double)pageSize), requests, requestPage = page, requestPageSize = pageSize, requestsTotal, requestTotalPages = (int)Math.Ceiling(requestsTotal / (double)pageSize), history, historyPage = page, historyPageSize = pageSize, historyTotal, historyTotalPages = (int)Math.Ceiling(historyTotal / (double)pageSize), usageToday, activePaid };
     }
 
     public async Task<IActionResult> CreatePlanAsync(SubscriptionsController.PlanCreate body, CancellationToken ct)

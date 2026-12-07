@@ -326,6 +326,7 @@ public class ControllerRouteDiscoveryTests
             "PATCH api/v1/admin/support/tickets/{param}",
             "POST api/v1/admin/support/tickets/{param}/messages",
             "GET api/v1/admin/users/{param}/wallet",
+            "GET api/v1/admin/wallets",
             "GET api/v1/admin/users/{param}/subscriptions",
             "GET api/v1/admin/support/tickets/stats",
             "GET api/v1/admin/ai/providers",

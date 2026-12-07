@@ -23,7 +23,7 @@ public sealed class SubscriptionsController(ISubscriptionsService service, Finan
 
     [HttpGet("purchases")]
     [Authorize(Roles = "learner")]
-    public async Task<IActionResult> Purchases(CancellationToken ct) => Ok(await service.GetPurchasesAsync(UserId, ct));
+    public async Task<IActionResult> Purchases([FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default) => Ok(await service.GetPurchasesAsync(UserId, page, pageSize, ct));
 
     [HttpGet("entitlement")]
     [Authorize(Roles = "learner")]
@@ -31,10 +31,10 @@ public sealed class SubscriptionsController(ISubscriptionsService service, Finan
 
     [HttpGet("me")]
     [Authorize(Roles = "learner")]
-    public async Task<IActionResult> Me(CancellationToken ct)
+    public async Task<IActionResult> Me([FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(UserId)) return Unauthorized();
-        return Ok(await service.GetMeAsync(UserId, ct));
+        return Ok(await service.GetMeAsync(UserId, page, pageSize, ct));
     }
 
     [HttpPost("purchases/wallet")]
@@ -57,7 +57,7 @@ public sealed class SubscriptionsController(ISubscriptionsService service, Finan
 
     [HttpGet("admin")]
     [Authorize(Roles = "admin")]
-    public async Task<IActionResult> Admin(CancellationToken ct) => Ok(await service.GetAdminOverviewAsync(ct));
+    public async Task<IActionResult> Admin([FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken ct = default) => Ok(await service.GetAdminOverviewAsync(page, pageSize, ct));
 
     [HttpPost("admin/plans")]
     [Authorize(Roles = "admin")]

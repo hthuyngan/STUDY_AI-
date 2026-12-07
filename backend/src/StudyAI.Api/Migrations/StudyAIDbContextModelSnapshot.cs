@@ -87,7 +87,17 @@ namespace StudyAI.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("RefundRequests");
+                    b.HasIndex("PaymentOrderId", "Status");
+
+                    b.HasIndex("UserId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.ToTable("refund_requests", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_refund_requests_AmountVnd_Positive", "[AmountVnd] > 0");
+
+                            t.HasCheckConstraint("CK_refund_requests_Status_Allowed", "[Status] IN ('pending_policy_gate', 'rejected', 'completed')");
+                        });
                 });
 
             modelBuilder.Entity("StudyAI.Models.AiConversation", b =>
@@ -3468,6 +3478,9 @@ namespace StudyAI.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
 
+                    b.Property<decimal>("PriceVnd")
+                        .HasColumnType("decimal(18,0)");
+
                     b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("datetime2");
 
@@ -3487,9 +3500,6 @@ namespace StudyAI.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
-
-                    b.Property<decimal>("PriceVnd")
-                        .HasColumnType("decimal(18,0)");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -4014,6 +4024,15 @@ namespace StudyAI.Migrations
                         {
                             t.HasCheckConstraint("CK_wallet_transactions_AmountVnd_Positive", "[AmountVnd] > 0");
                         });
+                });
+
+            modelBuilder.Entity("StudyAI.Features.Payments.RefundRequest", b =>
+                {
+                    b.HasOne("StudyAI.Models.PaymentOrder", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("StudyAI.Models.AiConversation", b =>
