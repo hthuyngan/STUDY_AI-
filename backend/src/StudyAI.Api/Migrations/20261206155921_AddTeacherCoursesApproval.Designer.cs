@@ -87,7 +87,11 @@ namespace StudyAI.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("RefundRequests");
+                    b.ToTable("refund_requests", (string)null, t =>
+                        {
+                            t.HasCheckConstraint("CK_refund_requests_AmountVnd_Positive", "[AmountVnd] > 0");
+                            t.HasCheckConstraint("CK_refund_requests_Status_Allowed", "[Status] IN ('pending_policy_gate', 'rejected', 'completed')");
+                        });
                 });
 
             modelBuilder.Entity("StudyAI.Models.AiConversation", b =>
