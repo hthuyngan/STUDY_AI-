@@ -1,9 +1,13 @@
-﻿{
-    "walletTopupStatus":  [
-                              404,
-                              404
-                          ],
-    "profileDisplayName":  "QA Learner A Updated",
-    "bookmarkAdded":  true,
-    "aiConversationsStatus":  200
+{
+  "bookmarkAdded": true,
+  "walletTopupIdempotent": true,
+  "profileDisplayName": "QA Learner A Updated",
+  "walletTopupOrderId": "pay_a0185077b23342d0bc2d7307f1f52091",
+  "walletTopupStatus": [
+    200,
+    200
+  ],
+  "aiOwnershipDeniedStatus": 404,
+  "aiConversationsStatus": 200,
+  "aiConversationCreated": "conv_e38f165a23bf4d169988fb4802a82a25"
 }
