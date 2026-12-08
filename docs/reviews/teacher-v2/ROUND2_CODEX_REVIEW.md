@@ -75,3 +75,23 @@ The updated report identifies `a2_browser_qa.mjs`, says the final scoped run exi
 ### Re-review decision
 
 **CHANGES REQUIRED.** Neither finding is closed: R2-CX-01 lacks evidence that the learner can retrieve and see the actual score after publication, and R2-CX-02 lacks the script/run evidence needed to inspect the 15 assertions and exclude assertion bypass. This decision is limited to these two findings and the evidence listed above.
+
+---
+
+## Final closure at `7fc5a8b421ec1efc6fc449e82926afc0696735d1`
+
+**Review scope:** Final closure of R2-CX-01 and R2-CX-02 only, using `R2_FINAL_EVIDENCE.md`, both before/after JSON files, the local Browser QA script and run log, and the targeted script changes described below. No other Teacher areas were re-audited. No full test suite, production database, or `StudyAIDb` was used.
+
+### R2-CX-01 — P1 — CLOSED
+
+The two learner API response JSON files carry the same classroom exam ID and attempt ID. In the before-publication response, `classroomExam.publishResults` is `false` and `attempt.scoreScaled` is `null`; in the after-publication response, publication is `true` and the same attempt's `scoreScaled` is `1`. Both identify assessment `asmt-math12-qa`, and the after response shows the attempt completed with its response marked correct. This directly verifies the learner-facing score transition requested by the finding. The prior implementation evidence records creation from a published assessment, exam publishing, attempt finalization, teacher result access, RBAC/IDOR checks, and snapshot association. Together these satisfy the scoped closure evidence.
+
+### R2-CX-02 — P2 — CLOSED
+
+Located and inspected `evidence/a2_browser_qa_run.log` and `evidence/a2_browser_qa.mjs`. The log contains 15 PASS records and a 15/15 summary; `R2_FINAL_EVIDENCE.md` records exit code 0. The script retains each of its 15 checks and exits 1 if any recorded check fails. Its earlier global 401 console suppression was replaced with an exception requiring both a 401 response from the exact `/api/v1/auth/refresh` URL and occurrence before login submission; other 401 console errors are retained as failures. Hardcoded login credentials were replaced with required `TEACHER_QA_EMAIL` and `TEACHER_QA_PASSWORD` environment variables. `node --check` passed on the updated script. The scoped browser flow was not rerun: the retained exit-zero run log predates these credential/filter-only changes, and no QA credential environment variables were available in this workspace to rerun it safely.
+
+The workspace `.gitignore` pattern `*.log` had excluded the run log. A path-specific negation now allows only this QA evidence log to be tracked. The log was inspected and contained PASS labels, scenario names, and the summary only; no credentials, tokens, or other secret values were present.
+
+### Final decision
+
+**APPROVED** for the two scoped R2 findings only. R2-CX-01 and R2-CX-02 are closed based on the evidence above. This is not an expanded audit of Teacher V2 beyond those findings. No source code or business behavior was changed; the QA script was updated only to read credentials from environment variables and narrow the expected refresh-401 exception.

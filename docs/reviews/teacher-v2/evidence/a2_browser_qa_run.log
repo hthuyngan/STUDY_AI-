@@ -1,0 +1,17 @@
+[PASS] Login Teacher A
+[PASS] Unified sidebar entry "Bài tập và kiểm tra"
+[PASS] Three unified tabs rendered
+[PASS] Exam row rendered in Bài đã giao
+[PASS] Kiểm tra mới modal opens and closes cleanly
+[PASS] Tab Bài nộp renders
+[PASS] Tab Kết quả renders
+[PASS] Legacy route /teacher/assignments -> unified workspace
+[PASS] Legacy route /teacher/grading -> unified workspace
+[PASS] Legacy route /teacher/question-bank -> unified workspace
+[PASS] Responsive 1440x900 no horizontal page overflow
+[PASS] Responsive 768x1024 no horizontal page overflow
+[PASS] Responsive 375x812 no horizontal page overflow
+[PASS] Zero unexpected console errors
+[PASS] Zero HTTP 5xx
+
+Summary: 15/15 passed

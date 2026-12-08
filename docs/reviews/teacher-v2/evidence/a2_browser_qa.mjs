@@ -5,11 +5,19 @@ const { chromium } = require('playwright');
 
 const BASE = 'http://127.0.0.1:5173';
 const SHOT_DIR = 'C:/Users/nguyen/.gemini/antigravity/brain/dde3c883-0996-4b11-91fb-3953aede8439/scratch/screenshots';
+const teacherEmail = process.env.TEACHER_QA_EMAIL;
+const teacherPassword = process.env.TEACHER_QA_PASSWORD;
+if (!teacherEmail || !teacherPassword) {
+  throw new Error('Set TEACHER_QA_EMAIL and TEACHER_QA_PASSWORD in the environment before running Browser QA.');
+}
 mkdirSync(SHOT_DIR, { recursive: true });
 
 const results = [];
 const consoleErrors = [];
 const http5xx = [];
+let loginSubmitted = false;
+let expectedRefresh401Pending = 0;
+const expectedRefreshUrl = new URL('/api/v1/auth/refresh', BASE).href;
 
 function record(name, pass, detail = '') {
   results.push({ name, pass, detail });
@@ -23,9 +31,18 @@ const page = await context.newPage();
 page.on('console', msg => {
   if (msg.type() === 'error') {
     const text = msg.text();
-    // Ignore expected initial unauthenticated 401 on /api/v1/auth/refresh before login
-    if (text.includes('401 (Unauthorized)')) return;
+    // Chromium's generic failed-resource entry has no URL; exempt only a matching
+    // pre-login refresh response observed immediately before the console entry.
+    if (text.includes('401 (Unauthorized)') && expectedRefresh401Pending > 0) {
+      expectedRefresh401Pending--;
+      return;
+    }
     consoleErrors.push(text);
+  }
+});
+page.on('response', res => {
+  if (!loginSubmitted && res.status() === 401 && res.url() === expectedRefreshUrl) {
+    expectedRefresh401Pending++;
   }
 });
 page.on('response', res => {
@@ -35,8 +52,9 @@ page.on('response', res => {
 try {
   // 1. Login as Teacher A
   await page.goto(BASE, { waitUntil: 'networkidle' });
-  await page.fill('input[type="email"]', 'teacher@studyai.internal');
-  await page.fill('input[type="password"]', 'Teacher@123456');
+  await page.fill('input[type="email"]', teacherEmail);
+  await page.fill('input[type="password"]', teacherPassword);
+  loginSubmitted = true;
   await page.click('button[type="submit"]');
   await page.waitForSelector('.teacher-shell', { timeout: 15000 });
   record('Login Teacher A', true);

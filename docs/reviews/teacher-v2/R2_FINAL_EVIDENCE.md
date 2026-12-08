@@ -16,9 +16,13 @@
   - Student `GET /api/v1/learner/classroom-exams` -> `publishResults: true`
   - Student `GET /api/v1/me/assessment-attempts/att_011cb5575a6748f8bc6d639ae46c8676` -> `scoreScaled: 1` (visible)
   - Evidence: [r2_cx_01_after_publish.json](file:///d:/TN/docs/reviews/teacher-v2/evidence/r2_cx_01_after_publish.json)
+  - JSON comparison: same attempt ID and assessment ID; `attempt.scoreScaled` changed from `null` to `1`, with completion preserved and result released.
 
 ## 2. R2-CX-02 — Playwright Browser QA Evidence
-- **Command**: `node "docs/reviews/teacher-v2/evidence/a2_browser_qa.mjs"`
-- **Exit Code**: `0` (**15/15 PASS**)
+- **Recorded command**: `node "docs/reviews/teacher-v2/evidence/a2_browser_qa.mjs"`
+- **Recorded exit code**: `0` (**15/15 PASS**; preserved run predates the credential and 401-filter cleanup below)
+- **Current script credentials**: required from `TEACHER_QA_EMAIL` and `TEACHER_QA_PASSWORD`; no login credentials are stored in the current script.
 - **Script**: [a2_browser_qa.mjs](file:///d:/TN/docs/reviews/teacher-v2/evidence/a2_browser_qa.mjs)
 - **Run Log**: [a2_browser_qa_run.log](file:///d:/TN/docs/reviews/teacher-v2/evidence/a2_browser_qa_run.log)
+- **Log handling**: the workspace-wide `*.log` ignore rule initially hid the evidence log; a specific negation now allows this file to be tracked. The inspected log records only the 15 PASS lines and summary; no credentials or token material were present.
+- **Assertion review**: the script retains all 15 result checks and fails with exit code 1 when any recorded check fails. The refresh 401 exception is restricted to an observed 401 response from the exact `/api/v1/auth/refresh` URL before login submission; other 401 console errors remain failures.
