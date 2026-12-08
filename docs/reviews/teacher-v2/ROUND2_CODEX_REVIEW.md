@@ -1,0 +1,57 @@
+# Teacher V2 — Codex Review R2 (T06–T08 unified)
+
+- **Reviewed HEAD:** `0b721cca9b564c0bfdac66ccf7a3bf85ba44bea7`
+- **A2 implementation base:** `2e1ea9e0de1b0819b7c93bb54a9016e6b0b531d3` (Cloud handoff base)
+- **Branch:** `feature/content-manager-v3`
+- **Scope:** Unified assignments, submissions, grading and exam results workspace; directly related API contracts, authorization, legacy routes, R1 closure evidence. T00–T05 are not re-audited; T09+ are out of scope.
+- **Verdict:** **CHANGES REQUIRED** — one P1 evidence/acceptance blocker; one P2 QA evidence discrepancy. No source changes made.
+
+## Review summary
+
+The teacher navigation consolidates assignments, grading and question-bank deep links under `TeacherAssessmentWorkspace` with the three agreed tabs. `/teacher/assignments`, `/teacher/grading`, and `/teacher/question-bank` are recognized in `TeacherShell`; grading opens the submissions tab. The old question-bank route falls back to the assignments tab because the former standalone view is no longer represented. This is consistent with the stated nearest-supported-tab adapter, though it no longer opens a question list. Existing API routes remain in place.
+
+The reviewed server paths derive teacher identity and role from claims, check classroom ownership when creating exams, constrain exam listing to the owning teacher, check exam ownership before status changes/results, and check assignment/classroom ownership before listing submissions or grading. Student assignment submission verifies active classroom enrollment; grading validates finite score range and records an audit event. The implementation report also records cross-teacher 403s. No concrete P0/P1 authorization or IDOR defect was established in this bounded review.
+
+Exam creation currently requires a published, readiness-approved `ContentAssessment`; publishing revalidates the source and creates a canonical linked assignment. The absence of a feature to assemble exams from individually selected question-bank rows is recorded as the current contract/functionality limit, with no schema or business-rule expansion requested.
+
+## Findings
+
+### R2-CX-01 — P1 — Exam lifecycle lacks end-to-end acceptance evidence
+
+- **Location:** `docs/reviews/teacher-v2/ROUND2_IMPLEMENTATION.md:23`; required workflow in `docs/prompts/TEACHER_V2_MASTER_PROMPT.md` section 4.
+- **Evidence:** The implementation report's isolated API E2E covers assignment creation/assignment, learner submission, teacher grading, learner grade view, cross-teacher 403 and student-removal history. Its Browser QA list covers the unified navigation, tabs, assignment row/modal, legacy links and responsive sizes. Neither section records creating a teacher exam from a published assessment, publishing it, a learner starting/completing it, teacher viewing its attempt, toggling result publication, or learner viewing the published result. The Cloud handoff explicitly reserved this complete exam workflow for local QA.
+- **Risk:** A central T06–T08 workflow (exam creation, attempt and result publication) is presented as part of the completed workspace without evidence that the route, state transitions, attempt association and learner visibility work together against the real API/isolated SQL DB. Existing targeted tests and code inspection do not establish that end-to-end contract.
+- **Minimal closure:** Run and record the scoped exam flow on a fresh `StudyAIDb_Clean_{GUID}` in `Testing`: select a published eligible assessment; create and publish the exam; learner starts and completes it; teacher reads that exam's attempt and publishes results; learner reads the result, and verify it remains hidden before publication. Include actual commands/requests, outcomes and relevant browser evidence. Do not use `StudyAIDb`.
+- **Acceptance:** Evidence demonstrates the complete flow, including owner/learner authorization, correct exam-to-attempt association, and result visibility before/after publication.
+
+### R2-CX-02 — P2 — Playwright PASS cannot be reconciled with reported exit-code-1 runs
+
+- **Location:** `docs/reviews/teacher-v2/ROUND2_IMPLEMENTATION.md:23`; `docs/reviews/teacher-v2/TEACHER_V2_STATUS.md:14`.
+- **Evidence:** The status and implementation report state Browser QA PASS, but the report does not identify a Playwright command, run identifier, exit code, log, or artifact path. The R2 documentation available for review contains no account of the Playwright invocations that exited 1, nor their failing assertion/cleanup outcome. Consequently, the PASS claim cannot be tied to or distinguished from those failures. No R2-specific Playwright failure log was found among the referenced review evidence.
+- **Risk:** It is unclear whether exit code 1 came from the same R2 scenarios, a separate unrelated run, or an actual failed assertion; the reported PASS cannot be independently reconciled. This is an evidence-quality gap, not proof that the browser workflow fails.
+- **Minimal closure:** Add a short evidence note identifying each relevant Playwright run (command/script, exit code, timestamp or artifact/log path, and whether it covered this feature). Explain the exit-code-1 runs and mark any failed or unrun scenarios accurately. Preserve existing local artifacts.
+- **Acceptance:** The PASS statement maps to a successful scoped run, and each known exit-code-1 run is accounted for without being represented as PASS.
+
+## R1 closure
+
+- **R1-CX-01 — closed per supplied evidence:** `ROUND2_IMPLEMENTATION.md` reports an isolated DB run where active membership was removed, one submitted/graded record remained, and a `StaffAuditLog` event was written. This matches the requested preservation remedy. I did not rerun the DB operation.
+- **R1-CX-02 — closed per supplied evidence:** the Cloud handoff says the test stub had the interface implementation; the R2 report records 49/49 filtered unit tests. A local unit-test TRX is present, but the report is the evidence for the combined `LessonContentBlockValidationTests|Teacher` selection. I did not rerun tests.
+
+## Test evidence reviewed (not rerun)
+
+- **Backend unit:** reported command filters `LessonContentBlockValidationTests|Teacher`; **49 passed, 0 failed, 0 skipped**. The Cloud handoff had marked backend unit/build NOT RUN due to missing .NET SDK, so this is a later local result reported by Antigravity.
+- **Backend SQL integration:** reported targeted selection `ClassroomAssignmentIntegrationTests|Math12TeacherWorkspaceTests`; **16 passed, 0 failed, 0 skipped** on an isolated `StudyAIDb_Clean_{GUID}` under `Testing`. `backend/tests/StudyAI.IntegrationTests/TestResults/teacher-a2-targeted.trx` is present in the preserved workspace and records 16 passed outcomes, including assignment submission/grading, cross-teacher isolation and teacher workspace coverage. It does not establish the full browser exam lifecycle.
+- **API E2E:** supplied report says assignment submit/grade/view, cross-teacher `403`, and R1 history preservation PASS. No independent command transcript was included.
+- **Browser QA:** supplied PASS covers workspace navigation, three tabs, assignment creation modal, legacy deep links and 1440/768/375 responsive checks with no reported 5xx (apart from expected initial refresh 401). Exam create/take/publish-result learner path is not evidenced.
+- **Playwright exit code 1:** no R2-scoped run record is supplied to map these failures to the PASS claim; see R2-CX-02. I did not run Playwright or any tests.
+
+## Coverage gaps / limits
+
+- Exam creation from an eligible published assessment, learner attempt, exam result association, and learner result visibility before/after publication require the P1 closure evidence above.
+- The supplied QA does not document loading/error/empty/pending states for every operation, duplicate/concurrent exam publish, deadline boundaries, or exam-specific teacher A/B and learner access attempts. These remain unverified by this review, not asserted defects.
+- Question-bank-row assembly for a new exam is unsupported by the current API contract and is recorded as an existing feature limitation; no schema or business workflow was added.
+- No SQL production database was accessed, and no tests or Playwright runs were started by this review.
+
+## Decision
+
+**CHANGES REQUIRED.** Close R2-CX-01 with the isolated end-to-end exam evidence and R2-CX-02 with a traceable Playwright run reconciliation, then request a focused re-review.
