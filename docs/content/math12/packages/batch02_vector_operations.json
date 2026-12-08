@@ -1,0 +1,36 @@
+{
+  "package_id": "batch02_vector_operations",
+  "chapter": 2,
+  "lesson_id": "les_math12_c2_b3",
+  "title": "Biểu thức tọa độ của các phép toán vectơ",
+  "status": "DRAFT_PENDING_CODEX_REVIEW",
+  "provenance": "Original Vietnamese lesson and exercises drafted by Antigravity CLI 1.5.25, Gemini 4 Hydrogen Low, headless sandbox; Codex is responsible for mathematical verification, scope and schema validation.",
+  "coordinate_assumption": "Oxyz is orthonormal for dot product, norm and angle formulas. Componentwise addition, subtraction and scalar multiplication are coordinate operations.",
+  "learning_goals": [
+    "Tính tổng, hiệu, tích với số thực của các vectơ theo tọa độ.",
+    "Tính tích vô hướng, độ dài, góc giữa hai vectơ khác vectơ-không và kiểm tra vuông góc trong hệ Oxyz trực chuẩn."
+  ],
+  "theory": [
+    {"formula":"u+v=(u1+v1;u2+v2;u3+v3), u-v=(u1-v1;u2-v2;u3-v3), ku=(ku1;ku2;ku3)","condition":"Với u=(u1;u2;u3), v=(v1;v2;v3), k thực."},
+    {"formula":"u.v=u1v1+u2v2+u3v3; |u|=sqrt(u1^2+u2^2+u3^2)","condition":"Oxyz trực chuẩn."},
+    {"formula":"cos(u,v)=(u.v)/(|u||v|); u vuông góc v khi và chỉ khi u.v=0","condition":"Oxyz trực chuẩn; u và v đều khác vectơ-không khi tính góc."}
+  ],
+  "worked_examples": [
+    {"prompt":"Trong Oxyz trực chuẩn, u=(2;-1;3), v=(1;4;-2). Tính 2u-v, |2u-v| và u.v.","solution":"2u-v=(4;-2;6)-(1;4;-2)=(3;-6;8). Độ dài là sqrt(9+36+64)=sqrt(109). Tích vô hướng u.v=2-4-6=-8.","answer":"(3;-6;8), sqrt(109), -8"},
+    {"prompt":"Trong Oxyz trực chuẩn, a=(1;2;2), b=(2;0;-2). Tính cos góc (a,b).","solution":"a.b=2-4=-2; |a|=3; |b|=2sqrt(2). Vậy cos(a,b)=-2/(6sqrt(2))=-sqrt(2)/6.","answer":"-sqrt(2)/6"}
+  ],
+  "questions": [
+    {"level":"Nhận biết","prompt":"u=(3;-2;1), v=(-1;5;2). Tính u+2v.","answer":"(1;8;5)","solution":"2v=(-2;10;4), nên u+2v=(1;8;5)."},
+    {"level":"Nhận biết","prompt":"Trong Oxyz trực chuẩn, tính độ dài u=(2;-3;6).","answer":"7","solution":"|u|=sqrt(4+9+36)=7."},
+    {"level":"Thông hiểu","prompt":"Trong Oxyz trực chuẩn, m=(1;-2;3), n=(4;1;-2). Tính m.n.","answer":"-4","solution":"m.n=4-2-6=-4."},
+    {"level":"Thông hiểu","prompt":"Tìm t để p=(2;t;-1) vuông góc q=(3;-2;4).","answer":"1","solution":"p.q=6-2t-4=0, suy ra t=1."},
+    {"level":"Thông hiểu","prompt":"Trong Oxyz trực chuẩn, tính góc giữa x=(1;1;0) và y=(0;1;1).","answer":"60 độ","solution":"x.y=1 và |x|=|y|=sqrt(2), nên cos góc=1/2 và góc bằng 60 độ."}
+  ],
+  "common_errors": [
+    "Nhầm tích vô hướng là một vectơ thay vì số thực.",
+    "Sai dấu khi trừ các thành phần âm.",
+    "Tính góc khi một vectơ bằng vectơ-không.",
+    "Dùng công thức độ dài, tích vô hướng và góc mà không có giả thiết Oxyz trực chuẩn."
+  ],
+  "verification": {"status":"CODEX_EXACT_ARITHMETIC_VERIFIED","method":"Tất cả câu hỏi và ví dụ được thế trực tiếp theo từng thành phần; hai chuẩn vectơ và cos góc được tính chính xác.","pending":"curriculum outcome crosswalk, assessment-bank duplicate screening, application payload/schema mapping, isolated database rehearsal, copyright/four-eyes review"}
+}

@@ -1,0 +1,45 @@
+{
+  "task": "bounded public source metadata research",
+  "model": "gemini-4-hydrogen-low",
+  "reasoning": "low",
+  "agy_cli_version": "1.5.25",
+  "conversation_id": "57850aaa-2727-4a3c-bbf7-ad47b4890b84",
+  "execution": "--mode plan --sandbox --output-format json; bounded scratch directory; no local corpus or dataset downloaded",
+  "result_status": "candidate_only",
+  "sources": [
+    {
+      "url": "https://github.com/Xdao85/VNHSGE",
+      "owner": "Xdao85",
+      "title": "VNHSGE",
+      "default_branch": "main",
+      "tree_sha": "04c845dccd5bf7b619e1e6b3ddae4d53c1264620",
+      "pushed_at": "2026-10-30T06:20:04Z",
+      "license_identifier": null,
+      "license_file_found": false,
+      "decision": "REFERENCE_ONLY / RIGHTS_UNVERIFIED"
+    },
+    {
+      "url": "https://huggingface.co/datasets/uitnlp/ViGEText_17to23",
+      "revision": "fe7397a060a91aa10108310b015330d967f067ce",
+      "last_modified": "2023-12-10T15:45:56Z",
+      "splits": {"train": 35, "validation": 765, "test": 3722},
+      "total_records": 4522,
+      "dataset_description": "Vietnamese general education MCQA benchmark; contains exam content",
+      "card_statement": "The dataset is available for research purposes only.",
+      "decision": "REFERENCE_ONLY / NONCOMMERCIAL RESEARCH RESTRICTION"
+    },
+    {
+      "url": "https://vanban.chinhphu.vn/?docid=206343&pageid=27160",
+      "title": "Thông tư số 13/2022/TT-BGDĐT; sửa đổi, bổ sung một số nội dung CTGDPT ban hành kèm TT 32/2018/TT-BGDĐT",
+      "attachment": "https://datafiles.chinhphu.vn/cpp/files/vbpq/2022/08/13-bgddt.signed.pdf",
+      "verification": "official government portal title and PDF link directly inspected; curriculum/math scope and affected provisions not yet inspected",
+      "decision": "PRIMARY SOURCE FOR TARGETED FOLLOW-UP; not evidence of specific Grade 12 math outcomes yet"
+    }
+  ],
+  "limitations": [
+    "No source is import-eligible from this work.",
+    "The GitHub and HF APIs exposed metadata only; no question records were downloaded or examined.",
+    "Official curriculum PDF contents, hash, amendment effect on Math 12, and active consolidated text still require inspection.",
+    "Antigravity research claims beyond directly checked metadata remain unverified."
+  ]
+}

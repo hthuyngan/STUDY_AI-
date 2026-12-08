@@ -1,0 +1,33 @@
+{
+  "package_id": "batch02_vectors_foundations",
+  "chapter": 2,
+  "status": "DRAFT_UNVERIFIED",
+  "source": "Original draft from Antigravity Gemini 4 Hydrogen Low; normalized by Codex and independently checked exactly.",
+  "lessons": [
+    {
+      "lesson_id": "les_math12_c2_b1",
+      "title": "Vectơ trong không gian",
+      "learning_goals": ["Nhận biết hai vectơ bằng nhau, đối nhau và cùng phương.", "Dùng quy tắc hình học để cộng, trừ vectơ trong không gian."],
+      "theory": ["Hai vectơ bằng nhau khi cùng hướng và cùng độ dài.", "Quy tắc ba điểm: AB+BC=AC. Nếu ABCD là hình bình hành thì AB+AD=AC.", "Nếu ABCD.A'B'C'D' là hình hộp (hình hộp/parallelepiped), thì AB+AD+AA'=AC'."],
+      "worked_example": {"prompt":"Trong hình hộp ABCD.A'B'C'D', M là trung điểm B'C'. Biểu diễn AM theo AB, AD, AA'.", "steps":["AM=AB+BB'+B'M.", "BB'=AA' và B'M=1/2 B'C'=1/2 AD."], "answer":"AM=AB+(1/2)AD+AA'"},
+      "questions": [
+        {"prompt":"Rút gọn AB+BC-DC.","answer":"AD","solution":"AB+BC=AC; -DC=CD; AC+CD=AD."},
+        {"prompt":"Hình lập phương cạnh 3. Tính độ dài AB+AD+AA'.","answer":"3sqrt(3)","solution":"Vectơ tổng là AC'; đường chéo khối lập phương có độ dài sqrt(3^2+3^2+3^2)=3sqrt(3)."}
+      ],
+      "common_errors": ["Đổi sai chiều vectơ khi trừ.","Dùng quy tắc hình hộp khi các vectơ chưa cùng điểm đầu."]
+    },
+    {
+      "lesson_id": "les_math12_c2_b2",
+      "title": "Hệ trục tọa độ trong không gian",
+      "learning_goals": ["Mô tả hệ trục trực chuẩn Oxyz và các mặt phẳng tọa độ.","Tính khoảng cách giữa các điểm và xác định hình chiếu lên mặt phẳng tọa độ."],
+      "theory": ["Oxyz gồm ba trục đôi một vuông góc, với các vectơ đơn vị đôi một vuông góc và có độ dài 1.","M(x,y,z) khi OM=xi+yj+zk.","OM=sqrt(x^2+y^2+z^2); AB=sqrt((xB-xA)^2+(yB-yA)^2+(zB-zA)^2).","Hình chiếu lên Oxy, Oyz, Oxz lần lượt là (x,y,0), (0,y,z), (x,0,z)."],
+      "worked_example": {"prompt":"A(1,-2,3), B(3,2,-1). Chiếu A lên Oxy và tính AB.","steps":["Hình chiếu là H(1,-2,0).","AB=sqrt((3-1)^2+(2+2)^2+(-1-3)^2)=sqrt(36)."],"answer":"H(1,-2,0), AB=6"},
+      "questions": [
+        {"prompt":"Tính khoảng cách từ M(-2,1,2) đến O.","answer":"3","solution":"OM=sqrt(4+1+4)=3."},
+        {"prompt":"Tìm điểm đối xứng của P(4,-1,5) qua trục Oz.","answer":"(-4,1,5)","solution":"Đối xứng qua Oz đổi dấu x,y và giữ nguyên z."}
+      ],
+      "common_errors": ["Quên ngoặc khi trừ tọa độ âm.","Đặt nhầm tọa độ 0 của hình chiếu lên mặt phẳng tọa độ."]
+    }
+  ],
+  "verification": {"status":"VERIFIED_EXACT_ARITHMETIC_BY_CODEX","details":"Vector identities checked using oriented endpoint arithmetic; cube diagonal and distances checked from squared norms; axis reflection checked coordinatewise.","pending":"Full pedagogical review, official curriculum outcome crosswalk, app schema validation, comparison against all question records, and independent publication approval."}
+}

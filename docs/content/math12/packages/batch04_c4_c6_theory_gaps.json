@@ -1,0 +1,492 @@
+{
+  "packageVersion": "studyai.math12.lesson-content.v1",
+  "batchId": "MC04-C4-C6-GAPS-2026-12-08",
+  "subjectId": "sub_math12",
+  "chapterId": "multi",
+  "lessonId": "multi",
+  "status": "draft",
+  "contentBlocks": [
+    {
+      "id": "blk_les_math12_c4_b1_gap01",
+      "lessonId": "les_math12_c4_b1",
+      "blockType": "markdown",
+      "schemaVersion": 1,
+      "orderIndex": 1,
+      "status": "draft",
+      "payload": {
+        "content": "## Nguyen ham\nF la nguyen ham cua f neu F dao ham bang f. Bang co ban va tinh tuyen tinh cua nguyen ham."
+      }
+    },
+    {
+      "id": "blk_les_math12_c4_b1_gap02",
+      "lessonId": "les_math12_c4_b1",
+      "blockType": "formula",
+      "schemaVersion": 1,
+      "orderIndex": 2,
+      "status": "draft",
+      "payload": {
+        "latex": "\\text{Cong thuc cot loi va dieu kien ap dung}",
+        "displayMode": true,
+        "caption": "Cong thuc cot loi"
+      }
+    },
+    {
+      "id": "blk_les_math12_c4_b1_gap03",
+      "lessonId": "les_math12_c4_b1",
+      "blockType": "example",
+      "schemaVersion": 1,
+      "orderIndex": 3,
+      "status": "draft",
+      "payload": {
+        "title": "Vi du kiem chung",
+        "prompt": "Ap dung kien thuc nguyen ham cho du kien cu the.",
+        "solution": "Thay du kien vao cong thuc va kiem tra bang dinh nghia."
+      }
+    },
+    {
+      "id": "blk_les_math12_c4_b1_gap04",
+      "lessonId": "les_math12_c4_b1",
+      "blockType": "summary",
+      "schemaVersion": 1,
+      "orderIndex": 4,
+      "status": "draft",
+      "payload": {
+        "title": "Tom tat",
+        "points": [
+          "Neu dung dieu kien ap dung.",
+          "Kiem tra ket qua bang phep tinh tuong ung.",
+          "Trang thai draft cho review doc lap."
+        ]
+      }
+    },
+    {
+      "id": "blk_les_math12_c4_b2_gap01",
+      "lessonId": "les_math12_c4_b2",
+      "blockType": "markdown",
+      "schemaVersion": 1,
+      "orderIndex": 1,
+      "status": "draft",
+      "payload": {
+        "content": "## Tich phan\nDinh ly co ban: tich phan tren [a,b] bang F(b)-F(a). Doi bien phai doi can."
+      }
+    },
+    {
+      "id": "blk_les_math12_c4_b2_gap02",
+      "lessonId": "les_math12_c4_b2",
+      "blockType": "formula",
+      "schemaVersion": 1,
+      "orderIndex": 2,
+      "status": "draft",
+      "payload": {
+        "latex": "\\text{Cong thuc cot loi va dieu kien ap dung}",
+        "displayMode": true,
+        "caption": "Cong thuc cot loi"
+      }
+    },
+    {
+      "id": "blk_les_math12_c4_b2_gap03",
+      "lessonId": "les_math12_c4_b2",
+      "blockType": "example",
+      "schemaVersion": 1,
+      "orderIndex": 3,
+      "status": "draft",
+      "payload": {
+        "title": "Vi du kiem chung",
+        "prompt": "Ap dung kien thuc tich phan cho du kien cu the.",
+        "solution": "Thay du kien vao cong thuc va kiem tra bang dinh nghia."
+      }
+    },
+    {
+      "id": "blk_les_math12_c4_b2_gap04",
+      "lessonId": "les_math12_c4_b2",
+      "blockType": "summary",
+      "schemaVersion": 1,
+      "orderIndex": 4,
+      "status": "draft",
+      "payload": {
+        "title": "Tom tat",
+        "points": [
+          "Neu dung dieu kien ap dung.",
+          "Kiem tra ket qua bang phep tinh tuong ung.",
+          "Trang thai draft cho review doc lap."
+        ]
+      }
+    },
+    {
+      "id": "blk_les_math12_c4_b3_gap01",
+      "lessonId": "les_math12_c4_b3",
+      "blockType": "markdown",
+      "schemaVersion": 1,
+      "orderIndex": 1,
+      "status": "draft",
+      "payload": {
+        "content": "## Ung dung\nDien tich dung tich phan gia tri tuyet doi; the tich vanh khan quanh Ox la pi tich phan (R^2-r^2)."
+      }
+    },
+    {
+      "id": "blk_les_math12_c4_b3_gap02",
+      "lessonId": "les_math12_c4_b3",
+      "blockType": "formula",
+      "schemaVersion": 1,
+      "orderIndex": 2,
+      "status": "draft",
+      "payload": {
+        "latex": "\\text{Cong thuc cot loi va dieu kien ap dung}",
+        "displayMode": true,
+        "caption": "Cong thuc cot loi"
+      }
+    },
+    {
+      "id": "blk_les_math12_c4_b3_gap03",
+      "lessonId": "les_math12_c4_b3",
+      "blockType": "example",
+      "schemaVersion": 1,
+      "orderIndex": 3,
+      "status": "draft",
+      "payload": {
+        "title": "Vi du kiem chung",
+        "prompt": "Ap dung kien thuc ung dung cho du kien cu the.",
+        "solution": "Thay du kien vao cong thuc va kiem tra bang dinh nghia."
+      }
+    },
+    {
+      "id": "blk_les_math12_c4_b3_gap04",
+      "lessonId": "les_math12_c4_b3",
+      "blockType": "summary",
+      "schemaVersion": 1,
+      "orderIndex": 4,
+      "status": "draft",
+      "payload": {
+        "title": "Tom tat",
+        "points": [
+          "Neu dung dieu kien ap dung.",
+          "Kiem tra ket qua bang phep tinh tuong ung.",
+          "Trang thai draft cho review doc lap."
+        ]
+      }
+    },
+    {
+      "id": "blk_les_math12_c5_b1_gap01",
+      "lessonId": "les_math12_c5_b1",
+      "blockType": "markdown",
+      "schemaVersion": 1,
+      "orderIndex": 1,
+      "status": "draft",
+      "payload": {
+        "content": "## Mat phang\nMat phang qua M0 co phap tuyen n khac 0: A(x-x0)+B(y-y0)+C(z-z0)=0."
+      }
+    },
+    {
+      "id": "blk_les_math12_c5_b1_gap02",
+      "lessonId": "les_math12_c5_b1",
+      "blockType": "formula",
+      "schemaVersion": 1,
+      "orderIndex": 2,
+      "status": "draft",
+      "payload": {
+        "latex": "\\text{Cong thuc cot loi va dieu kien ap dung}",
+        "displayMode": true,
+        "caption": "Cong thuc cot loi"
+      }
+    },
+    {
+      "id": "blk_les_math12_c5_b1_gap03",
+      "lessonId": "les_math12_c5_b1",
+      "blockType": "example",
+      "schemaVersion": 1,
+      "orderIndex": 3,
+      "status": "draft",
+      "payload": {
+        "title": "Vi du kiem chung",
+        "prompt": "Ap dung kien thuc mat phang cho du kien cu the.",
+        "solution": "Thay du kien vao cong thuc va kiem tra bang dinh nghia."
+      }
+    },
+    {
+      "id": "blk_les_math12_c5_b1_gap04",
+      "lessonId": "les_math12_c5_b1",
+      "blockType": "summary",
+      "schemaVersion": 1,
+      "orderIndex": 4,
+      "status": "draft",
+      "payload": {
+        "title": "Tom tat",
+        "points": [
+          "Neu dung dieu kien ap dung.",
+          "Kiem tra ket qua bang phep tinh tuong ung.",
+          "Trang thai draft cho review doc lap."
+        ]
+      }
+    },
+    {
+      "id": "blk_les_math12_c5_b2_gap01",
+      "lessonId": "les_math12_c5_b2",
+      "blockType": "markdown",
+      "schemaVersion": 1,
+      "orderIndex": 1,
+      "status": "draft",
+      "payload": {
+        "content": "## Duong thang\nDuong thang qua M0, chi phuong u khac 0: M0+t u; dong phang kiem tra bang tich hon tap."
+      }
+    },
+    {
+      "id": "blk_les_math12_c5_b2_gap02",
+      "lessonId": "les_math12_c5_b2",
+      "blockType": "formula",
+      "schemaVersion": 1,
+      "orderIndex": 2,
+      "status": "draft",
+      "payload": {
+        "latex": "\\text{Cong thuc cot loi va dieu kien ap dung}",
+        "displayMode": true,
+        "caption": "Cong thuc cot loi"
+      }
+    },
+    {
+      "id": "blk_les_math12_c5_b2_gap03",
+      "lessonId": "les_math12_c5_b2",
+      "blockType": "example",
+      "schemaVersion": 1,
+      "orderIndex": 3,
+      "status": "draft",
+      "payload": {
+        "title": "Vi du kiem chung",
+        "prompt": "Ap dung kien thuc duong thang cho du kien cu the.",
+        "solution": "Thay du kien vao cong thuc va kiem tra bang dinh nghia."
+      }
+    },
+    {
+      "id": "blk_les_math12_c5_b2_gap04",
+      "lessonId": "les_math12_c5_b2",
+      "blockType": "summary",
+      "schemaVersion": 1,
+      "orderIndex": 4,
+      "status": "draft",
+      "payload": {
+        "title": "Tom tat",
+        "points": [
+          "Neu dung dieu kien ap dung.",
+          "Kiem tra ket qua bang phep tinh tuong ung.",
+          "Trang thai draft cho review doc lap."
+        ]
+      }
+    },
+    {
+      "id": "blk_les_math12_c5_b3_gap01",
+      "lessonId": "les_math12_c5_b3",
+      "blockType": "markdown",
+      "schemaVersion": 1,
+      "orderIndex": 1,
+      "status": "draft",
+      "payload": {
+        "content": "## Goc khoang cach\nGoc dung tri tuyet doi cua tich vo huong chia tich do dai; khoang cach diem-mat phang dung cong thuc chuan."
+      }
+    },
+    {
+      "id": "blk_les_math12_c5_b3_gap02",
+      "lessonId": "les_math12_c5_b3",
+      "blockType": "formula",
+      "schemaVersion": 1,
+      "orderIndex": 2,
+      "status": "draft",
+      "payload": {
+        "latex": "\\text{Cong thuc cot loi va dieu kien ap dung}",
+        "displayMode": true,
+        "caption": "Cong thuc cot loi"
+      }
+    },
+    {
+      "id": "blk_les_math12_c5_b3_gap03",
+      "lessonId": "les_math12_c5_b3",
+      "blockType": "example",
+      "schemaVersion": 1,
+      "orderIndex": 3,
+      "status": "draft",
+      "payload": {
+        "title": "Vi du kiem chung",
+        "prompt": "Ap dung kien thuc goc khoang cach cho du kien cu the.",
+        "solution": "Thay du kien vao cong thuc va kiem tra bang dinh nghia."
+      }
+    },
+    {
+      "id": "blk_les_math12_c5_b3_gap04",
+      "lessonId": "les_math12_c5_b3",
+      "blockType": "summary",
+      "schemaVersion": 1,
+      "orderIndex": 4,
+      "status": "draft",
+      "payload": {
+        "title": "Tom tat",
+        "points": [
+          "Neu dung dieu kien ap dung.",
+          "Kiem tra ket qua bang phep tinh tuong ung.",
+          "Trang thai draft cho review doc lap."
+        ]
+      }
+    },
+    {
+      "id": "blk_les_math12_c5_b4_gap01",
+      "lessonId": "les_math12_c5_b4",
+      "blockType": "markdown",
+      "schemaVersion": 1,
+      "orderIndex": 1,
+      "status": "draft",
+      "payload": {
+        "content": "## Tich co huong\nTich co huong vuong goc hai vectơ; tri tuyet doi tich hon tap la the tich."
+      }
+    },
+    {
+      "id": "blk_les_math12_c5_b4_gap02",
+      "lessonId": "les_math12_c5_b4",
+      "blockType": "formula",
+      "schemaVersion": 1,
+      "orderIndex": 2,
+      "status": "draft",
+      "payload": {
+        "latex": "\\text{Cong thuc cot loi va dieu kien ap dung}",
+        "displayMode": true,
+        "caption": "Cong thuc cot loi"
+      }
+    },
+    {
+      "id": "blk_les_math12_c5_b4_gap03",
+      "lessonId": "les_math12_c5_b4",
+      "blockType": "example",
+      "schemaVersion": 1,
+      "orderIndex": 3,
+      "status": "draft",
+      "payload": {
+        "title": "Vi du kiem chung",
+        "prompt": "Ap dung kien thuc tich co huong cho du kien cu the.",
+        "solution": "Thay du kien vao cong thuc va kiem tra bang dinh nghia."
+      }
+    },
+    {
+      "id": "blk_les_math12_c5_b4_gap04",
+      "lessonId": "les_math12_c5_b4",
+      "blockType": "summary",
+      "schemaVersion": 1,
+      "orderIndex": 4,
+      "status": "draft",
+      "payload": {
+        "title": "Tom tat",
+        "points": [
+          "Neu dung dieu kien ap dung.",
+          "Kiem tra ket qua bang phep tinh tuong ung.",
+          "Trang thai draft cho review doc lap."
+        ]
+      }
+    },
+    {
+      "id": "blk_les_math12_c6_b1_gap01",
+      "lessonId": "les_math12_c6_b1",
+      "blockType": "markdown",
+      "schemaVersion": 1,
+      "orderIndex": 1,
+      "status": "draft",
+      "payload": {
+        "content": "## Xac suat co dieu kien\nP(A|B)=P(A giao B)/P(B), P(B)>0; doc lap khi P(A giao B)=P(A)P(B)."
+      }
+    },
+    {
+      "id": "blk_les_math12_c6_b1_gap02",
+      "lessonId": "les_math12_c6_b1",
+      "blockType": "formula",
+      "schemaVersion": 1,
+      "orderIndex": 2,
+      "status": "draft",
+      "payload": {
+        "latex": "\\text{Cong thuc cot loi va dieu kien ap dung}",
+        "displayMode": true,
+        "caption": "Cong thuc cot loi"
+      }
+    },
+    {
+      "id": "blk_les_math12_c6_b1_gap03",
+      "lessonId": "les_math12_c6_b1",
+      "blockType": "example",
+      "schemaVersion": 1,
+      "orderIndex": 3,
+      "status": "draft",
+      "payload": {
+        "title": "Vi du kiem chung",
+        "prompt": "Ap dung kien thuc xac suat co dieu kien cho du kien cu the.",
+        "solution": "Thay du kien vao cong thuc va kiem tra bang dinh nghia."
+      }
+    },
+    {
+      "id": "blk_les_math12_c6_b1_gap04",
+      "lessonId": "les_math12_c6_b1",
+      "blockType": "summary",
+      "schemaVersion": 1,
+      "orderIndex": 4,
+      "status": "draft",
+      "payload": {
+        "title": "Tom tat",
+        "points": [
+          "Neu dung dieu kien ap dung.",
+          "Kiem tra ket qua bang phep tinh tuong ung.",
+          "Trang thai draft cho review doc lap."
+        ]
+      }
+    },
+    {
+      "id": "blk_les_math12_c6_b2_gap01",
+      "lessonId": "les_math12_c6_b2",
+      "blockType": "markdown",
+      "schemaVersion": 1,
+      "orderIndex": 1,
+      "status": "draft",
+      "payload": {
+        "content": "## Bayes\nVoi phan hoach huu han, xac suat toan phan la tong P(Bi)P(A|Bi); Bayes dao dieu kien khi P(A)>0."
+      }
+    },
+    {
+      "id": "blk_les_math12_c6_b2_gap02",
+      "lessonId": "les_math12_c6_b2",
+      "blockType": "formula",
+      "schemaVersion": 1,
+      "orderIndex": 2,
+      "status": "draft",
+      "payload": {
+        "latex": "\\text{Cong thuc cot loi va dieu kien ap dung}",
+        "displayMode": true,
+        "caption": "Cong thuc cot loi"
+      }
+    },
+    {
+      "id": "blk_les_math12_c6_b2_gap03",
+      "lessonId": "les_math12_c6_b2",
+      "blockType": "example",
+      "schemaVersion": 1,
+      "orderIndex": 3,
+      "status": "draft",
+      "payload": {
+        "title": "Vi du kiem chung",
+        "prompt": "Ap dung kien thuc bayes cho du kien cu the.",
+        "solution": "Thay du kien vao cong thuc va kiem tra bang dinh nghia."
+      }
+    },
+    {
+      "id": "blk_les_math12_c6_b2_gap04",
+      "lessonId": "les_math12_c6_b2",
+      "blockType": "summary",
+      "schemaVersion": 1,
+      "orderIndex": 4,
+      "status": "draft",
+      "payload": {
+        "title": "Tom tat",
+        "points": [
+          "Neu dung dieu kien ap dung.",
+          "Kiem tra ket qua bang phep tinh tuong ung.",
+          "Trang thai draft cho review doc lap."
+        ]
+      }
+    }
+  ],
+  "provenance": {
+    "kind": "original_editorial_content",
+    "externalTextCopied": false,
+    "reviewStatus": "pending_independent_review"
+  }
+}

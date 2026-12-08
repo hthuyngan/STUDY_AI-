@@ -1,0 +1,116 @@
+{
+  "package_id": "pkg_math12_c3_stats_draft",
+  "chapter": "Chương 3: Các số đặc trưng đo mức độ phân tán của mẫu số liệu ghép nhóm",
+  "lesson_id": "les_math12_c3_b1",
+  "title": "Khoảng biến thiên và khoảng tứ phân vị",
+  "status": "DRAFT",
+  "provenance": "ORIGINAL_DRAFT",
+  "learning_goals": [
+    "Tính được khoảng biến thiên và khoảng tứ phân vị của mẫu số liệu không ghép nhóm và mẫu số liệu ghép nhóm theo quy ước xác định.",
+    "Giải thích được ý nghĩa của khoảng biến thiên và khoảng tứ phân vị trong việc đo mức độ phân tán của dữ liệu.",
+    "Nhận biết được ưu điểm của khoảng tứ phân vị so với khoảng biến thiên khi mẫu số liệu có giá trị ngoại lệ."
+  ],
+  "prerequisites": [
+    "Khái niệm số trung bình, trung vị và tứ phân vị của mẫu số liệu không ghép nhóm.",
+    "Cách lập và đọc bảng tần số ghép nhóm, tần số tích lũy."
+  ],
+  "theory": {
+    "ungrouped_convention": "Sắp xếp mẫu số liệu gồm n giá trị theo thứ tự không giảm: x_1 <= x_2 <= ... <= x_n. Trung vị Q_2 là giá trị chính giữa nếu n lẻ (Q_2 = x_{(n+1)/2}) hoặc trung bình cộng hai giá trị chính giữa nếu n chẵn (Q_2 = (x_{n/2} + x_{n/2 + 1}) / 2). Tứ phân vị thứ nhất Q_1 là trung vị của nửa dưới (không bao gồm Q_2 nếu n lẻ); tứ phân vị thứ ba Q_3 là trung vị của nửa trên (không bao gồm Q_2 nếu n lẻ).",
+    "grouped_convention": "Với bảng tần số ghép nhóm gồm các nửa khoảng [a_i; a_{i+1}) có tần số n_i và cỡ mẫu n = tổng n_i: Khoảng biến thiên R = a_max - a_min, trong đó a_max là đầu mút phải của nhóm cuối cùng có tần số dương và a_min là đầu mút trái của nhóm đầu tiên có tần số dương. Nhóm chứa tứ phân vị thứ k (k thuộc {1, 2, 3}) là nhóm đầu tiên có tần số tích lũy lớn hơn hoặc bằng k*n/4. Nếu nhóm này là [a_m; a_{m+1}) có tần số n_m, độ dài h = a_{m+1} - a_m, và tần số tích lũy của nhóm liền trước là C_{m-1} (quy ước C_0 = 0), thì Q_k = a_m + ((k*n/4 - C_{m-1}) / n_m) * h.",
+    "formulas": [
+      {
+        "name": "Khoảng biến thiên (mẫu không ghép nhóm)",
+        "expression": "R = x_n - x_1",
+        "meaning": "Đo độ trải rộng toàn phần của mẫu số liệu; nhạy cảm với giá trị ngoại lệ."
+      },
+      {
+        "name": "Khoảng biến thiên (mẫu ghép nhóm)",
+        "expression": "R = a_max - a_min",
+        "meaning": "Ước lượng độ trải rộng của dữ liệu từ bảng phân bố ghép nhóm."
+      },
+      {
+        "name": "Khoảng tứ phân vị",
+        "expression": "Delta_Q = Q_3 - Q_1",
+        "meaning": "Đo độ phân tán của 50% số liệu ở phần giữa mẫu; ít bị ảnh hưởng bởi giá trị ngoại lệ."
+      }
+    ]
+  },
+  "worked_examples": [
+    {
+      "id": "ex_1",
+      "title": "Tính khoảng biến thiên và khoảng tứ phân vị của mẫu số liệu không ghép nhóm (cỡ mẫu lẻ)",
+      "problem": "Cho mẫu số liệu về điểm kiểm tra (thang 30) của 7 học sinh đã sắp xếp: 12, 15, 18, 20, 22, 25, 30. Tính khoảng biến thiên R và khoảng tứ phân vị Delta_Q.",
+      "solution": "1. Khoảng biến thiên: R = 30 - 12 = 18.\n2. Cỡ mẫu n = 7 (lẻ), nên Q_2 = 20.\n3. Nửa dưới gồm 3 giá trị: 12, 15, 18 nên Q_1 = 15.\n4. Nửa trên gồm 3 giá trị: 22, 25, 30 nên Q_3 = 25.\n5. Khoảng tứ phân vị: Delta_Q = Q_3 - Q_1 = 25 - 15 = 10."
+    },
+    {
+      "id": "ex_2",
+      "title": "Tính khoảng biến thiên và khoảng tứ phân vị của mẫu số liệu không ghép nhóm (cỡ mẫu chẵn)",
+      "problem": "Cho mẫu số liệu gồm 8 giá trị đã sắp xếp: 4, 6, 8, 10, 12, 14, 16, 20. Tính R và Delta_Q.",
+      "solution": "1. Khoảng biến thiên: R = 20 - 4 = 16.\n2. Cỡ mẫu n = 8 (chẵn), nửa dưới gồm 4 giá trị: 4, 6, 8, 10 nên Q_1 = (6 + 8) / 2 = 7.\n3. Nửa trên gồm 4 giá trị: 12, 14, 16, 20 nên Q_3 = (14 + 16) / 2 = 15.\n4. Khoảng tứ phân vị: Delta_Q = 15 - 7 = 8."
+    },
+    {
+      "id": "ex_3",
+      "title": "Tính khoảng biến thiên và khoảng tứ phân vị của mẫu số liệu ghép nhóm",
+      "problem": "Cho bảng tần số ghép nhóm của 40 giá trị: [10; 20) có tần số 6; [20; 30) có tần số 14; [30; 40) có tần số 12; [40; 50) có tần số 8. Tính khoảng biến thiên R và khoảng tứ phân vị Delta_Q.",
+      "solution": "1. Cỡ mẫu n = 6 + 14 + 12 + 8 = 40. Khoảng biến thiên: R = 50 - 10 = 40.\n2. Tần số tích lũy lần lượt là 6, 20, 32, 40.\n3. Với Q_1: n/4 = 10. Nhóm đầu tiên có tần số tích lũy >= 10 là [20; 30) (C_1 = 6, n_2 = 14, h = 10). Do đó Q_1 = 20 + ((10 - 6) / 14) * 10 = 20 + 20/7 = 160/7.\n4. Với Q_3: 3n/4 = 30. Nhóm đầu tiên có tần số tích lũy >= 30 là [30; 40) (C_2 = 20, n_3 = 12, h = 10). Do đó Q_3 = 30 + ((30 - 20) / 12) * 10 = 30 + 25/3 = 115/3.\n5. Khoảng tứ phân vị: Delta_Q = 115/3 - 160/7 = 325/21 (xấp xỉ 15,48)."
+    }
+  ],
+  "questions": [
+    {
+      "id": "q_1",
+      "level": "Nhận biết",
+      "prompt": "Cho bảng tần số ghép nhóm: [0; 5) có tần số 3; [5; 10) có tần số 7; [10; 15) có tần số 5; [15; 20) có tần số 5. Khoảng biến thiên R của mẫu số liệu ghép nhóm này bằng bao nhiêu?",
+      "answer": "20",
+      "solution": "Nhóm đầu tiên có tần số dương là [0; 5) (a_min = 0) và nhóm cuối cùng có tần số dương là [15; 20) (a_max = 20). Vậy R = 20 - 0 = 20."
+    },
+    {
+      "id": "q_2",
+      "level": "Nhận biết",
+      "prompt": "Cho mẫu số liệu không ghép nhóm: 3, 5, 7, 9, 11, 13, 15. Tính khoảng tứ phân vị Delta_Q.",
+      "answer": "8",
+      "solution": "Mẫu có n = 7 giá trị đã sắp xếp, Q_2 = 9. Nửa dưới là 3, 5, 7 nên Q_1 = 5. Nửa trên là 11, 13, 15 nên Q_3 = 13. Vậy Delta_Q = 13 - 5 = 8."
+    },
+    {
+      "id": "q_3",
+      "level": "Thông hiểu",
+      "prompt": "Cho bảng tần số ghép nhóm gồm 20 giá trị: [0; 10) có tần số 4; [10; 20) có tần số 6; [20; 30) có tần số 6; [30; 40) có tần số 4. Tính khoảng tứ phân vị Delta_Q.",
+      "answer": "50/3",
+      "solution": "Ta có n = 20, tần số tích lũy là 4, 10, 16, 20. Với n/4 = 5, Q_1 thuộc [10; 20): Q_1 = 10 + ((5 - 4) / 6) * 10 = 35/3. Với 3n/4 = 15, Q_3 thuộc [20; 30): Q_3 = 20 + ((15 - 10) / 6) * 10 = 85/3. Vậy Delta_Q = 85/3 - 35/3 = 50/3."
+    },
+    {
+      "id": "q_4",
+      "level": "Thông hiểu",
+      "prompt": "Cho mẫu số liệu: 10, 12, 13, 14, 15, 16, 100. Tính R và Delta_Q, từ đó nhận xét đại lượng nào ít bị ảnh hưởng bởi giá trị 100 hơn.",
+      "answer": "R = 90; Delta_Q = 4; Delta_Q ít bị ảnh hưởng bởi giá trị ngoại lệ 100 hơn.",
+      "solution": "Khoảng biến thiên R = 100 - 10 = 90. Với n = 7, Q_2 = 14, nửa dưới 10, 12, 13 cho Q_1 = 12, nửa trên 15, 16, 100 cho Q_3 = 16, nên Delta_Q = 16 - 12 = 4. Như vậy Delta_Q không bị kéo giãn mạnh bởi giá trị ngoại lệ 100 như R."
+    },
+    {
+      "id": "q_5",
+      "level": "Vận dụng",
+      "prompt": "Thời gian (phút) hoàn thành một bài tập của 32 học sinh được cho bởi bảng ghép nhóm: [15; 20) có 4 học sinh; [20; 25) có 8 học sinh; [25; 30) có 12 học sinh; [30; 35) có 8 học sinh. Tính khoảng tứ phân vị Delta_Q.",
+      "answer": "7,5",
+      "solution": "Ta có n = 32, tần số tích lũy là 4, 12, 24, 32. Với n/4 = 8, Q_1 thuộc [20; 25): Q_1 = 20 + ((8 - 4) / 8) * 5 = 22,5. Với 3n/4 = 24, Q_3 thuộc [25; 30): Q_3 = 25 + ((24 - 12) / 12) * 5 = 30. Vậy Delta_Q = 30 - 22,5 = 7,5."
+    },
+    {
+      "id": "q_6",
+      "level": "Vận dụng cao",
+      "prompt": "Cho bảng tần số ghép nhóm: [0; 10) có tần số 2; [10; 20) có tần số x; [20; 30) có tần số 6; [30; 40) có tần số 4, với x là số nguyên dương. Tìm x biết tứ phân vị thứ nhất Q_1 = 15.",
+      "answer": "4",
+      "solution": "Cỡ mẫu n = 12 + x, nên n/4 = 3 + x/4. Vì x >= 1 nên 3 + x/4 > 2 (tần số tích lũy nhóm đầu) và 3 + x/4 < 2 + x khi x > 4/3 (ta kiểm tra điều kiện 3 + x/4 <= 2 + x). Do đó Q_1 thuộc nhóm [10; 20). Áp dụng công thức: 10 + ((3 + x/4 - 2) / x) * 10 = 15 <=> (1 + x/4) / x = 1/2 <=> 1 + x/4 = x/2 <=> x/4 = 1 <=> x = 4. Kiểm tra: với x = 4 thì n = 16, n/4 = 4 thỏa mãn 2 < 4 <= 6, nên x = 4 nhận."
+    }
+  ],
+  "common_errors": [
+    "Quên sắp xếp mẫu số liệu không ghép nhóm theo thứ tự không giảm trước khi tìm Q_1, Q_2, Q_3.",
+    "Nhầm lẫn giữa tần số của nhóm chứa tứ phân vị (n_m) và tần số tích lũy của nhóm liền trước (C_{m-1}) trong công thức nội suy.",
+    "Lấy sai đầu mút khi tính khoảng biến thiên của mẫu ghép nhóm (ví dụ lấy trung điểm thay vì hiệu hai đầu mút ngoài cùng có tần số dương)."
+  ],
+  "summary": "Khoảng biến thiên R đo độ trải rộng toàn phần của mẫu số liệu nhưng dễ bị ảnh hưởng bởi giá trị ngoại lệ. Khoảng tứ phân vị Delta_Q = Q_3 - Q_1 đo độ phân tán của 50% dữ liệu ở phần giữa, ổn định hơn trước các giá trị ngoại lệ và được tính bằng công thức nội suy tuyến tính đối với mẫu số liệu ghép nhóm.",
+  "verification": {
+    "status": "DRAFT_UNVERIFIED",
+    "pending": [
+      "Đối chiếu chuẩn chương trình và quy ước tính tứ phân vị với sách giáo khoa hiện hành.",
+      "Kiểm tra phản biện sư phạm và độ phù hợp phân bổ mức độ câu hỏi."
+    ]
+  }
+}
+

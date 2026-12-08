@@ -1,0 +1,87 @@
+{
+  "manifestVersion": "studyai.math12.import-manifest.v1",
+  "batchId": "MC01.1-2026-12-08",
+  "createdAtLocal": "2026-12-08 Asia/Bangkok",
+  "subjectId": "sub_math12",
+  "externalImportEligibleSources": 0,
+  "externalRecordsImported": 0,
+  "databaseWrites": {
+    "isolated": 24,
+    "StudyAIDb": 0
+  },
+  "packages": [
+    {
+      "path": "packages/batch01_extrema_revision.json",
+      "lessonId": "les_math12_c1_b1",
+      "status": "draft",
+      "contentBlocks": 11,
+      "questions": 0,
+      "curriculumAlignment": "provisional",
+      "independentReview": "pending"
+    },
+    {
+      "path": "packages/batch02_vector_operations.json",
+      "lessonId": "les_math12_c2_b3",
+      "status": "legacy-draft",
+      "contentBlocks": 0,
+      "questions": 0,
+      "curriculumAlignment": "provisional",
+      "independentReview": "pending"
+    },
+    {
+      "path": "packages/batch02_vectors_foundations.json",
+      "lessonId": "les_math12_c2_b2",
+      "status": "legacy-draft",
+      "contentBlocks": 0,
+      "questions": 0,
+      "curriculumAlignment": "provisional",
+      "independentReview": "pending"
+    },
+    {
+      "path": "packages/batch02_vectors_intro.json",
+      "lessonId": "les_math12_c2_b1",
+      "status": "legacy-draft",
+      "contentBlocks": 0,
+      "questions": 0,
+      "curriculumAlignment": "provisional",
+      "independentReview": "pending"
+    },
+    {
+      "path": "packages/batch03_lesson09_interquartile.json",
+      "lessonId": "les_math12_c3_b1",
+      "status": "draft",
+      "contentBlocks": 12,
+      "questions": 0,
+      "curriculumAlignment": "provisional",
+      "independentReview": "pending"
+    },
+    {
+      "path": "packages/chapter03_lesson09_interquartile_draft.json",
+      "lessonId": "les_math12_c3_b1",
+      "status": "legacy-draft",
+      "contentBlocks": 0,
+      "questions": 0,
+      "curriculumAlignment": "provisional",
+      "independentReview": "pending"
+    },
+    {
+      "path": "packages/batch03_lesson10_dispersion.json",
+      "lessonId": "les_math12_c3_b2",
+      "status": "draft",
+      "contentBlocks": 12,
+      "questions": 0,
+      "curriculumAlignment": "provisional",
+      "independentReview": "pending"
+    }
+  ],
+  "validation": {
+    "jsonParsed": true,
+    "schemaValidatedByApplication": true,
+    "lessonBlockValidatorExecuted": true,
+    "structuralChecks": "Chapter 3 package rehearsal passed through the official importer and LessonContentBlockValidator: 24 blocks, 0 rejected.",
+    "mathematicalChecks": "Chapter 3 Bài 9–10 exact arithmetic checks passed with Python Fraction.",
+    "isolatedDatabaseImport": true,
+    "isolatedDatabaseImportScope": "Chapter 3 package rehearsal; 1 test passed, 0 failed; exactly 24 draft blocks imported (12 per lesson), 0 rejected, 0 published on StudyAIDb_Clean_d4e79d6b3bbc4ba4a6a45b42d3584cce."
+  },
+  "reasonNotImported": "No production import performed. Chapter 3 package blocks are validated and rehearsed only on the disposable isolated database; publication and StudyAIDb import remain gated by independent review, copyright and four-eyes approval."
+}

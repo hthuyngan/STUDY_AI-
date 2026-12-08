@@ -1,0 +1,23 @@
+{
+  "packageVersion": "studyai.math12.lesson-content.v1",
+  "normalizedBlocks": 80,
+  "normalizedLessons": 8,
+  "questionSourceCount": 1200,
+  "selectedTotal": 1186,
+  "selectedCounts": {
+    "chp_math12_c1": 200,
+    "chp_math12_c2": 200,
+    "chp_math12_c3": 194,
+    "chp_math12_c4": 198,
+    "chp_math12_c5": 200,
+    "chp_math12_c6": 194
+  },
+  "duplicateSelectedIds": 0,
+  "sympy": {
+    "integral_substitution": true,
+    "washer_volume": true,
+    "plane_expansion": true,
+    "bayes_error": true,
+    "bayes_posterior": true
+  }
+}

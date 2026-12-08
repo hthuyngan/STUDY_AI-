@@ -1,0 +1,170 @@
+{
+  "packageVersion": "studyai.math12.lesson-content.v1",
+  "batchId": "MC01-B03-C3",
+  "subjectId": "sub_math12",
+  "chapterId": "chp_math12_c3",
+  "lessonId": "les_math12_c3_b1",
+  "lessonTitle": "Bài 9: Khoảng biến thiên và khoảng tứ phân vị của mẫu số liệu ghép nhóm",
+  "status": "draft",
+  "contentBlocks": [
+    {
+      "id": "blk_les_math12_c3_b1_01",
+      "lessonId": "les_math12_c3_b1",
+      "blockType": "markdown",
+      "schemaVersion": 1,
+      "orderIndex": 1,
+      "status": "draft",
+      "payload": {
+        "content": "## Mục tiêu học tập\nSau bài học, học sinh có thể: (1) ước lượng khoảng biến thiên từ đầu mút ngoài của các lớp khác rỗng; (2) phân biệt quy ước trung vị với cỡ mẫu lẻ/chẵn và giả thiết nội suy đều trong mẫu ghép nhóm; (3) tính các tứ phân vị Q₁, Q₂, Q₃ và khoảng tứ phân vị Δ_Q; (4) giải thích ý nghĩa đo độ phân tán và tính kháng ngoại lệ của Δ_Q."
+      }
+    },
+    {
+      "id": "blk_les_math12_c3_b1_02",
+      "lessonId": "les_math12_c3_b1",
+      "blockType": "markdown",
+      "schemaVersion": 1,
+      "orderIndex": 2,
+      "status": "draft",
+      "payload": {
+        "content": "## Khoảng biến thiên và khoảng tứ phân vị\nVới mẫu số liệu ghép nhóm, khoảng biến thiên R được ước lượng bằng hiệu giữa đầu mút phải của nhóm cuối cùng có tần số dương và đầu mút trái của nhóm đầu tiên có tần số dương. Giá trị này phụ thuộc mạnh vào các nhóm ngoài cùng.\nVới mẫu không ghép nhóm cỡ n đã sắp thứ tự: nếu n lẻ thì trung vị Q₂ là phần tử chính giữa; nếu n chẵn thì Q₂ là trung bình cộng hai phần tử giữa. Khi chuyển sang mẫu ghép nhóm cỡ N, ta giả sử số liệu trong mỗi nhóm phân bố đều để nội suy tuyến tính các tứ phân vị Q₁, Q₂, Q₃. Khoảng tứ phân vị Δ_Q = Q₃ − Q₁ đo độ trải của 50% số liệu ở giữa và ít bị ảnh hưởng bởi giá trị ngoại lệ hơn R."
+      }
+    },
+    {
+      "id": "blk_les_math12_c3_b1_03",
+      "lessonId": "les_math12_c3_b1",
+      "blockType": "formula",
+      "schemaVersion": 1,
+      "orderIndex": 3,
+      "status": "draft",
+      "payload": {
+        "latex": "R \\approx a_{k+1} - a_1;\\qquad Q_p = u_m + \\frac{\\frac{pN}{4} - C}{n_m}(u_{m+1} - u_m)\\;(p\\in\\{1,2,3\\});\\qquad \\Delta_Q = Q_3 - Q_1",
+        "displayMode": true,
+        "caption": "Công thức ước lượng R từ biên lớp khác rỗng đầu/cuối và nội suy tứ phân vị ghép nhóm (C là tần số tích lũy trước nhóm chứa Q_p)"
+      }
+    },
+    {
+      "id": "blk_les_math12_c3_b1_04",
+      "lessonId": "les_math12_c3_b1",
+      "blockType": "example",
+      "schemaVersion": 1,
+      "orderIndex": 4,
+      "status": "draft",
+      "payload": {
+        "title": "Ví dụ 1 — Tính R và Δ_Q cho bảng phân bố ghép nhóm",
+        "prompt": "Cho mẫu ghép nhóm: [10;20): 4, [20;30): 8, [30;40): 12, [40;50): 10, [50;60): 6. Tính khoảng biến thiên ước lượng R và khoảng tứ phân vị Δ_Q.",
+        "solution": "Cỡ mẫu N = 4+8+12+10+6 = 40. Các lớp đầu và cuối đều khác rỗng nên R ≈ 60 − 10 = 50. Tần số tích lũy lần lượt là 4, 12, 24, 34, 40. Với N/4 = 10, Q₁ thuộc [20;30): Q₁ = 20 + ((10−4)/8)·10 = 27,5. Với 3N/4 = 30, Q₃ thuộc [40;50): Q₃ = 40 + ((30−24)/10)·10 = 46. Vậy Δ_Q = 46 − 27,5 = 18,5."
+      }
+    },
+    {
+      "id": "blk_les_math12_c3_b1_05",
+      "lessonId": "les_math12_c3_b1",
+      "blockType": "example",
+      "schemaVersion": 1,
+      "orderIndex": 5,
+      "status": "draft",
+      "payload": {
+        "title": "Ví dụ 2 — Lớp biên có tần số bằng 0",
+        "prompt": "Cho mẫu ghép nhóm: [0;5): 0, [5;10): 6, [10;15): 14, [15;20): 12, [20;25): 8, [25;30): 0. Tính R và Δ_Q.",
+        "solution": "Hai lớp ngoài cùng khác rỗng là [5;10) và [20;25), nên R ≈ 25 − 5 = 20 (không lấy 30 − 0). Tổng N = 6+14+12+8 = 40; tần số tích lũy các lớp khác rỗng là 6, 20, 32, 40. N/4 = 10 nên Q₁ ∈ [10;15): Q₁ = 10 + ((10−6)/14)·5 = 80/7 ≈ 11,43. 3N/4 = 30 nên Q₃ ∈ [15;20): Q₃ = 15 + ((30−20)/12)·5 = 115/6 ≈ 19,17. Do đó Δ_Q = 115/6 − 80/7 = 325/42 ≈ 7,74."
+      }
+    },
+    {
+      "id": "blk_les_math12_c3_b1_06",
+      "lessonId": "les_math12_c3_b1",
+      "blockType": "exercise",
+      "schemaVersion": 1,
+      "orderIndex": 6,
+      "status": "draft",
+      "payload": {
+        "prompt": "Bài 1: Cho mẫu ghép nhóm [2;4): 5, [4;6): 10, [6;8): 15, [8;10): 10. Tính R và Δ_Q.",
+        "hint": "Tính N = 40, xác định nhóm chứa N/4 = 10 và 3N/4 = 30.",
+        "solution": "R ≈ 10 − 2 = 8. Tần số tích lũy: 5, 15, 30, 40. Q₁ = 4 + ((10−5)/10)·2 = 5. Vì 3N/4 = 30 đúng bằng tần số tích lũy ở cuối nhóm [6;8), nội suy cho Q₃ cho giá trị biên 8 (chọn quy ước nhóm kế tiếp cũng cho cùng giá trị). Vậy Δ_Q = 8 − 5 = 3."
+      }
+    },
+    {
+      "id": "blk_les_math12_c3_b1_07",
+      "lessonId": "les_math12_c3_b1",
+      "blockType": "exercise",
+      "schemaVersion": 1,
+      "orderIndex": 7,
+      "status": "draft",
+      "payload": {
+        "prompt": "Bài 2: Thời gian hoàn thành (phút) của 30 học sinh: [100;120): 3, [120;140): 9, [140;160): 12, [160;180): 6. Tìm R và Δ_Q.",
+        "hint": "N = 30 nên N/4 = 7,5 và 3N/4 = 22,5.",
+        "solution": "R ≈ 180 − 100 = 80. Tần số tích lũy: 3, 12, 24, 30. Q₁ = 120 + ((7,5−3)/9)·20 = 130; Q₃ = 140 + ((22,5−12)/12)·20 = 157,5. Suy ra Δ_Q = 157,5 − 130 = 27,5."
+      }
+    },
+    {
+      "id": "blk_les_math12_c3_b1_08",
+      "lessonId": "les_math12_c3_b1",
+      "blockType": "exercise",
+      "schemaVersion": 1,
+      "orderIndex": 8,
+      "status": "draft",
+      "payload": {
+        "prompt": "Bài 3: So sánh cách tìm Q₁, Q₂, Q₃ cho hai mẫu không ghép nhóm: A = {3, 5, 7, 9, 11, 13, 15} (n=7) và B = {2, 4, 6, 8, 10, 12, 14, 16} (n=8).",
+        "hint": "Áp dụng quy ước trung vị lẻ/chẵn rồi tách nửa dưới và nửa trên.",
+        "solution": "Với A (n=7 lẻ): Q₂ = 9; nửa dưới {3,5,7} cho Q₁ = 5; nửa trên {11,13,15} cho Q₃ = 13; Δ_Q = 8. Với B (n=8 chẵn): Q₂ = (8+10)/2 = 9; nửa dưới {2,4,6,8} cho Q₁ = (4+6)/2 = 5; nửa trên {10,12,14,16} cho Q₃ = (12+14)/2 = 13; Δ_Q = 8."
+      }
+    },
+    {
+      "id": "blk_les_math12_c3_b1_09",
+      "lessonId": "les_math12_c3_b1",
+      "blockType": "exercise",
+      "schemaVersion": 1,
+      "orderIndex": 9,
+      "status": "draft",
+      "payload": {
+        "prompt": "Bài 4: Cho bảng [0;10): 0, [10;20): 4, [20;30): 8, [30;40): 8, [40;50): 0. Tính R và Δ_Q.",
+        "hint": "Chỉ dùng các lớp có tần số dương để ước lượng R.",
+        "solution": "R ≈ 40 − 10 = 30. N = 20, tần số tích lũy các lớp khác rỗng: 4, 12, 20. N/4 = 5 ⇒ Q₁ = 20 + ((5−4)/8)·10 = 21,25. 3N/4 = 15 ⇒ Q₃ = 30 + ((15−12)/8)·10 = 33,75. Vậy Δ_Q = 33,75 − 21,25 = 12,5."
+      }
+    },
+    {
+      "id": "blk_les_math12_c3_b1_10",
+      "lessonId": "les_math12_c3_b1",
+      "blockType": "exercise",
+      "schemaVersion": 1,
+      "orderIndex": 10,
+      "status": "draft",
+      "payload": {
+        "prompt": "Bài 5: Hai lớp học có cùng khoảng biến thiên điểm thi R = 40, nhưng lớp A có Δ_Q = 12 còn lớp B có Δ_Q = 22. Lớp nào có điểm số tập trung hơn ở 50% học sinh giữa?",
+        "hint": "So sánh độ rộng của khoảng tứ phân vị Δ_Q.",
+        "solution": "Lớp A có Δ_Q = 12 nhỏ hơn Δ_Q = 22 của lớp B, nên 50% học sinh ở giữa của lớp A có điểm số tập trung (ít phân tán) hơn lớp B dù khoảng biến thiên R bằng nhau."
+      }
+    },
+    {
+      "id": "blk_les_math12_c3_b1_11",
+      "lessonId": "les_math12_c3_b1",
+      "blockType": "summary",
+      "schemaVersion": 1,
+      "orderIndex": 11,
+      "status": "draft",
+      "payload": {
+        "title": "Tóm tắt: Khoảng biến thiên và khoảng tứ phân vị",
+        "points": [
+          "Khoảng biến thiên ghép nhóm R là ước lượng từ đầu mút ngoài của các lớp khác rỗng.",
+          "Quy ước trung vị khác nhau giữa cỡ mẫu lẻ và chẵn ở mẫu rời rạc; mẫu ghép nhóm dùng giả thiết phân bố đều trong lớp để nội suy.",
+          "Khoảng tứ phân vị Δ_Q = Q₃ − Q₁ đo độ phân tán của 50% dữ liệu trung tâm và bền vững trước ngoại lệ."
+        ]
+      }
+    },
+    {
+      "id": "blk_les_math12_c3_b1_12",
+      "lessonId": "les_math12_c3_b1",
+      "blockType": "reference",
+      "schemaVersion": 1,
+      "orderIndex": 12,
+      "status": "draft",
+      "payload": {
+        "label": "Tài liệu biên soạn nội bộ: Khoảng biến thiên và khoảng tứ phân vị mẫu ghép nhóm",
+        "citation": "EDITORIAL-MATH12-C3-L9"
+      }
+    }
+  ],
+  "provenance": {
+    "kind": "original_editorial_content",
+    "externalTextCopied": false,
+    "reviewStatus": "pending_independent_review"
+  }
+}
