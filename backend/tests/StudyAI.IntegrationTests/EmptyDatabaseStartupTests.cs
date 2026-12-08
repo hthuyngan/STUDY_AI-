@@ -74,8 +74,11 @@ public class EmptyDatabaseStartupTests
             using var scope = factory.Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
 
-            // Canonical Math 12 subject metadata may be ensured on startup; no demo/learning data should be created.
-            Assert.True(await db.ContentSubjects.AllAsync(s => s.Id == "sub_math12"));
+            // The normal testing fixture initializes only canonical subject metadata.
+            var canonicalSubjects = await db.ContentSubjects.Where(s => s.Code == "MATH12").ToListAsync();
+            Assert.Single(canonicalSubjects);
+            Assert.Equal("sub_math12", canonicalSubjects[0].Id);
+            Assert.Equal("MATH12", canonicalSubjects[0].Code);
             Assert.Equal(0, await db.ContentChapters.CountAsync());
             Assert.Equal(0, await db.ContentLessons.CountAsync());
             Assert.Equal(0, await db.ContentQuestions.CountAsync());
@@ -269,8 +272,8 @@ public class EmptyDatabaseStartupTests
             var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
 
             Assert.Equal(0, await db.Users.CountAsync());
-            // Canonical Math 12 subject metadata may be ensured on startup; no demo/learning data should be created.
-            Assert.True(await db.ContentSubjects.AllAsync(s => s.Id == "sub_math12"));
+            // Startup ensures exactly the canonical subject metadata, without demo/learning data.
+            Assert.Equal(0, await db.ContentSubjects.CountAsync());
             Assert.Equal(0, await db.ContentChapters.CountAsync());
             Assert.Equal(0, await db.ContentLessons.CountAsync());
         }

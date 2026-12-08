@@ -311,6 +311,16 @@ public class ContentCatalogIntegrationTests : IClassFixture<StudyAIApiFixture>
         Assert.Equal(3, paged.Total);
         Assert.Equal(2, paged.Items.Count);
 
+        using var secondPageReq = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/content/catalog/subjects?search={suffix}&page=2&pageSize=2&sort=code&direction=asc");
+        secondPageReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        var secondPageResp = await _client.SendAsync(secondPageReq);
+        Assert.Equal(HttpStatusCode.OK, secondPageResp.StatusCode);
+        var secondPage = await secondPageResp.Content.ReadFromJsonAsync<CatalogPagedResponseDto<CatalogSubjectDto>>(_jsonOptions);
+        Assert.NotNull(secondPage);
+        Assert.Equal(3, secondPage.Total);
+        Assert.Single(secondPage.Items);
+        Assert.DoesNotContain(paged.Items.Select(x => x.Id), id => secondPage.Items.Any(item => item.Id == id));
+
         // 8. Verify StaffAuditLogs recorded
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();

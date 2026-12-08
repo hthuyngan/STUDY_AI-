@@ -163,6 +163,7 @@ public class StudentAssessmentService : ILearnerAssessmentService
                         .ThenInclude(l => l!.Chapter)
                             .ThenInclude(c => c!.CurriculumEdition)
                                 .ThenInclude(e => e!.Curriculum)
+                                    .ThenInclude(c => c!.Subject)
                     .Include(a => a.AssessmentQuestions)
                         .ThenInclude(aq => aq.Question)
                     .FirstOrDefaultAsync(a => a.Id == dto.AssessmentId, cancellationToken);
@@ -196,8 +197,7 @@ public class StudentAssessmentService : ILearnerAssessmentService
                 }
 
                 resolvedLessonId = assessmentEntity.LessonId;
-                resolvedSubjectId = assessmentEntity.Lesson.Chapter.SubjectId
-                    ?? assessmentEntity.Lesson.Chapter.CurriculumEdition?.Curriculum?.SubjectId
+                resolvedSubjectId = Features.Content.AssessmentPublicationReadiness.ResolveAssessmentSubjectId(assessmentEntity)
                     ?? string.Empty;
 
                 if (!string.IsNullOrWhiteSpace(dto.LessonId) &&

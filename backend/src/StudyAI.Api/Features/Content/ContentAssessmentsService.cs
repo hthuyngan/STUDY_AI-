@@ -560,7 +560,7 @@ public class ContentAssessmentsService : IContentAssessmentsService
             !string.Equals(q.AssessmentId, assessment.Id, StringComparison.Ordinal))
             throw new ValidationException("Items", $"Câu hỏi '{questionId}' không thuộc bài học của bài đánh giá này.");
 
-        var assessmentSubjectId = assessment.Lesson?.Chapter?.SubjectId;
+        var assessmentSubjectId = AssessmentPublicationReadiness.ResolveAssessmentSubjectId(assessment);
         if (!string.IsNullOrWhiteSpace(assessmentSubjectId))
         {
             if (string.IsNullOrWhiteSpace(q.SubjectId) ||

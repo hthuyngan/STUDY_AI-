@@ -16,10 +16,10 @@ public static class AssessmentPublicationReadiness
             issues.Add(Issue("chapter_unpublished", null, "Chương liên kết chưa được kích hoạt và xuất bản."));
         var edition = chapter?.CurriculumEdition;
         var curriculum = edition?.Curriculum;
-        var assessmentSubjectId = chapter?.SubjectId ?? curriculum?.SubjectId;
+        var assessmentSubjectId = ResolveAssessmentSubjectId(assessment);
         if (string.IsNullOrWhiteSpace(assessmentSubjectId))
             issues.Add(Issue("assessment_scope_missing", null, "Không xác định được môn học của đề; hãy liên kết đề với chương trình Toán 12 đã xuất bản."));
-        else if (!ProductScope.IsSupportedSubjectId(chapter?.SubjectId ?? curriculum?.Subject?.Code ?? assessmentSubjectId))
+        else if (!ProductScope.IsSupportedSubjectId(assessmentSubjectId))
             issues.Add(Issue("assessment_scope_unsupported", null, "Bài đánh giá nằm ngoài phạm vi Toán lớp 12 được hỗ trợ."));
         if (edition != null && (edition.Status != "published" || curriculum?.Status != "published"))
             issues.Add(Issue("curriculum_unpublished", null, "Chương trình hoặc phiên bản chương trình liên kết chưa được xuất bản."));
@@ -80,11 +80,36 @@ public static class AssessmentPublicationReadiness
         var chapterId = assessment.Lesson?.ChapterId;
         if (!string.IsNullOrWhiteSpace(q.ChapterId) && !string.Equals(q.ChapterId, chapterId, StringComparison.Ordinal))
             issues.Add(Issue("question_scope_mismatch", q.Id, $"Câu hỏi {q.Id} không thuộc chương của đề đánh giá này."));
-        var subjectId = assessment.Lesson?.Chapter?.SubjectId;
-        if (!string.IsNullOrWhiteSpace(subjectId) && !string.IsNullOrWhiteSpace(q.SubjectId) && !string.Equals(q.SubjectId, subjectId, StringComparison.Ordinal))
+        var subjectId = ResolveAssessmentSubjectId(assessment);
+        if (ProductScope.IsSupportedSubjectId(subjectId) &&
+            !string.Equals(q.SubjectId, ProductScope.SubjectId, StringComparison.Ordinal))
+            issues.Add(Issue("question_subject_mismatch", q.Id, $"Câu hỏi {q.Id} không thuộc đúng môn học của đề."));
+        else if (!string.IsNullOrWhiteSpace(subjectId) &&
+                 !ProductScope.IsSupportedSubjectId(subjectId) &&
+                 !string.Equals(q.SubjectId, subjectId, StringComparison.Ordinal))
             issues.Add(Issue("question_subject_mismatch", q.Id, $"Câu hỏi {q.Id} không thuộc đúng môn học của đề."));
         if (!ProductScope.IsSupportedGrade(q.Grade))
             issues.Add(Issue("question_grade_mismatch", q.Id, $"Câu hỏi {q.Id} nằm ngoài phạm vi lớp 12."));
+    }
+
+    /// <summary>
+    /// Content questions use the legacy canonical subject id, while curriculum
+    /// entities use a catalog subject id. Resolve the product subject only from
+    /// the explicit chapter binding or the catalog subject code.
+    /// </summary>
+    public static string? ResolveAssessmentSubjectId(ContentAssessment assessment)
+    {
+        var chapter = assessment.Lesson?.Chapter;
+        if (!string.IsNullOrWhiteSpace(chapter?.SubjectId))
+            return chapter.SubjectId;
+
+        var curriculumSubjectCode = chapter?.CurriculumEdition?.Curriculum?.Subject?.Code;
+        if (string.IsNullOrWhiteSpace(curriculumSubjectCode))
+            return null;
+
+        return ProductScope.IsSupportedSubjectId(curriculumSubjectCode)
+            ? ProductScope.SubjectId
+            : curriculumSubjectCode;
     }
 
     private static string NormalizeType(string? type) => (type ?? string.Empty).Trim().ToLowerInvariant().Replace('_', '-');

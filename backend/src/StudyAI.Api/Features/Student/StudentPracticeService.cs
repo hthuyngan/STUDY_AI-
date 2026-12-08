@@ -233,7 +233,7 @@ public class StudentPracticeService : ILearnerPracticeService
         var readinessIssues = Features.Content.AssessmentPublicationReadiness.Evaluate(assessment);
         if (readinessIssues.Count > 0)
             throw new ConflictException("Bài đánh giá hiện chưa khả dụng. Content cần xử lý điều kiện xuất bản trước khi học sinh có thể bắt đầu.");
-        var subjectId = chapter.SubjectId ?? chapter.CurriculumEdition?.Curriculum?.SubjectId ?? string.Empty;
+        var subjectId = ResolveAssessmentSubjectId(chapter);
         ProductScope.EnforceScope(subjectId, "12");
         var linked = assessment.AssessmentQuestions.OrderBy(aq => aq.OrderIndex).ToList();
         var selected = new List<(ContentQuestion Question, double Points, string QuestionType)>();
@@ -351,13 +351,29 @@ public class StudentPracticeService : ILearnerPracticeService
     private static bool IsPublishedAssessmentScope(ContentAssessment assessment)
     {
         var chapter = assessment.Lesson?.Chapter;
-        if (chapter == null || !ProductScope.IsSupportedSubjectId(chapter.SubjectId ?? chapter.CurriculumEdition?.Curriculum?.SubjectId)) return false;
+        if (chapter == null) return false;
+        var subjectId = ResolveAssessmentSubjectId(chapter);
+        if (!ProductScope.IsSupportedSubjectId(subjectId)) return false;
         var edition = chapter.CurriculumEdition;
         if (edition == null) return true;
         var curriculum = edition.Curriculum;
         return edition.Status == "published" && curriculum?.Status == "published" &&
                (curriculum.GradeLevel == null || curriculum.GradeLevel.Status != "archived") &&
                (curriculum.Subject == null || curriculum.Subject.Status != "archived");
+    }
+
+    private static string ResolveAssessmentSubjectId(ContentChapter chapter)
+    {
+        if (!string.IsNullOrWhiteSpace(chapter.SubjectId))
+            return chapter.SubjectId;
+
+        var curriculumSubject = chapter.CurriculumEdition?.Curriculum?.Subject;
+        if (curriculumSubject != null && ProductScope.IsSupportedSubjectId(curriculumSubject.Code))
+            return ProductScope.SubjectId;
+
+        return chapter.CurriculumEdition?.Curriculum?.Subject?.Code is { Length: > 0 } code
+            ? (ProductScope.IsSupportedSubjectId(code) ? ProductScope.SubjectId : code)
+            : string.Empty;
     }
 
     private static bool IsSupportedExamQuestionType(string? type) => NormalizeQuestionType(type) is
