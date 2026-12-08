@@ -11,7 +11,8 @@
 - BE `StudyAI.UnitTests` (`LessonContentBlockValidationTests` + `Teacher`): **49/49 PASS** (R1-CX-02 resolved).
 - BE `StudyAI.IntegrationTests` (`ClassroomAssignmentIntegrationTests` + `Math12TeacherWorkspaceTests`): **16/16 PASS**.
 - E2E API (Teacher create/assign -> Student submit -> Teacher grade -> Student view -> IDOR 403 -> R1-CX-01 removal preserves history): **PASS**.
-- Playwright Browser QA (unified sidebar, 3 tabs, modal, legacy routes, 1440/768/375 responsive, 0 HTTP 5xx): **PASS**.
+- Playwright Browser QA (`a2_browser_qa.mjs`, exit code 0, **15/15 PASS**): unified sidebar, 3 tabs, exam row, `Kiểm tra mới` modal, legacy routes, 1440/768/375 responsive, 0 unexpected console errors, 0 HTTP 5xx (R2-CX-02 closed).
+- Exam Lifecycle E2E (`StudyAIDb_Clean_f528a927668d48f199ce39ec493c5b0d`, `Testing`): published Math12 assessment -> create/publish exam -> student attempt/finalize -> `publishResults` false->true visibility -> Teacher B/Student `403` IDOR/RBAC (R2-CX-01 closed).
 
 ## Next Action
-- **Codex R2**: Review A2 diff and `ROUND2_IMPLEMENTATION.md`, write `docs/reviews/teacher-v2/ROUND2_CODEX_REVIEW.md`.
+- **Codex R2 Re-review**: Verify closure of `R2-CX-01` and `R2-CX-02` in `ROUND2_IMPLEMENTATION.md`.

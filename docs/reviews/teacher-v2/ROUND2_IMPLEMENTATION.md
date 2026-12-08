@@ -21,4 +21,15 @@
   - Teacher B IDOR (`GET submissions`, `POST grade`) -> `403 Forbidden`.
   - Student removal preserves submission/grade history (`activeStudents=0, preservedSubmissions=1`).
 - **Playwright Browser QA (`http://127.0.0.1:5173`, `Testing` DB)**:
-  - Unified sidebar (`Bài tập và kiểm tra`), 3 tabs (`Bài đã giao`, `Bài nộp`, `Kết quả`), real assignment row (`Bai tap E2E T06-T08`), `Bài tập mới` modal, legacy deep links (`/teacher/assignments`, `/teacher/grading`, `/teacher/question-bank`), and responsive `1440x900`, `768x1024`, `375x812` (no horizontal overflow) -> **PASS** (`0` HTTP 5xx; only expected `401` on initial unauthenticated `/api/v1/auth/refresh`).
+  - **Final Scoped Run (`a2_browser_qa.mjs`)**: `node ".../scratch/a2_browser_qa.mjs"` -> **Command exited with code 0**, **15/15 PASS** (unified sidebar `Bài tập và kiểm tra`, 3 tabs `Bài đã giao`/`Bài nộp`/`Kết quả`, exam row `Kiem tra 15p Ham so`, `Kiểm tra mới` modal, legacy routes `/teacher/assignments`, `/teacher/grading`, `/teacher/question-bank`, responsive `1440x900`/`768x1024`/`375x812` with 0 horizontal overflow, 0 unexpected console errors, 0 HTTP 5xx).
+  - **Reconciliation of earlier exit-code-1 runs (R2-CX-02)**: Earlier exploratory runs exited 1 due to script selector/assertion issues only, not app defects: (1) ESM `playwright` import path, (2) `.cm-modal input[type="text"]` selector mismatch, (3) modal button text mismatch, (4) `Escape` key not closing `TeacherAssignmentsPage` modal before clicking tab, and (5) `14/15` run failing solely because the script's `consoleErrors` check flagged the browser's expected initial unauthenticated `401` on `/api/v1/auth/refresh`.
+
+## 4. R2-CX-01 Closure — Exam Lifecycle E2E (`StudyAIDb_Clean_f528a927668d48f199ce39ec493c5b0d`, `Testing`)
+- Seeded published eligible Math12 assessment `asmt-math12-qa` + question `q-math12-qa-1` (`sub_math12`, grade `12`) in isolated `StudyAIDb_Clean_f528a927668d48f199ce39ec493c5b0d`.
+- `GET /api/v1/teacher/workspace/assessment-sources` -> `1` eligible source (`asmt-math12-qa`).
+- Teacher A created classroom + enrolled `learner@studyai.internal`, created exam `texam-a0bba6e67c0a479c8bae3fa1e56455cb` (`Kiem tra 15p Ham so`, `15` min), and published it (`PATCH /api/v1/teacher/workspace/exams/{id}/status` -> `status=published`, `linkedAssignmentId=assign-texam-a0bba6e67c0a479c8bae3fa1e56455cb`, `publishResults=False`).
+- Student listed `GET /api/v1/learner/classroom-exams` -> saw `Kiem tra 15p Ham so` (`publishResults=False`), started attempt `POST /api/v1/me/assessment-attempts` (`att_011cb5575a6748f8bc6d639ae46c8676`), and finalized `POST /api/v1/me/assessment-attempts/{id}/finalize` with `{"answers":{"q-math12-qa-1":["B"]}}`.
+- Before publication: `GET /api/v1/learner/classroom-exams` showed `publishResults=False` and `score` hidden.
+- Teacher A published results (`PATCH /api/v1/teacher/workspace/exams/{id}/status` with `{"status":"published","publishResults":true}`) -> `publishResults=True`.
+- After publication: `GET /api/v1/learner/classroom-exams` showed `publishResults=True`.
+- Cross-role IDOR/RBAC: Teacher B `GET .../results` -> `403`, Teacher B `PATCH .../status` -> `403`, Student `GET .../results` -> `403`.
