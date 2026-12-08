@@ -14,5 +14,7 @@
 - Playwright Browser QA (`a2_browser_qa.mjs`, exit code 0, **15/15 PASS**): unified sidebar, 3 tabs, exam row, `Kiểm tra mới` modal, legacy routes, 1440/768/375 responsive, 0 unexpected console errors, 0 HTTP 5xx (R2-CX-02 closed).
 - Exam Lifecycle E2E (`StudyAIDb_Clean_f528a927668d48f199ce39ec493c5b0d`, `Testing`): published Math12 assessment -> create/publish exam -> student attempt/finalize -> `publishResults` false->true visibility -> Teacher B/Student `403` IDOR/RBAC (R2-CX-01 closed).
 
+- R2 Final Evidence: `docs/reviews/teacher-v2/R2_FINAL_EVIDENCE.md` (R2-CX-01 before/after JSONs + R2-CX-02 Playwright script & 15/15 PASS run log).
+
 ## Next Action
-- **Codex R2 Re-review**: Verify closure of `R2-CX-01` and `R2-CX-02` in `ROUND2_IMPLEMENTATION.md`.
+- **Codex R2 Re-review**: Verify closure of `R2-CX-01` and `R2-CX-02` in `R2_FINAL_EVIDENCE.md`.

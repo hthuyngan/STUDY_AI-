@@ -1,0 +1,50 @@
+﻿{
+    "classroomExam":  {
+                          "id":  "texam-a0bba6e67c0a479c8bae3fa1e56455cb",
+                          "title":  "Kiem tra 15p Ham so",
+                          "durationMinutes":  15,
+                          "openAt":  null,
+                          "closeAt":  null,
+                          "publishResults":  true,
+                          "isOpen":  true
+                      },
+    "attempt":  {
+                    "id":  "att_011cb5575a6748f8bc6d639ae46c8676",
+                    "userId":  "usr_learner_898d48ae5add4735938cedc736c527f8",
+                    "assessmentId":  "asmt-math12-qa",
+                    "lessonId":  "les-math12-qa",
+                    "subjectId":  "sub_math12",
+                    "attemptNumber":  1,
+                    "startedAt":  "2026-12-08T14:15:42.2726795+00:00",
+                    "lastActivityAt":  "2026-12-08T14:16:02.7194189+00:00",
+                    "completedAt":  "2026-12-08T14:16:02.7194189+00:00",
+                    "completionStatus":  "completed",
+                    "successStatus":  "passed",
+                    "progressMeasure":  1,
+                    "scoreRaw":  1,
+                    "scoreMin":  0,
+                    "scoreMax":  1,
+                    "scoreScaled":  1,
+                    "sessionTimeMs":  0,
+                    "currentQuestionId":  null,
+                    "exitReason":  null,
+                    "suspendData":  null,
+                    "schemaVersion":  1,
+                    "isFinalized":  true,
+                    "finalizedAt":  "2026-12-08T14:16:02.7194189+00:00",
+                    "rowVersion":  "AAAAAAAAB/w=",
+                    "responses":  {
+                                      "q-math12-qa-1":  {
+                                                            "questionId":  "q-math12-qa-1",
+                                                            "selectedOptionIds":  [
+                                                                                      "B"
+                                                                                  ],
+                                                            "firstAnsweredAt":  "2026-12-08T14:16:02.7194189+00:00",
+                                                            "lastAnsweredAt":  "2026-12-08T14:16:02.7194189+00:00",
+                                                            "changeCount":  0,
+                                                            "timeSpentMs":  0,
+                                                            "isCorrect":  true
+                                                        }
+                                  }
+                }
+}
