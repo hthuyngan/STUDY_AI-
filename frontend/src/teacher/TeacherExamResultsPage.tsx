@@ -1,0 +1,93 @@
+import { useCallback, useEffect, useState } from 'react'
+import { AlertTriangle, Check, Eye, RefreshCw } from 'lucide-react'
+import { contentRequest, expectArray } from '../content/contentApi'
+import { teacherStatusClass, teacherStatusLabel } from './teacherStatus'
+
+interface ExamItem {
+  id: string
+  title: string
+  classroomId: string
+  sourceAssessmentId?: string
+  durationMinutes: number
+  publishResults: boolean
+  status: string
+}
+interface ClassroomRef { id?: string; classroomId?: string; name: string }
+interface ExamResult { id: string; userId: string; completionStatus: string; scoreScaled: number | null; completedAt: string | null }
+const dateTime = (value?: string) => value && Number.isFinite(Date.parse(value))
+  ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—'
+
+export default function TeacherExamResultsPage() {
+  const [exams, setExams] = useState<ExamItem[]>([])
+  const [classrooms, setClassrooms] = useState<ClassroomRef[]>([])
+  const [selected, setSelected] = useState<ExamItem | null>(null)
+  const [results, setResults] = useState<ExamResult[]>([])
+  const [loading, setLoading] = useState(true)
+  const [resultsLoading, setResultsLoading] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const [examResponse, classroomResponse] = await Promise.all([
+        contentRequest<unknown>('/api/v1/teacher/workspace/exams'),
+        contentRequest<unknown>('/api/v1/teacher/classrooms'),
+      ])
+      setExams(expectArray<ExamItem>(examResponse, 'đề kiểm tra'))
+      setClassrooms(expectArray<ClassroomRef>(classroomResponse, 'lớp giảng dạy'))
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không tải được danh sách kết quả đề kiểm tra.')
+    } finally { setLoading(false) }
+  }, [])
+
+  useEffect(() => { void load() }, [load])
+
+  const viewResults = async (exam: ExamItem) => {
+    setSelected(exam)
+    setResults([])
+    setResultsLoading(true)
+    setError(null)
+    try {
+      const data = await contentRequest<ExamResult[]>(`/api/v1/teacher/workspace/exams/${encodeURIComponent(exam.id)}/results`)
+      setResults(data)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không tải được kết quả đề kiểm tra.')
+    } finally { setResultsLoading(false) }
+  }
+
+  const togglePublication = async (exam: ExamItem) => {
+    if (pending || exam.status === 'draft') return
+    setPending(true)
+    setError(null)
+    setNotice(null)
+    try {
+      await contentRequest(`/api/v1/teacher/workspace/exams/${encodeURIComponent(exam.id)}/status`, {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: exam.status, publishResults: !exam.publishResults }),
+      })
+      const updated = { ...exam, publishResults: !exam.publishResults }
+      setExams(current => current.map(item => item.id === exam.id ? updated : item))
+      if (selected?.id === exam.id) setSelected(updated)
+      setNotice(updated.publishResults ? 'Đã công bố kết quả đề kiểm tra.' : 'Đã ẩn kết quả đề kiểm tra.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể cập nhật trạng thái công bố kết quả.')
+    } finally { setPending(false) }
+  }
+
+  const classroomName = (id: string) => classrooms.find(item => (item.id ?? item.classroomId) === id)?.name ?? 'Lớp không xác định'
+
+  return <section className="teacher-section teacher-exam-results">
+    <header className="cm-header"><div><h2>Kết quả đề kiểm tra</h2><p>Xem lượt làm và quản lý việc công bố điểm theo chính sách hiện hành.</p></div><button type="button" className="cm-btn" onClick={() => void load()} disabled={loading}><RefreshCw size={15} /> Làm mới</button></header>
+    {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={18} />{error}</div>}
+    {notice && <div className="cm-alert cm-alert-success" role="status"><Check size={18} />{notice}</div>}
+    <div className="cm-table-wrap"><table className="cm-table teacher-exam-table"><thead><tr><th>Đề kiểm tra</th><th>Lớp</th><th>Trạng thái</th><th>Công bố điểm</th><th>Thao tác</th></tr></thead><tbody>
+      {loading ? <tr><td colSpan={5}>Đang tải đề kiểm tra…</td></tr> : exams.length === 0 ? <tr><td colSpan={5}>Chưa có đề kiểm tra.</td></tr> : exams.map(exam => <tr key={exam.id}><td><strong>{exam.title}</strong><small className="teacher-muted">{exam.durationMinutes} phút</small></td><td>{classroomName(exam.classroomId)}</td><td><span className={`cm-badge ${teacherStatusClass(exam.status)}`}>{teacherStatusLabel(exam.status)}</span></td><td>{exam.publishResults ? 'Đã công bố' : 'Chưa công bố'}</td><td><div className="cm-actions"><button type="button" className="cm-btn cm-btn-sm" onClick={() => void viewResults(exam)}><Eye size={14} /> Xem kết quả</button><button type="button" className="cm-btn cm-btn-sm" disabled={pending || exam.status === 'draft'} title={exam.status === 'draft' ? 'Phát hành đề trước khi công bố kết quả.' : undefined} onClick={() => void togglePublication(exam)}>{exam.publishResults ? 'Ẩn điểm' : 'Công bố điểm'}</button></div></td></tr>)}
+    </tbody></table></div>
+    {selected && <section className="teacher-section"><header className="cm-header"><div><h3>{selected.title}</h3><p>{classroomName(selected.classroomId)} · {selected.publishResults ? 'Kết quả đã công bố' : 'Kết quả đang ẩn với học sinh'}</p></div></header>
+      {resultsLoading ? <p role="status">Đang tải lượt làm…</p> : results.length === 0 ? <p className="teacher-muted">Chưa có lượt làm bài.</p> : <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Mã học sinh</th><th>Trạng thái</th><th>Điểm chuẩn hóa</th><th>Hoàn thành lúc</th></tr></thead><tbody>{results.map(result => <tr key={result.id}><td>{result.userId}</td><td>{result.completionStatus}</td><td>{result.scoreScaled ?? '—'}</td><td>{dateTime(result.completedAt ?? undefined)}</td></tr>)}</tbody></table></div>}
+    </section>}
+  </section>
+}

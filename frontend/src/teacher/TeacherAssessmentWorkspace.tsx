@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { BarChart3, ClipboardCheck, FileText } from 'lucide-react'
 import TeacherAssignmentsPage from './TeacherAssignmentsPage'
 import TeacherGradingPage from './TeacherGradingPage'
+import TeacherExamResultsPage from './TeacherExamResultsPage'
 
 type WorkspaceTab = 'assignments' | 'submissions' | 'results'
 const tabs: { id: WorkspaceTab; label: string; icon: typeof FileText }[] = [
@@ -25,7 +26,7 @@ export default function TeacherAssessmentWorkspace() {
     <div role="tabpanel" aria-label={tabs.find(item => item.id === tab)?.label}>
       {tab === 'assignments' && <TeacherAssignmentsPage />}
       {tab === 'submissions' && <TeacherGradingPage initialTab="submissions" showTabs={false} />}
-      {tab === 'results' && <TeacherGradingPage initialTab="grades" showTabs={false} />}
+      {tab === 'results' && <><TeacherGradingPage initialTab="grades" showTabs={false} /><TeacherExamResultsPage /></>}
     </div>
   </section>
 }

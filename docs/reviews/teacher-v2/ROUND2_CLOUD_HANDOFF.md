@@ -12,7 +12,7 @@
 - Completed `CreateDraftRevisionFromPublishedAsync` on the `ILessonCompositionService` unit-test stub with the same unused-member `NotImplementedException` pattern.
 - Consolidated Teacher navigation into one `Bài tập và kiểm tra` entry. The shared workspace presents exactly three top-level tabs: `Bài đã giao`, `Bài nộp`, and `Kết quả`. Existing legacy routes still open the shared workspace, with assignments, grading, and question-bank paths routed to the closest supported tab.
 - Added explicit `Bài tập mới` and `Kiểm tra mới` actions. Assignment creation uses the existing classroom assignment API. Exam creation uses the existing API to select a published, eligible assessment source with its approved question set, then creates a draft exam. The current backend does not expose a contract for assembling a new exam from individually selected question-bank rows, so that behavior was not fabricated.
-- Submission grading and assignment results use the existing teacher submissions/grades APIs. Exam publication and exam result retrieval continue through the existing exam status/results APIs on the assigned-exams table.
+- Submission grading and assignment results use the existing teacher submissions/grades APIs. The `Kết quả` tab also lists exam outcomes, loads attempts, and controls result publication through the existing exam status/results APIs.
 - Applied the existing `cm-*` components, Teacher tokens, and responsive CSS. Assessment tabs remain horizontally usable on narrow screens; tables retain their existing horizontal overflow behavior.
 - Existing pages, API clients, DTOs, permissions, learner workflows and persisted models remain in use; no mock fallback or new business rules added.
 
@@ -33,5 +33,5 @@
 1. On an isolated `Testing` connection to a fresh `StudyAIDb_Clean_{GUID}` with DatabaseSafetyGuard enabled, verify removal creates an audit record containing enrollment provenance and actor/time, active membership disappears, and assignments, submissions, attempts and grades remain. Re-enroll and verify prior removal evidence remains.
 2. Run filtered `LessonContentBlockValidationTests`, then targeted Teacher unit/integration tests and the scoped full Teacher checks. Never use `StudyAIDb`.
 3. Browser QA the unified workspace at 1440/768/375: create and assign an assignment; create an exam from an eligible published assessment source; review submissions; grade and view assignment results; publish/view exam results under existing policy; verify loading/error/empty and pending states.
-4. Verify teacher A cannot access teacher B's classes, assignments, submissions, grades or results; check learner visibility and legacy deep links for all three old routes.
+4. Verify teacher A cannot access teacher B's classes, assignments, submissions, grades or results; check learner visibility, exam result publication and legacy deep links for all three old routes.
 5. Report actual SQL/browser evidence and any failures in `ROUND2_IMPLEMENTATION.md`; do not call A2 fully accepted on Cloud checks alone.
