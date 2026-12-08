@@ -234,15 +234,12 @@ public class ControllerRouteDiscoveryTests
         Assert.True(missingEndpoints.Count == 0,
             $"API Contract Regression! {missingEndpoints.Count} baseline endpoint(s) missing from assembly:\n" +
             string.Join("\n", missingEndpoints));
+        Assert.DoesNotContain(registeredEndpoints, endpoint =>
+            endpoint.Contains("api/v1/me/notes", StringComparison.OrdinalIgnoreCase));
 
-        // Approved feature extensions (Workstream 6: Authenticated learner notes persistence + P01: Multi-subject catalog)
+        // Approved feature extensions (P01: Multi-subject catalog)
         var approvedExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "GET api/v1/me/notes",
-            "GET api/v1/me/notes/{param}",
-            "POST api/v1/me/notes",
-            "PUT api/v1/me/notes/{param}",
-            "DELETE api/v1/me/notes/{param}",
             "GET api/v1/content/catalog/grades",
             "GET api/v1/content/catalog/grades/{param}",
             "POST api/v1/content/catalog/grades",

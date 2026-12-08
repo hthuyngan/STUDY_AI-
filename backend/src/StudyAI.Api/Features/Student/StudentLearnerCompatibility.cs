@@ -125,8 +125,8 @@ public class LearnerPracticeController : StudentPracticeController
 [NonController]
 public class LearnerProfileController : StudentProfileController
 {
-    public LearnerProfileController(ILearnerProfileService profileService, IStudentNotesService notesService)
-        : base(profileService, notesService) { }
+    public LearnerProfileController(ILearnerProfileService profileService, IStudentSectionBookmarksService bookmarksService)
+        : base(profileService, bookmarksService) { }
 }
 
 [NonController]

@@ -1,0 +1,21 @@
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  StudyAI.Api -> D:\TN\backend\src\StudyAI.Api\bin\Debug\net10.0\StudyAI.Api.dll
+  StudyAI.UnitTests -> D:\TN\backend\tests\StudyAI.UnitTests\bin\Debug\net10.0\StudyAI.UnitTests.dll
+Test run for D:\TN\backend\tests\StudyAI.UnitTests\bin\Debug\net10.0\StudyAI.UnitTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+[xUnit.net 00:00:00.00] xUnit.net VSTest Adapter v3.1.4+50e68bbb8b (64-bit .NET 10.0.15)
+[xUnit.net 00:00:00.46]   Discovering: StudyAI.UnitTests
+[xUnit.net 00:00:00.73]   Discovered:  StudyAI.UnitTests
+[xUnit.net 00:00:00.78]   Starting:    StudyAI.UnitTests
+[xUnit.net 00:00:02.55]   Finished:    StudyAI.UnitTests
+  Passed StudyAI.UnitTests.ControllerRouteDiscoveryTests.PracticeDashboardStatsRoute_MustMapToExactlyOneAction [711 ms]
+  Passed StudyAI.UnitTests.ControllerRouteDiscoveryTests.BaselineRouteContract_All236EndpointsMustBePresentAndMatchExactly [585 ms]
+  Passed StudyAI.UnitTests.ControllerRouteDiscoveryTests.EntireApiAssembly_HasZeroDuplicateRouteAndMethodCollisions [377 ms]
+  Passed StudyAI.UnitTests.ControllerRouteDiscoveryTests.LegacyControllerAliases_MustNotBeDiscoveredByMvc [7 ms]
+
+Test Run Successful.
+Total tests: 4
+     Passed: 4
+ Total time: 3,8245 Seconds
+EXIT_CODE=0

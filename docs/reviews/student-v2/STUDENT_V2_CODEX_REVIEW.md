@@ -1,6 +1,7 @@
 # Student V2 — SV05 Codex Final Closure Review
 
 - **Target commit reviewed**: `258d862fc40657fab8c1392965641f6ecdff9cf0`
+- **Latest pushed closure commit**: `2028eafb4b80033097703d3eedf9b6e9ed05488b`
 - **Scope**: SV05 findings and requested Student workflows only. No other role re-audit.
 - **Decision**: **NOT ACCEPTED — required evidence/decision is incomplete**
 
@@ -28,7 +29,7 @@
 | SV05-02 | **OPEN** | The 9 targeted tests are partial. The required exam lifecycle was skipped in the old run and has not produced real attempt/result evidence. Several requested workflows lack tests/results. |
 | SV05-03 | **OPEN** | 14/14 remains smoke/display QA. Business state transitions and persistence are not verified in browser evidence. |
 | SV05-04 | Partially remediated | Script source is corrected, but authenticated rerun could not run without credentials. |
-| SV05-05 | **OPEN** | Schema, historical rows, and legacy API were preserved. No owner approval to retain the API as a final product decision is evidenced. |
+| SV05-05 | **PARTIALLY REMEDIATED / OPEN** | Codex removed Notes UI/API/service/entity and added an isolated migration that drops only `user_study_notes`; route discovery, build, EF model check and bookmark targeted test pass. Production backup/`RESTORE VERIFYONLY`, production migration, and historical-row deletion are not evidenced. |
 | SV05-06 | Reused / closed | Existing isolated authorized/unauthorized response evidence remains valid. |
 | SV05-07 | Deferred | Six reported lint warnings remain non-blocking; not re-audited here. |
 
@@ -39,5 +40,9 @@
 - FIX03 state/data verification after browser actions for the remaining business workflows.
 - FIX04 authenticated browser rerun with supplied test credentials to validate the corrected 401 behavior.
 - FIX05 project-owner decision about continued legacy Notes API compatibility. No schema/data deletion was done.
+
+### Current Codex Notes remediation evidence
+
+The source now implements the owner-authorized removal path. The isolated migration SQL is limited to `user_study_notes`; no production database was accessed. Acceptance remains open until the required production backup/restore verification gate and production migration decision are evidenced.
 
 No final acceptance document is issued. Do not mark the Student workflow set closed while these items remain open or unevidenced.

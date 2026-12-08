@@ -451,7 +451,6 @@ public class ContentLessonsService : IContentLessonsService
             await _db.AiConversations.AnyAsync(c => c.LessonId == lessonId, ct) ||
             await _db.AiLearningRecommendations.AnyAsync(r => r.LessonId == lessonId, ct) ||
             await _db.UserSectionBookmarks.AnyAsync(b => b.LessonId == lessonId, ct) ||
-            await _db.UserStudyNotes.AnyAsync(n => n.LessonId == lessonId, ct) ||
             await _db.ContentRevisions.AnyAsync(r => r.ContentId == lessonId && r.ContentType == "lesson", ct);
 
         if (hasDependents)

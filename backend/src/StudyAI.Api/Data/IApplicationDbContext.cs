@@ -35,7 +35,6 @@ public interface IApplicationDbContext
     DbSet<AiHintUsage> AiHintUsages { get; }
     DbSet<AiLearningRecommendation> AiLearningRecommendations { get; }
     DbSet<SystemSetting> SystemSettings { get; }
-    DbSet<UserStudyNote> UserStudyNotes { get; }
     DbSet<UserSectionBookmark> UserSectionBookmarks { get; }
     DbSet<GradeLevel> GradeLevels { get; }
     DbSet<CatalogSubject> CatalogSubjects { get; }
