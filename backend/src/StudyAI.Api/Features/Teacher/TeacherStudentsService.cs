@@ -170,6 +170,14 @@ public class TeacherStudentsService : ITeacherStudentsService
             throw new NotFoundException("Học sinh không có trong lớp học này");
         }
 
+        var removedAt = _clock.UtcNow;
+        await _auditWriter.WriteStaffAuditAsync(
+            "teacher_classroom_student_removed",
+            "classroom_student",
+            enrollment.Id,
+            JsonSerializer.Serialize(new { enrollment.ClassroomId, enrollment.StudentId, enrollment.EnrolledAt }),
+            JsonSerializer.Serialize(new { removedAt, removedBy = userId, removedByRole = userRole }),
+            cancellationToken);
         _db.ClassroomStudents.Remove(enrollment);
         classroom.UpdatedAt = _clock.UtcNow;
         await _db.SaveChangesAsync(cancellationToken);

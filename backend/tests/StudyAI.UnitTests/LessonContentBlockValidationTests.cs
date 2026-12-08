@@ -96,6 +96,7 @@ public class LessonContentBlockValidationTests
     private sealed class StubLessonCompositionService : ILessonCompositionService
     {
         public Task<LessonCompositionDto> GetLessonCompositionAsync(string lessonId, CancellationToken ct = default) => throw new NotImplementedException();
+        public Task<string> CreateDraftRevisionFromPublishedAsync(string lessonId, IReadOnlyList<LessonContentBlockInputDto> blocks, string actorId, string reason, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<LessonCompositionDto> ReplaceLessonCompositionAsync(string lessonId, ReplaceLessonCompositionRequestDto request, string actorId, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<LessonRevisionPageDto> GetRevisionsAsync(string lessonId, int page = 1, int pageSize = 20, CancellationToken ct = default) => throw new NotImplementedException();
         public Task<LessonCompositionDto> RollbackToRevisionAsync(string lessonId, string revisionId, RollbackLessonRevisionRequestDto request, string actorId, CancellationToken ct = default) => throw new NotImplementedException();

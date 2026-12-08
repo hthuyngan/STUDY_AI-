@@ -33,3 +33,11 @@
 
 ## Next Action
 - **Codex R1**: Review A1 diff and `ROUND1_IMPLEMENTATION.md`, write `docs/reviews/teacher-v2/ROUND1_CODEX_REVIEW.md`.
+
+## A2 Cloud checkpoint
+- A2.1–A2.2 implementation committed in `ROUND2_CLOUD_HANDOFF.md` (commit SHA is the current branch HEAD after cloud commit).
+- R1 P2: classroom removal now records an audit event with enrollment provenance and actor/time before removing the active membership; prior learning records are not deleted. Isolated SQL verification is pending.
+- R1 P2: unit stub now implements `CreateDraftRevisionFromPublishedAsync`; backend test compilation is unverified because Cloud lacks .NET SDK.
+- Unified T06–T08: one navigation entry and tabbed workspace reuse existing assignment/exam, submission/grading/result, and question-bank API-backed screens. Legacy routes map to matching tabs.
+- Frontend checks: typecheck/build/Vitest recorded in handoff; SQL/Browser QA pending Antigravity Local.
+- Current stage: A2 Cloud handoff; no final acceptance claim.

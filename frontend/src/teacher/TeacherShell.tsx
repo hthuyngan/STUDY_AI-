@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  BarChart3, BookOpen, Bot, CalendarDays, ChevronDown, ChevronRight, ClipboardCheck, FileText,
+  BarChart3, BookOpen, Bot, CalendarDays, ChevronDown, ChevronRight, ClipboardCheck,
   FolderOpen, GraduationCap, LayoutDashboard, LifeBuoy, LogOut, Menu, School,
   ShieldCheck, UserRound, X, type LucideIcon,
 } from 'lucide-react'
@@ -8,13 +8,11 @@ import type { AuthUser } from '../auth'
 import TeacherOverviewPage from './TeacherOverviewPage'
 import TeacherSchedulePage from './TeacherSchedulePage'
 import TeacherClassroomsPage from './TeacherClassroomsPage'
-import TeacherAssignmentsPage from './TeacherAssignmentsPage'
+import TeacherAssessmentWorkspace from './TeacherAssessmentWorkspace'
 import TeacherMaterialsPage from './TeacherMaterialsPage'
-import TeacherGradingPage from './TeacherGradingPage'
 import TeacherAnalyticsPage from './TeacherAnalyticsPage'
 import TeacherAiAssistantPage from './TeacherAiAssistantPage'
 import TeacherSupportPage from './TeacherSupportPage'
-import TeacherQuestionBankPage from './TeacherQuestionBankPage'
 import TeacherProfilePage from './TeacherProfilePage'
 import TeacherCoursesPage from './TeacherCoursesPage'
 import '../content/content.css'
@@ -22,13 +20,14 @@ import './teacher.css'
 
 export type TeacherView =
   | 'overview' | 'schedule' | 'classrooms' | 'courses' | 'assignments' | 'materials'
-  | 'grading' | 'analytics' | 'ai-assistant' | 'support' | 'question-bank' | 'profile'
+  | 'grading' | 'analytics' | 'ai-assistant' | 'support' | 'question-bank' | 'profile' | 'assessment'
 
 export const TEACHER_VIEW_LABELS: Record<TeacherView, string> = {
   overview: 'Tổng quan',
   schedule: 'Lịch giảng dạy',
   classrooms: 'Lớp học',
   courses: 'Khóa học của tôi',
+  assessment: 'Bài tập, kiểm tra và chấm điểm',
   assignments: 'Bài tập & Đề kiểm tra',
   materials: 'Học liệu',
   grading: 'Chấm điểm & Kết quả',
@@ -47,10 +46,8 @@ const NAV_GROUPS: { label: string; items: { view: TeacherView; label: string; ic
     { view: 'courses', label: 'Khóa học của tôi', icon: BookOpen },
   ] },
   { label: 'HỌC LIỆU & ĐÁNH GIÁ', items: [
-    { view: 'assignments', label: 'Bài tập & Đề kiểm tra', icon: FileText },
     { view: 'materials', label: 'Học liệu', icon: FolderOpen },
-    { view: 'question-bank', label: 'Ngân hàng câu hỏi', icon: BookOpen },
-    { view: 'grading', label: 'Chấm điểm & Kết quả', icon: ClipboardCheck },
+    { view: 'assessment', label: 'Bài tập, kiểm tra và chấm điểm', icon: ClipboardCheck },
   ] },
   { label: 'PHÂN TÍCH & HỖ TRỢ', items: [
     { view: 'analytics', label: 'Phân tích học tập', icon: BarChart3 },
@@ -62,6 +59,7 @@ const NAV_GROUPS: { label: string; items: { view: TeacherView; label: string; ic
 
 function parseTeacherRoute(): TeacherView {
   const path = location.pathname.replace(/^\/teacher\/?/, '').split('/')[0]
+  if (['assignments', 'grading', 'question-bank'].includes(path)) return 'assessment'
   if (path && path in TEACHER_VIEW_LABELS) return path as TeacherView
   const view = new URLSearchParams(location.search).get('view')
   if (view && view in TEACHER_VIEW_LABELS) return view as TeacherView
@@ -108,9 +106,11 @@ export default function TeacherShell({ user, onLogout }: { user: AuthUser; onLog
   const [menuOpen, setMenuOpen] = useState(false)
   const [activeView, setActiveView] = useState<TeacherView>(parseTeacherRoute)
   const navigate = (view: TeacherView) => {
-    setActiveView(view)
-    const nextUrl = `/teacher/${view}`
-    if (location.pathname !== nextUrl) window.history.pushState({}, '', nextUrl)
+    const assessmentTab = view === 'assignments' ? 'assignments' : view === 'grading' ? 'submissions' : view === 'question-bank' ? 'questions' : null
+    const normalizedView = assessmentTab ? 'assessment' : view
+    setActiveView(normalizedView)
+    const nextUrl = assessmentTab ? `/teacher/assessment?tab=${assessmentTab}` : `/teacher/${view}`
+    if (`${location.pathname}${location.search}` !== nextUrl) window.history.pushState({}, '', nextUrl)
     setMenuOpen(false)
   }
 
@@ -158,12 +158,10 @@ export default function TeacherShell({ user, onLogout }: { user: AuthUser; onLog
         {activeView === 'schedule' && <TeacherSchedulePage />}
         {activeView === 'classrooms' && <TeacherClassroomsPage />}
         {activeView === 'courses' && <TeacherCoursesPage />}
-        {activeView === 'assignments' && <TeacherAssignmentsPage />}
+        {activeView === 'assessment' && <TeacherAssessmentWorkspace />}
         {activeView === 'materials' && <TeacherMaterialsPage />}
-        {activeView === 'grading' && <TeacherGradingPage />}
         {activeView === 'analytics' && <TeacherAnalyticsPage />}
         {activeView === 'ai-assistant' && <TeacherAiAssistantPage onNavigate={navigate} />}
-        {activeView === 'question-bank' && <TeacherQuestionBankPage />}
         {activeView === 'profile' && <TeacherProfilePage user={user} />}
         {activeView === 'support' && <TeacherSupportPage userEmail={user.email ?? ''} />}
       </main>
