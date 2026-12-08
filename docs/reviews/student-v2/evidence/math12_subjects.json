@@ -1,0 +1,10 @@
+﻿{
+    "id":  "sub_math12",
+    "name":  "Toán 12",
+    "code":  "MATH12",
+    "grade":  "12",
+    "description":  "Chương trình Toán học Lớp 12 theo chuẩn GDPT 2018",
+    "orderIndex":  0,
+    "chapterCount":  0,
+    "lessonCount":  0
+}

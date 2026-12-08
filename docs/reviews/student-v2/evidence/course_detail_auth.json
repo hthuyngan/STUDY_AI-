@@ -1,0 +1,24 @@
+﻿{
+    "nonexistentStatus":  404,
+    "approved":  {
+                     "id":  "crs_8d973f0318e2439fbaa0d990518760ae",
+                     "teacherId":  "tch_d85b5603ae5c40ffb23b00ffd8a4e232",
+                     "title":  "Khoa hoc Toan 12 Approved",
+                     "description":  "",
+                     "subject":  "Toan hoc",
+                     "grade":  "12",
+                     "priceVnd":  200000,
+                     "status":  "approved",
+                     "rejectionReason":  null,
+                     "submittedAt":  "2026-12-08T15:53:01.2147988",
+                     "reviewedAt":  "2026-12-08T15:53:01.4492622",
+                     "reviewedBy":  "usr_admin_0fbe75f95c8f4d93b320f7bd77422bcf",
+                     "publishedAt":  "2026-12-08T15:53:01.4492622",
+                     "createdAt":  "2026-12-08T15:53:00.9646226",
+                     "updatedAt":  "2026-12-08T15:53:01.4492622",
+                     "rowVersion":  "AAAAAAAAB/E="
+                 },
+    "draftStatus":  404,
+    "teacherStatus":  403,
+    "unauthStatus":  401
+}

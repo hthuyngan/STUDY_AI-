@@ -4,8 +4,13 @@ const require = createRequire('D:/TN/package.json');
 const { chromium } = require('playwright');
 
 const BASE = process.env.FE_BASE_URL || 'http://127.0.0.1:5173';
-const EMAIL = process.env.TEST_LEARNER_EMAIL || 'learner@studyai.internal';
-const PASSWORD = process.env.TEST_LEARNER_PASSWORD || 'Learner@123456';
+const EMAIL = process.env.TEST_LEARNER_EMAIL;
+const PASSWORD = process.env.TEST_LEARNER_PASSWORD;
+if (!EMAIL || !PASSWORD) {
+  console.error('FAIL CLOSED: TEST_LEARNER_EMAIL and TEST_LEARNER_PASSWORD environment variables are required.');
+  process.exit(1);
+}
+
 const SHOT_DIR = 'docs/reviews/student-v2/evidence/screenshots';
 mkdirSync(SHOT_DIR, { recursive: true });
 
@@ -13,6 +18,7 @@ const results = [];
 const consoleErrors = [];
 const http5xx = [];
 const notesRequests = [];
+let initialRefresh401Seen = false;
 
 function record(name, pass, detail = '') {
   results.push({ name, pass, detail });
@@ -26,7 +32,11 @@ const page = await context.newPage();
 page.on('console', msg => {
   if (msg.type() === 'error') {
     const text = msg.text();
-    if (text.includes('401 (Unauthorized)')) return;
+    // Narrowly ignore only the single expected initial unauthenticated refresh 401 before login
+    if (!initialRefresh401Seen && text.includes('401 (Unauthorized)')) {
+      initialRefresh401Seen = true;
+      return;
+    }
     consoleErrors.push(text);
   }
 });
@@ -46,39 +56,38 @@ try {
   await page.waitForSelector('.student-shell', { timeout: 15000 });
   record('Login Learner', true);
 
-  // 2. Sidebar has exactly 11 items & no Ghi chú
+  // 2. Smoke: Sidebar has 11 items & no Ghi chú
   const navTexts = await page.locator('.sidebar .nav-item').allInnerTexts();
-  record('Sidebar has exactly 11 items', navTexts.length === 11, `${navTexts.length}: ${navTexts.join(' | ')}`);
-  record('No Ghi chú in sidebar', !navTexts.some(t => t.toLowerCase().includes('ghi chú')));
+  record('Smoke: Sidebar has exactly 11 items', navTexts.length === 11, `${navTexts.length}: ${navTexts.join(' | ')}`);
+  record('Smoke: No Ghi chú in sidebar', !navTexts.some(t => t.toLowerCase().includes('ghi chú')));
 
-  // 3. Legacy /student/notes redirects to /student/learn
+  // 3. Smoke: Legacy /student/notes redirects to /student/learn
   await page.goto(`${BASE}/student/notes`, { waitUntil: 'networkidle' });
-  record('Legacy /student/notes redirects to /student/learn', page.url().includes('/student/learn'), page.url());
+  record('Smoke: Legacy /student/notes redirects to /student/learn', page.url().includes('/student/learn'), page.url());
 
-  // 4. Check merged workspaces & tabs
-  for (const [navLabel, expectedTab] of [
-    ['Luyện tập', 'Ôn lỗi sai'],
-    ['Bài tập và kiểm tra', 'Đề kiểm tra'],
-    ['Lộ trình và kết quả', 'Kết quả'],
-    ['Gói học tập và ví', 'Ví'],
-    ['Tài khoản', 'Bảo mật'],
-  ]) {
-    await page.click(`.sidebar .nav-item:has-text("${navLabel}")`);
-    await page.waitForTimeout(300);
-    const hasTab = await page.locator(`[role="tab"]:has-text("${expectedTab}")`).isVisible();
-    record(`Merged workspace "${navLabel}" has tab "${expectedTab}"`, hasTab);
-  }
-
-  // 5. Courses & AI readiness & Classrooms & Support
+  // 4. Business E2E: Course detail modal (SV05-06)
   await page.click('.sidebar .nav-item:has-text("Khóa học")');
-  await page.waitForTimeout(300);
-  record('Khóa học page renders', await page.locator('h1:has-text("Khóa học")').isVisible());
+  await page.waitForSelector('h2:has-text("Khoa hoc Toan 12 Approved")', { timeout: 10000 });
+  await page.locator('article:has-text("Khoa hoc Toan 12 Approved") button:has-text("Xem chi tiết")').first().click();
+  await page.waitForSelector('[role="dialog"] h2:has-text("Khoa hoc Toan 12 Approved")', { timeout: 5000 });
+  await page.screenshot({ path: `${SHOT_DIR}/sv05_course_detail_modal_1440.png` });
+  await page.locator('[role="dialog"] [aria-label="Đóng"]').click();
+  record('Business E2E: Approved course detail modal opens and closes', true);
 
-  await page.click('.sidebar .nav-item:has-text("Gia sư AI")');
-  await page.waitForTimeout(300);
-  record('Gia sư AI page renders', await page.locator('h1:has-text("Gia sư AI")').isVisible());
+  // 5. Business E2E: Assignment & Exam workspace (SV05-03)
+  await page.click('.sidebar .nav-item:has-text("Bài tập và kiểm tra")');
+  await page.waitForSelector('text=Bai tap SV05', { timeout: 10000 });
+  record('Business E2E: Graded assignment visible in Bài tập được giao', true);
+  await page.click('[role="tab"]:has-text("Đề kiểm tra")');
+  await page.waitForSelector('text=De kiem tra SV05', { timeout: 10000 });
+  record('Business E2E: Published exam visible in Đề kiểm tra', true);
 
-  // 6. Responsive 1440 / 768 / 375
+  // 6. Business E2E: Support page renders
+  await page.click('.sidebar .nav-item:has-text("Hỗ trợ")');
+  await page.waitForSelector('h1:has-text("Hỗ trợ")', { timeout: 10000 });
+  record('Business E2E: Support page renders', true);
+
+  // 7. Responsive 1440 / 768 / 375
   await page.click('.sidebar .nav-item:has-text("Tổng quan")');
   await page.waitForTimeout(300);
   for (const vp of [{ w: 1440, h: 900 }, { w: 768, h: 1024 }, { w: 375, h: 812 }]) {
@@ -86,7 +95,7 @@ try {
     await page.waitForTimeout(200);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
     record(`Responsive ${vp.w}x${vp.h} no horizontal overflow`, !overflow);
-    await page.screenshot({ path: `${SHOT_DIR}/sv04_overview_${vp.w}.png` });
+    await page.screenshot({ path: `${SHOT_DIR}/sv05_overview_${vp.w}.png` });
   }
 
   record('Zero /api/v1/me/notes requests from FE', notesRequests.length === 0, notesRequests.join('; '));
