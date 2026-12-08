@@ -1,30 +1,33 @@
 # Student V2 — Status
 
-- **Current Stage**: **SV05 Final Review — CHANGES REQUIRED**
-- **Target commit reviewed**: `5cbaa98835c439a105c5e3615846286944d8c6df`
-- **Review artifact**: `STUDENT_V2_CODEX_REVIEW.md`
-- **Final acceptance**: Not created. P1 evidence-integrity and workflow-coverage findings remain open.
+- **Current Stage**: **SV05 Final Closure — NOT ACCEPTED**
+- **Target commit**: `258d862fc40657fab8c1392965641f6ecdff9cf0`
+- **Codex remediation commit**: pending
+- **Final acceptance**: Not created; required workflows remain unproven.
 
-## Closed or substantially evidenced
+## Reused evidence reviewed
 
-- 11-item sidebar and merged workspace navigation.
-- Math 12 source guards and legacy notes redirect.
-- Student notes UI/API call removal.
-- Bookmark service injection boundary and targeted bookmark isolation test.
-- Historical notes table/data preservation in the bounded diff.
-- Approved-only course list/detail source filter.
-- Frontend typecheck/lint/build/test claims as reported by SV04; six lint warnings remain deferred.
+- SV05-01: prior explicit API status assertions and negative control in the original SV04 evidence.
+- SV05-06: approved course detail `200`, draft/nonexistent `404`, unauthenticated `401`, and teacher `403` in `course_detail_auth.json`.
+- Assignment workflow: prior assign → submit → grade → learner score (`9`) evidence in `assignment_graded.json`.
+- Original 14/14 browser run is retained as smoke/navigation and display evidence only.
 
-## Open SV05 findings
+## Codex remediation performed
 
-- **SV05-01 P1:** API RBAC script catches its own `Expected 403` assertion and can report PASS for any response.
-- **SV05-02 P1:** Required learner assignment/exam/practice/classroom/course-detail/finance/account/support workflows lack real isolated evidence.
-- **SV05-03 P1:** Browser QA is navigation/smoke coverage, not business E2E for the required workflows.
-- **SV05-04 P1:** Browser script has hardcoded credential fallbacks and ignores all console 401s.
-- **SV05-05 P2:** Notes API compatibility/deprecation decision is undocumented.
-- **SV05-06 P2:** Course detail approved/404/access cases are not evidenced.
-- **SV05-07 P3:** Six existing lint warnings remain deferred.
+- Removed the exam-attempt skip branch. The API script now fails on any start status other than `201`, requires an attempt ID, finalizes, checks score visibility before/after publication, and writes paired JSON containing both IDs.
+- Tightened browser 401 handling: no console 401 is silently discarded; only a pre-login response whose path is exactly `/api/v1/auth/refresh` is classified as the expected initial refresh. Other 401s are unexpected.
+- Ran targeted integration coverage against `StudyAIDb_Clean_95003111b3a643a08b2b99b464a13f09` in `Testing`: 9 passed, 0 failed, 0 skipped. Detailed log and TRX are indexed in `STUDENT_V2_FINAL_EVIDENCE.md`.
+- Re-ran the API and browser scripts after the security edits. Both failed closed with exit code `1` because this workspace has no E2E credentials. No external API, bank, or LLM service was called.
 
-## Required next action
+## Open acceptance items
 
-SV03–SV04 should refresh only the evidence for SV05-01 through SV05-06 using `StudyAIDb_Clean_{GUID}` and sanitized artifacts. Then Codex Local performs a delta review. Do not run against or write to `StudyAIDb`; do not create a branch/worktree; do not change application source in this review.
+- **FIX01 / SV05-02 — OPEN:** the real exam lifecycle did not run. Prior log shows `409` because assessment fixture `asmt-math12-sv` has no valid questions. No exam lifecycle JSON with real `examId` and `attemptId` exists.
+- **FIX02 / SV05-02 — OPEN:** targeted tests cover a subset only. Profile update, wallet purchase/entitlement, standalone bookmark persistence, and AI ownership/entitlement have no corresponding passing evidence in this remediation run. No real LLM was invoked.
+- **FIX03 / SV05-03 — OPEN:** current browser script remains display/navigation coverage. No state-verified learner business workflow run is available; current rerun lacked credentials.
+- **FIX04 / SV05-04 — PARTIALLY REMEDIATED:** fallback credentials and broad 401 suppression are removed/narrowed in source. The rerun fail-closed due absent credentials, so authenticated browser QA for the changed rule is not evidenced.
+- **FIX05 / SV05-05 — OPEN:** legacy notes API and data/schema remain intact. Compatibility is technically preserved, but there is no explicit project-owner approval in the supplied evidence to retain it as a final product decision. Student UI has no notes navigation and prior evidence reports zero FE notes calls.
+- **SV05-07 — DEFERRED:** six pre-existing lint warnings remain outside this closure run.
+
+## Decision
+
+**NOT ACCEPTED.** Do not create `STUDENT_V2_FINAL_ACCEPTANCE.md` and do not report SV05 closed while FIX01–FIX05 still lack the required evidence/decision. No production database was accessed or modified.

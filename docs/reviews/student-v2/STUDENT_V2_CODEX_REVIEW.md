@@ -1,74 +1,43 @@
-# Student V2 — SV05 Codex Final Review
+# Student V2 — SV05 Codex Final Closure Review
 
-- **Target commit:** `5cbaa98835c439a105c5e3615846286944d8c6df`
-- **Scope:** bounded Student V2 diff only; no Admin, Content Manager, or Teacher re-audit.
-- **Review result:** **CHANGES REQUIRED**
+- **Target commit reviewed**: `258d862fc40657fab8c1392965641f6ecdff9cf0`
+- **Scope**: SV05 findings and requested Student workflows only. No other role re-audit.
+- **Decision**: **NOT ACCEPTED — required evidence/decision is incomplete**
 
-## Executive result
+## Evidence distinction
 
-The implementation contains the planned 11-item Student navigation, merged workspaces, Math 12 guards, notes UI removal, independent bookmark injection, and approved-course detail filtering. The submitted evidence is insufficient for final acceptance, and the API E2E RBAC assertions are unsound: each `try` block throws `Expected 403` after a successful request, then catches that own assertion exception and still prints PASS. The browser script also uses hardcoded credential fallbacks and suppresses every console message containing `401 (Unauthorized)`. These are P1 evidence-integrity findings.
+### Reviewed and reused from existing evidence
 
-No P0 data-loss or critical security issue was proven in this bounded review. This is not a security certification.
+- SV05-01 explicit API status assertions, RBAC negative control, and learner access checks in the earlier API log.
+- SV05-06 approved detail and draft/nonexistent/unauthenticated/cross-role cases in `evidence/course_detail_auth.json`.
+- Assignment assign → submit → grade → score `9` in `evidence/assignment_graded.json`.
+- Existing browser 14/14 run, limited to navigation, visible content, responsive layout, console/5xx, and notes-request smoke checks.
 
-## Evidence reviewed
+### Remediation executed by Codex for this closure
 
-- Implementation report, API contracts, findings, status, cloud handoff, implementation plan.
-- Bounded diff from the SV01 baseline to target commit.
-- `docs/reviews/student-v2/evidence/sv04_api_e2e.ps1` and log.
-- `sv04_browser_qa.mjs` and log.
-- JSON artifacts, screenshots, and `student-sv04-targeted.trx`.
+- `evidence/sv04_api_e2e.ps1`: removed the conditional skip for exam start. Any non-201 response now fails. It requires an attempt ID, finalizes, checks score null before result publication and populated afterward, and writes `exam_before_publish.json` / `exam_after_publish.json` with `examId` and `attemptId`.
+- `evidence/sv04_browser_qa.mjs`: removed blanket console 401 suppression. A 401 response is classified as expected only before login on the exact `/api/v1/auth/refresh` path; all console errors remain visible and fail the zero-console-error assertion.
+- Targeted integration tests: 9/9 pass on `StudyAIDb_Clean_95003111b3a643a08b2b99b464a13f09` under `Testing`; see the saved log/TRX in `STUDENT_V2_FINAL_EVIDENCE.md`.
+- Re-runs of API/browser scripts on the current machine both exit `1` at fail-closed credential checks. No credentials were available; these are configuration failures, not passing E2E runs.
 
-The TRX contains four passing targeted integration tests: bookmark isolation, legacy note CRUD isolation/validation, and teacher course approval workflow. It does not evidence the required learner assignment/exam/practice/classroom/finance/profile/support workflows.
+## Finding status
 
-## Findings
+| Finding | Status | Closure assessment |
+|---|---|---|
+| SV05-01 | Reused / closed | Prior explicit HTTP status evidence and negative control retained. |
+| SV05-02 | **OPEN** | The 9 targeted tests are partial. The required exam lifecycle was skipped in the old run and has not produced real attempt/result evidence. Several requested workflows lack tests/results. |
+| SV05-03 | **OPEN** | 14/14 remains smoke/display QA. Business state transitions and persistence are not verified in browser evidence. |
+| SV05-04 | Partially remediated | Script source is corrected, but authenticated rerun could not run without credentials. |
+| SV05-05 | **OPEN** | Schema, historical rows, and legacy API were preserved. No owner approval to retain the API as a final product decision is evidenced. |
+| SV05-06 | Reused / closed | Existing isolated authorized/unauthorized response evidence remains valid. |
+| SV05-07 | Deferred | Six reported lint warnings remain non-blocking; not re-audited here. |
 
-### SV05-01 — P1 — RBAC assertion can report PASS on a non-403 response
+## Open requested workflows
 
-`sv04_api_e2e.ps1` uses:
+- FIX01 exam `start → finalize → before/after publication score`; valid question fixture must be provisioned. Old `409` is not accepted as a pass.
+- FIX02 complete proof for lesson progress and bookmark persistence; practice create/resume/submit/results; classroom join/member access; wallet top-up/ledger/purchase/entitlement/idempotency; profile update; support create/reply; AI ownership and entitlement.
+- FIX03 state/data verification after browser actions for the remaining business workflows.
+- FIX04 authenticated browser rerun with supplied test credentials to validate the corrected 401 behavior.
+- FIX05 project-owner decision about continued legacy Notes API compatibility. No schema/data deletion was done.
 
-```powershell
-try { Invoke-RestMethod ...; throw 'Expected 403' } catch { Write-Output '[PASS] ...' }
-```
-
-A successful 200 response triggers `throw 'Expected 403'`, which is immediately caught and reported as PASS. The log therefore cannot establish HTTP 403. Replace with an explicit status capture (`Invoke-WebRequest` or a catch that checks `Response.StatusCode`) and fail unless status equals exactly 403 for both endpoints. Add a negative control proving a permitted endpoint is not treated as 403.
-
-### SV05-02 — P1 — Required business workflows lack executable evidence
-
-No accepted evidence demonstrates, with real isolated data: learner assignment load → submit → graded score; classroom exam start/finalize and score hidden before/present after publication; practice create/resume/submit; classroom join and member-only access; course detail approved/404 and learner authorization; profile/settings/support; wallet top-up/purchase/idempotency/entitlement. Existing JSON is mostly empty-state or status data (`subjects=0`, courses empty, wallet 0, no subscription, AI unconfigured). Teacher approval coverage cannot substitute for learner course-detail authorization or learner workflows.
-
-Minimum closure: targeted isolated tests/scripts with sanitized request/response JSON and exit codes for each flow, or a documented source-level contract proving an existing test covers it. Use only `StudyAIDb_Clean_{GUID}`.
-
-### SV05-03 — P1 — Browser evidence is smoke/navigation coverage, not business E2E
-
-The browser script verifies labels, tab visibility, redirects, overflow, console/5xx counts, and page headings. It does not submit assignments, exams, practice sessions, join/access a classroom, verify publication gating, bookmark toggle persistence, course detail approved/404, wallet/subscription mutation, or profile/support persistence. The 17/17 label is not evidence for those workflows. Add focused browser/API checks or mark each missing workflow NOT RUN.
-
-### SV05-04 — P1 — Browser QA masks credential/configuration and auth failures
-
-`sv04_browser_qa.mjs` falls back to `learner@studyai.internal` / `Learner@123456` when environment variables are absent. It also ignores every console error containing `401 (Unauthorized)`, contrary to the requirement to ignore only known initial refresh requests. Remove hardcoded credentials; fail closed when credentials are absent; narrowly classify one documented refresh request if needed and record it.
-
-### SV05-05 — P2 — Notes API remains enabled without retirement decision
-
-The Student FE makes zero notes calls and legacy notes route redirects, while the notes controller/table/data remain. This preserves compatibility, but the required endpoint retirement/deprecation and external-consumer decision is not evidenced. Document the compatibility/deprecation window and owner, or explicitly accept continued legacy API support as the final product decision. Keep schema and rows unchanged.
-
-### SV05-06 — P2 — Course detail authorization evidence is incomplete
-
-The source filters `Status == "approved"` and has learner authorization, but no evidence requests an approved detail, a non-approved/nonexistent ID returning 404, and cross-role/access behavior. Add isolated API cases and sanitized responses.
-
-### SV05-07 — P3 — Existing lint warnings remain
-
-The report records six pre-existing warnings. They are non-blocking if unchanged and outside the Student V2 touched logic; retain as deferred with ownership.
-
-## Findings SV-01–SV-08
-
-- SV-01 navigation: implementation appears closed; browser count is direct evidence.
-- SV-02 merged assignment/exam workspace: navigation exists, but learner submission/result publication evidence remains open under SV05-02/03.
-- SV-03 courses: approved-only source filter exists; detail evidence remains open under SV05-06.
-- SV-04 scoped service separation: source diff and bookmark integration test support closure.
-- SV-05 legacy routes/Math 12: route and source guards are present; content data was empty in the API artifact, so published-content behavior is not fully evidenced.
-- SV-06 lint warnings: deferred P3.
-- SV-07 notes/bookmarks boundary: injection separation and bookmark test support closure; endpoint retirement decision remains SV05-05.
-- SV-08 contracts: documented, but several required workflows remain unverified.
-
-## Acceptance decision
-
-**CHANGES REQUIRED.** Do not create final acceptance while P1 findings SV05-01 through SV05-04 remain open. After targeted remediation and evidence refresh, perform a delta review of these findings only. No source application changes are requested in this review document; remediation is owned by SV03–SV04.
+No final acceptance document is issued. Do not mark the Student workflow set closed while these items remain open or unevidenced.

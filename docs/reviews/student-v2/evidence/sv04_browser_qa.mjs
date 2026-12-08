@@ -18,7 +18,8 @@ const results = [];
 const consoleErrors = [];
 const http5xx = [];
 const notesRequests = [];
-let initialRefresh401Seen = false;
+const unauthorizedResponses = [];
+let loginSubmitted = false;
 
 function record(name, pass, detail = '') {
   results.push({ name, pass, detail });
@@ -31,19 +32,21 @@ const page = await context.newPage();
 
 page.on('console', msg => {
   if (msg.type() === 'error') {
-    const text = msg.text();
-    // Narrowly ignore only the single expected initial unauthenticated refresh 401 before login
-    if (!initialRefresh401Seen && text.includes('401 (Unauthorized)')) {
-      initialRefresh401Seen = true;
-      return;
-    }
-    consoleErrors.push(text);
+    consoleErrors.push(msg.text());
   }
 });
 page.on('request', req => {
   if (req.url().includes('/api/v1/me/notes')) notesRequests.push(req.url());
 });
 page.on('response', res => {
+  if (res.status() === 401) {
+    const url = new URL(res.url());
+    const expectedInitialRefresh = !loginSubmitted
+      && res.request().method() === 'POST'
+      && url.pathname === '/api/v1/auth/refresh'
+      && url.search === '';
+    unauthorizedResponses.push({ url: `${url.origin}${url.pathname}`, expectedInitialRefresh });
+  }
   if (res.status() >= 500) http5xx.push(`${res.status()} ${res.url()}`);
 });
 
@@ -52,6 +55,7 @@ try {
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await page.fill('input[type="email"]', EMAIL);
   await page.fill('input[type="password"]', PASSWORD);
+  loginSubmitted = true;
   await page.click('button[type="submit"]');
   await page.waitForSelector('.student-shell', { timeout: 15000 });
   record('Login Learner', true);
@@ -99,6 +103,8 @@ try {
   }
 
   record('Zero /api/v1/me/notes requests from FE', notesRequests.length === 0, notesRequests.join('; '));
+  const unexpected401 = unauthorizedResponses.filter(x => !x.expectedInitialRefresh);
+  record('Only pre-login /api/v1/auth/refresh may return 401', unexpected401.length === 0, JSON.stringify(unauthorizedResponses));
   record('Zero unexpected console errors', consoleErrors.length === 0, consoleErrors.join('; '));
   record('Zero HTTP 5xx', http5xx.length === 0, http5xx.join('; '));
 } finally {

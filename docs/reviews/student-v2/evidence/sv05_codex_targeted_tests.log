@@ -1,0 +1,10 @@
+Database: StudyAIDb_Clean_95003111b3a643a08b2b99b464a13f09 (Testing fixture enforced)
+Command: dotnet test backend/tests/StudyAI.IntegrationTests/StudyAI.IntegrationTests.csproj --no-restore --filter "FullyQualifiedName~LearnerDataIntegrationTests.PutAndGetLessonProgress_Succeeds|FullyQualifiedName~Math12UserWorkspaceTests.Learner_JoinClassroomByCode_And_Mistakes_WorkWithOwnership|FullyQualifiedName~PracticeIntegrationTests.PracticeFlow_Create_Answer_Submit_And_CheckStats|FullyQualifiedName~PracticeIntegrationTests.GetSessionResult_Lifecycle_Auth_Ownership_And_ResultPersistence|FullyQualifiedName~AdminPaymentsIntegrationTests.Admin_Payments_BankConfig_TopUp_VietQr_Confirm_And_DuplicateRef_WorkEndToEnd|FullyQualifiedName~AdminFirstIntegrationTests.SupportTicket_Ownership_Enforced_UserCannotReadOrReplyAnotherUsersTicket|FullyQualifiedName~AuthIntegrationTests.Register_Login_GetMe_Lifecycle_Succeeds|FullyQualifiedName~QuestionMappingAndAssessmentIntegrityTests.P05_DurableKey_FingerprintDuplicate_SkillMapping_AssessmentCompose_ZeroLeak_And_ImmutableFinalize|FullyQualifiedName~Math12TeacherWorkspaceTests.TeacherWorkspace_Ownership_Exams_Materials_Announcements_And_AiAssistant_Work" --logger "trx;LogFileName=student-sv05-codex-targeted.trx"
+  StudyAI.Api -> D:\TN\backend\src\StudyAI.Api\bin\Debug\net10.0\StudyAI.Api.dll
+  StudyAI.IntegrationTests -> D:\TN\backend\tests\StudyAI.IntegrationTests\bin\Debug\net10.0\StudyAI.IntegrationTests.dll
+Test run for D:\TN\backend\tests\StudyAI.IntegrationTests\bin\Debug\net10.0\StudyAI.IntegrationTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+Results File: D:\TN\backend\tests\StudyAI.IntegrationTests\TestResults\student-sv05-codex-targeted.trx
+
+Passed!  - Failed:     0, Passed:     9, Skipped:     0, Total:     9, Duration: 1 m 7 s - StudyAI.IntegrationTests.dll (net10.0)
+Exit code: 0

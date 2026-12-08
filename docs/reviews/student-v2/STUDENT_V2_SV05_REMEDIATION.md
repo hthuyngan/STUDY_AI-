@@ -15,3 +15,14 @@
 | `SV05-05` | P2 | **CLOSED** | Product compatibility decision documented: `/api/v1/me/notes*` and `user_study_notes` + content deletion guards are retained for backward compatibility (`LearnerNotesAndBookmarksIntegrationTests` & `ControllerRouteDiscoveryTests`), while `IStudentSectionBookmarksService` is decoupled and Student FE makes `0` calls to `/api/v1/me/notes`. |
 | `SV05-06` | P2 | **CLOSED** | Added isolated API cases in `sv04_api_e2e.ps1` (`course_detail_auth.json`): Approved (`200`), Draft (`404`), Nonexistent (`404`), Unauthenticated (`401`), Teacher role (`403`). |
 | `SV05-07` | P3 | **DEFERRED** | 6 pre-existing ESLint warnings in `AiManagement.tsx`, `MathEditor.tsx`, `StudentPracticePage.tsx`, `StudentWalletPage.tsx`, `studentShared.tsx` remain non-blocking (`0` errors). |
+
+## Codex Final Closure Delta — 2026-12-08
+
+The status table above records the earlier remediation submission and is not a final acceptance decision. Codex reviewed the evidence against target commit `258d862fc40657fab8c1392965641f6ecdff9cf0` and made the following bounded changes:
+
+- Removed the exam HTTP 409 skip path. The script now fails unless attempt start, finalize, and score visibility checks succeed; it writes JSON containing `examId` and `attemptId` before and after publication.
+- Removed general browser console 401 suppression. Only the exact pre-login `/api/v1/auth/refresh` response is classified as the expected initial refresh; other 401 responses are failures.
+- Ran nine targeted integration tests using `StudyAIDb_Clean_95003111b3a643a08b2b99b464a13f09` in `Testing`: 9 passed, 0 failed, 0 skipped. Log and TRX are indexed in `STUDENT_V2_FINAL_EVIDENCE.md`.
+- Re-ran both E2E scripts after edits. Both exited `1` at fail-closed checks because E2E credentials are not configured in this workspace. This does not count as passing API or browser E2E evidence.
+
+**Current decision: NOT ACCEPTED.** FIX01 exam lifecycle has not run and no before/after exam JSON exists. FIX02/FIX03 still lack evidence for several requested business workflows and state persistence. FIX04 source correction is made, but authenticated browser rerun is unavailable. For FIX05, legacy API/schema/history were preserved; the supplied material does not establish explicit project-owner approval to retain the API as a final product decision. See `STUDENT_V2_CODEX_REVIEW.md` and `STUDENT_V2_STATUS.md`. `STUDENT_V2_FINAL_ACCEPTANCE.md` was not created.

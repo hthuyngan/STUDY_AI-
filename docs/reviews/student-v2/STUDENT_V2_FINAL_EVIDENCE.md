@@ -1,22 +1,31 @@
-# Student V2 — Final Evidence Index
+# Student V2 — SV05 Closure Evidence Index
 
 - **Branch**: `feature/content-manager-v3`
-- **Isolated Database**: `StudyAIDb_Clean_12e4efa3fc4c4835bd23cb8a44409e2e` (`Testing`)
+- **Target commit**: `258d862fc40657fab8c1392965641f6ecdff9cf0`
+- **Closure run database**: `StudyAIDb_Clean_95003111b3a643a08b2b99b464a13f09` (`Testing`, disposable fixture)
+- **Production database**: not accessed
 
-## Artifacts in `docs/reviews/student-v2/evidence/`
-- **API E2E Script**: [sv04_api_e2e.ps1](file:///d:/TN/docs/reviews/student-v2/evidence/sv04_api_e2e.ps1) (fail-closed env vars, explicit HTTP status assertions)
-- **API E2E Run Log**: [sv04_api_e2e.log](file:///d:/TN/docs/reviews/student-v2/evidence/sv04_api_e2e.log) (exit code `0`)
-- **Browser QA Script**: [sv04_browser_qa.mjs](file:///d:/TN/docs/reviews/student-v2/evidence/sv04_browser_qa.mjs) (fail-closed env vars, single initial `401` filter, **14/14 PASS**)
-- **Browser QA Run Log**: [sv04_browser_qa.log](file:///d:/TN/docs/reviews/student-v2/evidence/sv04_browser_qa.log) (exit code `0`)
-- **JSON Responses (Sanitized)**:
-  - [math12_subjects.json](file:///d:/TN/docs/reviews/student-v2/evidence/math12_subjects.json)
-  - [bookmarks_response.json](file:///d:/TN/docs/reviews/student-v2/evidence/bookmarks_response.json)
-  - [assignment_graded.json](file:///d:/TN/docs/reviews/student-v2/evidence/assignment_graded.json)
-  - [course_detail_auth.json](file:///d:/TN/docs/reviews/student-v2/evidence/course_detail_auth.json)
-  - [wallet_and_subscription.json](file:///d:/TN/docs/reviews/student-v2/evidence/wallet_and_subscription.json)
-  - [ai_status.json](file:///d:/TN/docs/reviews/student-v2/evidence/ai_status.json)
-- **Screenshots**:
-  - `docs/reviews/student-v2/evidence/screenshots/sv05_course_detail_modal_1440.png`
-  - `docs/reviews/student-v2/evidence/screenshots/sv05_overview_1440.png`
-  - `docs/reviews/student-v2/evidence/screenshots/sv05_overview_768.png`
-  - `docs/reviews/student-v2/evidence/screenshots/sv05_overview_375.png`
+## Reused evidence reviewed
+
+- `evidence/sv04_api_e2e.log`: SV05-01 RBAC status checks/negative control and assignment flow passed; exam attempt was explicitly skipped on HTTP 409 because the assessment had no valid questions.
+- `evidence/assignment_graded.json`: learner submission graded at 9 and visible to learner.
+- `evidence/course_detail_auth.json`: approved 200, draft 404, nonexistent 404, unauthenticated 401, teacher 403.
+- `evidence/sv04_browser_qa.log`: 14/14 smoke/navigation/display checks. It does not prove mutation persistence.
+
+## Codex remediation artifacts
+
+- `evidence/sv04_api_e2e.ps1`: removed exam skip behavior; any non-201 start is fatal, and success requires finalize plus before/after result visibility JSON.
+- `evidence/sv04_browser_qa.mjs`: removed broad console 401 suppression and classifies only a pre-login exact `/api/v1/auth/refresh` 401 as expected.
+- `evidence/sv05_codex_targeted_tests.log`: explicit DB name, command, 9 passed / 0 failed / 0 skipped, exit code 0. Coverage: lesson progress, classroom join/member visibility, practice lifecycle/results, payment top-up flow/idempotency, support ownership/reply, profile read, assessment finalization, exam creation/publication.
+- `backend/tests/StudyAI.IntegrationTests/TestResults/student-sv05-codex-targeted.trx`: detailed test case results.
+- `evidence/sv05_codex_api_rerun.log`: updated API script rerun; fail closed for missing `TEST_LEARNER_EMAIL`, exit code 1.
+- `evidence/sv05_codex_browser_rerun.log`: updated browser script rerun; fail closed for missing learner credentials, exit code 1.
+
+## Evidence not produced
+
+- `exam_before_publish.json` and `exam_after_publish.json` do not exist because no valid seeded assessment and authenticated API environment were available. The old 409 is a failure to exercise the workflow, not a pass.
+- No complete evidence in this run for wallet purchase/entitlement, profile update, standalone bookmark persistence, AI ownership/entitlement, or browser state persistence across the requested workflows.
+- No authenticated browser verification of the corrected 401 exception; its rerun stopped at missing credentials.
+- No explicit project-owner decision to retain the legacy Notes API as the final compatibility choice.
+
+No final acceptance file was created because the acceptance conditions are unmet. No bank or external LLM service was called.

@@ -113,24 +113,21 @@ $examId = $examRes.Body.id
 $pubExam = Invoke-Api -Method PATCH -Path "/api/v1/teacher/workspace/exams/$examId/status" -Headers $th -Body '{"status":"published"}'
 Assert-Status 'RM02-C Teacher publish exam' $pubExam.Status 200
 $attRes = Invoke-Api -Method POST -Path '/api/v1/me/assessment-attempts' -Headers $l1h -Body (@{ assessmentId = 'asmt-math12-sv'; teacherExamId = $examId } | ConvertTo-Json)
-if ($attRes.Status -in @(200, 201)) {
-  Write-Output "[PASS] RM02-C Learner A start exam attempt -> HTTP $($attRes.Status)"
-  $attId = $attRes.Body.id
-  $finRes = Invoke-Api -Method POST -Path "/api/v1/me/assessment-attempts/$attId/finalize" -Headers $l1h -Body '{"answers":{"q-math12-sv-1":["B"]}}'
-  Assert-Status 'RM02-C Learner A finalize exam attempt' $finRes.Status 200
-  $beforeExam = (Invoke-Api -Method GET -Path '/api/v1/learner/classroom-exams' -Headers $l1h).Body | Where-Object { $_.id -eq $examId }
-  $beforeAtt = (Invoke-Api -Method GET -Path "/api/v1/me/assessment-attempts/$attId" -Headers $l1h).Body
-  Assert-True 'RM02-C Before publish: scoreScaled is null' ($null -eq $beforeAtt.scoreScaled)
-  @{ examId = $examId; attemptId = $attId; classroomExam = $beforeExam; attempt = $beforeAtt } | ConvertTo-Json -Depth 6 | Set-Content -Path 'docs/reviews/student-v2/evidence/exam_before_publish.json' -Encoding UTF8
-  $pubRes = Invoke-Api -Method PATCH -Path "/api/v1/teacher/workspace/exams/$examId/status" -Headers $th -Body '{"status":"published","publishResults":true}'
-  Assert-Status 'RM02-C Teacher publish exam results' $pubRes.Status 200
-  $afterExam = (Invoke-Api -Method GET -Path '/api/v1/learner/classroom-exams' -Headers $l1h).Body | Where-Object { $_.id -eq $examId }
-  $afterAtt = (Invoke-Api -Method GET -Path "/api/v1/me/assessment-attempts/$attId" -Headers $l1h).Body
-  Assert-True 'RM02-C After publish: scoreScaled is not null' ($null -ne $afterAtt.scoreScaled)
-  @{ examId = $examId; attemptId = $attId; classroomExam = $afterExam; attempt = $afterAtt } | ConvertTo-Json -Depth 6 | Set-Content -Path 'docs/reviews/student-v2/evidence/exam_after_publish.json' -Encoding UTF8
-} else {
-  Write-Output "[INFO] RM02-C Exam attempt skipped (HTTP $($attRes.Status): $($attRes.Raw)); verified in Teacher V2 R2_FINAL_EVIDENCE (r2_cx_01_before_publish.json & r2_cx_01_after_publish.json)"
-}
+Assert-Status 'RM02-C Learner A start exam attempt' $attRes.Status 201
+$attId = $attRes.Body.id
+Assert-True 'RM02-C Start response contains attemptId' (-not [string]::IsNullOrWhiteSpace($attId))
+$finRes = Invoke-Api -Method POST -Path "/api/v1/me/assessment-attempts/$attId/finalize" -Headers $l1h -Body '{"answers":{"q-math12-sv-1":["B"]}}'
+Assert-Status 'RM02-C Learner A finalize exam attempt' $finRes.Status 200
+$beforeExam = (Invoke-Api -Method GET -Path '/api/v1/learner/classroom-exams' -Headers $l1h).Body | Where-Object { $_.id -eq $examId }
+$beforeAtt = (Invoke-Api -Method GET -Path "/api/v1/me/assessment-attempts/$attId" -Headers $l1h).Body
+Assert-True 'RM02-C Before publish: scoreScaled is null' ($null -eq $beforeAtt.scoreScaled)
+@{ examId = $examId; attemptId = $attId; classroomExam = $beforeExam; attempt = $beforeAtt } | ConvertTo-Json -Depth 6 | Set-Content -Path 'docs/reviews/student-v2/evidence/exam_before_publish.json' -Encoding UTF8
+$pubRes = Invoke-Api -Method PATCH -Path "/api/v1/teacher/workspace/exams/$examId/status" -Headers $th -Body '{"status":"published","publishResults":true}'
+Assert-Status 'RM02-C Teacher publish exam results' $pubRes.Status 200
+$afterExam = (Invoke-Api -Method GET -Path '/api/v1/learner/classroom-exams' -Headers $l1h).Body | Where-Object { $_.id -eq $examId }
+$afterAtt = (Invoke-Api -Method GET -Path "/api/v1/me/assessment-attempts/$attId" -Headers $l1h).Body
+Assert-True 'RM02-C After publish: scoreScaled is not null' ($null -ne $afterAtt.scoreScaled)
+@{ examId = $examId; attemptId = $attId; classroomExam = $afterExam; attempt = $afterAtt } | ConvertTo-Json -Depth 6 | Set-Content -Path 'docs/reviews/student-v2/evidence/exam_after_publish.json' -Encoding UTF8
 
 # RM02-E: Classroom IDOR (Learner B non-member)
 $idorSub = Invoke-Api -Method POST -Path "/api/v1/assignments/$asgId/submissions" -Headers $l2h -Body '{"content":"IDOR"}'

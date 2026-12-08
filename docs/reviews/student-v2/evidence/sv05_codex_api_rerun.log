@@ -1,0 +1,8 @@
+FAIL CLOSED: Missing required environment variable 'TEST_LEARNER_EMAIL'.
+At D:\TN\docs\reviews\student-v2\evidence\sv04_api_e2e.ps1:6 char:5
++     throw "FAIL CLOSED: Missing required environment variable '$name' ...
++     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (FAIL CLOSED: Mi...LEARNER_EMAIL'.:String) [], RuntimeException
+    + FullyQualifiedErrorId : FAIL CLOSED: Missing required environment variable 'TEST_LEARNER_EMAIL'.
+
+Exit code: 1
