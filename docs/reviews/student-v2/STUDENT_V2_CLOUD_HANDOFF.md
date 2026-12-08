@@ -92,4 +92,4 @@ Backend build/unit tests, SQL/integration verification, authenticated API workfl
 
 ## Checkpoint publication
 
-Implementation source commit: pending. Push target is `origin/feature/content-manager-v3`; no merge to `main` is authorized. Final source commit SHA and push outcome will be recorded in this handoff and `STUDENT_V2_STATUS.md` after publication.
+Implementation source commit: `625fa9e`. Push target is `origin/feature/content-manager-v3`; no merge to `main` is authorized. Push outcome will be recorded in `STUDENT_V2_STATUS.md` after publication.

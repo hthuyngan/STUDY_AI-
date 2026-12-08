@@ -14,7 +14,7 @@
 - Tests: typecheck PASS; lint PASS with warnings (0 errors); frontend tests PASS 19/19; build PASS (large chunk size warning); `git diff --check` PASS. Latest final verification run outcomes are recorded in the handoff.
 - Browser QA at 375/768/1440, backend build/tests, SQL integration and real API workflow QA: NOT RUN in this Cloud frontend task; Antigravity SV03–SV04 owns them.
 - Production `StudyAIDb`: not accessed.
-- Commit and push status: pending publication of this checkpoint.
+- Implementation commit: `625fa9e`. Push status: pending.
 
 ## Decisions
 
