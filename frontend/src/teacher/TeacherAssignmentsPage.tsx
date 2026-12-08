@@ -103,8 +103,10 @@ export default function TeacherAssignmentsPage() {
     setFormOpen(false)
   }
 
-  const openAssignmentEditor = (assignment?: AssignmentItem) => {
-    if (tab === 'exams') {
+  const openAssignmentEditor = (assignment?: AssignmentItem, createTab?: Tab) => {
+    const editorTab = createTab ?? tab
+    setTab(editorTab)
+    if (editorTab === 'exams') {
       setEditing(null)
       setTitle('')
       setSourceAssessmentId('')
@@ -221,7 +223,7 @@ export default function TeacherAssignmentsPage() {
   const className = (id: string) => classrooms.find(cls => (cls.id ?? cls.classroomId) === id)?.name ?? 'Lớp không xác định'
 
   return <div className="teacher-page teacher-assignments">
-    <header className="cm-header"><div><h1>Bài tập & Đề kiểm tra</h1><p>Giao bài theo lớp và phát hành đề kiểm tra từ nguồn nội dung đã duyệt.</p></div><div className="cm-actions"><button type="button" className="cm-btn" onClick={() => void load()} disabled={loading}><RefreshCw size={16} className={loading ? 'spin' : ''} /> Làm mới</button><button type="button" className="cm-btn cm-btn-primary" onClick={() => openAssignmentEditor()}><Plus size={16} /> {tab === 'assignments' ? 'Giao bài tập' : 'Tạo đề kiểm tra'}</button></div></header>
+    <header className="cm-header"><div><h2>Bài tập và kiểm tra</h2><p>Giao bài theo lớp, theo dõi tiến độ và phát hành đề từ nguồn câu hỏi đã duyệt.</p></div><div className="cm-actions"><button type="button" className="cm-btn" onClick={() => void load()} disabled={loading}><RefreshCw size={16} className={loading ? 'spin' : ''} /> Làm mới</button><button type="button" className="cm-btn cm-btn-primary" onClick={() => openAssignmentEditor(undefined, 'assignments')}><Plus size={16} /> Bài tập mới</button><button type="button" className="cm-btn cm-btn-primary" onClick={() => openAssignmentEditor(undefined, 'exams')}><Plus size={16} /> Kiểm tra mới</button></div></header>
     {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={18} /><div><strong>Không thể hoàn tất thao tác</strong><div>{error}</div></div></div>}
     {notice && <div className="cm-alert cm-alert-success" role="status"><Check size={18} /><div>{notice}</div></div>}
     <div className="cm-tabs teacher-assignment-tabs" role="tablist" aria-label="Nội dung đánh giá"><button type="button" role="tab" aria-selected={tab === 'assignments'} className={`cm-tab ${tab === 'assignments' ? 'active' : ''}`} onClick={() => { setTab('assignments'); resetForm() }}>Bài tập ({assignments.length})</button><button type="button" role="tab" aria-selected={tab === 'exams'} className={`cm-tab ${tab === 'exams' ? 'active' : ''}`} onClick={() => { setTab('exams'); resetForm() }}>Đề kiểm tra ({exams.length})</button></div>

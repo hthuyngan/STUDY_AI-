@@ -27,14 +27,14 @@ export const TEACHER_VIEW_LABELS: Record<TeacherView, string> = {
   schedule: 'Lịch giảng dạy',
   classrooms: 'Lớp học',
   courses: 'Khóa học của tôi',
-  assessment: 'Bài tập, kiểm tra và chấm điểm',
-  assignments: 'Bài tập & Đề kiểm tra',
+  assessment: 'Bài tập và kiểm tra',
+  assignments: 'Bài tập và kiểm tra',
   materials: 'Học liệu',
-  grading: 'Chấm điểm & Kết quả',
+  grading: 'Bài tập và kiểm tra',
   analytics: 'Phân tích học tập',
   'ai-assistant': 'Trợ lý AI',
   support: 'Hỗ trợ',
-  'question-bank': 'Ngân hàng câu hỏi',
+  'question-bank': 'Bài tập và kiểm tra',
   profile: 'Hồ sơ tài khoản',
 }
 
@@ -47,7 +47,7 @@ const NAV_GROUPS: { label: string; items: { view: TeacherView; label: string; ic
   ] },
   { label: 'HỌC LIỆU & ĐÁNH GIÁ', items: [
     { view: 'materials', label: 'Học liệu', icon: FolderOpen },
-    { view: 'assessment', label: 'Bài tập, kiểm tra và chấm điểm', icon: ClipboardCheck },
+    { view: 'assessment', label: 'Bài tập và kiểm tra', icon: ClipboardCheck },
   ] },
   { label: 'PHÂN TÍCH & HỖ TRỢ', items: [
     { view: 'analytics', label: 'Phân tích học tập', icon: BarChart3 },

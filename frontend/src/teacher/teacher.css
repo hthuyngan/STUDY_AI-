@@ -10,6 +10,8 @@
 .teacher-shell .sidebar-footer { flex:0 0 auto; }
 .teacher-shell .brand { text-decoration:none; }
 .teacher-shell .teacher-main { width:100%; max-width:1560px; min-width:0; }
+.teacher-assessment-tabs { gap:6px; margin-bottom:18px; }
+.teacher-assessment-tabs .cm-tab { min-width:120px; }
 .teacher-main > * { min-width:0; }
 .teacher-main .cm-card { min-width:0; }
 .teacher-main .cm-table-wrap { max-width:100%; }
@@ -194,6 +196,10 @@
   .teacher-support-layout { grid-template-columns:1fr; }
 }
 @media (max-width:767px) {
+  .teacher-assessment-tabs { display:flex; overflow-x:auto; overscroll-behavior-x:contain; }
+  .teacher-assessment-tabs .cm-tab { flex:1 0 auto; }
+  .teacher-assignments > .cm-header { align-items:flex-start; }
+  .teacher-assignments > .cm-header .cm-actions { flex-wrap:wrap; }
   .teacher-shell .sidebar-content { overflow:hidden; }
   .teacher-shell .sidebar-content nav { overflow-y:auto; }
   .teacher-main .cm-table { min-width:680px; }

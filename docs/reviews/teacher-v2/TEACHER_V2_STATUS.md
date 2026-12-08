@@ -35,9 +35,12 @@
 - **Codex R1**: Review A1 diff and `ROUND1_IMPLEMENTATION.md`, write `docs/reviews/teacher-v2/ROUND1_CODEX_REVIEW.md`.
 
 ## A2 Cloud checkpoint
-- A2.1–A2.2 implementation committed in `ROUND2_CLOUD_HANDOFF.md` (commit SHA is the current branch HEAD after cloud commit).
-- R1 P2: classroom removal now records an audit event with enrollment provenance and actor/time before removing the active membership; prior learning records are not deleted. Isolated SQL verification is pending.
-- R1 P2: unit stub now implements `CreateDraftRevisionFromPublishedAsync`; backend test compilation is unverified because Cloud lacks .NET SDK.
-- Unified T06–T08: one navigation entry and tabbed workspace reuse existing assignment/exam, submission/grading/result, and question-bank API-backed screens. Legacy routes map to matching tabs.
-- Frontend checks: typecheck/build/Vitest recorded in handoff; SQL/Browser QA pending Antigravity Local.
-- Current stage: A2 Cloud handoff; no final acceptance claim.
+- **Round/step**: A2.1–A2.2 complete; handoff to Antigravity Local QA.
+- **Base**: `bd15d3e17dd70c01e49dd4194046c03d0007382d` on `feature/content-manager-v3`.
+- **Changed files**: `TeacherAssessmentWorkspace.tsx`, `TeacherAssignmentsPage.tsx`, `TeacherGradingPage.tsx`, `TeacherShell.tsx`, and `teacher.css`, plus this checkpoint and `ROUND2_CLOUD_HANDOFF.md`.
+- **Unified T06–T08**: sidebar entry `Bài tập và kiểm tra`; shared tabs `Bài đã giao`, `Bài nộp`, `Kết quả`. Creation actions choose assignment or exam. Exams select published eligible assessment sources via the existing API. Submission grading and results remain API-backed. Legacy routes still resolve to the shared workspace.
+- **R1 P2 enrollment**: current removal path writes enrollment provenance and actor/time to `StaffAuditLog` before deleting active membership. Existing schema suffices; isolated SQL verification is pending.
+- **R1 P2 test stub**: the interface member `CreateDraftRevisionFromPublishedAsync` is already present in `LessonContentBlockValidationTests` stub at this base. No further edit is needed; backend compilation is unverified.
+- **Checks run after edits**: FE typecheck PASS; lint PASS with 7 unrelated warnings; Vitest 19/19 PASS; production build PASS with existing large-chunk warning; `git diff --check` PASS.
+- **Not run**: .NET build/unit tests, SQL integration, authenticated Browser QA and viewport checks at 375/768/1440, due to Cloud environment limitations. Antigravity Local must complete those gates on isolated `StudyAIDb_Clean_{GUID}`.
+- **Current stage**: A2 Cloud handoff; no final acceptance claim.
