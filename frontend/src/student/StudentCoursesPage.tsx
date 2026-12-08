@@ -1,6 +1,23 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback } from 'react'
 import { BookOpen, RefreshCw } from 'lucide-react'
 import { contentRequest } from '../content/contentApi'
+import { EmptyState, ErrorState, PageHeader, useResource } from './studentShared'
 
-type Course={id:string;title:string;description:string;subject:string;grade:string;priceVnd:number;publishedAt?:string|null}
-export default function StudentCoursesPage(){const [items,setItems]=useState<Course[]>([]);const [loading,setLoading]=useState(true);const [error,setError]=useState('');const load=useCallback(async()=>{setLoading(true);setError('');try{const result=await contentRequest<{items:Course[]}>('/api/v1/student/courses');setItems(result.items)}catch(e){setError(e instanceof Error?e.message:'Không tải được khóa học.')}finally{setLoading(false)}},[]);useEffect(()=>{void load()},[load]);return <div className="student-page"><header className="cm-header"><div><h1>Khóa học giáo viên</h1><p>Danh sách khóa học được quản trị viên phê duyệt.</p></div><button className="cm-btn" onClick={()=>void load()} disabled={loading}><RefreshCw size={16}/>Làm mới</button></header>{error&&<p className="cm-error" role="alert">{error}</p>}{loading?<p role="status">Đang tải khóa học…</p>:items.length?<div className="student-course-grid">{items.map(course=><article className="panel" key={course.id}><BookOpen size={20}/><h2>{course.title}</h2><p>{course.subject||'Môn học'} · Lớp {course.grade||'—'}</p><p>{course.description||'Chưa có mô tả.'}</p><strong>{new Intl.NumberFormat('vi-VN').format(course.priceVnd)} ₫</strong></article>)}</div>:<section className="panel"><h2>Chưa có khóa học</h2><p>Hiện chưa có khóa học đã được phê duyệt để hiển thị.</p></section>}</div>}
+type Course = { id: string; title: string; description?: string | null; subject?: string | null; grade?: string | null; priceVnd?: number | null; publishedAt?: string | null }
+
+export default function StudentCoursesPage() {
+  const load = useCallback(async (signal: AbortSignal) => {
+    const result = await contentRequest<unknown>('/api/v1/student/courses', { signal })
+    if (Array.isArray(result)) return result as Course[]
+    if (result && typeof result === 'object' && Array.isArray((result as { items?: unknown }).items)) return (result as { items: Course[] }).items
+    throw new Error('Phản hồi danh sách khóa học không hợp lệ.')
+  }, [])
+  const courses = useResource(load)
+  return <div className="student-page">
+    <PageHeader title="Khóa học" description="Các khóa học giáo viên đã xuất bản và khả dụng cho học sinh." action={<button type="button" className="cm-btn" onClick={courses.reload} disabled={courses.state.kind === 'loading'}><RefreshCw size={15} /> Làm mới</button>} />
+    {courses.state.kind === 'loading' && <div className="student-surface student-loading" role="status">Đang tải khóa học…</div>}
+    {courses.state.kind === 'error' && <ErrorState message={courses.state.message} retry={courses.reload} />}
+    {courses.state.kind === 'ready' && courses.state.data.length === 0 && <section className="student-surface"><EmptyState icon={BookOpen} title="Chưa có khóa học được xuất bản" description="Khóa học sẽ hiển thị khi có nội dung được phát hành cho học sinh." /></section>}
+    {courses.state.kind === 'ready' && courses.state.data.length > 0 && <div className="student-published-course-list">{courses.state.data.map(course => <article className="student-surface student-published-course" key={course.id}><span className="student-section-icon"><BookOpen size={18} /></span><div><h2>{course.title}</h2><p>{[course.subject, course.grade ? `Lớp ${course.grade}` : null].filter(Boolean).join(' · ') || 'Khóa học đã xuất bản'}</p>{course.description && <p className="student-published-course-description">{course.description}</p>}</div></article>)}</div>}
+  </div>
+}

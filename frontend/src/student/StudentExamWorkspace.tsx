@@ -5,7 +5,7 @@ import { EmptyState, ErrorState, PageHeader, fmtDate, errorText, useResource, us
 import type { StudentView } from './StudentShell'
 import { scoreOutOfTen } from './scoreFormat'
 
-export default function StudentExamWorkspace({ navigate, resume }: { navigate: (view: StudentView) => void; resume: (id: string) => void }) {
+export default function StudentExamWorkspace({ navigate, resume }: { navigate: (view: StudentView, tab?: string, query?: Record<string, string>) => void; resume: (id: string) => void }) {
   const subjects = useSubjects()
   const subjectId = subjects.state.kind === 'ready' ? subjects.state.data[0]?.id : null
   const blueprints = useResource<ExamBlueprint[]>(signal => subjectId ? getExamBlueprints(subjectId, signal) : Promise.resolve([]), [subjectId])
@@ -24,7 +24,7 @@ export default function StudentExamWorkspace({ navigate, resume }: { navigate: (
       const session = await run()
       resume(session.sessionId)
       window.localStorage.setItem('student-active-session', session.sessionId)
-      navigate('practice')
+      navigate('practice', undefined, { sessionId: session.sessionId })
     } catch (e) { setError(errorText(e)) }
     finally { setBusyId('') }
   }
@@ -46,7 +46,7 @@ export default function StudentExamWorkspace({ navigate, resume }: { navigate: (
     <section className="student-surface student-exam-resume"><div className="student-section-head"><div><span className="student-section-icon"><Clock3 size={17} /></span><div><h2>Phiên thi đang làm</h2><p>Thời hạn được giữ nguyên khi bạn quay lại</p></div></div></div>
       {attempts.state.kind === 'loading' && <p className="student-muted">Đang tải phiên…</p>}{attempts.state.kind === 'error' && <ErrorState message={attempts.state.message} retry={attempts.reload} />}
       {attempts.state.kind === 'ready' && !resumable.length && <p className="student-muted">Không có phiên thi nào đang làm.</p>}
-      {resumable.map(attempt => { const suspend = attempt.suspendData ?? {}; return <article className="student-ticket-row student-exam-row" key={attempt.id}><strong>{String(suspend.title ?? (attempt.assessmentId === 'asmt_exam' ? 'Đề thi thử Toán 12' : 'Bài đánh giá'))}</strong><span>{Object.keys(attempt.responses ?? {}).length} câu đã trả lời</span><small>Bắt đầu {fmtDate(attempt.startedAt)}</small><button className="cm-btn cm-btn-sm" onClick={() => { resume(attempt.id); window.localStorage.setItem('student-active-session', attempt.id); navigate('practice') }}>Tiếp tục bài thi <ArrowRight size={14} /></button></article> })}
+      {resumable.map(attempt => { const suspend = attempt.suspendData ?? {}; return <article className="student-ticket-row student-exam-row" key={attempt.id}><strong>{String(suspend.title ?? (attempt.assessmentId === 'asmt_exam' ? 'Đề thi thử Toán 12' : 'Bài đánh giá'))}</strong><span>{Object.keys(attempt.responses ?? {}).length} câu đã trả lời</span><small>Bắt đầu {fmtDate(attempt.startedAt)}</small><button className="cm-btn cm-btn-sm" onClick={() => { resume(attempt.id); window.localStorage.setItem('student-active-session', attempt.id); navigate('practice', undefined, { sessionId: attempt.id }) }}>Tiếp tục bài thi <ArrowRight size={14} /></button></article> })}
     </section>
     <section className="student-surface student-blueprints"><div className="student-section-head"><div><span className="student-section-icon"><Target size={17} /></span><div><h2>Đề thi thử theo cấu trúc</h2><p>Blueprint mô tả định dạng đề; đề được sinh không phải đề thi chính thức</p></div></div></div>
       {blueprints.state.kind === 'loading' && <p className="student-muted">Đang kiểm tra ngân hàng câu hỏi…</p>}{blueprints.state.kind === 'error' && <ErrorState message={blueprints.state.message} retry={blueprints.reload} />}
@@ -63,7 +63,7 @@ export default function StudentExamWorkspace({ navigate, resume }: { navigate: (
     </section>
     <section className="student-surface"><div className="student-section-head"><div><span className="student-section-icon"><FileText size={17} /></span><div><h2>Lịch sử kết quả</h2><p>Các lượt đã nộp được lưu trong hồ sơ của bạn</p></div></div></div>
       {attempts.state.kind === 'ready' && !attempts.state.data.some(item => item.completionStatus.toLowerCase() === 'completed') && <p className="student-muted">Chưa có kết quả đã hoàn thành.</p>}
-      {attempts.state.kind === 'ready' && attempts.state.data.filter(item => item.completionStatus.toLowerCase() === 'completed').slice(0, 10).map(item => { const score = item.scoreScaled == null ? null : scoreOutOfTen(item.scoreScaled, item.id.startsWith('sess_') ? 'ten' : item.scoreScaled <= 1 ? 'fraction' : 'ten'); return <article className="student-ticket-row student-exam-row" key={`history-${item.id}`}><strong>{String(item.suspendData?.title ?? (item.assessmentId === 'asmt_exam' ? 'Đề thi thử Toán 12' : 'Bài đánh giá'))}</strong><span>{score == null ? 'Chưa có điểm' : `Điểm ${score}`}</span><small>Hoàn thành {fmtDate(item.completedAt ?? item.startedAt)}</small>{item.id.startsWith('sess_') && !(item.suspendData?.teacherExamId && item.scoreScaled == null) && <button className="cm-btn cm-btn-sm" onClick={() => { resume(item.id); navigate('practice') }}>Xem bài làm <ArrowRight size={14} /></button>}</article>})}
+      {attempts.state.kind === 'ready' && attempts.state.data.filter(item => item.completionStatus.toLowerCase() === 'completed').slice(0, 10).map(item => { const examId = typeof item.suspendData?.teacherExamId === 'string' ? item.suspendData.teacherExamId : null; const isClassroomExam = Boolean(examId); const resultPublished = !isClassroomExam || (classroomExams.state.kind === 'ready' && classroomExams.state.data.some(exam => exam.id === examId && exam.publishResults)); const score = item.scoreScaled == null || !resultPublished ? null : scoreOutOfTen(item.scoreScaled, item.id.startsWith('sess_') ? 'ten' : item.scoreScaled <= 1 ? 'fraction' : 'ten'); return <article className="student-ticket-row student-exam-row" key={`history-${item.id}`}><strong>{String(item.suspendData?.title ?? (item.assessmentId === 'asmt_exam' ? 'Đề thi thử Toán 12' : 'Bài đánh giá'))}</strong><span>{score == null ? (isClassroomExam && !resultPublished ? 'Kết quả chưa công bố' : 'Chưa có điểm') : `Điểm ${score}`}</span><small>Hoàn thành {fmtDate(item.completedAt ?? item.startedAt)}</small>{item.id.startsWith('sess_') && resultPublished && <button className="cm-btn cm-btn-sm" onClick={() => { resume(item.id); navigate('practice', undefined, { sessionId: item.id }) }}>Xem bài làm <ArrowRight size={14} /></button>}</article>})}
     </section>
   </div>
 }

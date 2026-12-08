@@ -2,15 +2,19 @@
 
 ## Current stage
 
-**SV01 — Architecture and implementation plan: COMPLETE (documentation only).**
+**SV02 — Student frontend implementation: COMPLETE (Batch A and Batch B).**
 
 - Integration branch: `feature/content-manager-v3`
-- Baseline reviewed: `19a9eebfa82fab785ef387ee8e78fb399c86b33f`
-- Scope: Student V2 for Toán 12 GDPT 2018. Teacher V2 remains approved; no Admin, Content Manager, or Teacher re-audit.
-- Artifacts: [STUDENT_V2_IMPLEMENTATION_PLAN.md](STUDENT_V2_IMPLEMENTATION_PLAN.md), [STUDENT_V2_STATUS.md](STUDENT_V2_STATUS.md).
-- Source implementation: not started in SV01.
-- Tests and browser QA: NOT RUN (SV01 is analysis and planning only).
+- Implementation baseline: `6fee4709ed64974924aab2018a78472f4db86709`
+- Scope: Student V2 for Toán 12 GDPT 2018. No Admin, Content Manager, or Teacher re-audit; no Backend/SQL changes.
+- Batch A complete: 11-item shell, route aliases and merged workspaces, real API-backed overview and learning, `sub_math12` curriculum scope, notes UI/API removal and legacy redirect, practice/review, assignments/exams, path/results.
+- Batch B complete: published-course list styled to Student system, learner classrooms, AI readiness/real provider guard, subscription/wallet tabs, profile/settings tabs, and support.
+- UI/UX skill audit performed using repository skill. Existing Student sage/ivory styling, tokens, `cm-*` controls, Be Vietnam Pro and Lucide icons were retained; no wireframe approval step.
+- Checkpoint source + handoff: [STUDENT_V2_CLOUD_HANDOFF.md](STUDENT_V2_CLOUD_HANDOFF.md).
+- Tests: typecheck PASS; lint PASS with warnings (0 errors); frontend tests PASS 19/19; build PASS (large chunk size warning); `git diff --check` PASS. Latest final verification run outcomes are recorded in the handoff.
+- Browser QA at 375/768/1440, backend build/tests, SQL integration and real API workflow QA: NOT RUN in this Cloud frontend task; Antigravity SV03–SV04 owns them.
 - Production `StudyAIDb`: not accessed.
+- Commit and push status: pending publication of this checkpoint.
 
 ## Decisions
 
@@ -29,7 +33,7 @@
 
 ## Handoff sequence
 
-- **Next: SV02 Codex Cloud.** Batch A: foundation/sidebar/routing, overview, Math 12, remove notes, practice/review, assignments/exams, path/results. Batch B: courses, classrooms, AI tutor, plans/wallet, account, support. Use Student UI/UX skill in “DỰNG LUÔN — JUST BUILD IT — SKIP THE WIREFRAME”; keep Student design system and perform required audit without waiting for brief/wireframe approval.
+- **SV02 implementation has completed both batches.** Batch A: foundation/sidebar/routing, overview, Math 12, remove notes, practice/review, assignments/exams, path/results. Batch B: courses, classrooms, AI tutor, plans/wallet, account, support. Use Student UI/UX skill in “DỰNG LUÔN — JUST BUILD IT — SKIP THE WIREFRAME”; keep Student design system and perform required audit without waiting for brief/wireframe approval.
 - **SV03–SV04 Antigravity:** minimal backend/API/SQL gaps, notes API decision and bookmark extraction, isolated Unit/Integration/E2E, 375/768/1440 browser QA and sanitized evidence. Never use `StudyAIDb`; test writes only to `StudyAIDb_Clean_{GUID}` with DatabaseSafetyGuard.
 - **SV05 Codex Local:** independent bounded final review, verify unresolved finding evidence, accept only when criteria are met.
 
@@ -41,4 +45,4 @@
 
 ## SV01 completion record
 
-Documentation and handoff commit/push are the only SV01 deliverables. Final commit SHA and push outcome are recorded here after publication.
+SV01 documented architecture and contract scope; SV02 completion and verification are recorded above and in the Cloud handoff.
