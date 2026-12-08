@@ -92,4 +92,4 @@ Backend build/unit tests, SQL/integration verification, authenticated API workfl
 
 ## Checkpoint publication
 
-Implementation source commit: `625fa9e`. Push target is `origin/feature/content-manager-v3`; no merge to `main` is authorized. Push outcome will be recorded in `STUDENT_V2_STATUS.md` after publication.
+Implementation source commit: `625fa9e`. Pushed to `origin/feature/content-manager-v3`; remote advanced from `6fee470` to `3761ee4c197ad2984dbd47a4388060ff9eaf3404`. No merge to `main` was performed.
