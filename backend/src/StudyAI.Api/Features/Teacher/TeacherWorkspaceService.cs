@@ -35,6 +35,11 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         "application/pdf", "image/png", "image/jpeg", "image/webp", "text/markdown", "text/plain"
     };
 
+    private static readonly HashSet<string> AllowedUploadCategories = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "lecture_note", "worksheet", "reference"
+    };
+
     public TeacherWorkspaceService(
         StudyAIDbContext db,
         ILlmProvider llmProvider,
@@ -259,8 +264,14 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
     {
         if (string.IsNullOrWhiteSpace(req.Title))
             throw new ValidationException("Title", "Tiêu đề tài liệu không được để trống.");
+        if (req.Title.Trim().Length > 200)
+            throw new ValidationException("Title", "Tiêu đề tài liệu tối đa 200 ký tự.");
         if (string.IsNullOrWhiteSpace(req.FileName) || req.FileName.Contains(".."))
             throw new ValidationException("FileName", "Tên tệp không hợp lệ.");
+        if (req.FileName.Trim().Length > 255)
+            throw new ValidationException("FileName", "Tên tệp tối đa 255 ký tự.");
+        if ((req.StoragePathOrUrl?.Trim().Length ?? 0) > 500)
+            throw new ValidationException("StoragePathOrUrl", "Đường dẫn tài liệu tối đa 500 ký tự.");
         var isExternalLink = string.Equals(req.Category, "external_link", StringComparison.OrdinalIgnoreCase) &&
                              Uri.TryCreate(req.StoragePathOrUrl?.Trim(), UriKind.Absolute, out var linkUri) &&
                              linkUri.Scheme == Uri.UriSchemeHttps;
@@ -300,9 +311,15 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             throw new ValidationException("File", "Dung lượng tệp tối đa 15 MB.");
         if (string.IsNullOrWhiteSpace(title))
             throw new ValidationException("Title", "Tiêu đề tài liệu không được để trống.");
+        if (title.Trim().Length > 200)
+            throw new ValidationException("Title", "Tiêu đề tài liệu tối đa 200 ký tự.");
+
+        var normalizedCategory = string.IsNullOrWhiteSpace(category) ? "lecture_note" : category.Trim().ToLowerInvariant();
+        if (!AllowedUploadCategories.Contains(normalizedCategory))
+            throw new ValidationException("Category", "Loại học liệu không hợp lệ.");
 
         var safeFileName = Path.GetFileName(file.FileName ?? string.Empty).Trim();
-        if (string.IsNullOrWhiteSpace(safeFileName) || safeFileName.Contains(".."))
+        if (string.IsNullOrWhiteSpace(safeFileName) || safeFileName.Contains("..") || safeFileName.Length > 255)
             throw new ValidationException("FileName", "Tên tệp không hợp lệ.");
 
         var mime = (file.ContentType ?? "application/octet-stream").Split(';')[0].Trim().ToLowerInvariant();
@@ -333,7 +350,7 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
                 ClassroomId = cls.Id,
                 TeacherId = cls.TeacherId,
                 Title = title.Trim(),
-                Category = string.IsNullOrWhiteSpace(category) ? "lecture_note" : category.Trim().ToLowerInvariant(),
+                Category = normalizedCategory,
                 FileName = safeFileName,
                 MimeType = mime,
                 FileSizeBytes = bytes.LongLength,
@@ -423,8 +440,12 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
     {
         if (string.IsNullOrWhiteSpace(req.Title))
             throw new ValidationException("Title", "Tiêu đề thông báo không được để trống.");
+        if (req.Title.Trim().Length > 200)
+            throw new ValidationException("Title", "Tiêu đề thông báo tối đa 200 ký tự.");
         if (string.IsNullOrWhiteSpace(req.Body))
             throw new ValidationException("Body", "Nội dung thông báo không được để trống.");
+        if (req.Body.Trim().Length > 2000)
+            throw new ValidationException("Body", "Nội dung thông báo tối đa 2.000 ký tự.");
         if (!string.IsNullOrWhiteSpace(req.AttachmentUrl) && !IsSafeStorageUrl(req.AttachmentUrl))
             throw new ValidationException("AttachmentUrl", "Đường dẫn đính kèm không hợp lệ.");
 

@@ -1,15 +1,458 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { Plus, RefreshCw } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { AlertTriangle, Check, Edit3, Plus, RefreshCw, Search, Send, X } from 'lucide-react'
 import { contentRequest } from '../content/contentApi'
+import { teacherStatusClass, teacherStatusLabel } from './teacherStatus'
+import { useTeacherModalLock } from './useTeacherModalLock'
 
-type Course = { id: string; title: string; description: string; subject: string; grade: string; priceVnd: number; status: string; rejectionReason?: string | null; submittedAt?: string | null; updatedAt: string }
-const labels: Record<string,string> = { draft:'Bản nháp',pending:'Chờ duyệt',approved:'Đã duyệt',rejected:'Cần chỉnh sửa' }
+type Course = {
+  id: string
+  title: string
+  description: string
+  subject: string
+  grade: string
+  priceVnd: number
+  status: string
+  rejectionReason?: string | null
+  submittedAt?: string | null
+  publishedAt?: string | null
+  updatedAt: string
+}
+
+type CourseForm = {
+  title: string
+  description: string
+  subject: string
+  grade: string
+  priceVnd: string
+}
+
+const blankForm: CourseForm = {
+  title: '',
+  description: '',
+  subject: 'Toán học',
+  grade: '12',
+  priceVnd: '0',
+}
+
+const formatPrice = (value: number) => `${new Intl.NumberFormat('vi-VN').format(value)} ₫`
+const formatDate = (value?: string | null) =>
+  value && Number.isFinite(Date.parse(value))
+    ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
+    : '—'
+
 export default function TeacherCoursesPage() {
-  const [items,setItems]=useState<Course[]>([]); const [loading,setLoading]=useState(true); const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [notice,setNotice]=useState(''); const [editing,setEditing]=useState<Course|null>(null); const [createOpen,setCreateOpen]=useState(false)
-  const load=useCallback(async()=>{setLoading(true);setError('');try{const result=await contentRequest<{items:Course[]}>('/api/v1/teacher/courses');setItems(result.items)}catch(e){setError(e instanceof Error?e.message:'Không tải được khóa học.')}finally{setLoading(false)}},[])
-  useEffect(()=>{void load()},[load])
-  async function save(event:FormEvent<HTMLFormElement>){event.preventDefault();if(busy)return;const f=new FormData(event.currentTarget);const body={title:String(f.get('title')).trim(),description:String(f.get('description')).trim(),subject:String(f.get('subject')).trim(),grade:String(f.get('grade')).trim(),priceVnd:Number(f.get('price'))};setBusy(true);setError('');try{if(editing)await contentRequest(`/api/v1/teacher/courses/${encodeURIComponent(editing.id)}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});else await contentRequest('/api/v1/teacher/courses',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});setCreateOpen(false);setEditing(null);setNotice('Đã lưu khóa học.');await load()}catch(e){setError(e instanceof Error?e.message:'Không thể lưu khóa học.')}finally{setBusy(false)}}
-  async function submit(course:Course){if(busy||!window.confirm(`Gửi “${course.title}” đến quản trị viên để duyệt?`))return;setBusy(true);setError('');try{await contentRequest(`/api/v1/teacher/courses/${encodeURIComponent(course.id)}/submit`,{method:'POST'});setNotice('Khóa học đã được gửi duyệt.');await load()}catch(e){setError(e instanceof Error?e.message:'Không thể gửi duyệt khóa học.')}finally{setBusy(false)}}
-  const form=(course:Course|null)=><section className="panel"><h2>{course?'Chỉnh sửa khóa học':'Tạo khóa học'}</h2><form className="cm-form-group" onSubmit={e=>void save(e)} key={course?.id??'new'}><label>Tên khóa học<input className="cm-input" name="title" required maxLength={200} defaultValue={course?.title}/></label><label>Mô tả<textarea className="cm-textarea" name="description" maxLength={2000} defaultValue={course?.description}/></label><label>Môn học<input className="cm-input" name="subject" maxLength={100} defaultValue={course?.subject}/></label><label>Lớp<input className="cm-input" name="grade" maxLength={32} defaultValue={course?.grade}/></label><label>Giá (VND)<input className="cm-input" name="price" type="number" min={0} step={1} required defaultValue={course?.priceVnd??0}/></label><div className="um-toolbar"><button className="um-btn-primary" disabled={busy}>{busy?'Đang lưu…':'Lưu nháp'}</button><button type="button" className="um-btn-secondary" disabled={busy} onClick={()=>{setEditing(null);setCreateOpen(false)}}>Đóng</button></div></form></section>
-  return <div className="teacher-page"><header className="cm-header"><div><h1>Khóa học của tôi</h1><p>Tạo khóa học và gửi quản trị viên duyệt. Học viên chỉ thấy khóa đã được duyệt.</p></div><div className="cm-actions"><button className="cm-btn" onClick={()=>void load()} disabled={loading}><RefreshCw size={16}/>Làm mới</button><button className="cm-btn cm-btn-primary" onClick={()=>{setEditing(null);setCreateOpen(true)}}><Plus size={16}/>Tạo khóa học</button></div></header>{error&&<p className="cm-error" role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}{(createOpen||editing)&&form(editing)}<section className="panel"><div className="um-table-wrap"><table className="um-table"><thead><tr><th>KHÓA HỌC</th><th>MÔN / LỚP</th><th>GIÁ</th><th>TRẠNG THÁI</th><th>THAO TÁC</th></tr></thead><tbody>{loading?<tr><td colSpan={5} role="status">Đang tải…</td></tr>:items.map(c=><tr key={c.id}><td><strong>{c.title}</strong><small>{c.rejectionReason||c.description}</small></td><td>{c.subject||'—'} · {c.grade||'—'}</td><td>{new Intl.NumberFormat('vi-VN').format(c.priceVnd)} ₫</td><td>{labels[c.status]||c.status}</td><td>{['draft','rejected'].includes(c.status)&&<><button className="um-btn-secondary" disabled={busy} onClick={()=>{setCreateOpen(false);setEditing(c)}}>Sửa</button><button className="um-btn-primary" disabled={busy} onClick={()=>void submit(c)}>Gửi duyệt</button></>}</td></tr>)}{!loading&&!items.length&&<tr><td colSpan={5}>Bạn chưa tạo khóa học.</td></tr>}</tbody></table></div></section></div>
+  const [items, setItems] = useState<Course[]>([])
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [query, setQuery] = useState('')
+  const [statusFilter, setStatusFilter] = useState('all')
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editing, setEditing] = useState<Course | null>(null)
+  const [form, setForm] = useState<CourseForm>(blankForm)
+  const [confirmSubmitId, setConfirmSubmitId] = useState<string | null>(null)
+
+  useTeacherModalLock(modalOpen, () => {
+    if (!busy) {
+      setModalOpen(false)
+      setEditing(null)
+    }
+  })
+
+  const load = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true)
+    setError(null)
+    try {
+      const result = await contentRequest<{ items: Course[] }>('/api/v1/teacher/courses', { signal })
+      setItems(Array.isArray(result?.items) ? result.items : [])
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') return
+      setError(err instanceof Error ? err.message : 'Không tải được danh sách khóa học.')
+    } finally {
+      if (!signal?.aborted) setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void load(controller.signal)
+    return () => controller.abort()
+  }, [load])
+
+  const openCreate = () => {
+    setEditing(null)
+    setForm(blankForm)
+    setError(null)
+    setModalOpen(true)
+  }
+
+  const openEdit = (course: Course) => {
+    setEditing(course)
+    setForm({
+      title: course.title,
+      description: course.description ?? '',
+      subject: course.subject || 'Toán học',
+      grade: course.grade || '12',
+      priceVnd: String(course.priceVnd ?? 0),
+    })
+    setError(null)
+    setModalOpen(true)
+  }
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (busy) return
+    const trimmedTitle = form.title.trim()
+    const price = Number(form.priceVnd)
+    if (!trimmedTitle || trimmedTitle.length > 200) {
+      setError('Tên khóa học phải từ 1 đến 200 ký tự.')
+      return
+    }
+    if (!Number.isInteger(price) || price < 0 || price > 100_000_000) {
+      setError('Giá khóa học phải là số nguyên từ 0 đến 100.000.000 VND.')
+      return
+    }
+
+    const body = {
+      title: trimmedTitle,
+      description: form.description.trim(),
+      subject: form.subject.trim() || 'Toán học',
+      grade: form.grade.trim() || '12',
+      priceVnd: price,
+    }
+
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      if (editing) {
+        await contentRequest(`/api/v1/teacher/courses/${encodeURIComponent(editing.id)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+        setNotice('Đã cập nhật bản nháp khóa học.')
+      } else {
+        await contentRequest('/api/v1/teacher/courses', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+        setNotice('Đã tạo khóa học mới (trạng thái bản nháp).')
+      }
+      setModalOpen(false)
+      setEditing(null)
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể lưu khóa học.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const submitForApproval = async (course: Course) => {
+    if (busy) return
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      await contentRequest(`/api/v1/teacher/courses/${encodeURIComponent(course.id)}/submit`, {
+        method: 'POST',
+      })
+      setConfirmSubmitId(null)
+      setNotice(`Đã gửi khóa học “${course.title}” đến quản trị viên để duyệt.`)
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể gửi duyệt khóa học.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    return items.filter(c =>
+      (statusFilter === 'all' || c.status === statusFilter) &&
+      (!q || `${c.title} ${c.description} ${c.subject} ${c.grade}`.toLowerCase().includes(q))
+    )
+  }, [items, query, statusFilter])
+
+  return (
+    <div className="teacher-page teacher-courses">
+      <header className="cm-header">
+        <div>
+          <h1>Khóa học của tôi</h1>
+          <p>Tạo khóa học Toán 12 và gửi quản trị viên duyệt. Học viên chỉ thấy khóa đã được duyệt.</p>
+        </div>
+        <div className="cm-actions">
+          <button type="button" className="cm-btn" onClick={() => void load()} disabled={loading}>
+            <RefreshCw size={16} className={loading ? 'spin' : ''} /> Làm mới
+          </button>
+          <button type="button" className="cm-btn cm-btn-primary" onClick={openCreate}>
+            <Plus size={16} /> Tạo khóa học
+          </button>
+        </div>
+      </header>
+
+      {error && (
+        <div className="cm-alert cm-alert-error" role="alert">
+          <AlertTriangle size={18} />
+          <div>
+            <strong>Không thể hoàn tất thao tác</strong>
+            <div>{error}</div>
+          </div>
+        </div>
+      )}
+      {notice && (
+        <div className="cm-alert cm-alert-success" role="status">
+          <Check size={18} />
+          <div>{notice}</div>
+        </div>
+      )}
+
+      <div className="teacher-filter-row">
+        <label className="teacher-search cm-search-field">
+          <Search size={16} />
+          <input
+            aria-label="Tìm khóa học"
+            placeholder="Tìm theo tên khóa học, mô tả…"
+            value={query}
+            onChange={event => setQuery(event.target.value)}
+          />
+        </label>
+        <select
+          className="cm-select"
+          aria-label="Lọc trạng thái khóa học"
+          value={statusFilter}
+          onChange={event => setStatusFilter(event.target.value)}
+        >
+          <option value="all">Tất cả trạng thái</option>
+          <option value="draft">Bản nháp</option>
+          <option value="pending">Chờ duyệt</option>
+          <option value="approved">Đã duyệt</option>
+          <option value="rejected">Cần chỉnh sửa</option>
+        </select>
+        <span className="teacher-result-count">
+          {loading ? 'Đang tải…' : `${filtered.length} / ${items.length} khóa học`}
+        </span>
+      </div>
+
+      <section className="cm-card">
+        <div className="cm-table-wrap">
+          <table className="cm-table">
+            <thead>
+              <tr>
+                <th>Khóa học</th>
+                <th>Môn / Khối</th>
+                <th>Học phí</th>
+                <th>Trạng thái</th>
+                <th>Cập nhật</th>
+                <th>Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td colSpan={6} role="status">Đang tải danh sách khóa học…</td></tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={6}>
+                    {items.length ? 'Không có khóa học khớp bộ lọc.' : 'Bạn chưa tạo khóa học nào. Nhấn “Tạo khóa học” để bắt đầu.'}
+                  </td>
+                </tr>
+              ) : (
+                filtered.map(course => {
+                  const canEdit = course.status === 'draft' || course.status === 'rejected'
+                  return (
+                    <tr key={course.id}>
+                      <td>
+                        <strong>{course.title}</strong>
+                        {course.rejectionReason ? (
+                          <small className="teacher-muted" style={{ color: 'var(--danger, #b42318)' }}>
+                            Lý do từ chối: {course.rejectionReason}
+                          </small>
+                        ) : course.description ? (
+                          <small className="teacher-muted">{course.description}</small>
+                        ) : null}
+                      </td>
+                      <td>{[course.subject, course.grade].filter(Boolean).join(' · ') || '—'}</td>
+                      <td>{formatPrice(course.priceVnd)}</td>
+                      <td>
+                        <span className={`cm-badge ${teacherStatusClass(course.status)}`}>
+                          {course.status === 'pending' ? 'Chờ duyệt' : teacherStatusLabel(course.status)}
+                        </span>
+                      </td>
+                      <td>{formatDate(course.updatedAt)}</td>
+                      <td>
+                        <div className="cm-actions">
+                          {canEdit ? (
+                            <>
+                              <button
+                                type="button"
+                                className="cm-btn cm-btn-sm"
+                                disabled={busy}
+                                onClick={() => openEdit(course)}
+                              >
+                                <Edit3 size={14} /> Sửa
+                              </button>
+                              {confirmSubmitId === course.id ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="cm-btn cm-btn-sm cm-btn-primary"
+                                    disabled={busy}
+                                    onClick={() => void submitForApproval(course)}
+                                  >
+                                    Xác nhận gửi
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="cm-btn cm-btn-sm"
+                                    disabled={busy}
+                                    onClick={() => setConfirmSubmitId(null)}
+                                  >
+                                    Huỷ
+                                  </button>
+                                </>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="cm-btn cm-btn-sm cm-btn-primary"
+                                  disabled={busy}
+                                  onClick={() => setConfirmSubmitId(course.id)}
+                                >
+                                  <Send size={14} /> Gửi duyệt
+                                </button>
+                              )}
+                            </>
+                          ) : (
+                            <span className="teacher-muted">
+                              {course.status === 'pending' ? 'Đang chờ duyệt' : 'Đã khóa chỉnh sửa'}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {modalOpen && (
+        <div
+          className="cm-modal-backdrop"
+          role="presentation"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget && !busy) {
+              setModalOpen(false)
+              setEditing(null)
+            }
+          }}
+        >
+          <section className="cm-modal teacher-course-modal" role="dialog" aria-modal="true" aria-labelledby="teacher-course-modal-title">
+            <div className="cm-modal-header">
+              <h2 id="teacher-course-modal-title">{editing ? 'Chỉnh sửa khóa học' : 'Tạo khóa học mới'}</h2>
+              <button
+                type="button"
+                className="cm-btn cm-btn-sm"
+                aria-label="Đóng"
+                disabled={busy}
+                onClick={() => {
+                  setModalOpen(false)
+                  setEditing(null)
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <form onSubmit={e => void save(e)} className="teacher-modal-body">
+              <div className="cm-form-group">
+                <label htmlFor="course-title">Tên khóa học <span aria-hidden="true">*</span></label>
+                <input
+                  id="course-title"
+                  className="cm-input"
+                  required
+                  maxLength={200}
+                  value={form.title}
+                  onChange={event => setForm(c => ({ ...c, title: event.target.value }))}
+                  disabled={busy}
+                />
+              </div>
+              <div className="cm-grid-2">
+                <div className="cm-form-group">
+                  <label htmlFor="course-subject">Môn học</label>
+                  <input
+                    id="course-subject"
+                    className="cm-input"
+                    maxLength={100}
+                    value={form.subject}
+                    onChange={event => setForm(c => ({ ...c, subject: event.target.value }))}
+                    disabled={busy}
+                  />
+                </div>
+                <div className="cm-form-group">
+                  <label htmlFor="course-grade">Khối lớp</label>
+                  <input
+                    id="course-grade"
+                    className="cm-input"
+                    maxLength={32}
+                    value={form.grade}
+                    onChange={event => setForm(c => ({ ...c, grade: event.target.value }))}
+                    disabled={busy}
+                  />
+                </div>
+              </div>
+              <div className="cm-form-group">
+                <label htmlFor="course-price">Học phí (VND)</label>
+                <input
+                  id="course-price"
+                  className="cm-input"
+                  type="number"
+                  min={0}
+                  max={100000000}
+                  step={1}
+                  required
+                  value={form.priceVnd}
+                  onChange={event => setForm(c => ({ ...c, priceVnd: event.target.value }))}
+                  disabled={busy}
+                />
+              </div>
+              <div className="cm-form-group">
+                <label htmlFor="course-description">Mô tả khóa học</label>
+                <textarea
+                  id="course-description"
+                  className="cm-textarea"
+                  rows={4}
+                  maxLength={2000}
+                  value={form.description}
+                  onChange={event => setForm(c => ({ ...c, description: event.target.value }))}
+                  disabled={busy}
+                />
+              </div>
+              <p className="teacher-inline-note">Khóa học sau khi tạo sẽ ở trạng thái Bản nháp và cần Quản trị viên phê duyệt trước khi hiển thị cho học viên.</p>
+              <footer className="teacher-modal-footer">
+                <button
+                  type="button"
+                  className="cm-btn"
+                  disabled={busy}
+                  onClick={() => {
+                    setModalOpen(false)
+                    setEditing(null)
+                  }}
+                >
+                  Huỷ
+                </button>
+                <button type="submit" className="cm-btn cm-btn-primary" disabled={busy || !form.title.trim()}>
+                  {busy ? 'Đang lưu…' : 'Lưu nháp'}
+                </button>
+              </footer>
+            </form>
+          </section>
+        </div>
+      )}
+    </div>
+  )
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, Bell, CalendarDays, ClipboardCheck, RefreshCw, School, Users } from 'lucide-react'
+import { AlertTriangle, Bell, ClipboardCheck, RefreshCw, School, Users } from 'lucide-react'
 import { contentRequest, expectArray } from '../content/contentApi'
 import type { TeacherView } from './TeacherShell'
 import { teacherStatusClass, teacherStatusLabel } from './teacherStatus'
@@ -48,16 +48,42 @@ export default function TeacherOverviewPage({ onNavigate }: { onNavigate: (view:
     setLoading(true)
     setError(null)
     try {
-      const [classRes, alertRes, scheduleRes, submissionRes] = await Promise.all([
+      const [classRes, alertRes, scheduleRes, submissionRes] = await Promise.allSettled([
         contentRequest<unknown>('/api/v1/teacher/classrooms', { signal }),
         contentRequest<unknown>('/api/v1/teacher/alerts', { signal }),
         contentRequest<unknown>('/api/v1/teacher/workspace/schedule', { signal }),
         contentRequest<unknown>('/api/v1/teacher/submissions', { signal }),
       ])
-      setClassrooms(expectArray<ClassroomSummary>(classRes, 'lớp giảng dạy'))
-      setAlerts(expectArray<AlertItem>(alertRes, 'cảnh báo học tập'))
-      setSchedule(expectArray<ScheduleEvent>(scheduleRes, 'lịch giảng dạy'))
-      setSubmissions(expectArray<SubmissionItem>(submissionRes, 'bài nộp'))
+      if (signal?.aborted) return
+
+      const errors: string[] = []
+      if (classRes.status === 'fulfilled') {
+        setClassrooms(expectArray<ClassroomSummary>(classRes.value, 'lớp giảng dạy'))
+      } else if (!(classRes.reason instanceof DOMException && classRes.reason.name === 'AbortError')) {
+        errors.push('lớp giảng dạy')
+      }
+
+      if (alertRes.status === 'fulfilled') {
+        setAlerts(expectArray<AlertItem>(alertRes.value, 'cảnh báo học tập'))
+      } else if (!(alertRes.reason instanceof DOMException && alertRes.reason.name === 'AbortError')) {
+        errors.push('cảnh báo học tập')
+      }
+
+      if (scheduleRes.status === 'fulfilled') {
+        setSchedule(expectArray<ScheduleEvent>(scheduleRes.value, 'lịch giảng dạy'))
+      } else if (!(scheduleRes.reason instanceof DOMException && scheduleRes.reason.name === 'AbortError')) {
+        errors.push('lịch giảng dạy')
+      }
+
+      if (submissionRes.status === 'fulfilled') {
+        setSubmissions(expectArray<SubmissionItem>(submissionRes.value, 'bài nộp'))
+      } else if (!(submissionRes.reason instanceof DOMException && submissionRes.reason.name === 'AbortError')) {
+        errors.push('bài nộp')
+      }
+
+      if (errors.length > 0) {
+        setError(`Không tải được dữ liệu: ${errors.join(', ')}.`)
+      }
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
       setError(err instanceof Error ? err.message : 'Không tải được dữ liệu tổng quan.')

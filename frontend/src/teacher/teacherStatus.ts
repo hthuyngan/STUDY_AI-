@@ -2,6 +2,7 @@ export function teacherStatusLabel(status?: string | null): string {
   if (!status) return 'Chưa xác định'
   const labels: Record<string, string> = {
     active: 'Đang hoạt động',
+    approved: 'Đã duyệt',
     archived: 'Đã lưu trữ',
     assigned: 'Đã giao',
     closed: 'Đã đóng',
@@ -16,6 +17,7 @@ export function teacherStatusLabel(status?: string | null): string {
     overdue: 'Quá hạn',
     pending: 'Chờ xử lý',
     published: 'Đã phát hành',
+    rejected: 'Cần chỉnh sửa',
     resolved: 'Đã xử lý',
     submitted: 'Đã nộp',
     unavailable: 'AI chưa được cấu hình',
@@ -42,6 +44,7 @@ export function teacherStatusLabel(status?: string | null): string {
 export function teacherStatusClass(status?: string | null): string {
   switch (status?.toLowerCase()) {
     case 'active':
+    case 'approved':
     case 'assigned':
     case 'completed':
     case 'closed':
@@ -62,6 +65,7 @@ export function teacherStatusClass(status?: string | null): string {
     case 'submitted':
       return 'cm-badge-warn'
     case 'archived':
+    case 'rejected':
     case 'revoked':
       return 'cm-badge-danger'
     default:

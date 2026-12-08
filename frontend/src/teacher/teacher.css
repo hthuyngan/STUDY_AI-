@@ -116,7 +116,9 @@
 .teacher-shell .cm-table-wrap th:last-child,.teacher-shell .cm-table-wrap td:last-child { position:sticky; right:0; z-index:1; background:#fff; box-shadow:-5px 0 8px -7px #252d2560; }
 .teacher-shell .cm-table-wrap th:last-child { z-index:2; background:#fafbf8; }
 .teacher-shell .cm-table td,.teacher-shell .cm-table th { padding-left:12px; padding-right:12px; }
-.teacher-class-modal,.teacher-assignment-modal,.teacher-assignment-preview,.teacher-intervention-modal,.teacher-ticket-modal,.teacher-student-modal { display:flex; flex-direction:column; max-height:calc(100dvh - 32px); overscroll-behavior:contain; }
+.teacher-class-modal,.teacher-assignment-modal,.teacher-assignment-preview,.teacher-intervention-modal,.teacher-ticket-modal,.teacher-student-modal,.teacher-course-modal { display:flex; flex-direction:column; max-height:calc(100dvh - 32px); overscroll-behavior:contain; }
+.teacher-modal-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding-right:2px; }
+.teacher-modal-footer { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; flex:0 0 auto; padding-top:12px; margin-top:12px; border-top:1px solid var(--border); background:var(--surface); }
 .teacher-shell .cm-modal-header { position:sticky; top:-22px; z-index:3; flex:0 0 auto; padding:4px 0 14px; margin:0 0 14px; background:var(--surface); border-bottom:1px solid var(--border); }
 .teacher-shell .teacher-modal-actions { position:sticky; bottom:-22px; z-index:3; flex:0 0 auto; padding:12px 0 0; margin:10px 0 0; border-top:1px solid var(--border); background:var(--surface); }
 .teacher-class-modal .teacher-inline-note { flex:0 0 auto; }

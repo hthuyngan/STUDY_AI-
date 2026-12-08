@@ -137,8 +137,16 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
 
     private static string? Validate(SaveCourseRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.Title) || request.Title.Trim().Length > 200) return "Tiêu đề khóa học không hợp lệ.";
-        if (request.PriceVnd < 0) return "Giá khóa học không được âm.";
+        if (string.IsNullOrWhiteSpace(request.Title) || request.Title.Trim().Length > 200)
+            return "Tiêu đề khóa học không hợp lệ (1–200 ký tự).";
+        if (request.Description is { Length: > 2000 } || (request.Description?.Trim().Length ?? 0) > 2000)
+            return "Mô tả khóa học tối đa 2.000 ký tự.";
+        if ((request.Subject?.Trim().Length ?? 0) > 100)
+            return "Tên môn học tối đa 100 ký tự.";
+        if ((request.Grade?.Trim().Length ?? 0) > 32)
+            return "Tên khối lớp tối đa 32 ký tự.";
+        if (request.PriceVnd < 0 || request.PriceVnd > 100_000_000m || decimal.Truncate(request.PriceVnd) != request.PriceVnd)
+            return "Giá khóa học phải là số nguyên từ 0 đến 100.000.000 VND.";
         return null;
     }
 

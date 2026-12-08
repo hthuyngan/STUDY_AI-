@@ -103,6 +103,10 @@ public class TeacherClassroomsService : ITeacherClassroomsService
         {
             throw new ValidationException("Tên lớp học không được để trống");
         }
+        if (dto.Name.Trim().Length > 160)
+        {
+            throw new ValidationException("Tên lớp học tối đa 160 ký tự");
+        }
 
         var teacher = await _db.Users.FindAsync(new object[] { userId }, cancellationToken);
         var teacherName = teacher?.DisplayName ?? teacher?.Email ?? "Giáo viên";
@@ -112,7 +116,7 @@ public class TeacherClassroomsService : ITeacherClassroomsService
         {
             Id = $"cls-{Guid.NewGuid():N}"[..12],
             Name = dto.Name.Trim(),
-            Code = string.IsNullOrWhiteSpace(dto.Code) ? $"CLS-{now.ToUnixTimeSeconds() % 100000}" : dto.Code.Trim(),
+            Code = string.IsNullOrWhiteSpace(dto.Code) ? $"CLS-{Guid.NewGuid().ToString("N")[..6].ToUpperInvariant()}" : dto.Code.Trim(),
             Grade = dto.Grade?.Trim(),
             Subject = dto.Subject?.Trim() ?? "Toán học",
             TeacherId = userId,
@@ -223,14 +227,28 @@ public class TeacherClassroomsService : ITeacherClassroomsService
             throw new ForbiddenException("Bạn không có quyền cập nhật lớp học này.");
         }
 
-        if (!string.IsNullOrWhiteSpace(dto.Name)) classroom.Name = dto.Name.Trim();
+        if (dto.Name != null)
+        {
+            var trimmedName = dto.Name.Trim();
+            if (string.IsNullOrWhiteSpace(trimmedName))
+                throw new ValidationException("Tên lớp học không được để trống.");
+            if (trimmedName.Length > 160)
+                throw new ValidationException("Tên lớp học tối đa 160 ký tự.");
+            classroom.Name = trimmedName;
+        }
         if (dto.Code != null) classroom.Code = dto.Code.Trim();
         if (dto.Grade != null) classroom.Grade = dto.Grade.Trim();
         if (dto.Subject != null) classroom.Subject = dto.Subject.Trim();
         if (dto.Description != null) classroom.Description = dto.Description.Trim();
         if (dto.Room != null) classroom.Room = dto.Room.Trim();
         if (dto.AcademicYear != null) classroom.AcademicYear = dto.AcademicYear.Trim();
-        if (!string.IsNullOrWhiteSpace(dto.Status)) classroom.Status = dto.Status.Trim();
+        if (!string.IsNullOrWhiteSpace(dto.Status))
+        {
+            var nextStatus = dto.Status.Trim().ToLowerInvariant();
+            if (nextStatus is not ("active" or "archived"))
+                throw new ValidationException("Trạng thái lớp học chỉ có thể là active hoặc archived.");
+            classroom.Status = nextStatus;
+        }
 
         classroom.UpdatedAt = _clock.UtcNow;
         await _db.SaveChangesAsync(cancellationToken);
