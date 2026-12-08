@@ -166,9 +166,34 @@ public sealed class Math12DatasetImportService
 
         if (allowProduction)
         {
-            var collisions = blocks.Where(b => existingBlocks.TryGetValue(b.Id, out var ex) &&
-                (ex.LessonId != b.LessonId || ex.BlockType != b.BlockType || ex.OrderIndex != b.OrderIndex || ex.PayloadJson != JsonSerializer.Serialize(b.Payload)))
-                .Select(b => b.Id).ToList();
+            var crossLessonIncoming = blocks
+                .GroupBy(b => b.Id, StringComparer.Ordinal)
+                .Where(g => g.Select(x => x.LessonId).Distinct(StringComparer.Ordinal).Count() > 1)
+                .Select(g => g.Key)
+                .ToList();
+            if (crossLessonIncoming.Count > 0)
+                throw new ValidationException("blockIds", $"Production import found {crossLessonIncoming.Count} block ID(s) reused across multiple lessons.");
+
+            var collisions = blocks.Where(b =>
+            {
+                if (!existingBlocks.TryGetValue(b.Id, out var ex))
+                    return false;
+
+                if (!string.Equals(ex.LessonId, b.LessonId, StringComparison.Ordinal))
+                    return true;
+
+                var targetsPublishedLesson = existingLessons.TryGetValue(b.LessonId, out var lesson) &&
+                    string.Equals(lesson.Status, "published", StringComparison.OrdinalIgnoreCase);
+
+                // Published lessons write to immutable draft ContentRevisions instead of dbo.lesson_content_blocks,
+                // so reusing the same lesson's logical block ID is permitted; non-published lessons write directly.
+                if (targetsPublishedLesson)
+                    return false;
+
+                return ex.BlockType != b.BlockType ||
+                       ex.OrderIndex != b.OrderIndex ||
+                       ex.PayloadJson != JsonSerializer.Serialize(b.Payload);
+            }).Select(b => b.Id).ToList();
             if (collisions.Count > 0)
                 throw new ValidationException("blockIds", $"Production import found {collisions.Count} conflicting block ID(s).");
             var missingQuestions = questions.Where(q => !existingQuestions.ContainsKey(q.Id)).Select(q => q.Id).ToList();
@@ -731,14 +756,18 @@ public sealed class Math12DatasetImportService
             throw new UnauthorizedAccessException("Production import requires an active admin or content administrator account.");
         if (!_db.Database.IsRelational())
             throw new InvalidOperationException("Production Math12 import requires a relational SQL Server database.");
-        await using var tx = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
-        var lockResult = new SqlParameter("@result", System.Data.SqlDbType.Int) { Direction = System.Data.ParameterDirection.Output };
-        await _db.Database.ExecuteSqlRawAsync("DECLARE @r int; EXEC @r = sp_getapplock @Resource = 'StudyAI.Math12ProductionImport', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 0; SELECT @result = @r;", new object[] { lockResult }, ct);
-        if (lockResult.Value is not int lockCode || lockCode < 0)
-            throw new InvalidOperationException("Another Math12 production import is active or the import lock could not be acquired.");
-        var result = await ImportFromDirectoryAsync(dataDir, dryRun, actorUserId, false, ct, allowProduction: true, packageChecksum: packageSha256.ToUpperInvariant());
-        await tx.CommitAsync(ct);
-        return result;
+        var strategy = _db.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            await using var tx = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+            var lockResult = new SqlParameter("@result", System.Data.SqlDbType.Int) { Direction = System.Data.ParameterDirection.Output };
+            await _db.Database.ExecuteSqlRawAsync("DECLARE @r int; EXEC @r = sp_getapplock @Resource = 'StudyAI.Math12ProductionImport', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 0; SELECT @result = @r;", new object[] { lockResult }, ct);
+            if (lockResult.Value is not int lockCode || lockCode < 0)
+                throw new InvalidOperationException("Another Math12 production import is active or the import lock could not be acquired.");
+            var result = await ImportFromDirectoryAsync(dataDir, dryRun, actorUserId, false, ct, allowProduction: true, packageChecksum: packageSha256.ToUpperInvariant());
+            await tx.CommitAsync(ct);
+            return result;
+        });
     }
 
     private static string ComputePackageChecksum(string dataDir)

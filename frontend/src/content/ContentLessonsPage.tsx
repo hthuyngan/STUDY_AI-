@@ -78,8 +78,10 @@ interface LessonResource {
 interface LessonRevision {
   id: string
   version?: number
+  status?: string
   createdAt?: string
   createdBy?: string
+  reason?: string
   note?: string
 }
 
@@ -691,12 +693,19 @@ export default function ContentLessonsPage() {
             ) : (
               <div className="cm-table-wrap">
                 <table className="cm-table">
-                  <thead><tr><th>Phiên bản</th><th>Ghi chú</th><th>Thao tác</th></tr></thead>
+                  <thead><tr><th>Phiên bản</th><th>Trạng thái</th><th>Ghi chú</th><th>Thao tác</th></tr></thead>
                   <tbody>
                     {revisions.map(rev => (
                       <tr key={rev.id}>
                         <td>v{rev.version ?? rev.id}</td>
-                        <td>{rev.note || '—'}</td>
+                        <td>
+                          {rev.status ? (
+                            <span className={`cm-badge ${contentStatusClass(rev.status)}`}>
+                              {contentStatusLabel(rev.status)}
+                            </span>
+                          ) : '—'}
+                        </td>
+                        <td>{rev.reason || rev.note || '—'}</td>
                         <td>
                           <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void handleRollback(rev.id)}>
                             Khôi phục
