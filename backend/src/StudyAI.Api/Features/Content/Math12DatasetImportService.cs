@@ -33,10 +33,12 @@ public sealed class Math12DatasetImportService
         RegexOptions.Compiled);
 
     private readonly StudyAIDbContext _db;
+    private readonly ILessonCompositionService? _lessonComposition;
 
-    public Math12DatasetImportService(StudyAIDbContext db)
+    public Math12DatasetImportService(StudyAIDbContext db, ILessonCompositionService? lessonComposition = null)
     {
         _db = db;
+        _lessonComposition = lessonComposition;
     }
 
     public async Task<Math12DatasetImportResult> ImportFromDirectoryAsync(
@@ -45,7 +47,8 @@ public sealed class Math12DatasetImportService
         string createdByUserId = "",
         bool allowPublishInIsolatedTest = false,
         CancellationToken ct = default,
-        bool allowProduction = false)
+        bool allowProduction = false,
+        string? packageChecksum = null)
     {
         if (string.IsNullOrWhiteSpace(dataDir) || !Directory.Exists(dataDir))
             throw new DirectoryNotFoundException($"Math 12 dataset directory not found: {dataDir}");
@@ -141,6 +144,13 @@ public sealed class Math12DatasetImportService
 
         // Load existing protected records for conflict/unchanged analysis (shared by dry-run and real run)
         var existingBlocks = await _db.LessonContentBlocks.ToDictionaryAsync(x => x.Id, StringComparer.Ordinal, ct);
+        var existingLessons = await _db.ContentLessons.AsNoTracking().ToDictionaryAsync(x => x.Id, StringComparer.Ordinal, ct);
+        if (allowProduction)
+        {
+            var missingLessons = blocks.Select(b => b.LessonId).Distinct(StringComparer.Ordinal).Where(id => !existingLessons.ContainsKey(id)).ToList();
+            if (missingLessons.Count > 0)
+                throw new ValidationException("lessonIds", $"Production import requires all target lessons to exist; {missingLessons.Count} are missing.");
+        }
         var existingAssessments = await _db.ContentAssessments.ToDictionaryAsync(x => x.Id, StringComparer.Ordinal, ct);
         var existingQuestions = await _db.ContentQuestions.ToDictionaryAsync(x => x.Id, StringComparer.Ordinal, ct);
         var existingAssessmentQuestions = await _db.AssessmentQuestions
@@ -154,8 +164,30 @@ public sealed class Math12DatasetImportService
         var existingSources = await _db.AiKnowledgeSources.ToDictionaryAsync(x => x.Id, StringComparer.Ordinal, ct);
         var existingChunks = await _db.AiKnowledgeChunks.ToDictionaryAsync(x => x.Id, StringComparer.Ordinal, ct);
 
+        if (allowProduction)
+        {
+            var collisions = blocks.Where(b => existingBlocks.TryGetValue(b.Id, out var ex) &&
+                (ex.LessonId != b.LessonId || ex.BlockType != b.BlockType || ex.OrderIndex != b.OrderIndex || ex.PayloadJson != JsonSerializer.Serialize(b.Payload)))
+                .Select(b => b.Id).ToList();
+            if (collisions.Count > 0)
+                throw new ValidationException("blockIds", $"Production import found {collisions.Count} conflicting block ID(s).");
+            var missingQuestions = questions.Where(q => !existingQuestions.ContainsKey(q.Id)).Select(q => q.Id).ToList();
+            if (missingQuestions.Count > 0)
+                throw new ValidationException("questionIds", $"Production import never inserts questions; {missingQuestions.Count} package question IDs are absent from target DB.");
+        }
+
         if (dryRun)
         {
+            if (allowProduction)
+            {
+                foreach (var b in blocks)
+                {
+                    if (!existingBlocks.TryGetValue(b.Id, out var existing)) result.InsertCount++;
+                    else result.UnchangedCount++;
+                }
+                result.UnchangedCount += questions.Count;
+                return result;
+            }
             foreach (var b in blocks)
             {
                 var payloadJson = JsonSerializer.Serialize(b.Payload);
@@ -213,16 +245,6 @@ public sealed class Math12DatasetImportService
             return result;
         }
 
-        if (allowProduction)
-        {
-            var collisions = blocks.Where(b => existingBlocks.ContainsKey(b.Id)).Select(b => b.Id).ToList();
-            if (collisions.Count > 0)
-                throw new ValidationException("blockIds", $"Production import requires all 140 block IDs to be new; found {collisions.Count} existing ID collision(s).");
-            var missingQuestions = questions.Where(q => !existingQuestions.ContainsKey(q.Id)).Select(q => q.Id).ToList();
-            if (missingQuestions.Count > 0)
-                throw new ValidationException("questionIds", $"Production import never inserts questions; {missingQuestions.Count} package question IDs are absent from target DB.");
-        }
-
         var uploadRoot = Path.Combine(AppContext.BaseDirectory, "App_Data", "uploads", "content-materials");
         Directory.CreateDirectory(uploadRoot);
 
@@ -252,6 +274,7 @@ public sealed class Math12DatasetImportService
 
             foreach (var ch in curriculum.Chapters)
             {
+                if (allowProduction) continue;
                 if (!await _db.ContentChapters.AnyAsync(c => c.Id == ch.Id, ct))
                 {
                     _db.ContentChapters.Add(new ContentChapter
@@ -270,6 +293,7 @@ public sealed class Math12DatasetImportService
 
             foreach (var les in curriculum.Lessons)
             {
+                if (allowProduction) continue;
                 if (!await _db.ContentLessons.AnyAsync(l => l.Id == les.Id, ct))
                 {
                     _db.ContentLessons.Add(new ContentLesson
@@ -291,6 +315,12 @@ public sealed class Math12DatasetImportService
             // 1. Lesson content blocks
             foreach (var b in blocks)
             {
+                if (allowProduction && existingLessons.TryGetValue(b.LessonId, out var publishedLesson) &&
+                    string.Equals(publishedLesson.Status, "published", StringComparison.OrdinalIgnoreCase))
+                {
+                    result.UnchangedCount++;
+                    continue;
+                }
                 var payloadJson = JsonSerializer.Serialize(b.Payload);
                 var targetStatus = ResolveTargetStatus(b.Status);
                 if (!existingBlocks.TryGetValue(b.Id, out var ex))
@@ -334,6 +364,7 @@ public sealed class Math12DatasetImportService
             // 2. Assessments
             foreach (var a in assessments)
             {
+                if (allowProduction) continue;
                 var targetStatus = ResolveTargetStatus(a.Status);
                 if (!existingAssessments.TryGetValue(a.Id, out var ex))
                 {
@@ -468,6 +499,7 @@ public sealed class Math12DatasetImportService
             Directory.CreateDirectory(uploadRoot);
             foreach (var m in materials)
             {
+                if (allowProduction) continue;
                 var safeName = Path.GetFileName(m.FileName);
                 var fileContent = $"# {m.Title}\n\n{m.ExtractedText ?? string.Empty}\n";
                 var bytes = Encoding.UTF8.GetBytes(fileContent);
@@ -530,6 +562,7 @@ public sealed class Math12DatasetImportService
             // 5. Knowledge sources & chunks
             foreach (var s in kb.Sources)
             {
+                if (allowProduction) continue;
                 var targetStatus = canPublish && string.Equals(s.Status, "indexed", StringComparison.OrdinalIgnoreCase) ? "indexed" : "pending";
                 if (!existingSources.TryGetValue(s.Id, out var ex))
                 {
@@ -564,6 +597,7 @@ public sealed class Math12DatasetImportService
 
             foreach (var c in kb.Chunks)
             {
+                if (allowProduction) continue;
                 if (!existingChunks.TryGetValue(c.Id, out var ex))
                 {
                     _db.AiKnowledgeChunks.Add(new AiKnowledgeChunk
@@ -593,12 +627,25 @@ public sealed class Math12DatasetImportService
 
             if (allowProduction)
             {
+                var publishedGroups = blocks.GroupBy(b => b.LessonId)
+                    .Where(g => existingLessons.TryGetValue(g.Key, out var lesson) && string.Equals(lesson.Status, "published", StringComparison.OrdinalIgnoreCase));
+                foreach (var group in publishedGroups)
+                {
+                    if (_lessonComposition is null)
+                        throw new InvalidOperationException("Lesson composition service is required for published lesson draft revisions.");
+                    var revisionPayload = group.OrderBy(b => b.OrderIndex)
+                        .Select(b => new LessonContentBlockInputDto(b.Id, b.BlockType, b.SchemaVersion, b.Payload, b.OrderIndex)).ToList();
+                    var revisionReason = $"Math12 production import:{packageChecksum}";
+                    var alreadyCreated = await _db.ContentRevisions.AsNoTracking().AnyAsync(r => r.ContentId == group.Key && r.ContentType == "lesson" && r.Status == "draft" && r.Reason == revisionReason, ct);
+                    if (!alreadyCreated)
+                        await _lessonComposition.CreateDraftRevisionFromPublishedAsync(group.Key, revisionPayload, createdByUserId, revisionReason, ct);
+                }
                 _db.StaffAuditLogs.Add(new StaffAuditLog
                 {
                     Id = $"audit_{Guid.NewGuid():N}", ActorUserId = createdByUserId,
                     Action = "math12_production_import", TargetType = "math12_dataset",
                     TargetId = manifest.Version,
-                    Payload = JsonSerializer.Serialize(new { blockCount = blocks.Count, questionCount = questions.Count, dryRun = false }),
+                    Payload = JsonSerializer.Serialize(new { blockCount = blocks.Count, questionCount = questions.Count, dryRun = false, packageSha256 = packageChecksum }),
                     CreatedAt = now
                 });
             }
@@ -649,6 +696,10 @@ public sealed class Math12DatasetImportService
             await strategy.ExecuteAsync(async () =>
             {
                 await using var tx = await _db.Database.BeginTransactionAsync(ct);
+                var lockResult = new SqlParameter("@result", System.Data.SqlDbType.Int) { Direction = System.Data.ParameterDirection.Output };
+                await _db.Database.ExecuteSqlRawAsync("DECLARE @r int; EXEC @r = sp_getapplock @Resource = 'StudyAI.Math12ProductionImport', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 0; SELECT @result = @r;", new object[] { lockResult }, ct);
+                if (lockResult.Value is not int lockCode || lockCode < 0)
+                    throw new InvalidOperationException("Another Math12 production import is active or the import lock could not be acquired.");
                 await ExecuteImportAsync();
                 await tx.CommitAsync(ct);
             });
@@ -676,9 +727,18 @@ public sealed class Math12DatasetImportService
         if (!string.Equals(meta.DatabaseName, DatabaseSafetyGuard.ProductionDatabaseName, StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("DB_SAFETY_VIOLATION: Production importer chỉ được chạy trên StudyAIDb.");
         var actor = await _db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == actorUserId && !u.IsDeleted && u.Status == "active", ct);
-        if (actor is null || !(actor.Role.Equals("admin", StringComparison.OrdinalIgnoreCase) || actor.Role.Equals("content", StringComparison.OrdinalIgnoreCase)))
+        if (actor is null || !(string.Equals(actor.Role ?? string.Empty, "admin", StringComparison.OrdinalIgnoreCase) || string.Equals(actor.Role ?? string.Empty, "content", StringComparison.OrdinalIgnoreCase)))
             throw new UnauthorizedAccessException("Production import requires an active admin or content administrator account.");
-        return await ImportFromDirectoryAsync(dataDir, dryRun, actorUserId, false, ct, allowProduction: true);
+        if (!_db.Database.IsRelational())
+            throw new InvalidOperationException("Production Math12 import requires a relational SQL Server database.");
+        await using var tx = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+        var lockResult = new SqlParameter("@result", System.Data.SqlDbType.Int) { Direction = System.Data.ParameterDirection.Output };
+        await _db.Database.ExecuteSqlRawAsync("DECLARE @r int; EXEC @r = sp_getapplock @Resource = 'StudyAI.Math12ProductionImport', @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 0; SELECT @result = @r;", new object[] { lockResult }, ct);
+        if (lockResult.Value is not int lockCode || lockCode < 0)
+            throw new InvalidOperationException("Another Math12 production import is active or the import lock could not be acquired.");
+        var result = await ImportFromDirectoryAsync(dataDir, dryRun, actorUserId, false, ct, allowProduction: true, packageChecksum: packageSha256.ToUpperInvariant());
+        await tx.CommitAsync(ct);
+        return result;
     }
 
     private static string ComputePackageChecksum(string dataDir)

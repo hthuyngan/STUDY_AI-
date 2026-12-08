@@ -32,7 +32,7 @@ Use the application service/API importer only. Resolve stable question IDs, upse
 
 ## Production importer
 
-Endpoint: `POST /api/v1/content/curriculum/math12/production-import`. Requires active admin/content authorization, `confirmedDatabase` exactly `StudyAIDb`, package SHA-256, and a prior dry-run. Production mode is transactional, serializable, idempotent, audit logged, rejects block ID collisions, requires all question IDs to pre-exist, never rewrites questions or publishes content, and preserves published lessons. Use `ILessonCompositionService.CreateDraftRevisionFromPublishedAsync` for published lessons; it creates immutable draft revisions.
+Endpoint: `POST /api/v1/content/curriculum/math12/production-import`. Requires active admin/content authorization, `confirmedDatabase` exactly `StudyAIDb`, the package SHA-256, and an explicit `dryRun` request before the approved write. Production mode uses a serializable transaction plus an application lock, is idempotent for unchanged blocks and the same package revision, writes an audit record containing the checksum, rejects conflicting block IDs, requires all question IDs to pre-exist, never rewrites questions or publishes content, and preserves published lessons. For published lessons, the importer creates an immutable draft `ContentRevision` through `ILessonCompositionService.CreateDraftRevisionFromPublishedAsync`; the active published blocks remain unchanged.
 
 ## Safety gates still open
 
