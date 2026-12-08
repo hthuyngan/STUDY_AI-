@@ -119,6 +119,22 @@ public class LessonCompositionService : ILessonCompositionService
         return await BuildCompositionDtoAsync(updated, ct);
     }
 
+    public async Task<string> CreateDraftRevisionFromPublishedAsync(string lessonId, IReadOnlyList<LessonContentBlockInputDto> blocks, string actorId, string reason, CancellationToken ct = default)
+    {
+        var lesson = await LoadLessonWithContextAsync(lessonId, ct) ?? throw new NotFoundException("Bài học không tồn tại.");
+        if (!string.Equals(lesson.Status, "published", StringComparison.OrdinalIgnoreCase))
+            throw new ConflictException("Draft revision chỉ áp dụng cho bài học đã published.");
+        var normalized = blocks.Select((b, i) => new { b, i, json = LessonContentBlockValidator.ValidateAndNormalizePayload(b, i) }).ToList();
+        var version = (await _db.ContentRevisions.Where(r => r.ContentId == lessonId && r.ContentType == "lesson").Select(r => (int?)r.Version).MaxAsync(ct) ?? 0) + 1;
+        var revisionId = $"rev_{Guid.NewGuid():N}";
+        var snapshot = new { schemaVersion = CompositionSnapshotSchemaVersion, title = lesson.Title, introduction = lesson.Introduction,
+            blocks = normalized.Select(x => new { id = x.b.Id, blockType = x.b.BlockType, schemaVersion = x.b.SchemaVersion, payload = JsonDocument.Parse(x.json).RootElement.Clone(), orderIndex = x.i }),
+            objectiveIds = Array.Empty<string>(), knowledgeUnitIds = Array.Empty<string>(), skillIds = Array.Empty<string>(), prerequisiteLessonIds = Array.Empty<string>() };
+        _db.ContentRevisions.Add(new ContentRevision { Id = revisionId, ContentId = lessonId, ContentType = "lesson", Version = version, Status = "draft", Title = lesson.Title, SnapshotJson = JsonSerializer.Serialize(snapshot), SnapshotSchemaVersion = CompositionSnapshotSchemaVersion, AuthorId = lesson.AuthorId, CreatedBy = actorId, Reason = reason, SourceRevisionId = null, CreatedAt = DateTimeOffset.UtcNow });
+        await _auditWriter.WriteStaffAuditAsync("lesson_draft_revision_created", "content_lesson", lessonId, null, JsonSerializer.Serialize(new { revisionId, blockCount = normalized.Count, reason }), ct);
+        return revisionId;
+    }
+
     public async Task<LessonRevisionPageDto> GetRevisionsAsync(string lessonId, int page = 1, int pageSize = 20, CancellationToken ct = default)
     {
         var exists = await _db.ContentLessons.AsNoTracking().AnyAsync(l => l.Id == lessonId, ct);

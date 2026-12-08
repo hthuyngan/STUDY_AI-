@@ -10,11 +10,13 @@ namespace StudyAI.Features.Content;
 [Authorize(Policy = "ContentAdminOnly")]
 public class ContentCurriculumImportController : ControllerBase
 {
+    private readonly Math12DatasetImportService _math12Importer;
     private readonly IContentImportService _importService;
 
-    public ContentCurriculumImportController(IContentImportService importService)
+    public ContentCurriculumImportController(IContentImportService importService, Math12DatasetImportService math12Importer)
     {
         _importService = importService;
+        _math12Importer = math12Importer;
     }
 
     private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub") ?? "admin";
@@ -39,4 +41,13 @@ public class ContentCurriculumImportController : ControllerBase
         var result = await _importService.AuditAndCleanupTestCurriculumAsync(dryRun, CurrentUserId, ct);
         return Ok(result);
     }
+
+    [HttpPost("math12/production-import")]
+    public async Task<IActionResult> ProductionMath12Import([FromBody] Math12ProductionImportRequest request, CancellationToken ct = default)
+    {
+        var result = await _math12Importer.ImportProductionAsync(request.DataDirectory, CurrentUserId, request.ConfirmedDatabase, request.PackageSha256, request.DryRun, ct);
+        return Ok(result);
+    }
 }
+
+public sealed record Math12ProductionImportRequest(string DataDirectory, string ConfirmedDatabase, string PackageSha256, bool DryRun);

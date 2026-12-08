@@ -44,13 +44,14 @@ public sealed class Math12DatasetImportService
         bool dryRun = false,
         string createdByUserId = "",
         bool allowPublishInIsolatedTest = false,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool allowProduction = false)
     {
         if (string.IsNullOrWhiteSpace(dataDir) || !Directory.Exists(dataDir))
             throw new DirectoryNotFoundException($"Math 12 dataset directory not found: {dataDir}");
 
         // M12-001: Fail-closed database safety check before any read/write
-        var isIsolatedCleanDb = EnsureSafeTargetDatabase(dryRun);
+        var isIsolatedCleanDb = EnsureSafeTargetDatabase(dryRun, allowProduction);
 
         // M12-003: Require explicit existing author/importer user
         if (string.IsNullOrWhiteSpace(createdByUserId) || !await _db.Users.AsNoTracking().AnyAsync(u => u.Id == createdByUserId, ct))
@@ -212,6 +213,16 @@ public sealed class Math12DatasetImportService
             return result;
         }
 
+        if (allowProduction)
+        {
+            var collisions = blocks.Where(b => existingBlocks.ContainsKey(b.Id)).Select(b => b.Id).ToList();
+            if (collisions.Count > 0)
+                throw new ValidationException("blockIds", $"Production import requires all 140 block IDs to be new; found {collisions.Count} existing ID collision(s).");
+            var missingQuestions = questions.Where(q => !existingQuestions.ContainsKey(q.Id)).Select(q => q.Id).ToList();
+            if (missingQuestions.Count > 0)
+                throw new ValidationException("questionIds", $"Production import never inserts questions; {missingQuestions.Count} package question IDs are absent from target DB.");
+        }
+
         var uploadRoot = Path.Combine(AppContext.BaseDirectory, "App_Data", "uploads", "content-materials");
         Directory.CreateDirectory(uploadRoot);
 
@@ -364,6 +375,11 @@ public sealed class Math12DatasetImportService
             // 3. Questions (preserve existing published/approved and vnhsge rows)
             foreach (var q in questions)
             {
+                if (allowProduction)
+                {
+                    result.UnchangedCount++;
+                    continue;
+                }
                 var optionsJson = JsonSerializer.Serialize(q.Options ?? new List<string>());
                 var metaJson = q.Metadata != null ? JsonSerializer.Serialize(q.Metadata) : null;
                 var targetStatus = ResolveTargetStatus(q.Status);
@@ -575,6 +591,18 @@ public sealed class Math12DatasetImportService
                 }
             }
 
+            if (allowProduction)
+            {
+                _db.StaffAuditLogs.Add(new StaffAuditLog
+                {
+                    Id = $"audit_{Guid.NewGuid():N}", ActorUserId = createdByUserId,
+                    Action = "math12_production_import", TargetType = "math12_dataset",
+                    TargetId = manifest.Version,
+                    Payload = JsonSerializer.Serialize(new { blockCount = blocks.Count, questionCount = questions.Count, dryRun = false }),
+                    CreatedAt = now
+                });
+            }
+
             await _db.SaveChangesAsync(ct);
 
             // Promote staged files BEFORE CommitAsync so any filesystem failure rolls back the DB transaction atomically
@@ -633,7 +661,40 @@ public sealed class Math12DatasetImportService
         return result;
     }
 
-    private bool EnsureSafeTargetDatabase(bool dryRun)
+    public async Task<Math12DatasetImportResult> ImportProductionAsync(
+        string dataDir, string actorUserId, string confirmedDatabase, string packageSha256,
+        bool dryRun, CancellationToken ct = default)
+    {
+        if (!string.Equals(confirmedDatabase, DatabaseSafetyGuard.ProductionDatabaseName, StringComparison.OrdinalIgnoreCase))
+            throw new ValidationException("confirmedDatabase", "Đích production phải được xác nhận chính xác là StudyAIDb.");
+        if (!Regex.IsMatch(packageSha256 ?? string.Empty, "^[0-9a-fA-F]{64}$"))
+            throw new ValidationException("packageSha256", "Checksum package phải là SHA-256 hex.");
+        var actual = ComputePackageChecksum(dataDir);
+        if (!string.Equals(actual, packageSha256, StringComparison.OrdinalIgnoreCase))
+            throw new ValidationException("packageSha256", "Checksum package không khớp nội dung trên đĩa.");
+        var meta = DatabaseSafetyGuard.GetSafeDatabaseMetadata(_db.Database.GetConnectionString());
+        if (!string.Equals(meta.DatabaseName, DatabaseSafetyGuard.ProductionDatabaseName, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("DB_SAFETY_VIOLATION: Production importer chỉ được chạy trên StudyAIDb.");
+        var actor = await _db.Users.AsNoTracking().SingleOrDefaultAsync(u => u.Id == actorUserId && !u.IsDeleted && u.Status == "active", ct);
+        if (actor is null || !(actor.Role.Equals("admin", StringComparison.OrdinalIgnoreCase) || actor.Role.Equals("content", StringComparison.OrdinalIgnoreCase)))
+            throw new UnauthorizedAccessException("Production import requires an active admin or content administrator account.");
+        return await ImportFromDirectoryAsync(dataDir, dryRun, actorUserId, false, ct, allowProduction: true);
+    }
+
+    private static string ComputePackageChecksum(string dataDir)
+    {
+        var files = Directory.EnumerateFiles(dataDir, "*", SearchOption.AllDirectories).OrderBy(x => x, StringComparer.OrdinalIgnoreCase);
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var file in files)
+        {
+            var rel = Path.GetRelativePath(dataDir, file).Replace('\\', '/');
+            hash.AppendData(Encoding.UTF8.GetBytes(rel));
+            hash.AppendData(File.ReadAllBytes(file));
+        }
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
+
+    private bool EnsureSafeTargetDatabase(bool dryRun, bool allowProduction = false)
     {
         if (!_db.Database.IsRelational()) return false;
         var connStr = _db.Database.GetConnectionString() ?? string.Empty;
@@ -642,6 +703,9 @@ public sealed class Math12DatasetImportService
 
         if (CleanGuidDbRegex.IsMatch(dbName))
             return true;
+
+        if (allowProduction && string.Equals(dbName, DatabaseSafetyGuard.ProductionDatabaseName, StringComparison.OrdinalIgnoreCase))
+            return false;
 
         if (dryRun)
             return false;

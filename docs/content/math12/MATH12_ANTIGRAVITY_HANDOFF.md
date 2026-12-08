@@ -30,6 +30,10 @@ Packages are under `docs/content/math12/packages/`. Compute SHA-256 with `Get-Ch
 
 Use the application service/API importer only. Resolve stable question IDs, upsert without deleting or archiving existing records, preserve provenance, and retain unresolved content as `draft`/pending. Run DatabaseSafetyGuard and the isolated combined rehearsal before any production request. This file authorizes no production write.
 
+## Production importer
+
+Endpoint: `POST /api/v1/content/curriculum/math12/production-import`. Requires active admin/content authorization, `confirmedDatabase` exactly `StudyAIDb`, package SHA-256, and a prior dry-run. Production mode is transactional, serializable, idempotent, audit logged, rejects block ID collisions, requires all question IDs to pre-exist, never rewrites questions or publishes content, and preserves published lessons. Use `ILessonCompositionService.CreateDraftRevisionFromPublishedAsync` for published lessons; it creates immutable draft revisions.
+
 ## Safety gates still open
 
 - Record-level mathematical verification for the 505 unresolved questions.
