@@ -1,0 +1,41 @@
+﻿{
+    "wallet":  {
+                   "id":  "wal_71a64b2f43f147a3a8d82353b674d9ca",
+                   "balanceVnd":  0,
+                   "totalDepositedVnd":  0,
+                   "totalSpentVnd":  0,
+                   "currency":  "VND"
+               },
+    "subscription":  {
+                         "plan":  {
+                                      "id":  "free",
+                                      "name":  "Free",
+                                      "priceVndMonthly":  0,
+                                      "dailyAiRequestLimit":  10,
+                                      "benefitsJson":  "[\"10 lượt AI mỗi ngày\",\"Bài học và luyện tập cơ bản\"]",
+                                      "isActive":  true,
+                                      "updatedAt":  "2026-12-08T15:38:23.962324+00:00"
+                                  },
+                         "used":  0,
+                         "remaining":  10,
+                         "subscription":  null,
+                         "requests":  {
+                                          "items":  [
+
+                                                    ],
+                                          "page":  1,
+                                          "pageSize":  20,
+                                          "total":  0,
+                                          "totalPages":  0
+                                      },
+                         "history":  {
+                                         "items":  [
+
+                                                   ],
+                                         "page":  1,
+                                         "pageSize":  20,
+                                         "total":  0,
+                                         "totalPages":  0
+                                     }
+                     }
+}

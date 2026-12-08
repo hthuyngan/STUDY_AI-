@@ -374,6 +374,8 @@ public class ControllerRouteDiscoveryTests
             "PUT api/v1/teacher/courses/{param}",
             "POST api/v1/teacher/courses/{param}/submit",
             "GET api/v1/student/courses",
+            "GET api/v1/student/courses/{param}",
+            "POST api/v1/content/curriculum/math12/production-import",
             "GET api/v1/admin/courses",
             "GET api/v1/admin/courses/{param}",
             "POST api/v1/admin/courses/{param}/approve",

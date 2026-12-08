@@ -13,6 +13,7 @@ public interface ITeacherCoursesService
     Task<CourseWorkflowResult<TeacherCourse>> UpdateAsync(string teacherId, string id, SaveCourseRequest request, CancellationToken cancellationToken);
     Task<CourseWorkflowResult<TeacherCourse>> SubmitAsync(string teacherId, string id, CancellationToken cancellationToken);
     Task<IReadOnlyList<TeacherCourse>> ListPublishedAsync(CancellationToken cancellationToken);
+    Task<TeacherCourse?> GetPublishedByIdAsync(string id, CancellationToken cancellationToken);
     Task<(IReadOnlyList<TeacherCourse> Items, int TotalCount)> ListForAdminAsync(string? status, int page, int pageSize, CancellationToken cancellationToken);
     Task<CourseWorkflowResult<AdminCourseDetail>> GetAdminDetailAsync(string id, CancellationToken cancellationToken);
     Task<CourseWorkflowResult<TeacherCourse>> ApproveAsync(string reviewerId, string id, CancellationToken cancellationToken);
@@ -87,6 +88,9 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
     public async Task<IReadOnlyList<TeacherCourse>> ListPublishedAsync(CancellationToken cancellationToken) =>
         await db.TeacherCourses.AsNoTracking().Where(c => c.Status == "approved")
             .OrderByDescending(c => c.PublishedAt).ToListAsync(cancellationToken);
+
+    public async Task<TeacherCourse?> GetPublishedByIdAsync(string id, CancellationToken cancellationToken) =>
+        await db.TeacherCourses.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id && c.Status == "approved", cancellationToken);
 
     public async Task<(IReadOnlyList<TeacherCourse> Items, int TotalCount)> ListForAdminAsync(string? status, int page, int pageSize, CancellationToken cancellationToken)
     {

@@ -51,4 +51,11 @@ public class StudentCoursesController(ITeacherCoursesService courses) : Controll
 {
     [HttpGet]
     public async Task<IActionResult> ListPublished(CancellationToken ct) => Ok(new { items = await courses.ListPublishedAsync(ct) });
+
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetPublished(string id, CancellationToken ct)
+    {
+        var course = await courses.GetPublishedByIdAsync(id, ct);
+        return course is null ? NotFound(new { message = "Không tìm thấy khóa học đã phê duyệt." }) : Ok(course);
+    }
 }

@@ -12,14 +12,14 @@ namespace StudyAI.Features.Student;
 public class StudentProfileController : ControllerBase
 {
     private readonly ILearnerProfileService _profileService;
-    private readonly IStudentNotesService _notesService;
+    private readonly IStudentSectionBookmarksService _bookmarksService;
 
     public StudentProfileController(
         ILearnerProfileService profileService,
-        IStudentNotesService notesService)
+        IStudentSectionBookmarksService bookmarksService)
     {
         _profileService = profileService;
-        _notesService = notesService;
+        _bookmarksService = bookmarksService;
     }
 
     private string CurrentUserId =>
@@ -60,12 +60,12 @@ public class StudentProfileController : ControllerBase
     {
         if (!string.IsNullOrWhiteSpace(lessonId))
         {
-            var bookmarks = await _notesService.GetBookmarksAsync(CurrentUserId, lessonId, subjectId, search, ct);
+            var bookmarks = await _bookmarksService.GetBookmarksAsync(CurrentUserId, lessonId, subjectId, search, ct);
             return Ok(bookmarks);
         }
 
         var legacy = await _profileService.GetBookmarksAsync(CurrentUserId, ct);
-        var sectionBookmarks = await _notesService.GetBookmarksAsync(CurrentUserId, null, subjectId, search, ct);
+        var sectionBookmarks = await _bookmarksService.GetBookmarksAsync(CurrentUserId, null, subjectId, search, ct);
         if (sectionBookmarks.Count > 0 && legacy.Count == 0)
         {
             return Ok(sectionBookmarks);
@@ -106,7 +106,7 @@ public class StudentProfileController : ControllerBase
                 SubjectName = subjectName
             };
 
-            var result = await _notesService.ToggleBookmarkAsync(CurrentUserId, toggleDto, ct);
+            var result = await _bookmarksService.ToggleBookmarkAsync(CurrentUserId, toggleDto, ct);
             return Ok(result);
         }
         else
@@ -121,7 +121,7 @@ public class StudentProfileController : ControllerBase
     {
         if (!string.IsNullOrWhiteSpace(sectionId))
         {
-            await _notesService.RemoveBookmarkAsync(CurrentUserId, itemId, sectionId, ct);
+            await _bookmarksService.RemoveBookmarkAsync(CurrentUserId, itemId, sectionId, ct);
         }
         await _profileService.RemoveBookmarkAsync(CurrentUserId, itemId, ct);
         return Ok(new { success = true, itemId });
