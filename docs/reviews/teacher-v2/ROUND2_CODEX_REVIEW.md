@@ -55,3 +55,23 @@ Exam creation currently requires a published, readiness-approved `ContentAssessm
 ## Decision
 
 **CHANGES REQUIRED.** Close R2-CX-01 with the isolated end-to-end exam evidence and R2-CX-02 with a traceable Playwright run reconciliation, then request a focused re-review.
+
+---
+
+## Final R2 re-review at `d04bed0c536c9f5930e27273287850793a9724c6`
+
+**Review scope:** Re-evaluated only R2-CX-01 and R2-CX-02 using the updated implementation report, status checkpoint, prior review, and directly related exam-result code. No T00–T05 or T09+ audit was performed. No tests or Playwright runs were started.
+
+### R2-CX-01 — P1 — remains OPEN
+
+The updated implementation report supplies a useful isolated-DB API narrative: published assessment `asmt-math12-qa` was used to create and publish exam `texam-a0bba6e67c0a479c8bae3fa1e56455cb`; learner attempt `att_011cb5575a6748f8bc6d639ae46c8676` was finalized; the exam result endpoint was restricted to the owning teacher; Teacher B and student access to teacher results were reported as 403. The report also states that the learner's exam list omitted `score` before release and later returned `publishResults=True`.
+
+Code inspection supports exam-to-attempt association and snapshot preservation: exam attempts record `teacherExamId`, assessment id, and question snapshots; the teacher results query filters by assessment and exam id; the result read path gates learners on `PublishResults`. Teacher result listing checks exam ownership. This is supporting implementation evidence, not proof of the requested learner-visible score. The updated report does not record the learner fetching the completed result after publication and observing its score, nor an equivalent before/after response for the score endpoint. Observing `publishResults=True` alone does not establish score visibility. Therefore the requested lifecycle acceptance is incomplete and this finding cannot be closed.
+
+### R2-CX-02 — P2 — remains OPEN (script assertion integrity unverified)
+
+The updated report identifies `a2_browser_qa.mjs`, says the final scoped run exited 0 with 15/15 PASS, and attributes earlier exit-code-1 runs to import/selector/modal issues and an expected refresh 401 check. This explains the reported failures at summary level. However, the named script and a run log/transcript are not present among the tracked review materials or preserved artifacts examined for this re-review. Consequently, the 15 assertions and final exit status cannot be independently inspected, and it cannot be verified that the script did not weaken or skip a business assertion to obtain PASS. The report's claim is recorded but does not meet the explicit verification criterion; the finding remains open.
+
+### Re-review decision
+
+**CHANGES REQUIRED.** Neither finding is closed: R2-CX-01 lacks evidence that the learner can retrieve and see the actual score after publication, and R2-CX-02 lacks the script/run evidence needed to inspect the 15 assertions and exclude assertion bypass. This decision is limited to these two findings and the evidence listed above.
