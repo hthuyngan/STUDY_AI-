@@ -1,6 +1,6 @@
 ﻿{
     "wallet":  {
-                   "id":  "wal_bb7defaf08944eae9ef3248f8aae824b",
+                   "id":  "wal_cb9bfce6891e445cb9e6e965a452359a",
                    "balanceVnd":  0,
                    "totalDepositedVnd":  0,
                    "totalSpentVnd":  0,
@@ -14,7 +14,7 @@
                                       "dailyAiRequestLimit":  10,
                                       "benefitsJson":  "[\"10 lượt AI mỗi ngày\",\"Bài học và luyện tập cơ bản\"]",
                                       "isActive":  true,
-                                      "updatedAt":  "2026-12-08T15:49:11.692496+00:00"
+                                      "updatedAt":  "2026-12-08T16:34:01.7787497+00:00"
                                   },
                          "used":  0,
                          "remaining":  10,

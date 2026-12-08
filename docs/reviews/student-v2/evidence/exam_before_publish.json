@@ -1,0 +1,52 @@
+﻿{
+    "attempt":  {
+                    "id":  "att_2c6c1f25616b48099118c3418156d3e4",
+                    "userId":  "usr_8e8e00f720a6494a826b5e7c24ec7e14",
+                    "assessmentId":  "asmt-math12-sv",
+                    "lessonId":  "les-math12-sv",
+                    "subjectId":  "sub_math12",
+                    "attemptNumber":  1,
+                    "startedAt":  "2026-12-08T16:39:55.2890673+00:00",
+                    "lastActivityAt":  "2026-12-08T16:39:55.391828+00:00",
+                    "completedAt":  "2026-12-08T16:39:55.391828+00:00",
+                    "completionStatus":  "completed",
+                    "successStatus":  "pending_release",
+                    "progressMeasure":  1,
+                    "scoreRaw":  null,
+                    "scoreMin":  0,
+                    "scoreMax":  1,
+                    "scoreScaled":  null,
+                    "sessionTimeMs":  0,
+                    "currentQuestionId":  null,
+                    "exitReason":  null,
+                    "suspendData":  null,
+                    "schemaVersion":  1,
+                    "isFinalized":  true,
+                    "finalizedAt":  "2026-12-08T16:39:55.391828+00:00",
+                    "rowVersion":  "AAAAAAAACAU=",
+                    "responses":  {
+                                      "qst_119050e91a5544f9b0000a4b0c171c9d":  {
+                                                                                   "questionId":  "qst_119050e91a5544f9b0000a4b0c171c9d",
+                                                                                   "selectedOptionIds":  [
+                                                                                                             "B"
+                                                                                                         ],
+                                                                                   "firstAnsweredAt":  "2026-12-08T16:39:55.391828+00:00",
+                                                                                   "lastAnsweredAt":  "2026-12-08T16:39:55.391828+00:00",
+                                                                                   "changeCount":  0,
+                                                                                   "timeSpentMs":  0,
+                                                                                   "isCorrect":  null
+                                                                               }
+                                  }
+                },
+    "attemptId":  "att_2c6c1f25616b48099118c3418156d3e4",
+    "classroomExam":  {
+                          "id":  "texam-5a95cbd0a477448fb3593e11ccea003e",
+                          "title":  "De kiem tra SV05",
+                          "durationMinutes":  15,
+                          "openAt":  null,
+                          "closeAt":  null,
+                          "publishResults":  false,
+                          "isOpen":  true
+                      },
+    "examId":  "texam-5a95cbd0a477448fb3593e11ccea003e"
+}

@@ -116,7 +116,7 @@ $attRes = Invoke-Api -Method POST -Path '/api/v1/me/assessment-attempts' -Header
 Assert-Status 'RM02-C Learner A start exam attempt' $attRes.Status 201
 $attId = $attRes.Body.id
 Assert-True 'RM02-C Start response contains attemptId' (-not [string]::IsNullOrWhiteSpace($attId))
-$finRes = Invoke-Api -Method POST -Path "/api/v1/me/assessment-attempts/$attId/finalize" -Headers $l1h -Body '{"answers":{"q-math12-sv-1":["B"]}}'
+$finRes = Invoke-Api -Method POST -Path "/api/v1/me/assessment-attempts/$attId/finalize" -Headers $l1h -Body '{"answers":{"qst_119050e91a5544f9b0000a4b0c171c9d":["B"]}}'
 Assert-Status 'RM02-C Learner A finalize exam attempt' $finRes.Status 200
 $beforeExam = (Invoke-Api -Method GET -Path '/api/v1/learner/classroom-exams' -Headers $l1h).Body | Where-Object { $_.id -eq $examId }
 $beforeAtt = (Invoke-Api -Method GET -Path "/api/v1/me/assessment-attempts/$attId" -Headers $l1h).Body
@@ -175,3 +175,4 @@ $ai = Invoke-Api -Method GET -Path '/api/v1/ai/status' -Headers $l1h
 Assert-Status 'RM02-I GET AI status' $ai.Status 200
 Assert-True 'RM02-I AI ready is false when unconfigured' ($ai.Body.isReady -eq $false)
 $ai.Body | ConvertTo-Json -Depth 5 | Set-Content -Path 'docs/reviews/student-v2/evidence/ai_status.json' -Encoding UTF8
+

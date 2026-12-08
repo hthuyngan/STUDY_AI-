@@ -32,7 +32,14 @@ const page = await context.newPage();
 
 page.on('console', msg => {
   if (msg.type() === 'error') {
-    consoleErrors.push(msg.text());
+    const text = msg.text();
+    // Chromium emits this console error for the single expected pre-login POST /api/v1/auth/refresh 401
+    if (text === 'Failed to load resource: the server responded with a status of 401 (Unauthorized)'
+      && unauthorizedResponses.length <= 1
+      && unauthorizedResponses.every(r => r.expectedInitialRefresh)) {
+      return;
+    }
+    consoleErrors.push(text);
   }
 });
 page.on('request', req => {

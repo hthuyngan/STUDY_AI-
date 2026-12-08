@@ -1,15 +1,15 @@
 ﻿{
-    "id":  "sub-77110d41",
-    "assignmentId":  "asg-c0ed8d41",
+    "id":  "sub-7b22480f",
+    "assignmentId":  "asg-28359405",
     "assignmentTitle":  "Bai tap SV05",
-    "studentId":  "usr_learner_5df26f96fc6844938454938fd32019f6",
-    "studentName":  "Integration Test Learner",
-    "studentEmail":  "learner@studyai.internal",
+    "studentId":  "usr_8e8e00f720a6494a826b5e7c24ec7e14",
+    "studentName":  "QA Learner A",
+    "studentEmail":  "qa-learner1@studyai.internal",
     "content":  "Bai lam SV05",
-    "submittedAt":  "2026-12-08T15:53:00.5261607+00:00",
+    "submittedAt":  "2026-12-08T16:39:54.8341638+00:00",
     "status":  "graded",
     "score":  9,
     "feedback":  "Tot",
-    "gradedAt":  "2026-12-08T15:53:00.5658029+00:00",
-    "gradedByTeacherId":  "tch_d85b5603ae5c40ffb23b00ffd8a4e232"
+    "gradedAt":  "2026-12-08T16:39:54.9116904+00:00",
+    "gradedByTeacherId":  "tch_d6b88146f5af4acc866c96fe2fecf681"
 }

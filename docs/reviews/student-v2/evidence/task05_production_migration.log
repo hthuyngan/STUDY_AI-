@@ -1,0 +1,12 @@
+﻿Production Migration Verification (StudyAIDb on DESKTOP-CFII6FK\SQLEXPRESS)
+Timestamp: 2026-12-08T23:42:39.4738610+07:00
+Backup Path: D:\TN\output\StudyAIDb_pre_RemoveStudentNotes_20261208.bak
+RESTORE VERIFYONLY: PASS
+Restored-DB Trial (StudyAIDb_Clean_ab83ed22b524474ab86dc25cad83edae): PASS (user_study_notes_exists=0, users=138, lesson_progress=20, assessment_attempts=21)
+Applied Migration: 20261208162226_RemoveStudentNotes
+Post-Migration Verification:
+- user_study_notes exists: 0 (expected 0)
+- __EFMigrationsHistory recorded: 1 (expected 1)
+- users: 138 (pre: 138)
+- lesson_progress: 20 (pre: 20)
+- assessment_attempts: 21 (pre: 21)
