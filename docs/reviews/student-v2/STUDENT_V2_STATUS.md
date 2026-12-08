@@ -2,7 +2,7 @@
 
 - **Current Stage**: **SV05 Final Closure — NOT ACCEPTED**
 - **Target commit**: `258d862fc40657fab8c1392965641f6ecdff9cf0`
-- **Codex remediation commit**: pending
+- **Codex remediation commit**: `032b7a4c`
 - **Final acceptance**: Not created; required workflows remain unproven.
 
 ## Reused evidence reviewed
