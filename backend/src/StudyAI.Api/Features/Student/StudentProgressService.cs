@@ -67,9 +67,13 @@ public class StudentProgressService : ILearnerProgressService
         var progress = await _db.LessonProgresses
             .FirstOrDefaultAsync(p => p.UserId == targetUserId && p.LessonId == lessonId, cancellationToken);
 
+        // A published lesson assessment is required; drafts are not available to students.
+        var assessmentId = await _db.ContentAssessments.AsNoTracking()
+            .Where(a => a.LessonId == lessonId && a.Status == "published")
+            .Select(a => a.Id).FirstOrDefaultAsync(cancellationToken);
         // Assessment state is server-derived, never accepted from the progress payload.
         var attempt = await _db.AssessmentAttempts.AsNoTracking()
-            .Where(a => a.UserId == targetUserId && a.LessonId == lessonId && a.IsFinalized && a.CompletionStatus == "completed")
+            .Where(a => assessmentId != null && a.AssessmentId == assessmentId && a.UserId == targetUserId && a.LessonId == lessonId && a.IsFinalized && a.CompletionStatus == "completed")
             .OrderByDescending(a => a.FinalizedAt)
             .FirstOrDefaultAsync(cancellationToken);
         var now = _clock.UtcNow;
@@ -103,8 +107,13 @@ public class StudentProgressService : ILearnerProgressService
             progress.AssessmentStatus = "completed";
             progress.AssessmentAttemptId = attempt.Id;
             progress.AssessmentScore = attempt.ScoreScaled;
-            if (progress.ContentProgress == 100) progress.OverallProgress = 100;
         }
+
+        // With an assessment, content and finalized assessment contribute equally.
+        // Recalculate on a student's next update without rewriting historical rows in bulk.
+        progress.OverallProgress = assessmentId == null
+            ? progress.ContentProgress
+            : (progress.ContentProgress + (attempt != null ? 100 : 0)) / 2;
 
         await _db.SaveChangesAsync(cancellationToken);
         return FormatLessonProgress(progress);

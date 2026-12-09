@@ -13,6 +13,8 @@ public class LessonProgressIntegrityTests
     {
         var options = new DbContextOptionsBuilder<StudyAIDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
         await using var db = new StudyAIDbContext(options);
+        db.ContentAssessments.Add(new ContentAssessment { Id = "assessment", LessonId = "lesson", Status = "published" });
+        await db.SaveChangesAsync();
         var service = new StudentProgressService(db, new SystemClock());
         var result = await service.PutLessonProgressAsync("student", "student", false, "lesson", new LessonProgressCreateOrUpdateDto {
             SubjectId = "sub_math12", ContentProgress = 100, OverallProgress = 100,
@@ -20,7 +22,7 @@ public class LessonProgressIntegrityTests
             CompletedSectionIds = ["lesson"]
         });
         Assert.Equal(100, result.ContentProgress);
-        Assert.Equal(0, result.OverallProgress);
+        Assert.Equal(50, result.OverallProgress);
         Assert.Equal("not-attempted", result.AssessmentStatus);
         Assert.Null(result.AssessmentAttemptId);
         db.ChangeTracker.Clear();
@@ -28,7 +30,12 @@ public class LessonProgressIntegrityTests
         Assert.Equal("not-attempted", reloaded.AssessmentStatus);
         Assert.Equal(100, reloaded.ContentProgress);
 
-        db.AssessmentAttempts.Add(new AssessmentAttempt { Id = "real", UserId = "student", LessonId = "lesson", IsFinalized = true, CompletionStatus = "completed", FinalizedAt = DateTimeOffset.UtcNow, ScoreScaled = 0.8 });
+        db.AssessmentAttempts.Add(new AssessmentAttempt { Id = "pending", AssessmentId = "assessment", UserId = "student", LessonId = "lesson", IsFinalized = false, CompletionStatus = "completed" });
+        await db.SaveChangesAsync();
+        result = await service.PutLessonProgressAsync("student", "student", false, "lesson", new LessonProgressCreateOrUpdateDto());
+        Assert.Equal(50, result.OverallProgress);
+        Assert.Equal("not-attempted", result.AssessmentStatus);
+        db.AssessmentAttempts.Add(new AssessmentAttempt { Id = "real", AssessmentId = "assessment", UserId = "student", LessonId = "lesson", IsFinalized = true, CompletionStatus = "completed", FinalizedAt = DateTimeOffset.UtcNow, ScoreScaled = 0.8 });
         await db.SaveChangesAsync();
         result = await service.PutLessonProgressAsync("student", "student", false, "lesson", new LessonProgressCreateOrUpdateDto { SubjectId = "sub_math12", ContentProgress = 0 });
         Assert.Equal("completed", result.AssessmentStatus);
@@ -37,5 +44,20 @@ public class LessonProgressIntegrityTests
         Assert.Equal(100, result.ContentProgress);
         Assert.Equal(100, result.OverallProgress);
         Assert.Contains("lesson", result.CompletedSectionIds);
+    }
+
+    [Fact]
+    public async Task LessonWithoutPublishedAssessmentUsesContentProgress()
+    {
+        var options = new DbContextOptionsBuilder<StudyAIDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new StudyAIDbContext(options);
+        db.ContentAssessments.Add(new ContentAssessment { Id = "draft", LessonId = "lesson", Status = "draft" });
+        await db.SaveChangesAsync();
+        var service = new StudentProgressService(db, new SystemClock());
+        var result = await service.PutLessonProgressAsync("student", "student", false, "lesson", new LessonProgressCreateOrUpdateDto { ContentProgress = 100 });
+        Assert.Equal(100, result.OverallProgress);
+        Assert.Equal("not-attempted", result.AssessmentStatus);
+        db.ChangeTracker.Clear();
+        Assert.Equal(100, (await service.GetSingleProgressAsync("student", "student", false, "lesson")).OverallProgress);
     }
 }

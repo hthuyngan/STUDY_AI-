@@ -1,5 +1,4 @@
 $ErrorActionPreference = 'Stop'
-if ([string]::IsNullOrWhiteSpace($env:G04_ADMIN_TOKEN)) { throw 'G04_ADMIN_TOKEN is required for safety verification before login.' }
 foreach ($port in @(5173,8000,8011,2525)) {
   if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) { throw "Required port $port is already in use." }
 }
@@ -11,6 +10,9 @@ $sha = (git rev-parse HEAD).Trim()
 $env:DOTNET_ROOT = 'C:\Program Files\dotnet'
 $env:ASPNETCORE_ENVIRONMENT = 'Testing'
 $env:ConnectionStrings__DefaultConnection = "Server=.\SQLEXPRESS;Database=$db;Trusted_Connection=True;MultipleActiveResultSets=true;TrustServerCertificate=True"
+$env:G04_EXPECTED_DB = $db
+$env:ADMIN_BOOTSTRAP_EMAIL = "qa-$guid@studyai.internal"
+$env:ADMIN_BOOTSTRAP_PASSWORD = "Qa!$([guid]::NewGuid().ToString('N'))9"
 $env:AiProviders__MockBaseUrl = 'http://127.0.0.1:8011'
 $env:Email__SmtpHost = '127.0.0.1'
 $env:Email__SmtpPort = '2525'
@@ -39,6 +41,17 @@ try {
   }
   if (-not $ready) { throw 'Isolated Testing API/FE servers failed to become ready in 45s.' }
 
+  # Startup migration and test fixtures run under the server's Testing/Clean GUID guard.
+  # CLI bootstrap applies the same guard before creating this run's random admin.
+  & dotnet 'backend/src/StudyAI.Api/bin/Debug/net10.0/StudyAI.Api.dll' --bootstrap-admin | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw 'Guarded QA admin bootstrap failed.' }
+  $loginBody = @{ email = $env:ADMIN_BOOTSTRAP_EMAIL; password = $env:ADMIN_BOOTSTRAP_PASSWORD } | ConvertTo-Json -Compress
+  $login = Invoke-RestMethod -Uri 'http://127.0.0.1:8000/api/v1/auth/login' -Method Post -ContentType 'application/json' -Body $loginBody -MaximumRedirection 0
+  if ([string]::IsNullOrWhiteSpace($login.accessToken)) { throw 'QA admin login did not return a token.' }
+  $env:G04_ADMIN_TOKEN = $login.accessToken
+  $verified = Invoke-RestMethod -Uri 'http://127.0.0.1:8000/api/v1/admin/system/testing-runtime-verification' -Headers @{ Authorization = "Bearer $($env:G04_ADMIN_TOKEN)" } -MaximumRedirection 0
+  if ($verified.isTesting -ne $true -or $verified.environment -ne 'Testing' -or $verified.isIsolatedCleanDatabase -ne $true -or $verified.databaseName -cne $db) { throw 'Runtime target does not match the prepared isolated database.' }
+
   $ErrorActionPreference = 'Continue'
   $seedOut = (& node docs/reviews/global-integration/evidence/g04/g04_seed.mjs 2>&1 | Out-String)
   $seedEc = $LASTEXITCODE
@@ -61,6 +74,7 @@ try {
   Write-Output "SEED_EC=$seedEc E2E_EC=$e2eEc ROUTE_EC=$routeEc DB=$db"
   if ($e2eEc -ne 0 -or $routeEc -ne 0) { exit 1 }
 } finally {
+  Remove-Item Env:ADMIN_BOOTSTRAP_EMAIL,Env:ADMIN_BOOTSTRAP_PASSWORD,Env:G04_ADMIN_TOKEN -ErrorAction SilentlyContinue
   foreach ($p in @($feProc, $apiProc, $mockProc)) {
     if ($p -and -not $p.HasExited) {
       Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue

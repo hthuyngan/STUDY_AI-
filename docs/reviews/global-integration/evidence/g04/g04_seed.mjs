@@ -55,6 +55,9 @@ function itemsOf(res) {
 
 const adminAuth = { accessToken: process.env.G04_ADMIN_TOKEN };
 const verifiedTarget = await verifyTestingServerTarget(API, adminAuth.accessToken);
+if (!process.env.G04_EXPECTED_DB || verifiedTarget.databaseName !== process.env.G04_EXPECTED_DB) {
+  throw new Error('Seeder blocked: runtime database differs from the prepared target.');
+}
 console.log(`[Seeder] Verified server target: env=${verifiedTarget.environment}, db=${verifiedTarget.databaseName}`);
 
 const contentAuth = await login('content@studyai.internal', CONTENT_PASS);
