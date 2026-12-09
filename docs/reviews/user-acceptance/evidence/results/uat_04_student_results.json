@@ -1,0 +1,508 @@
+{
+  "checks": [
+    {
+      "role": "Student",
+      "account": "nguyenvanminh.hs01@studyai.internal",
+      "function": "Học Toán 12 (KaTeX + Bookmark + Progress)",
+      "action": "Mở bài les_fa0f406c7c8e4629b930fdb583558f38, bấm Lưu bài/Hoàn thành và reload",
+      "expected": "KaTeX hiển thị và trạng thái lưu/hoàn thành được giữ sau reload",
+      "actual": "katex=17, bmPersisted=true",
+      "status": "PASS",
+      "screenshot": "uat_student_learn.png",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "nguyenvanminh.hs01@studyai.internal",
+      "function": "Luyện tập Toán 12",
+      "action": "Thực hiện 1 phiên luyện tập và mở /student/practice",
+      "expected": "Lưu lịch sử luyện tập và hiển thị thống kê",
+      "actual": "sessions=1",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "nguyenvanminh.hs01@studyai.internal",
+      "function": "Ẩn điểm trước khi công bố",
+      "action": "Nộp đề Đề kiểm tra GV05.1: Luyện thi tốt nghiệp THPT môn Toán 12 và kiểm tra UI trước khi giáo viên công bố",
+      "expected": "Hiển thị Kết quả chưa công bố",
+      "actual": "hasHiddenMsg=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "nguyenvanminh.hs01@studyai.internal",
+      "function": "Bài tập & Kiểm tra (Nộp bài + Thi + Xem điểm)",
+      "action": "Nộp 3 bài tập, làm 2 đề thi và xem kết quả",
+      "expected": "Hiển thị kết quả bài tập/kiểm tra đã công bố",
+      "actual": "submissions=3, exams=2, hasScoreUi=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "nguyenvanminh.hs01@studyai.internal",
+      "function": "Gia sư AI (Hội thoại & Ngữ cảnh)",
+      "action": "Gửi 2 câu hỏi liên tiếp trên /student/ai-tutor",
+      "expected": "Nhận phản hồi từ AI Mock và giữ ngữ cảnh hội thoại",
+      "actual": "aiOk=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "nguyenvanminh.hs01@studyai.internal",
+      "function": "Hỗ trợ & Phản hồi từ Admin",
+      "action": "Gửi ticket và đọc phản hồi Admin trên /student/support",
+      "expected": "Hiển thị phản hồi của Admin trong chi tiết ticket",
+      "actual": "hasReply=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "nguyenvanminh.hs01@studyai.internal",
+      "function": "Xem khóa học đã duyệt",
+      "action": "Mở /student/courses",
+      "expected": "Hiển thị các khóa học đã được Admin duyệt và không hiển thị khóa bị từ chối",
+      "actual": "hasApproved=true, noRejected=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "nguyenvanminh.hs01@studyai.internal",
+      "function": "Xác nhận bỏ chức năng Ghi chú",
+      "action": "Truy cập /student/notes",
+      "expected": "Chuyển hướng khỏi /notes và không còn giao diện Ghi chú cá nhân",
+      "actual": "url=http://127.0.0.1:5173/student/learn",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "nguyenvanminh.hs01@studyai.internal",
+      "function": "Chặn truy cập ngoài quyền (/admin)",
+      "action": "Học sinh truy cập trực tiếp /admin",
+      "expected": "Chuyển hướng về không gian học sinh",
+      "actual": "url=http://127.0.0.1:5173/student/overview",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "nguyenvanminh.hs01@studyai.internal",
+      "function": "Responsive /student/overview @768x1024",
+      "action": "Kiểm tra tràn ngang & UTF-8 ở 768x1024",
+      "expected": "overflow <= 2px, không lỗi font",
+      "actual": "overflow=0px, utf8Ok=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "nguyenvanminh.hs01@studyai.internal",
+      "function": "Responsive /student/learn?lessonId=les_fa0f406c7c8e4629b930fdb583558f38 @768x1024",
+      "action": "Kiểm tra tràn ngang & UTF-8 ở 768x1024",
+      "expected": "overflow <= 2px, không lỗi font",
+      "actual": "overflow=0px, utf8Ok=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "nguyenvanminh.hs01@studyai.internal",
+      "function": "Responsive /student/subscription @768x1024",
+      "action": "Kiểm tra tràn ngang & UTF-8 ở 768x1024",
+      "expected": "overflow <= 2px, không lỗi font",
+      "actual": "overflow=0px, utf8Ok=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "nguyenvanminh.hs01@studyai.internal",
+      "function": "Responsive /student/overview @375x812",
+      "action": "Kiểm tra tràn ngang & UTF-8 ở 375x812",
+      "expected": "overflow <= 2px, không lỗi font",
+      "actual": "overflow=0px, utf8Ok=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "nguyenvanminh.hs01@studyai.internal",
+      "function": "Responsive /student/learn?lessonId=les_fa0f406c7c8e4629b930fdb583558f38 @375x812",
+      "action": "Kiểm tra tràn ngang & UTF-8 ở 375x812",
+      "expected": "overflow <= 2px, không lỗi font",
+      "actual": "overflow=0px, utf8Ok=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "nguyenvanminh.hs01@studyai.internal",
+      "function": "Responsive /student/subscription @375x812",
+      "action": "Kiểm tra tràn ngang & UTF-8 ở 375x812",
+      "expected": "overflow <= 2px, không lỗi font",
+      "actual": "overflow=0px, utf8Ok=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "tranthilinh.hs02@studyai.internal",
+      "function": "Học Toán 12 (KaTeX + Bookmark + Progress)",
+      "action": "Mở bài les_eedc47f9fe334a58a9ac8cd8e1596e99, bấm Lưu bài/Hoàn thành và reload",
+      "expected": "KaTeX hiển thị và trạng thái lưu/hoàn thành được giữ sau reload",
+      "actual": "katex=15, bmPersisted=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "tranthilinh.hs02@studyai.internal",
+      "function": "Luyện tập Toán 12",
+      "action": "Thực hiện 1 phiên luyện tập và mở /student/practice",
+      "expected": "Lưu lịch sử luyện tập và hiển thị thống kê",
+      "actual": "sessions=1",
+      "status": "PASS",
+      "screenshot": "uat_student_practice.png",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "tranthilinh.hs02@studyai.internal",
+      "function": "Bài tập & Kiểm tra (Nộp bài + Thi + Xem điểm)",
+      "action": "Nộp 6 bài tập, làm 4 đề thi và xem kết quả",
+      "expected": "Hiển thị kết quả bài tập/kiểm tra đã công bố",
+      "actual": "submissions=6, exams=4, hasScoreUi=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "tranthilinh.hs02@studyai.internal",
+      "function": "Gia sư AI (Hội thoại & Ngữ cảnh)",
+      "action": "Gửi 2 câu hỏi liên tiếp trên /student/ai-tutor",
+      "expected": "Nhận phản hồi từ AI Mock và giữ ngữ cảnh hội thoại",
+      "actual": "aiOk=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "tranthilinh.hs02@studyai.internal",
+      "function": "Hỗ trợ & Phản hồi từ Admin",
+      "action": "Gửi ticket và đọc phản hồi Admin trên /student/support",
+      "expected": "Hiển thị phản hồi của Admin trong chi tiết ticket",
+      "actual": "hasReply=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "tranthilinh.hs02@studyai.internal",
+      "function": "Xem khóa học đã duyệt",
+      "action": "Mở /student/courses",
+      "expected": "Hiển thị các khóa học đã được Admin duyệt và không hiển thị khóa bị từ chối",
+      "actual": "hasApproved=true, noRejected=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "lehoangnam.hs03@studyai.internal",
+      "function": "Học Toán 12 (KaTeX + Bookmark + Progress)",
+      "action": "Mở bài les_46fbe66536c64329842f979495592e0a, bấm Lưu bài/Hoàn thành và reload",
+      "expected": "KaTeX hiển thị và trạng thái lưu/hoàn thành được giữ sau reload",
+      "actual": "katex=13, bmPersisted=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "lehoangnam.hs03@studyai.internal",
+      "function": "Luyện tập Toán 12",
+      "action": "Thực hiện 2 phiên luyện tập và mở /student/practice",
+      "expected": "Lưu lịch sử luyện tập và hiển thị thống kê",
+      "actual": "sessions=2",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "lehoangnam.hs03@studyai.internal",
+      "function": "Bài tập & Kiểm tra (Nộp bài + Thi + Xem điểm)",
+      "action": "Nộp 6 bài tập, làm 5 đề thi và xem kết quả",
+      "expected": "Hiển thị kết quả bài tập/kiểm tra đã công bố",
+      "actual": "submissions=6, exams=5, hasScoreUi=true",
+      "status": "PASS",
+      "screenshot": "uat_student_exams.png",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "lehoangnam.hs03@studyai.internal",
+      "function": "Chặn mua gói khi không đủ số dư",
+      "action": "Thử mua Gói Luyện Thi THPT khi số dư = 0đ",
+      "expected": "Trả về lỗi 409/400 không cho mua",
+      "actual": "HTTP 409",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "lehoangnam.hs03@studyai.internal",
+      "function": "Gia sư AI (Hội thoại & Ngữ cảnh)",
+      "action": "Gửi 2 câu hỏi liên tiếp trên /student/ai-tutor",
+      "expected": "Nhận phản hồi từ AI Mock và giữ ngữ cảnh hội thoại",
+      "actual": "aiOk=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "lehoangnam.hs03@studyai.internal",
+      "function": "Hỗ trợ & Phản hồi từ Admin",
+      "action": "Gửi ticket và đọc phản hồi Admin trên /student/support",
+      "expected": "Hiển thị phản hồi của Admin trong chi tiết ticket",
+      "actual": "hasReply=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "lehoangnam.hs03@studyai.internal",
+      "function": "Xem khóa học đã duyệt",
+      "action": "Mở /student/courses",
+      "expected": "Hiển thị các khóa học đã được Admin duyệt và không hiển thị khóa bị từ chối",
+      "actual": "hasApproved=true, noRejected=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "phamthaochi.hs04@studyai.internal",
+      "function": "Học Toán 12 (KaTeX + Bookmark + Progress)",
+      "action": "Mở bài les_6a45f5cde17f4b5a94d1c199105c32e5, bấm Lưu bài/Hoàn thành và reload",
+      "expected": "KaTeX hiển thị và trạng thái lưu/hoàn thành được giữ sau reload",
+      "actual": "katex=13, bmPersisted=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "phamthaochi.hs04@studyai.internal",
+      "function": "Luyện tập Toán 12",
+      "action": "Thực hiện 3 phiên luyện tập và mở /student/practice",
+      "expected": "Lưu lịch sử luyện tập và hiển thị thống kê",
+      "actual": "sessions=3",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "phamthaochi.hs04@studyai.internal",
+      "function": "Bài tập & Kiểm tra (Nộp bài + Thi + Xem điểm)",
+      "action": "Nộp 9 bài tập, làm 5 đề thi và xem kết quả",
+      "expected": "Hiển thị kết quả bài tập/kiểm tra đã công bố",
+      "actual": "submissions=9, exams=5, hasScoreUi=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "phamthaochi.hs04@studyai.internal",
+      "function": "Gia sư AI (Hội thoại & Ngữ cảnh)",
+      "action": "Gửi 2 câu hỏi liên tiếp trên /student/ai-tutor",
+      "expected": "Nhận phản hồi từ AI Mock và giữ ngữ cảnh hội thoại",
+      "actual": "aiOk=true",
+      "status": "PASS",
+      "screenshot": "uat_student_ai_tutor.png",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "phamthaochi.hs04@studyai.internal",
+      "function": "Hỗ trợ & Phản hồi từ Admin",
+      "action": "Gửi ticket và đọc phản hồi Admin trên /student/support",
+      "expected": "Hiển thị phản hồi của Admin trong chi tiết ticket",
+      "actual": "hasReply=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "phamthaochi.hs04@studyai.internal",
+      "function": "Xem khóa học đã duyệt",
+      "action": "Mở /student/courses",
+      "expected": "Hiển thị các khóa học đã được Admin duyệt và không hiển thị khóa bị từ chối",
+      "actual": "hasApproved=true, noRejected=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "phamthaochi.hs04@studyai.internal",
+      "function": "Đổi mật khẩu & đăng nhập lại",
+      "action": "Đổi mật khẩu tài khoản HS04 -> đăng xuất -> đăng nhập bằng mật khẩu mới",
+      "expected": "Đăng nhập thành công bằng mật khẩu mới",
+      "actual": "changeStatus=200",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "vuducanh.hs05@studyai.internal",
+      "function": "Học Toán 12 (KaTeX + Bookmark + Progress)",
+      "action": "Mở bài les_3a172664d1a34496881385c611a0502d, bấm Lưu bài/Hoàn thành và reload",
+      "expected": "KaTeX hiển thị và trạng thái lưu/hoàn thành được giữ sau reload",
+      "actual": "katex=5, bmPersisted=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "vuducanh.hs05@studyai.internal",
+      "function": "Luyện tập Toán 12",
+      "action": "Thực hiện 1 phiên luyện tập và mở /student/practice",
+      "expected": "Lưu lịch sử luyện tập và hiển thị thống kê",
+      "actual": "sessions=1",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "vuducanh.hs05@studyai.internal",
+      "function": "Bài tập & Kiểm tra (Nộp bài + Thi + Xem điểm)",
+      "action": "Nộp 6 bài tập, làm 4 đề thi và xem kết quả",
+      "expected": "Hiển thị kết quả bài tập/kiểm tra đã công bố",
+      "actual": "submissions=6, exams=4, hasScoreUi=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "vuducanh.hs05@studyai.internal",
+      "function": "Gia sư AI (Hội thoại & Ngữ cảnh)",
+      "action": "Gửi 2 câu hỏi liên tiếp trên /student/ai-tutor",
+      "expected": "Nhận phản hồi từ AI Mock và giữ ngữ cảnh hội thoại",
+      "actual": "aiOk=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "vuducanh.hs05@studyai.internal",
+      "function": "Hỗ trợ & Phản hồi từ Admin",
+      "action": "Gửi ticket và đọc phản hồi Admin trên /student/support",
+      "expected": "Hiển thị phản hồi của Admin trong chi tiết ticket",
+      "actual": "hasReply=true",
+      "status": "PASS",
+      "screenshot": "uat_student_support.png",
+      "finding": ""
+    },
+    {
+      "role": "Student",
+      "account": "vuducanh.hs05@studyai.internal",
+      "function": "Xem khóa học đã duyệt",
+      "action": "Mở /student/courses",
+      "expected": "Hiển thị các khóa học đã được Admin duyệt và không hiển thị khóa bị từ chối",
+      "actual": "hasApproved=true, noRejected=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    }
+  ],
+  "errors": {
+    "console": [],
+    "page": [],
+    "http5xx": [],
+    "unexpected4xx": []
+  },
+  "totals": {
+    "totalSubmissions": 0,
+    "totalGraded": 0,
+    "totalExamAttempts": 20
+  },
+  "studentSummary": [
+    {
+      "code": "HS01",
+      "name": "Nguyễn Văn Minh",
+      "email": "nguyenvanminh.hs01@studyai.internal",
+      "submissions": 3,
+      "exams": 2,
+      "planId": "Free"
+    },
+    {
+      "code": "HS02",
+      "name": "Trần Thị Linh",
+      "email": "tranthilinh.hs02@studyai.internal",
+      "submissions": 6,
+      "exams": 4,
+      "planId": "plan_pro_uat"
+    },
+    {
+      "code": "HS03",
+      "name": "Lê Hoàng Nam",
+      "email": "lehoangnam.hs03@studyai.internal",
+      "submissions": 6,
+      "exams": 5,
+      "planId": "plan_thpt_uat"
+    },
+    {
+      "code": "HS04",
+      "name": "Phạm Thảo Chi",
+      "email": "phamthaochi.hs04@studyai.internal",
+      "submissions": 9,
+      "exams": 5,
+      "planId": "plan_thpt_uat"
+    },
+    {
+      "code": "HS05",
+      "name": "Vũ Đức Anh",
+      "email": "vuducanh.hs05@studyai.internal",
+      "submissions": 6,
+      "exams": 4,
+      "planId": "Free"
+    }
+  ]
+}

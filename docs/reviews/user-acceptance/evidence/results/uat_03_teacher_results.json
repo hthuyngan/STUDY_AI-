@@ -1,0 +1,258 @@
+{
+  "checks": [
+    {
+      "role": "Teacher",
+      "account": "gv01.daoham@studyai.internal",
+      "function": "Dashboard Giáo viên",
+      "action": "Đăng nhập & xem /teacher/overview",
+      "expected": "Hiển thị không gian làm việc giáo viên",
+      "actual": "Hiển thị Dashboard",
+      "status": "PASS",
+      "screenshot": "uat_teacher_overview.png",
+      "finding": ""
+    },
+    {
+      "role": "Teacher",
+      "account": "gv01.daoham@studyai.internal",
+      "function": "Hồ sơ giáo viên",
+      "action": "Cập nhật giới thiệu chuyên môn ở /teacher/profile",
+      "expected": "Lưu hồ sơ giáo viên thành công",
+      "actual": "Đã cập nhật hồ sơ",
+      "status": "PASS",
+      "screenshot": "uat_teacher_profile.png",
+      "finding": ""
+    },
+    {
+      "role": "Teacher",
+      "account": "gv01.daoham@studyai.internal",
+      "function": "Quản lý lớp học",
+      "action": "Mở /teacher/classrooms kiểm tra 2 lớp vừa tạo",
+      "expected": "Hiển thị đủ 2 lớp học và danh sách học sinh",
+      "actual": "Hiển thị lớp học",
+      "status": "PASS",
+      "screenshot": "uat_teacher_classrooms.png",
+      "finding": ""
+    },
+    {
+      "role": "Teacher",
+      "account": "gv01.daoham@studyai.internal",
+      "function": "Upload học liệu mẫu",
+      "action": "Upload tai_lieu_toan_12_mau.md tại /teacher/materials",
+      "expected": "Tải lên tài liệu mẫu thành công",
+      "actual": "uploaded=true",
+      "status": "PASS",
+      "screenshot": "uat_teacher_materials.png",
+      "finding": ""
+    },
+    {
+      "role": "Teacher",
+      "account": "gv01.daoham@studyai.internal",
+      "function": "Lịch giảng dạy",
+      "action": "Mở /teacher/schedule",
+      "expected": "Hiển thị màn hình Lịch giảng dạy",
+      "actual": "Mở thành công /teacher/schedule",
+      "status": "PASS",
+      "screenshot": "uat_teacher_schedule.png",
+      "finding": ""
+    },
+    {
+      "role": "Teacher",
+      "account": "gv01.daoham@studyai.internal",
+      "function": "Đề kiểm tra & Bài tập",
+      "action": "Mở /teacher/assessment",
+      "expected": "Hiển thị màn hình Đề kiểm tra & Bài tập",
+      "actual": "Mở thành công /teacher/assessment",
+      "status": "PASS",
+      "screenshot": "uat_teacher_assessment.png",
+      "finding": ""
+    },
+    {
+      "role": "Teacher",
+      "account": "gv01.daoham@studyai.internal",
+      "function": "Thống kê học tập",
+      "action": "Mở /teacher/analytics",
+      "expected": "Hiển thị màn hình Thống kê học tập",
+      "actual": "Mở thành công /teacher/analytics",
+      "status": "PASS",
+      "screenshot": "uat_teacher_analytics.png",
+      "finding": ""
+    },
+    {
+      "role": "Teacher",
+      "account": "gv01.daoham@studyai.internal",
+      "function": "Trợ lý AI giáo viên",
+      "action": "Mở /teacher/ai-assistant",
+      "expected": "Hiển thị màn hình Trợ lý AI giáo viên",
+      "actual": "Mở thành công /teacher/ai-assistant",
+      "status": "PASS",
+      "screenshot": "uat_teacher_ai.png",
+      "finding": ""
+    },
+    {
+      "role": "Teacher",
+      "account": "gv01.daoham@studyai.internal",
+      "function": "Hỗ trợ giáo viên",
+      "action": "Mở /teacher/support",
+      "expected": "Hiển thị màn hình Hỗ trợ giáo viên",
+      "actual": "Mở thành công /teacher/support",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Teacher",
+      "account": "gv02.tichphan@studyai.internal",
+      "function": "Dashboard Giáo viên",
+      "action": "Đăng nhập & xem /teacher/overview",
+      "expected": "Hiển thị không gian làm việc giáo viên",
+      "actual": "Hiển thị Dashboard",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Teacher",
+      "account": "gv02.tichphan@studyai.internal",
+      "function": "Hồ sơ giáo viên",
+      "action": "Cập nhật giới thiệu chuyên môn ở /teacher/profile",
+      "expected": "Lưu hồ sơ giáo viên thành công",
+      "actual": "Đã cập nhật hồ sơ",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Teacher",
+      "account": "gv02.tichphan@studyai.internal",
+      "function": "Quản lý lớp học",
+      "action": "Mở /teacher/classrooms kiểm tra 2 lớp vừa tạo",
+      "expected": "Hiển thị đủ 2 lớp học và danh sách học sinh",
+      "actual": "Hiển thị lớp học",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Teacher",
+      "account": "gv02.tichphan@studyai.internal",
+      "function": "Cô lập quyền giữa các giáo viên (IDOR)",
+      "action": "GV02 truy cập lớp của GV01",
+      "expected": "Bị chặn (403 hoặc 404)",
+      "actual": "HTTP 403",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Teacher",
+      "account": "gv03.oxyz@studyai.internal",
+      "function": "Dashboard Giáo viên",
+      "action": "Đăng nhập & xem /teacher/overview",
+      "expected": "Hiển thị không gian làm việc giáo viên",
+      "actual": "Hiển thị Dashboard",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Teacher",
+      "account": "gv03.oxyz@studyai.internal",
+      "function": "Hồ sơ giáo viên",
+      "action": "Cập nhật giới thiệu chuyên môn ở /teacher/profile",
+      "expected": "Lưu hồ sơ giáo viên thành công",
+      "actual": "Đã cập nhật hồ sơ",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Teacher",
+      "account": "gv03.oxyz@studyai.internal",
+      "function": "Quản lý lớp học",
+      "action": "Mở /teacher/classrooms kiểm tra 2 lớp vừa tạo",
+      "expected": "Hiển thị đủ 2 lớp học và danh sách học sinh",
+      "actual": "Hiển thị lớp học",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Teacher",
+      "account": "gv04.xacsuat@studyai.internal",
+      "function": "Dashboard Giáo viên",
+      "action": "Đăng nhập & xem /teacher/overview",
+      "expected": "Hiển thị không gian làm việc giáo viên",
+      "actual": "Hiển thị Dashboard",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Teacher",
+      "account": "gv04.xacsuat@studyai.internal",
+      "function": "Hồ sơ giáo viên",
+      "action": "Cập nhật giới thiệu chuyên môn ở /teacher/profile",
+      "expected": "Lưu hồ sơ giáo viên thành công",
+      "actual": "Đã cập nhật hồ sơ",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Teacher",
+      "account": "gv04.xacsuat@studyai.internal",
+      "function": "Quản lý lớp học",
+      "action": "Mở /teacher/classrooms kiểm tra 2 lớp vừa tạo",
+      "expected": "Hiển thị đủ 2 lớp học và danh sách học sinh",
+      "actual": "Hiển thị lớp học",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Teacher",
+      "account": "gv05.thpt@studyai.internal",
+      "function": "Dashboard Giáo viên",
+      "action": "Đăng nhập & xem /teacher/overview",
+      "expected": "Hiển thị không gian làm việc giáo viên",
+      "actual": "Hiển thị Dashboard",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Teacher",
+      "account": "gv05.thpt@studyai.internal",
+      "function": "Hồ sơ giáo viên",
+      "action": "Cập nhật giới thiệu chuyên môn ở /teacher/profile",
+      "expected": "Lưu hồ sơ giáo viên thành công",
+      "actual": "Đã cập nhật hồ sơ",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Teacher",
+      "account": "gv05.thpt@studyai.internal",
+      "function": "Quản lý lớp học",
+      "action": "Mở /teacher/classrooms kiểm tra 2 lớp vừa tạo",
+      "expected": "Hiển thị đủ 2 lớp học và danh sách học sinh",
+      "actual": "Hiển thị lớp học",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    }
+  ],
+  "errors": {
+    "console": [],
+    "page": [],
+    "http5xx": [],
+    "unexpected4xx": []
+  },
+  "counts": {
+    "classrooms": 10,
+    "courses": 10,
+    "assignments": 20,
+    "exams": 10
+  }
+}

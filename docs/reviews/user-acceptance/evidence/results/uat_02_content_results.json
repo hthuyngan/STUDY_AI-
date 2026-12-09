@@ -1,0 +1,87 @@
+{
+  "checks": [
+    {
+      "role": "Content Manager",
+      "account": "content@studyai.internal",
+      "function": "Tổng quan Content Manager",
+      "action": "Đăng nhập và xem /content/overview",
+      "expected": "Hiển thị số liệu học liệu, câu hỏi, bài đánh giá Toán 12",
+      "actual": "Hiển thị đầy đủ tổng quan",
+      "status": "PASS",
+      "screenshot": "uat_content_overview.png",
+      "finding": ""
+    },
+    {
+      "role": "Content Manager",
+      "account": "content@studyai.internal",
+      "function": "Quản lý học liệu (Chương/Chủ đề/Bài học)",
+      "action": "Mở /content/learning-materials kiểm tra 5 bài học & tab Cấu trúc học liệu",
+      "expected": "Hiển thị các chương và bài học Toán 12 đã xuất bản",
+      "actual": "Hiển thị đủ 5 bài học và cấu trúc 5 chương Toán 12",
+      "status": "PASS",
+      "screenshot": "uat_content_materials.png",
+      "finding": ""
+    },
+    {
+      "role": "Content Manager",
+      "account": "content@studyai.internal",
+      "function": "Ngân hàng câu hỏi (Trắc nghiệm, Đúng/Sai)",
+      "action": "Mở /content/questions kiểm tra danh sách & bộ lọc",
+      "expected": "Hiển thị câu hỏi Toán 12 đã xuất bản",
+      "actual": "Hiển thị ngân hàng câu hỏi",
+      "status": "PASS",
+      "screenshot": "uat_content_questions.png",
+      "finding": ""
+    },
+    {
+      "role": "Content Manager",
+      "account": "content@studyai.internal",
+      "function": "Quản lý bài đánh giá (Gắn câu hỏi -> Kiểm tra điều kiện -> Xuất bản)",
+      "action": "Mở Gắn câu hỏi, kiểm tra điều kiện và xuất bản đề kiểm tra qua UI",
+      "expected": "Các đề kiểm tra Toán 12 ở trạng thái Đã xuất bản sau reload",
+      "actual": "pubCount=5",
+      "status": "PASS",
+      "screenshot": "uat_content_assessments.png",
+      "finding": ""
+    },
+    {
+      "role": "Content Manager",
+      "account": "content@studyai.internal",
+      "function": "Kiểm duyệt nhập liệu (Import Review)",
+      "action": "Mở /content/import-review",
+      "expected": "Hiển thị hàng đợi kiểm duyệt import",
+      "actual": "Hiển thị màn hình Import Review",
+      "status": "PASS",
+      "screenshot": "uat_content_import.png",
+      "finding": ""
+    },
+    {
+      "role": "Content Manager",
+      "account": "content@studyai.internal",
+      "function": "Quản lý nguồn tri thức (Knowledge Sources)",
+      "action": "Mở /content/knowledge-sources",
+      "expected": "Hiển thị danh sách nguồn tri thức Toán 12",
+      "actual": "Hiển thị Knowledge Sources",
+      "status": "PASS",
+      "screenshot": "uat_content_knowledge.png",
+      "finding": ""
+    },
+    {
+      "role": "Content Manager",
+      "account": "content@studyai.internal",
+      "function": "Hỗ trợ Content Manager",
+      "action": "Mở /content/support",
+      "expected": "Hiển thị trang hỗ trợ",
+      "actual": "Hiển thị trang hỗ trợ",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    }
+  ],
+  "errors": {
+    "console": [],
+    "page": [],
+    "http5xx": [],
+    "unexpected4xx": []
+  }
+}

@@ -1,0 +1,153 @@
+{
+  "checks": [
+    {
+      "role": "Admin",
+      "account": "admin@studyai.internal",
+      "function": "Đăng nhập sai mật khẩu",
+      "action": "Nhập sai mật khẩu Admin và bấm Đăng nhập",
+      "expected": "Hiển thị thông báo lỗi, không vào dashboard",
+      "actual": "Email hoặc mật khẩu chưa đúng.",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Admin",
+      "account": "admin@studyai.internal",
+      "function": "Dashboard tổng quan",
+      "action": "Mở /admin sau khi đăng nhập",
+      "expected": "Hiển thị số liệu tổng quan hệ thống",
+      "actual": "Hiển thị đầy đủ KPI tổng quan",
+      "status": "PASS",
+      "screenshot": "uat_admin_dashboard.png",
+      "finding": ""
+    },
+    {
+      "role": "Admin",
+      "account": "admin@studyai.internal",
+      "function": "Thống kê hệ thống",
+      "action": "Mở /admin?view=statistics",
+      "expected": "Hiển thị biểu đồ/bảng thống kê và bộ lọc",
+      "actual": "Hiển thị trang Thống kê",
+      "status": "PASS",
+      "screenshot": "uat_admin_statistics.png",
+      "finding": ""
+    },
+    {
+      "role": "Admin",
+      "account": "admin@studyai.internal",
+      "function": "Quản lý tài khoản (Tạo 5 HS + 5 GV + Tìm kiếm)",
+      "action": "Tạo 10 tài khoản qua modal UI và tìm kiếm HS01 sau reload",
+      "expected": "Tất cả 10 tài khoản lưu DB và tìm thấy HS01",
+      "actual": "Tạo & tìm thấy Nguyễn Văn Minh sau reload",
+      "status": "PASS",
+      "screenshot": "uat_admin_users.png",
+      "finding": ""
+    },
+    {
+      "role": "Admin",
+      "account": "admin@studyai.internal",
+      "function": "Khóa/Mở khóa & Reset mật khẩu tài khoản QA",
+      "action": "Khóa qa_lock_test -> thử login -> mở khóa -> reset password -> login mật khẩu mới",
+      "expected": "Tài khoản khóa bị chặn login; sau reset đăng nhập được bằng mật khẩu mới",
+      "actual": "lockBlocked=true, resetLoginOk=true",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    },
+    {
+      "role": "Admin",
+      "account": "admin@studyai.internal",
+      "function": "Quản lý gói học tập",
+      "action": "Mở /admin?view=subscriptions",
+      "expected": "Hiển thị các gói Pro Toán 12 & Luyện Thi THPT",
+      "actual": "Hiển thị đầy đủ gói học tập",
+      "status": "PASS",
+      "screenshot": "uat_admin_subscriptions.png",
+      "finding": ""
+    },
+    {
+      "role": "Admin",
+      "account": "admin@studyai.internal",
+      "function": "Tài chính & VietQR",
+      "action": "Mở /admin?view=finance",
+      "expected": "Hiển thị cấu hình VietQR, lệnh nạp, ví và lịch sử giao dịch",
+      "actual": "Hiển thị đầy đủ giao diện Tài chính",
+      "status": "PASS",
+      "screenshot": "uat_admin_finance.png",
+      "finding": ""
+    },
+    {
+      "role": "Admin",
+      "account": "admin@studyai.internal",
+      "function": "Quản lý AI Provider & Mask API key",
+      "action": "Lưu provider mock, test kết nối, kích hoạt và kiểm tra che API key",
+      "expected": "Provider kích hoạt thành công, API key không lộ ra DOM/API",
+      "actual": "provId=openai, keyMasked=true",
+      "status": "PASS",
+      "screenshot": "uat_admin_ai.png",
+      "finding": ""
+    },
+    {
+      "role": "Admin",
+      "account": "admin@studyai.internal",
+      "function": "Duyệt khóa học",
+      "action": "Mở /admin?view=courses",
+      "expected": "Hiển thị màn hình Duyệt khóa học",
+      "actual": "Hiển thị Duyệt khóa học",
+      "status": "PASS",
+      "screenshot": "uat_admin_courses.png",
+      "finding": ""
+    },
+    {
+      "role": "Admin",
+      "account": "admin@studyai.internal",
+      "function": "Hỗ trợ người dùng",
+      "action": "Mở /admin?view=support",
+      "expected": "Hiển thị màn hình Hỗ trợ người dùng",
+      "actual": "Hiển thị Hỗ trợ người dùng",
+      "status": "PASS",
+      "screenshot": "uat_admin_support.png",
+      "finding": ""
+    },
+    {
+      "role": "Admin",
+      "account": "admin@studyai.internal",
+      "function": "Nhật ký hệ thống (Audit log)",
+      "action": "Mở /admin?view=audit",
+      "expected": "Hiển thị màn hình Nhật ký hệ thống (Audit log)",
+      "actual": "Hiển thị Nhật ký hệ thống (Audit log)",
+      "status": "PASS",
+      "screenshot": "uat_admin_audit.png",
+      "finding": ""
+    },
+    {
+      "role": "Admin",
+      "account": "admin@studyai.internal",
+      "function": "Cài đặt hệ thống",
+      "action": "Mở /admin?view=settings",
+      "expected": "Hiển thị màn hình Cài đặt hệ thống",
+      "actual": "Hiển thị Cài đặt hệ thống",
+      "status": "PASS",
+      "screenshot": "uat_admin_settings.png",
+      "finding": ""
+    },
+    {
+      "role": "Admin",
+      "account": "admin@studyai.internal",
+      "function": "Đăng xuất Admin",
+      "action": "Mở menu tài khoản -> Đăng xuất",
+      "expected": "Quay về màn hình đăng nhập",
+      "actual": "Đã quay về /login",
+      "status": "PASS",
+      "screenshot": "",
+      "finding": ""
+    }
+  ],
+  "errors": {
+    "console": [],
+    "page": [],
+    "http5xx": [],
+    "unexpected4xx": []
+  }
+}

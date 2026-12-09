@@ -1,0 +1,149 @@
+{
+  "deepChecks": [
+    {
+      "role": "Content Manager",
+      "account": "content@studyai.internal",
+      "function": "Import Review UI interaction",
+      "status": "PASS",
+      "detail": "Interacted with /content/import-review controls"
+    },
+    {
+      "role": "Content Manager",
+      "account": "content@studyai.internal",
+      "function": "Knowledge Sources UI search & refresh",
+      "status": "PASS",
+      "detail": "Searched & refreshed /content/knowledge-sources"
+    },
+    {
+      "role": "Teacher",
+      "account": "gv01.daoham@studyai.internal",
+      "function": "Profile persistence check",
+      "status": "PASS",
+      "detail": "Profile loaded (...)"
+    },
+    {
+      "role": "Teacher",
+      "account": "gv01.daoham@studyai.internal",
+      "function": "Analytics classroom selection & metrics",
+      "status": "PASS",
+      "detail": "Selected classroom & inspected analytics"
+    },
+    {
+      "role": "Teacher",
+      "account": "gv01.daoham@studyai.internal",
+      "function": "Schedule view & data",
+      "status": "PASS",
+      "detail": "Verified schedule view"
+    },
+    {
+      "role": "Teacher",
+      "account": "gv01.daoham@studyai.internal",
+      "function": "AI Assistant prompt interaction",
+      "status": "PASS",
+      "detail": "aiReplied=true"
+    },
+    {
+      "role": "Teacher",
+      "account": "gv02.tichphan@studyai.internal",
+      "function": "Profile persistence check",
+      "status": "PASS",
+      "detail": "Profile loaded (...)"
+    },
+    {
+      "role": "Teacher",
+      "account": "gv02.tichphan@studyai.internal",
+      "function": "Analytics classroom selection & metrics",
+      "status": "PASS",
+      "detail": "Selected classroom & inspected analytics"
+    },
+    {
+      "role": "Teacher",
+      "account": "gv02.tichphan@studyai.internal",
+      "function": "Schedule view & data",
+      "status": "PASS",
+      "detail": "Verified schedule view"
+    },
+    {
+      "role": "Teacher",
+      "account": "gv03.oxyz@studyai.internal",
+      "function": "Profile persistence check",
+      "status": "PASS",
+      "detail": "Profile loaded (...)"
+    },
+    {
+      "role": "Teacher",
+      "account": "gv03.oxyz@studyai.internal",
+      "function": "Analytics classroom selection & metrics",
+      "status": "PASS",
+      "detail": "Selected classroom & inspected analytics"
+    },
+    {
+      "role": "Teacher",
+      "account": "gv03.oxyz@studyai.internal",
+      "function": "Schedule view & data",
+      "status": "PASS",
+      "detail": "Verified schedule view"
+    },
+    {
+      "role": "Teacher",
+      "account": "gv04.xacsuat@studyai.internal",
+      "function": "Profile persistence check",
+      "status": "PASS",
+      "detail": "Profile loaded (...)"
+    },
+    {
+      "role": "Teacher",
+      "account": "gv04.xacsuat@studyai.internal",
+      "function": "Analytics classroom selection & metrics",
+      "status": "PASS",
+      "detail": "Selected classroom & inspected analytics"
+    },
+    {
+      "role": "Teacher",
+      "account": "gv04.xacsuat@studyai.internal",
+      "function": "Schedule view & data",
+      "status": "PASS",
+      "detail": "Verified schedule view"
+    },
+    {
+      "role": "Teacher",
+      "account": "gv05.thpt@studyai.internal",
+      "function": "Profile persistence check",
+      "status": "PASS",
+      "detail": "Profile loaded (...)"
+    },
+    {
+      "role": "Teacher",
+      "account": "gv05.thpt@studyai.internal",
+      "function": "Analytics classroom selection & metrics",
+      "status": "PASS",
+      "detail": "Selected classroom & inspected analytics"
+    },
+    {
+      "role": "Teacher",
+      "account": "gv05.thpt@studyai.internal",
+      "function": "Schedule view & data",
+      "status": "PASS",
+      "detail": "Verified schedule view"
+    },
+    {
+      "role": "Student",
+      "account": "nguyenvanminh.hs01@studyai.internal",
+      "function": "Profile edit & reload persistence",
+      "status": "PASS",
+      "detail": "savedName=Nguyễn Văn Minh (Demo)"
+    },
+    {
+      "role": "Student",
+      "account": "nguyenvanminh.hs01@studyai.internal",
+      "function": "Learning Path & Progress view",
+      "status": "PASS",
+      "detail": "Verified learning path & mastery"
+    }
+  ],
+  "errors": {
+    "console": [],
+    "page": [],
+    "http5xx": []
+  }
+}
