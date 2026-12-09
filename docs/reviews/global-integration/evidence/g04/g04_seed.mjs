@@ -60,6 +60,9 @@ if (!process.env.G04_EXPECTED_DB || verifiedTarget.databaseName !== process.env.
 }
 console.log(`[Seeder] Verified server target: env=${verifiedTarget.environment}, db=${verifiedTarget.databaseName}`);
 
+// The separately bootstrapped random admin authorizes the preflight. The existing
+// isolated fixture admin is used by the legacy browser and business scenarios.
+adminAuth.user = (await login('admin@studyai.internal', process.env.G04_ADMIN_PASS || 'Admin@123456')).user;
 const contentAuth = await login('content@studyai.internal', CONTENT_PASS);
 const content2Auth = await ensureUser(adminAuth.accessToken, 'content2_g04@studyai.internal', CONTENT_PASS, 'Content Reviewer 2 G04', 'content');
 const teacherAuth = await ensureUser(adminAuth.accessToken, 'teacher_a_g04@studyai.internal', TEACHER_PASS, 'Teacher A G04', 'teacher');
