@@ -20,3 +20,6 @@ G05-F01/F02 (P1) and G05-F03/F04/F05 (P2) were opened at baseline `d07bacdc` (`G
 ## G05 independent closure at 1dea32d6
 
 **CHANGES REQUIRED:** G05-C01 (P1) lesson completion marks unattempted assessment completed; G05-C02 (P1) Testing mock isolation leaves URI credentials and proxy paths unguarded. G05-F01–F05 remain open; see `G05_FINAL_CLOSURE_REPORT.md` for evidence and closure criteria. No actual credential leak is asserted.
+# G05 direct fix update at 38cd5955
+
+C01/C02 and F01–F03/F05 remain open; F04 EF binary provenance has improved but runtime provenance is outstanding. See `G05_DIRECT_FIX_REPORT.md` for precise remaining conditions.

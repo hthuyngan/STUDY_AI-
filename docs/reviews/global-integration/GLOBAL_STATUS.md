@@ -1,5 +1,7 @@
 # Global Integration Status
 
+**Latest: CHANGES REQUIRED — G05 OPEN; NOT READY FOR G06.** Direct fixes at `38cd5955` have partial checks only; the earlier remediation-complete statements below are historical. See `G05_DIRECT_FIX_REPORT.md` and `G05_FINAL_REGRESSION_REPORT.md`.
+
 - **Current Phase**: G05 Targeted Final Remediation (**REMEDIATION COMPLETE**)
 - **Branch**: `feature/content-manager-v3`
 - **G00 Global Preflight**: PASS (with backend build unblocked in G01.00)

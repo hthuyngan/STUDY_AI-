@@ -1,0 +1,5 @@
+# G05 direct fix regression — incomplete
+
+Source: `38cd59554783c513e72c29a24314a649b062cd02`. Raw logs and timestamps: `evidence/g05-direct-fix/`. Backend build passed, DLL SHA-256 `A0609300A92A3DD30F18C1305FC009D1652BC6437C783267836ACFEDEE86147A`; frontend typecheck, lint (six warnings) and build (chunk-size warning) passed. EF `has-pending-model-changes --no-build` passed against that build, Testing environment, with an isolated connection name; no migration was run. Unit selection: 26/26 passed using EF InMemory. Node controls: 20/20 passed. These checks are not a substitute for the missing runtime regression.
+
+Not run on this source: DatabaseSafetyGuard targeted regression, AI routing integration, support SMTP workflow, business E2E A–G and browser harness. No live providers or production database were used. Existing results from earlier commits are historical, not proof for this commit. Seeder bootstrap and exact-source runtime provenance remain prerequisites; see `G05_DIRECT_FIX_REPORT.md`.

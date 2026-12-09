@@ -1,0 +1,71 @@
+source=38cd59554783c513e72c29a24314a649b062cd02
+utc=2026-12-09T04:26:58.9655074Z
+environment=Testing
+command=dotnet build backend/src/StudyAI.Api/StudyAI.Api.csproj --no-restore
+D:\TN\backend\src\StudyAI.Api\Features\Teacher\TeacherWorkspaceService.cs(295,32): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Content\CurriculumImportValidator.cs(56,58): warning CS8604: Possible null reference argument for parameter 'SubjectId' in 'ExistingChapterLookup.ExistingChapterLookup(string Id, string SubjectId, string Title, bool IsActive)'. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Content\Math12DatasetImportService.cs(767,138): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Content\ContentChaptersService.cs(58,108): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Content\ContentLessonsService.cs(354,40): warning CS0618: 'UpdateLessonRequestDto.Status' is obsolete: 'Use explicit lifecycle endpoints.' [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentCurriculumService.cs(160,33): warning CS8601: Possible null reference assignment. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentPracticeService.cs(343,87): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentPracticeService.cs(344,84): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentPracticeService.cs(529,32): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentPracticeService.cs(531,32): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentCurriculumService.cs(253,29): warning CS8601: Possible null reference assignment. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentPracticeService.cs(797,26): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentPracticeService.cs(884,88): warning CS8619: Nullability of reference types in value of type 'HashSet<string>' doesn't match target type 'HashSet<string?>'. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentPracticeService.cs(954,88): warning CS8619: Nullability of reference types in value of type 'HashSet<string>' doesn't match target type 'HashSet<string?>'. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentAssessmentService.cs(746,67): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentAssessmentService.cs(754,25): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentAssessmentService.cs(762,34): warning CS8620: Argument of type '(ContentQuestion? Question, string effectiveType, string effectiveAnswer, int)' cannot be used for parameter 'item' of type '(ContentQuestion Question, string QuestionType, string CorrectAnswer, int Points)' in 'void List<(ContentQuestion Question, string QuestionType, string CorrectAnswer, int Points)>.Add((ContentQuestion Question, string QuestionType, string CorrectAnswer, int Points) item)' due to differences in the nullability of reference types. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentPracticeService.cs(1053,55): warning CS8604: Possible null reference argument for parameter 'propertyName' in 'JsonNode? JsonNode.this[string propertyName]'. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentCurriculumService.cs(367,32): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentCurriculumService.cs(406,25): warning CS8601: Possible null reference assignment. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\IntelligentExamService.cs(45,76): warning CS8625: Cannot convert null literal to non-nullable reference type. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentCurriculumService.cs(518,16): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentCurriculumService.cs(561,38): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentCurriculumService.cs(647,28): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentCurriculumService.cs(690,39): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentCurriculumService.cs(887,91): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentCurriculumService.cs(960,91): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+  StudyAI.Api -> D:\TN\backend\src\StudyAI.Api\bin\Debug\net10.0\StudyAI.Api.dll
+
+Build succeeded.
+
+D:\TN\backend\src\StudyAI.Api\Features\Teacher\TeacherWorkspaceService.cs(295,32): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Content\CurriculumImportValidator.cs(56,58): warning CS8604: Possible null reference argument for parameter 'SubjectId' in 'ExistingChapterLookup.ExistingChapterLookup(string Id, string SubjectId, string Title, bool IsActive)'. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Content\Math12DatasetImportService.cs(767,138): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Content\ContentChaptersService.cs(58,108): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Content\ContentLessonsService.cs(354,40): warning CS0618: 'UpdateLessonRequestDto.Status' is obsolete: 'Use explicit lifecycle endpoints.' [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentCurriculumService.cs(160,33): warning CS8601: Possible null reference assignment. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentPracticeService.cs(343,87): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentPracticeService.cs(344,84): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentPracticeService.cs(529,32): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentPracticeService.cs(531,32): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentCurriculumService.cs(253,29): warning CS8601: Possible null reference assignment. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentPracticeService.cs(797,26): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentPracticeService.cs(884,88): warning CS8619: Nullability of reference types in value of type 'HashSet<string>' doesn't match target type 'HashSet<string?>'. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentPracticeService.cs(954,88): warning CS8619: Nullability of reference types in value of type 'HashSet<string>' doesn't match target type 'HashSet<string?>'. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentAssessmentService.cs(746,67): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentAssessmentService.cs(754,25): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentAssessmentService.cs(762,34): warning CS8620: Argument of type '(ContentQuestion? Question, string effectiveType, string effectiveAnswer, int)' cannot be used for parameter 'item' of type '(ContentQuestion Question, string QuestionType, string CorrectAnswer, int Points)' in 'void List<(ContentQuestion Question, string QuestionType, string CorrectAnswer, int Points)>.Add((ContentQuestion Question, string QuestionType, string CorrectAnswer, int Points) item)' due to differences in the nullability of reference types. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentPracticeService.cs(1053,55): warning CS8604: Possible null reference argument for parameter 'propertyName' in 'JsonNode? JsonNode.this[string propertyName]'. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentCurriculumService.cs(367,32): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentCurriculumService.cs(406,25): warning CS8601: Possible null reference assignment. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\IntelligentExamService.cs(45,76): warning CS8625: Cannot convert null literal to non-nullable reference type. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentCurriculumService.cs(518,16): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentCurriculumService.cs(561,38): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentCurriculumService.cs(647,28): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentCurriculumService.cs(690,39): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentCurriculumService.cs(887,91): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+D:\TN\backend\src\StudyAI.Api\Features\Student\StudentCurriculumService.cs(960,91): warning CS8602: Dereference of a possibly null reference. [D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj]
+    27 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:09.72
+exit=0
+
+Algorithm : SHA256
+Hash      : A0609300A92A3DD30F18C1305FC009D1652BC6437C783267836ACFEDEE86147A
+Path      : D:\TN\backend\src\StudyAI.Api\bin\Debug\net10.0\StudyAI.Api.dll

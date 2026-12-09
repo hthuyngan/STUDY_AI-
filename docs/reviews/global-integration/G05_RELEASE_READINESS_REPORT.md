@@ -13,3 +13,6 @@ Graduation readiness và production readiness là hai quyết định riêng; re
 ## Independent closure update at 1dea32d6
 
 **CHANGES REQUIRED; not READY FOR G06.** P1 C01 fabricates assessment completion and P1 C02 leaves mock query/proxy credential isolation incomplete. F01–F05 remain open with specific conditions in `G05_FINAL_CLOSURE_REPORT.md`. Graduation and production decisions remain separate; live AI, VietQR/bank, SMTP and self-service forgot-password limitations must be disclosed. Seven local Content Manager files are reserved for G06. No production readiness or acceptance is asserted.
+# Direct fix update at 38cd5955
+
+**CHANGES REQUIRED; G05 remains open and G06 is not ready.** Neither graduation nor production is accepted. See `G05_DIRECT_FIX_REPORT.md` for outstanding conditions.

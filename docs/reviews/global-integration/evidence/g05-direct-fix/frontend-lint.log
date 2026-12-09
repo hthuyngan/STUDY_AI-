@@ -1,0 +1,27 @@
+source=38cd59554783c513e72c29a24314a649b062cd02
+utc=2026-12-09T04:27:13.7816628Z
+command=npm run lint
+
+> ai-tutor-frontend@0.1.0 lint
+> eslint .
+
+
+D:\TN\frontend\src\AiManagement.tsx
+  137:6  warning  React Hook useEffect has a missing dependency: 'providerState.data.providers'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+D:\TN\frontend\src\content\MathEditor.tsx
+  153:6  warning  React Hook useEffect has a missing dependency: 'modal.latex'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+D:\TN\frontend\src\student\StudentPracticePage.tsx
+  22:832  warning  React Hook useEffect has a missing dependency: 'onSubmit'. Either include it or remove the dependency array. If 'onSubmit' changes too often, find the parent component that defines it and wrap that definition in useCallback  react-hooks/exhaustive-deps
+
+D:\TN\frontend\src\student\StudentWalletPage.tsx
+  100:6  warning  React Hook useEffect has a missing dependency: 'order'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+D:\TN\frontend\src\student\studentShared.tsx
+  11:68  warning  React Hook useCallback was passed a dependency list that is not an array literal. This means we can't statically verify whether you've passed the correct dependencies                                                         react-hooks/exhaustive-deps
+  11:68  warning  React Hook useCallback has a missing dependency: 'loader'. Either include it or remove the dependency array. If 'loader' changes too often, find the parent component that defines it and wrap that definition in useCallback  react-hooks/exhaustive-deps
+
+✖ 6 problems (0 errors, 6 warnings)
+
+exit=0

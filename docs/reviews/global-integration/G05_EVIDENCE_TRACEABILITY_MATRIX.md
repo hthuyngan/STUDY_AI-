@@ -19,3 +19,6 @@ G02 JSON before/after exam và G03 TRX là bằng chứng API/test lịch sử, 
 ## Independent delta assessment at 1dea32d6
 
 Tracked remediation TRX: 21/21 unit and 4/4 integration. Node log: 18/18. Hybrid JSON: 8/8; browser log: 109/109. These are recorded results with assertion limitations, not independent reruns. E2E/EF logs identify b8bf2487 and use `--no-build`; exact ed39c702 build provenance is unproved. Build/typecheck/lint are reported PASS but raw outputs are not tracked in remediation evidence. EF output/command/exit 0 is now present but binary provenance remains open. G03 total is 90. Support JSON messageId is actually the ticket ID per response DTO; marker matching is partial evidence. Migration log records VERIFYONLY PASS as a summary, not raw SQL output. See `G05_FINAL_CLOSURE_REPORT.md`.
+# Direct fix update at 38cd5955
+
+Exact-source build, EF and selected test logs are in `evidence/g05-direct-fix/`; runtime/browser evidence for this source is missing. See `G05_FINAL_REGRESSION_REPORT.md`. Earlier evidence refers to prior source revisions.

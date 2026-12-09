@@ -1,0 +1,6 @@
+source=38cd59554783c513e72c29a24314a649b062cd02
+utc=2026-12-09T04:27:26.9403351Z
+environment=Testing; isolated connection name; no migration run
+command=dotnet ef migrations has-pending-model-changes --project backend/src/StudyAI.Api/StudyAI.Api.csproj --no-build
+No changes have been made to the model since the last migration.
+exit=0

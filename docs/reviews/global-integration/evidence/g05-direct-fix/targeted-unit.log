@@ -1,0 +1,9 @@
+source=38cd59554783c513e72c29a24314a649b062cd02
+utc=2026-12-09T04:27:45.4139642Z
+environment=EF InMemory; no SQL database
+command=dotnet test backend/tests/StudyAI.UnitTests/StudyAI.UnitTests.csproj --no-build --filter FullyQualifiedName~LessonProgressIntegrityTests|FullyQualifiedName~TestingAiMockIsolationTests
+Test run for D:\TN\backend\tests\StudyAI.UnitTests\bin\Debug\net10.0\StudyAI.UnitTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+
+Passed!  - Failed:     0, Passed:    26, Skipped:     0, Total:    26, Duration: 1 s - StudyAI.UnitTests.dll (net10.0)
+exit=0

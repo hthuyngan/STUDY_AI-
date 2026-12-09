@@ -1,0 +1,32 @@
+source=38cd59554783c513e72c29a24314a649b062cd02
+utc=2026-12-09T04:27:45.4070451Z
+command=node --test g05_e2e_assertions.test.mjs g05_harness_checks.test.mjs g05_seed_safety.test.mjs
+✔ Workflow A passes when bookmark and progress are created via UI and persisted after reload (1.7827ms)
+✔ Workflow A negative controls: fails when buttons missing or bookmark/progress not persisted (0.6424ms)
+✔ Workflow E passes only when confirm, purchase, balance deltas, ledger, entitlement and UI all match (38.788ms)
+✔ Workflow E negative controls: fails when confirm/purchase fails or only plan name appears without valid subscription (0.6196ms)
+✔ Workflow F negative control: fails when SMTP sink only has unrelated historical emails (1.0543ms)
+✔ Workflow D negative control: fails when score not published to UI or status wrong (0.3533ms)
+✔ 401 exemption applies only to pre-login refresh and intentional negative login (1.6741ms)
+✔ Console 401 is not blanket-suppressed after login (0.4572ms)
+✔ response handling fails for all unexpected client errors (1.4203ms)
+✔ Failed requests are not blanket-exempted (0.3101ms)
+✔ Route-specific marker check fails if only generic shell text exists without route marker (0.406ms)
+✔ Harness fails with exitCode=1 on unexpected consoleError, pageError, failedRequest, 401/403/404, or 5xx (0.5846ms)
+✔ Testing + valid StudyAIDb_Clean_{GUID} succeeds (2.3309ms)
+✔ redirected or wrong verification response endpoint is rejected (2.2055ms)
+✔ Development server is rejected before mutation (0.4662ms)
+✔ Production server is rejected before mutation (0.4901ms)
+✔ StudyAIDb is rejected even if environment says Testing (0.4235ms)
+✔ Invalid GUID in Clean database name is rejected (0.5103ms)
+✔ Missing environment verification (404 / non-200) fails closed (0.4883ms)
+✔ Fake or mismatched non-loopback endpoint is rejected before network call (0.7509ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 222.4955
+exit=0

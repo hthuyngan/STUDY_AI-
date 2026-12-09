@@ -1,5 +1,9 @@
 # G05 — Findings Closure Matrix
 
+## Direct fix self-verification at 38cd5955
+
+**CHANGES REQUIRED.** C01 and C02 remain open pending the business rule and network sink/integration checks. F01–F03 and F05 remain open pending exact-source runtime and negative-control evidence; F04 EF provenance is now established for the built DLL, while E2E provenance remains open. Details: `G05_DIRECT_FIX_REPORT.md`, `G05_FINAL_REGRESSION_REPORT.md`. Earlier entries below are historical claims.
+
 | Finding | Severity | Root Cause | Files Modified | Verification & Negative Controls | Evidence | Closure Condition Status |
 |---|---|---|---|---|---|---|
 | **G05-F01** | P1 | `TestingLoopbackRewriteHandler` only checked `IsLoopback`, kept auto-redirect enabled, forwarded real credentials, and fell back to `HttpClientHandler` on invalid/missing `MockBaseUrl`. | `backend/src/StudyAI.Api/Features/AI/TestingAiMockIsolation.cs`, `backend/src/StudyAI.Api/Program.cs`, `backend/src/StudyAI.Api/Features/AI/AiProviderManagement.cs`, `docs/reviews/global-integration/evidence/g04/g04_mock_services.mjs`, `backend/tests/StudyAI.UnitTests/TestingAiMockIsolationTests.cs` | `TestingAiMockIsolationTests` (non-Testing, missing/invalid/non-loopback/bad-scheme URI, valid loopback rewrite, non-QA key rejection, 302/307 redirect block) + `AdminAiProviderRoutingIntegrationTests` + Workflow G | `evidence/g05-remediation/g05_unit_safety_and_mock.trx` (21/21), `evidence/g05-remediation/g05_integration_ai_health.trx` (4/4), `evidence/g05-remediation/g05_mock_services.json` | **Ready for Closure** (pending Codex Final Review) |
