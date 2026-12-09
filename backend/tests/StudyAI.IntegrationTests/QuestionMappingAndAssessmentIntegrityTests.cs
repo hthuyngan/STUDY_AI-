@@ -603,6 +603,12 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
         });
         Assert.Equal(HttpStatusCode.NotFound, nonExistentAssessStart.StatusCode);
 
+        // A learner can finalize without having saved lesson progress first.
+        var learnerId = beforeProgress.GetProperty("userId").GetString()!;
+        var previousProgress = await db.LessonProgresses.SingleAsync(p => p.UserId == learnerId && p.LessonId == lessonId);
+        db.LessonProgresses.Remove(previousProgress);
+        await db.SaveChangesAsync();
+
         // Valid server-side finalize succeeds, grades accurately, and blocks duplicate finalize/PUT
         var validFinalize = await student.PostAsJsonAsync($"/api/v1/me/assessment-attempts/{mappedAttemptId}/finalize", new
         {
@@ -614,6 +620,10 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
         Assert.True(finalizedDto.GetProperty("isFinalized").GetBoolean());
         Assert.Equal("completed", finalizedDto.GetProperty("completionStatus").GetString());
         Assert.Equal(2.0, finalizedDto.GetProperty("scoreRaw").GetDouble());
+        var createdProgress = await (await student.GetAsync($"/api/v1/me/lesson-progress/{lessonId}")).Content.ReadFromJsonAsync<JsonElement>(JsonOpts);
+        Assert.Equal(0, createdProgress.GetProperty("contentProgress").GetInt32());
+        Assert.Equal(50, createdProgress.GetProperty("overallProgress").GetInt32());
+        Assert.Equal(mappedAttemptId, createdProgress.GetProperty("assessmentAttemptId").GetString());
 
         var duplicateFinalize = await student.PostAsJsonAsync($"/api/v1/me/assessment-attempts/{mappedAttemptId}/finalize", new
         {

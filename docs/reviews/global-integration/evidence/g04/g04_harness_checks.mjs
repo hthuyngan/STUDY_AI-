@@ -21,8 +21,10 @@ export function isUnexpectedResponse({ status, url, isLoggedIn, expectNegativeLo
 export function shouldExemptFailedRequest(event) {
   if (!event || typeof event !== 'object') return false;
   return event.error === 'net::ERR_ABORTED' && event.method === 'GET' &&
-    event.navigationAt != null && event.startedAt <= event.navigationAt &&
-    event.failedAt >= event.navigationAt && event.failedAt - event.navigationAt < 3000;
+    ((event.navigationAt != null && event.startedAt <= event.navigationAt &&
+    event.failedAt >= event.navigationAt && event.failedAt - event.navigationAt < 3000) ||
+    (Boolean(event.requestId) && event.signalAbortAt != null && event.signalAbortAt >= event.startedAt &&
+    Math.abs(event.failedAt - event.signalAbortAt) < 1000));
 }
 
 export function checkRouteMarkers(bodyText, expectedMarkers = []) {

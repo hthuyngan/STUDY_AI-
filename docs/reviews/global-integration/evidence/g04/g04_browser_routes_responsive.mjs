@@ -33,6 +33,8 @@ const notesRequests = [];
 const expectedResponses = [];
 const expectedCancellations = [];
 const consoleCandidates = [];
+const signalAborts = new Map();
+const pendingFailures = [];
 
 function record(list, name, pass, detail = '') {
   list.push({ name, pass, detail });
@@ -43,7 +45,20 @@ function sanitizedUrl(raw) {
   try { const u = new URL(raw); return `${u.origin}${u.pathname}`; } catch { return ''; }
 }
 
-function attachListeners(page, label, state) {
+async function attachListeners(page, label, state) {
+  await page.exposeBinding('__g05Abort', (_source, id, at) => signalAborts.set(id, at));
+  await page.addInitScript(() => {
+    const originalFetch = window.fetch;
+    window.fetch = function(input, init) {
+      const request = new Request(input, init);
+      if (request.method === 'GET' && new URL(request.url).origin === location.origin) {
+        const id = crypto.randomUUID();
+        request.headers.set('x-g05-request-id', id);
+        request.signal.addEventListener('abort', () => { void window.__g05Abort(id, Date.now()); }, { once: true });
+      }
+      return originalFetch.call(this, request);
+    };
+  });
   const starts = new WeakMap();
   state.navigationAt = null;
   page.on('framenavigated', frame => { if (frame === page.mainFrame()) state.navigationAt = Date.now(); });
@@ -53,8 +68,8 @@ function attachListeners(page, label, state) {
   page.on('pageerror', err => pageErrors.push({ context: label, text: String(err) }));
   page.on('requestfailed', req => {
     const item = { context: label, url: sanitizedUrl(req.url()), method: req.method(), resourceType: req.resourceType(),
-      startedAt: starts.get(req), failedAt: Date.now(), navigationAt: state.navigationAt, error: req.failure()?.errorText || 'failed' };
-    (shouldExemptFailedRequest(item) ? expectedCancellations : failedRequests).push(item);
+      startedAt: starts.get(req), failedAt: Date.now(), navigationAt: state.navigationAt, requestId: req.headers()['x-g05-request-id'], error: req.failure()?.errorText || 'failed' };
+    pendingFailures.push(item);
   });
   page.on('request', req => {
     starts.set(req, Date.now());
@@ -108,7 +123,7 @@ try {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
     const authState = { isLoggedIn: false, expectNegativeLogin401: false };
-    attachListeners(page, 'G04.01-Auth', authState);
+    await attachListeners(page, 'G04.01-Auth', authState);
 
     await page.goto(BASE, { waitUntil: 'networkidle' });
     // Negative login test (intentional 401 on /api/v1/auth/login)
@@ -142,6 +157,7 @@ try {
     await page.fill('#register-confirm', 'QaUser@123456!');
     await page.click('button[type="submit"]');
     await page.waitForSelector('.student-shell', { timeout: 15000 });
+    await page.waitForLoadState('networkidle');
     authState.isLoggedIn = true;
     record(authResults, 'Register & auto-redirect to /student/overview', page.url().includes('/student/'));
 
@@ -252,7 +268,7 @@ try {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
     const roleState = { isLoggedIn: false, expectNegativeLogin401: false };
-    attachListeners(page, `Role-${r.role}`, roleState);
+    await attachListeners(page, `Role-${r.role}`, roleState);
     await loginUi(page, r.email, r.pass, r.shell, roleState);
 
     for (const rt of r.routes) {
@@ -309,6 +325,10 @@ for (const event of consoleCandidates) {
   else consoleErrors.push(event);
 }
 
+for (const item of pendingFailures) {
+  item.signalAbortAt = signalAborts.get(item.requestId) ?? null;
+  (shouldExemptFailedRequest(item) ? expectedCancellations : failedRequests).push(item);
+}
 const summary = {
   expectedResponses,
   expectedCancellations,

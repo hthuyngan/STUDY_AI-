@@ -125,8 +125,7 @@ public class StudentProgressService : ILearnerProgressService
                 join e in _db.TeacherExams.AsNoTracking() on a.AssessmentId equals e.SourceAssessmentId
                 where !e.PublishResults select a.Id).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
 
-    // Called within the attempt's SaveChanges transaction. Only an existing row for the
-    // same learner, lesson and published lesson assessment may be changed.
+    // Called within the attempt's SaveChanges transaction for the same learner and lesson.
     internal static async Task SynchronizeFinalizedAttemptAsync(IApplicationDbContext db, AssessmentAttempt attempt, DateTimeOffset now, CancellationToken ct)
     {
         if (!attempt.IsFinalized || attempt.CompletionStatus != "completed" || string.IsNullOrWhiteSpace(attempt.LessonId)) return;
@@ -135,7 +134,22 @@ public class StudentProgressService : ILearnerProgressService
             .Select(a => a.Id).FirstOrDefaultAsync(ct);
         if (assessmentId == null || assessmentId != attempt.AssessmentId) return;
         var progress = await db.LessonProgresses.FirstOrDefaultAsync(p => p.UserId == attempt.UserId && p.LessonId == attempt.LessonId, ct);
-        if (progress == null) return;
+        if (progress == null)
+        {
+            var subjectId = await (from lesson in db.ContentLessons.AsNoTracking()
+                                   join chapter in db.ContentChapters.AsNoTracking() on lesson.ChapterId equals chapter.Id
+                                   where lesson.Id == attempt.LessonId
+                                   select chapter.SubjectId).FirstOrDefaultAsync(ct);
+            progress = new LessonProgress
+            {
+                UserId = attempt.UserId,
+                LessonId = attempt.LessonId,
+                SubjectId = subjectId ?? string.Empty,
+                ContentProgress = 0,
+                CompletedSectionIdsJson = "[]"
+            };
+            db.LessonProgresses.Add(progress);
+        }
         progress.AssessmentStatus = "completed";
         progress.AssessmentAttemptId = attempt.Id;
         progress.AssessmentScore = attempt.ScoreScaled;
