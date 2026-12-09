@@ -13,6 +13,7 @@ $env:ConnectionStrings__DefaultConnection = "Server=.\SQLEXPRESS;Database=$db;Tr
 $env:G04_EXPECTED_DB = $db
 $env:ADMIN_BOOTSTRAP_EMAIL = "qa-$guid@studyai.internal"
 $env:ADMIN_BOOTSTRAP_PASSWORD = "Qa!$([guid]::NewGuid().ToString('N'))9"
+$env:Jwt__SecretKey = "$([guid]::NewGuid().ToString('N'))$([guid]::NewGuid().ToString('N'))"
 $env:AiProviders__MockBaseUrl = 'http://127.0.0.1:8011'
 $env:Email__SmtpHost = '127.0.0.1'
 $env:Email__SmtpPort = '2525'
@@ -28,7 +29,7 @@ $feProc = $null
 try {
   $mockProc = Start-Process -FilePath 'node' -ArgumentList 'docs/reviews/global-integration/evidence/g04/g04_mock_services.mjs' -PassThru -WindowStyle Hidden
   $apiProc = Start-Process -FilePath 'dotnet' -ArgumentList 'run --project backend/src/StudyAI.Api/StudyAI.Api.csproj --no-build --no-launch-profile --urls http://127.0.0.1:8000' -PassThru -WindowStyle Hidden -RedirectStandardOutput "$outDir/g05_api_stdout.log" -RedirectStandardError "$outDir/g05_api_stderr.log"
-  $feProc = Start-Process -FilePath 'cmd.exe' -ArgumentList '/c npx vite --host 127.0.0.1 --port 5173' -WorkingDirectory 'd:\TN\frontend' -PassThru -WindowStyle Hidden
+  $feProc = Start-Process -FilePath 'node' -ArgumentList 'node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5173' -WorkingDirectory 'd:\TN\frontend' -PassThru -WindowStyle Hidden
 
   $ready = $false
   for ($i = 0; $i -lt 45; $i++) {
@@ -74,7 +75,7 @@ try {
   Write-Output "SEED_EC=$seedEc E2E_EC=$e2eEc ROUTE_EC=$routeEc DB=$db"
   if ($e2eEc -ne 0 -or $routeEc -ne 0) { exit 1 }
 } finally {
-  Remove-Item Env:ADMIN_BOOTSTRAP_EMAIL,Env:ADMIN_BOOTSTRAP_PASSWORD,Env:G04_ADMIN_TOKEN -ErrorAction SilentlyContinue
+  Remove-Item Env:ADMIN_BOOTSTRAP_EMAIL,Env:ADMIN_BOOTSTRAP_PASSWORD,Env:G04_ADMIN_TOKEN,Env:Jwt__SecretKey -ErrorAction SilentlyContinue
   foreach ($p in @($feProc, $apiProc, $mockProc)) {
     if ($p -and -not $p.HasExited) {
       Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
