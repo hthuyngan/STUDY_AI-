@@ -1,0 +1,15 @@
+# G03 Runtime Configuration Matrix
+
+| Configuration Area | Source / Mechanism | Status | Verification | Notes |
+|---|---|---|---|---|
+| **Database (`DefaultConnection`)** | `appsettings.*.json` / `ConnectionStrings__DefaultConnection` | `CONFIGURED` (Dev) / `UNCONFIGURED` (base `appsettings.json`) | **VERIFIED** | `DatabaseSafetyGuard` fails closed if missing or if test context targets `StudyAIDb`. |
+| **Authentication / JWT** | `Jwt:SecretKey` (min 32 chars, weak-pattern check in Prod), `Issuer`, `Audience`, `AccessTokenExpireMinutes=30`, `RefreshTokenExpireDays=7` | `CONFIGURED` (Dev/Testing) / `UNCONFIGURED` (base) | **VERIFIED** | `AuthIntegrationTests` (16/16 in G02) + `Program.cs` fail-closed startup check. |
+| **CORS** | `Cors:AllowedOrigins` (`localhost:5173`, `127.0.0.1:5173`, `4173`, `3000`) | `CONFIGURED` | **VERIFIED** | `G03_05_RuntimeConfig_Cors_And_HealthSecretMasking`: allows `http://localhost:5173`, blocks `https://evil.example`. |
+| **Frontend API Base URL** | `frontend/vite.config.ts` proxy `/api` -> `AI_TUTOR_API_ORIGIN` (default `http://127.0.0.1:8000`) | `CONFIGURED` | **VERIFIED** | Code inspection (`vite.config.ts`). |
+| **File Upload / Storage & Ownership** | `App_Data/uploads/...` (outside `wwwroot`), magic-byte + MIME + SHA-256 + role/enrollment checks | `CONFIGURED` | **VERIFIED** | Code inspection (`TeacherWorkspaceService.cs`, `ContentWorkspaceService.cs`). |
+| **AI Provider Configuration** | Dynamic DB `SystemSettings` (`AiProviders`) encrypted via `IDataProtectionProvider` (`AiProviders:DataProtectionKeysPath` or `%LOCALAPPDATA%\STUDY_AI\...`) | `UNCONFIGURED` (no live key in local/Testing) | **VERIFIED (Mock)** / **NOT VERIFIED (Live)** | Masking (`hasApiKey` only), disabled/unconfigured fail-closed verified via `RuntimeAiFixture`. |
+| **VietQR Bank Configuration** | DB `PaymentBankAccounts` (`PUT /api/v1/payments/admin/bank-account`) | `UNCONFIGURED` (until Admin configures) | **VERIFIED (Isolated DB)** / **NOT VERIFIED (Live Bank)** | Verified end-to-end on `StudyAIDb_Clean_{GUID}`. |
+| **SMTP Configuration** | `Email:SmtpHost`, `Email:SmtpPort`, `Email:FromAddress`, `Email:FromName`, `Email:EnableSsl`, `Email:Username`, `Email:Password` | `UNCONFIGURED` (local/Testing) | **VERIFIED (Local SMTP Sink)** / **NOT VERIFIED (Live SMTP)** | Unconfigured returns `503` fail-closed; local `TcpListener` sink verified real `SmtpClient` delivery. |
+| **Wallet / Subscription Settings** | DB `SubscriptionPlans`, `Wallets`, `PaymentOrders`, `UserSubscriptions` | `CONFIGURED` (per-env DB) | **VERIFIED** | Verified on isolated DB (`g03_financial_existing.trx`, `g03_verification.trx`). |
+| **Health Endpoints** | `/health`, `/health/db`, `/api/v1/health`, `/api/v1/admin/operations/health` | `CONFIGURED` | **VERIFIED** | `HealthEndpointTests` (3/3) + `PhaseAi06LearningOperationsIntegrationTests` confirm 200 OK and zero secret/password leakage. |
+| **Error Handling & Secret Masking** | `OpenAiLlmProvider.MaskSensitiveData`, `AiProviderManagement` DTOs, `HealthController` | `CONFIGURED` | **VERIFIED** | API keys (`sk-`, `AIzaSy`, `Bearer`) masked; `/health` strips connection credentials. |
