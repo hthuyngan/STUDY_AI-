@@ -1,11 +1,11 @@
 # STUDY_AI — Route & API Contract Map (Phase 0 Snapshot)
 
-> Tài liệu này lưu trữ toàn bộ snapshot của 236 HTTP endpoints hiện tại trước khi thực hiện refactor.
+> Tài liệu này lưu trữ toàn bộ snapshot của 237 HTTP endpoints hiện tại trước khi thực hiện refactor.
 > Bất kỳ thay đổi controller nào trong quá trình refactor đều **BẮT BUỘC** phải bảo toàn 100% các endpoint này về path, verb và behavior.
 
 ---
 
-## Danh Sách Endpoints Hiện Tại (236 Endpoints)
+## Danh Sách Endpoints Hiện Tại (237 Endpoints)
 
 | # | HTTP Verb | Route Path | Current Controller | Current File | Target Feature |
 |---|---|---|---|---|---|
@@ -245,3 +245,4 @@
 | 234 | `PUT` | `api/v1/teacher/alerts/{alertId}` | `TeacherManagementController` | `TeacherManagementController.cs` | `Features/Teacher` |
 | 235 | `POST` | `api/v1/teacher/alerts/resolve-all` | `TeacherManagementController` | `TeacherManagementController.cs` | `Features/Teacher` |
 | 236 | `GET` | `api/v1/teacher/students/{studentId}/academic-detail` | `TeacherManagementController` | `TeacherManagementController.cs` | `Features/Teacher` |
+| 237 | `GET` | `api/v1/admin/system/testing-runtime-verification` | `AdminSystemController` | `AdminSystemController.cs` | `Features/Admin` |

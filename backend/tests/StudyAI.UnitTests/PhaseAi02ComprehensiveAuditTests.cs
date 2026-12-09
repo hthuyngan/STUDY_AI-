@@ -366,7 +366,7 @@ public class PhaseAi02ComprehensiveAuditTests
         var tutorService = new AiTutorService(db, new FakeLlmProvider(), NullLogger<AiTutorService>.Instance, null, masteryService);
 
         // Student A asks: "Em đang yếu phần nào?"
-        var reqA = new SendAiMessageRequestDto("Em đang yếu phần nào?", "explain");
+        var reqA = new SendAiMessageRequestDto("Em đang yếu phần nào?", AssistanceMode: "explain");
         var respA = await tutorService.SendMessageAsync(studentA, "learner", "conv_A", reqA);
 
         Assert.NotNull(respA.AssistantMessage);
@@ -374,7 +374,7 @@ public class PhaseAi02ComprehensiveAuditTests
         Assert.DoesNotContain("Vectơ trong không gian", respA.AssistantMessage.Content);
 
         // Student B asks: "Em đang yếu phần nào?"
-        var reqB = new SendAiMessageRequestDto("Em đang yếu phần nào?", "explain");
+        var reqB = new SendAiMessageRequestDto("Em đang yếu phần nào?", AssistanceMode: "explain");
         var respB = await tutorService.SendMessageAsync(studentB, "learner", "conv_B", reqB);
 
         Assert.NotNull(respB.AssistantMessage);

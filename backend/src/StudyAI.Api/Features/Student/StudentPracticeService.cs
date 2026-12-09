@@ -1159,7 +1159,9 @@ public class StudentPracticeService : ILearnerPracticeService
         attempt.ScoreRaw = scoreRaw;
         attempt.ScoreScaled = scoreScaled;
         attempt.ScoreMin = 0.0;
-        attempt.ScoreMax = snapshotQuestions != null ? effectiveMax : (attempt.ScoreMax > 0 ? attempt.ScoreMax : (totalQ > 0 ? (double)totalQ : 10.0));
+        // Keep the persisted denominator aligned with the denominator used for ScoreScaled.
+        // Legacy sessions without pinned question snapshots are scored per question.
+        attempt.ScoreMax = effectiveMax > 0 ? effectiveMax : 10.0;
         attempt.SessionTimeMs = request.SessionTimeMs > 0 ? request.SessionTimeMs : attempt.SessionTimeMs;
         attempt.IsFinalized = true;
         attempt.FinalizedAt = now;

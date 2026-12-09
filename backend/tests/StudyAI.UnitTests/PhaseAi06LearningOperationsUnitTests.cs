@@ -332,7 +332,7 @@ public class PhaseAi06LearningOperationsUnitTests
     }
 
     [Fact]
-    public async Task Ops_07_DataConsistency_CommitRepair_PersistsAndAudits()
+    public async Task Ops_07_DataConsistency_RepairRequest_RequiresManualReviewAndPreservesSourceValues()
     {
         using var db = CreateInMemoryDb(Guid.NewGuid().ToString());
         db.StudentTopicMasteries.Add(new StudentTopicMastery
@@ -358,19 +358,14 @@ public class PhaseAi06LearningOperationsUnitTests
 
         Assert.NotNull(result);
         Assert.False(result.WasDryRun);
-        Assert.Equal("COMMITTED", result.Status);
-        Assert.NotNull(result.AuditLogId);
+        Assert.Equal("MANUAL_REVIEW_REQUIRED", result.Status);
+        Assert.Null(result.AuditLogId);
 
-        // Verify database entity WAS modified
-        var repaired = await db.StudentTopicMasteries.FindAsync("mst_anomaly2");
-        Assert.NotNull(repaired);
-        Assert.Equal(100.0, repaired.MasteryScore); // clamped to 100
-        Assert.Equal(10, repaired.AttemptCount); // aligned with CorrectCount
-
-        // Verify StaffAuditLog
-        var audit = await db.StaffAuditLogs.FirstOrDefaultAsync(l => l.Id == result.AuditLogId);
-        Assert.NotNull(audit);
-        Assert.Equal("DATA_CONSISTENCY_REPAIR", audit.Action);
-        Assert.Equal("admin_user", audit.ActorUserId);
+        // Ambiguous source values require manual reconciliation; the endpoint must not clamp or infer replacements.
+        var unchanged = await db.StudentTopicMasteries.FindAsync("mst_anomaly2");
+        Assert.NotNull(unchanged);
+        Assert.Equal(150.0, unchanged.MasteryScore);
+        Assert.Equal(5, unchanged.AttemptCount);
+        Assert.Empty(db.StaffAuditLogs);
     }
 }

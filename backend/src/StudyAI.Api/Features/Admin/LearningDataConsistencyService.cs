@@ -186,8 +186,8 @@ public class LearningDataConsistencyService : ILearningDataConsistencyService
                         AnomalyType = "mastery_score_mismatch",
                         FieldModified = "MasteryScore",
                         OldValue = m.MasteryScore.ToString("F1"),
-                        NewValue = Math.Clamp(m.MasteryScore, 0.0, 100.0).ToString("F1"),
-                        Explanation = "Hiệu chỉnh điểm năng lực về khoảng hợp lệ [0, 100]"
+                        NewValue = "MANUAL_REVIEW",
+                        Explanation = "Không thể suy ra điểm năng lực chính xác từ dữ liệu hiện có; giữ nguyên giá trị gốc để đối soát."
                     });
                 }
 
@@ -200,8 +200,8 @@ public class LearningDataConsistencyService : ILearningDataConsistencyService
                         AnomalyType = "mastery_score_mismatch",
                         FieldModified = "AttemptCount",
                         OldValue = m.AttemptCount.ToString(),
-                        NewValue = m.CorrectCount.ToString(),
-                        Explanation = "Điều chỉnh số lần thử bằng số câu đúng để bảo đảm logic đếm"
+                        NewValue = "MANUAL_REVIEW",
+                        Explanation = "Không thể suy ra số lần thử chính xác; giữ nguyên dữ liệu gốc để đối soát."
                     });
                 }
             }
@@ -223,8 +223,8 @@ public class LearningDataConsistencyService : ILearningDataConsistencyService
                         AnomalyType = "abnormal_progress_velocity",
                         FieldModified = "CompletedAt",
                         OldValue = att.CompletedAt.Value.ToString("o"),
-                        NewValue = att.StartedAt.AddMinutes(1).ToString("o"),
-                        Explanation = "Căn chỉnh thời điểm hoàn thành sau thời điểm bắt đầu"
+                        NewValue = "MANUAL_REVIEW",
+                        Explanation = "Không thể suy ra thời điểm hoàn thành chính xác; giữ nguyên dữ liệu gốc để đối soát."
                     });
                 }
 
@@ -237,8 +237,8 @@ public class LearningDataConsistencyService : ILearningDataConsistencyService
                         AnomalyType = "mastery_score_mismatch",
                         FieldModified = "ScoreRaw",
                         OldValue = att.ScoreRaw.Value.ToString("F1"),
-                        NewValue = att.ScoreMax.ToString("F1"),
-                        Explanation = "Giới hạn điểm thô không vượt quá điểm tối đa của bài thi"
+                        NewValue = "MANUAL_REVIEW",
+                        Explanation = "Không clamp điểm. Cần tái tính từ câu trả lời và quy tắc chấm tại thời điểm làm bài."
                     });
                 }
             }
@@ -250,151 +250,22 @@ public class LearningDataConsistencyService : ILearningDataConsistencyService
                 Status = "DRY_RUN_PREVIEW",
                 ExecutedAt = DateTimeOffset.UtcNow,
                 AnomaliesScanned = impactList.Count,
-                AnomaliesAddressed = impactList.Count,
+                AnomaliesAddressed = 0,
                 ImpactReport = impactList,
                 AuditLogId = null
             };
         }
 
-        async Task<DataConsistencyRepairReportDto> ExecuteLiveRepairAsync()
+        return new DataConsistencyRepairReportDto
         {
-            var liveImpact = new List<RepairImpactItemDto>();
-            var masteries = await _db.StudentTopicMasteries.ToListAsync(cancellationToken);
-            foreach (var m in masteries)
-            {
-                if (request.AnomalyEntityIds != null && request.AnomalyEntityIds.Count > 0 && !request.AnomalyEntityIds.Contains(m.Id))
-                {
-                    continue;
-                }
-
-                if (m.MasteryScore < 0 || m.MasteryScore > 100.0)
-                {
-                    double oldScore = m.MasteryScore;
-                    m.MasteryScore = Math.Clamp(m.MasteryScore, 0.0, 100.0);
-                    liveImpact.Add(new RepairImpactItemDto
-                    {
-                        EntityType = "StudentTopicMastery",
-                        EntityId = m.Id,
-                        AnomalyType = "mastery_score_mismatch",
-                        FieldModified = "MasteryScore",
-                        OldValue = oldScore.ToString("F1"),
-                        NewValue = m.MasteryScore.ToString("F1"),
-                        Explanation = "Hiệu chỉnh điểm năng lực về khoảng hợp lệ [0, 100]"
-                    });
-                }
-
-                if (m.CorrectCount > m.AttemptCount && m.AttemptCount > 0)
-                {
-                    int oldAttempt = m.AttemptCount;
-                    m.AttemptCount = m.CorrectCount;
-                    liveImpact.Add(new RepairImpactItemDto
-                    {
-                        EntityType = "StudentTopicMastery",
-                        EntityId = m.Id,
-                        AnomalyType = "mastery_score_mismatch",
-                        FieldModified = "AttemptCount",
-                        OldValue = oldAttempt.ToString(),
-                        NewValue = m.CorrectCount.ToString(),
-                        Explanation = "Điều chỉnh số lần thử bằng số câu đúng để bảo đảm logic đếm"
-                    });
-                }
-            }
-
-            var attempts = await _db.AssessmentAttempts.ToListAsync(cancellationToken);
-            foreach (var att in attempts)
-            {
-                if (request.AnomalyEntityIds != null && request.AnomalyEntityIds.Count > 0 && !request.AnomalyEntityIds.Contains(att.Id))
-                {
-                    continue;
-                }
-
-                if (att.CompletedAt.HasValue && att.CompletedAt.Value < att.StartedAt)
-                {
-                    var oldCompleted = att.CompletedAt.Value;
-                    att.CompletedAt = att.StartedAt.AddMinutes(1);
-                    liveImpact.Add(new RepairImpactItemDto
-                    {
-                        EntityType = "AssessmentAttempt",
-                        EntityId = att.Id,
-                        AnomalyType = "abnormal_progress_velocity",
-                        FieldModified = "CompletedAt",
-                        OldValue = oldCompleted.ToString("o"),
-                        NewValue = att.CompletedAt.Value.ToString("o"),
-                        Explanation = "Căn chỉnh thời điểm hoàn thành sau thời điểm bắt đầu"
-                    });
-                }
-
-                if (att.ScoreRaw.HasValue && att.ScoreRaw.Value > att.ScoreMax && att.ScoreMax > 0)
-                {
-                    double oldScore = att.ScoreRaw.Value;
-                    att.ScoreRaw = att.ScoreMax;
-                    liveImpact.Add(new RepairImpactItemDto
-                    {
-                        EntityType = "AssessmentAttempt",
-                        EntityId = att.Id,
-                        AnomalyType = "mastery_score_mismatch",
-                        FieldModified = "ScoreRaw",
-                        OldValue = oldScore.ToString("F1"),
-                        NewValue = att.ScoreMax.ToString("F1"),
-                        Explanation = "Giới hạn điểm thô không vượt quá điểm tối đa của bài thi"
-                    });
-                }
-            }
-
-            string auditLogId = $"log_{Guid.NewGuid():N}"[..12];
-            _db.StaffAuditLogs.Add(new StaffAuditLog
-            {
-                Id = auditLogId,
-                ActorUserId = adminUserId,
-                Action = "DATA_CONSISTENCY_REPAIR",
-                TargetType = "SystemDatabase",
-                TargetId = opId,
-                Payload = System.Text.Json.JsonSerializer.Serialize(new
-                {
-                    operationId = opId,
-                    recordsRepaired = liveImpact.Count,
-                    dryRun = false
-                }),
-                CreatedAt = DateTimeOffset.UtcNow
-            });
-
-            await _db.SaveChangesAsync(cancellationToken);
-
-            return new DataConsistencyRepairReportDto
-            {
-                OperationId = opId,
-                WasDryRun = false,
-                Status = "COMMITTED",
-                ExecutedAt = DateTimeOffset.UtcNow,
-                AnomaliesScanned = liveImpact.Count,
-                AnomaliesAddressed = liveImpact.Count,
-                ImpactReport = liveImpact,
-                AuditLogId = auditLogId
-            };
-        }
-
-        if (_db.Database.IsRelational())
-        {
-            var strategy = _db.Database.CreateExecutionStrategy();
-            return await strategy.ExecuteAsync(async () =>
-            {
-                using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
-                try
-                {
-                    var report = await ExecuteLiveRepairAsync();
-                    await transaction.CommitAsync(cancellationToken);
-                    return report;
-                }
-                catch
-                {
-                    await transaction.RollbackAsync(cancellationToken);
-                    throw;
-                }
-            });
-        }
-        else
-        {
-            return await ExecuteLiveRepairAsync();
-        }
+            OperationId = opId,
+            WasDryRun = false,
+            Status = "MANUAL_REVIEW_REQUIRED",
+            ExecutedAt = DateTimeOffset.UtcNow,
+            AnomaliesScanned = 0,
+            AnomaliesAddressed = 0,
+            ImpactReport = new List<RepairImpactItemDto>(),
+            AuditLogId = null
+        };
     }
 }

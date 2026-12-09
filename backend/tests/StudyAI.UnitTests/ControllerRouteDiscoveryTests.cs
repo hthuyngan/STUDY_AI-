@@ -17,7 +17,7 @@ namespace StudyAI.UnitTests;
 
 /// <summary>
 /// Prevents compatibility types from being registered as duplicate HTTP endpoints
-/// and strictly guards against API contract regression by verifying all 236 baseline endpoints.
+/// and strictly guards against API contract regression by verifying all 237 baseline endpoints.
 /// </summary>
 public class ControllerRouteDiscoveryTests
 {
@@ -158,7 +158,7 @@ public class ControllerRouteDiscoveryTests
     }
 
     [Fact]
-    public void BaselineRouteContract_All236EndpointsMustBePresentAndMatchExactly()
+    public void BaselineRouteContract_All237EndpointsMustBePresentAndMatchExactly()
     {
         var repoRoot = FindRepositoryRoot();
         var routeContractPath = Path.Combine(repoRoot, "docs", "refactor", "route-contract-map.md");
@@ -182,7 +182,7 @@ public class ControllerRouteDiscoveryTests
             }
         }
 
-        Assert.Equal(236, baselineEndpoints.Count);
+        Assert.Equal(237, baselineEndpoints.Count);
 
         var services = new ServiceCollection();
         services.AddLogging();
@@ -422,9 +422,9 @@ public class ControllerRouteDiscoveryTests
             "POST api/v1/auth/change-password"
         };
 
-        // Verify total registered count is exactly 236 baseline + approved extensions
-        Assert.True(actionDescriptors.Count == 236 + approvedExtensions.Count,
-            $"Expected {236 + approvedExtensions.Count} registered routes, found {actionDescriptors.Count}. Unlisted routes: " +
+        // Verify total registered count is exactly 237 baseline + approved extensions
+        Assert.True(actionDescriptors.Count == 237 + approvedExtensions.Count,
+            $"Expected {237 + approvedExtensions.Count} registered routes, found {actionDescriptors.Count}. Unlisted routes: " +
             string.Join(", ", registeredEndpoints.Where(r => !baselineEndpoints.ContainsKey(r) && !approvedExtensions.Contains(r))));
 
         // Verify no unexpected extra endpoints outside baseline and approved extensions
