@@ -1,3 +1,11 @@
+> **Cập nhật cuối G05 — 2026-12-09:** Kết quả dưới đây thay thế trạng thái chưa hoàn tất trong phần lịch sử phía sau. Source được xác minh: `fb01b2c1d50d244f2dfa6280f9c29a06500e9953`; đây là tự xác minh sau direct fix, không phải một independent review mới. Kết luận: **APPROVED WITH CONDITIONS — READY FOR G06** cho nghiệm thu đồ án; chưa sẵn sàng production.
+
+### G05 cập nhật cuối
+
+F01–F05 và các lỗi progress/visibility phát hiện trong closure đã được xử lý và kiểm thử trong phạm vi G05; không còn blocker P0/P1 đã xác định. Các điều kiện còn lại và giới hạn production nằm trong G05_FINAL_ACCEPTANCE.md. Các trạng thái cũ dưới đây được giữ làm lịch sử.
+
+---
+
 # Global Integration — Findings
 
 - **G00-F01 (P2 — Uncommitted Content Manager Files)**: `backend/data/math12/validation_manifest.json` and 6 files in `docs/reviews/content-manager-simplification-v2/` have uncommitted local modifications. **Action**: Keep untouched; resolve in a dedicated housekeeping commit before G06.

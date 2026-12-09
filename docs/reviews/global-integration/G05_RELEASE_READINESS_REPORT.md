@@ -1,3 +1,13 @@
+> **Cập nhật cuối G05 — 2026-12-09:** Kết quả dưới đây thay thế trạng thái chưa hoàn tất trong phần lịch sử phía sau. Source được xác minh: `fb01b2c1d50d244f2dfa6280f9c29a06500e9953`; đây là tự xác minh sau direct fix, không phải một independent review mới. Kết luận: **APPROVED WITH CONDITIONS — READY FOR G06** cho nghiệm thu đồ án; chưa sẵn sàng production.
+
+### Quyết định cuối
+
+Nghiệm thu đồ án **APPROVED WITH CONDITIONS — READY FOR G06**. Không còn blocker P0/P1 đã xác định trong phạm vi G05. Điều kiện: công bố rõ live AI, VietQR và SMTP chưa kiểm thử thực tế; self-service forgot-password chưa triển khai; backup/RESTORE VERIFYONLY production chưa xác minh độc lập; đối soát dữ liệu progress lịch sử khi cần; bảy file Content Manager xử lý riêng ở G06.
+
+Production **chưa sẵn sàng** cho đến khi các tích hợp thật, backup và khôi phục cùng vận hành/bảo mật được xác minh phù hợp môi trường đích. Không suy diễn các local mock/sink thành xác nhận dịch vụ thật.
+
+---
+
 # G05 — Release readiness
 
 **CHANGES REQUIRED** trước G06: đóng G05-F01 và F02 bằng sửa đổi và targeted evidence độc lập; F04 cần xác minh EF và sửa số liệu. Không có kết luận rằng đã xảy ra rò rỉ hoặc mất tiền. G05-F03/F05 cần xử lý theo điều kiện đóng trong findings; chưa thể phê duyệt dựa trên các con số PASS hiện tại.

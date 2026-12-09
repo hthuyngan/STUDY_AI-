@@ -1,3 +1,11 @@
+> **Cập nhật cuối G05 — 2026-12-09:** Kết quả dưới đây thay thế trạng thái chưa hoàn tất trong phần lịch sử phía sau. Source được xác minh: `fb01b2c1d50d244f2dfa6280f9c29a06500e9953`; đây là tự xác minh sau direct fix, không phải một independent review mới. Kết luận: **APPROVED WITH CONDITIONS — READY FOR G06** cho nghiệm thu đồ án; chưa sẵn sàng production.
+
+### Kết luận sau direct fix
+
+**APPROVED WITH CONDITIONS — READY FOR G06**, cho phạm vi nghiệm thu đồ án. Đây là tự xác minh direct fix, không thay thế độc lập review ban đầu. Chi tiết kết quả, giới hạn analytics, dữ liệu lịch sử và các điều kiện production xem G05_FINAL_ACCEPTANCE.md, G05_FINAL_REGRESSION_REPORT.md và G05_EVIDENCE_TRACEABILITY_MATRIX.md.
+
+---
+
 # G05 — Independent final closure review
 
 **Verdict: CHANGES REQUIRED.** Review target `1dea32d6a8e158a4f14945e38b6e76ce4e21477d`, delta from `b8bf2487`; remediation source `ed39c702`. The historical independent review remains unchanged. No source edits, database access, service calls or test reruns were performed for this review. G05 is not closed and is not READY FOR G06.

@@ -1,0 +1,38 @@
+{
+  "aiRequests": [
+    {
+      "method": "GET",
+      "url": "/v1/models",
+      "hasQaAuth": true,
+      "authScheme": "Bearer",
+      "timestamp": "2026-12-09T07:03:08.662Z"
+    },
+    {
+      "method": "GET",
+      "url": "/v1/models",
+      "hasQaAuth": true,
+      "authScheme": "Bearer",
+      "timestamp": "2026-12-09T07:03:08.748Z"
+    },
+    {
+      "method": "POST",
+      "url": "/v1/chat/completions",
+      "hasQaAuth": true,
+      "authScheme": "Bearer",
+      "timestamp": "2026-12-09T07:03:08.763Z"
+    },
+    {
+      "method": "POST",
+      "url": "/v1/chat/completions",
+      "hasQaAuth": true,
+      "authScheme": "Bearer",
+      "timestamp": "2026-12-09T07:03:11.937Z"
+    }
+  ],
+  "smtpMessages": [
+    {
+      "timestamp": "2026-12-09T07:03:05.227Z",
+      "raw": "MIME-Version: 1.0\nFrom: \"StudyAI Support\" <noreply@studyai.local>\nTo: \"Integration Test Learner\" <learner@studyai.internal>\nDate: 9 Dec 2026 14:03:05 +0700\nSubject: =?utf-8?B?W1RLLTIwMjYxMjA5LTQ4NUJBRl0gUGjhuqNuIGjhu5NpOiBH?=\n =?utf-8?B?MDQgU3VwcG9ydCBUaWNrZXQgZzA1LWUyZS0xNzk2Nzk5NzUxODY4?=\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: base64\n\nUGjhuqNuIGjhu5NpIEcwNCBxdWEgU01UUCBsb2NhbCBzaW5rIChnMDUtZTJlLTE3OTY3\nOTk3NTE4Njgp\n"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+﻿DB=StudyAIDb_Clean_d5b7f7dea512425f8ffe84fc8a898493
+Commit=fb01b2c1d50d244f2dfa6280f9c29a06500e9953
+ExitCode=0
+[PASS] A1 Content Manager sees published Toán 12 curriculum
+[PASS] A2 Student reads published lesson + KaTeX + bookmark/progress UI persistence on reload: lessonId=les_60cf50da5be44a77b9f0fe2aadb85591, learnerId=usr_learner_6bf350b6bbed47228f310f67ca46a4ce, katex=9
+[PASS] B Teacher course -> Admin approve -> Student sees approved course: courseId=crs_96b031c820f442ef832afc33bb621355
+[PASS] C Assignment lifecycle (Teacher assign -> Student submit -> Teacher grade -> Student sees 9.5): assignmentId=asg-40b8ed10, subStatus=201, gradeOk=true
+[PASS] D Exam lifecycle [Hybrid API + Student UI] (before pending_release -> Teacher publish -> after scoreRaw=1): examId=texam-583f0c07c661447aad27bcc878351744, attemptId=att_7467574446e64e5c9158fd07f765f764, before=pending_release, after=1, uiScore=true
+[PASS] E Wallet VietQR top-up -> Admin confirm -> Wallet purchase -> Active subscription UI: orderId=pay_e3ee714e3d1b48f6a27a595a56767766, balBefore=0, balAfterTopup=120000, balAfterBuy=21000, buyStatus=200
+[PASS] F Support ticket -> Admin SMTP reply -> Student reads & SMTP sink captured: ticketId=tkt_44ca447da1c946eaa4f5f67e1e485baf, messageId=tkm_c55f92919d56453fb049c76699973270, runMarker=g05-e2e-1796799751868, matchedEmails=1
+[PASS] G Admin AI Mock Provider -> Student AI Tutor UI chat -> Usage/Quota incremented: usedBefore=0, usedAfter=1
+
+Business E2E: 8/8 passed, HTTP5xx=0, PageErrors=0
+

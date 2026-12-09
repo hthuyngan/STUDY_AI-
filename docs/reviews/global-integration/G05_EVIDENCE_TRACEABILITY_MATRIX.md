@@ -1,3 +1,17 @@
+> **Cập nhật cuối G05 — 2026-12-09:** Kết quả dưới đây thay thế trạng thái chưa hoàn tất trong phần lịch sử phía sau. Source được xác minh: `fb01b2c1d50d244f2dfa6280f9c29a06500e9953`; đây là tự xác minh sau direct fix, không phải một independent review mới. Kết luận: **APPROVED WITH CONDITIONS — READY FOR G06** cho nghiệm thu đồ án; chưa sẵn sàng production.
+
+### Traceability cuối
+
+- Source cuối `fb01b2c1d50d244f2dfa6280f9c29a06500e9953`; [runtime](evidence/g05-final-fb01b2c1/runtime.log), [DLL hash](evidence/g05-final-fb01b2c1/dll-sha256.txt), [backend build](evidence/g05-final-fb01b2c1/backend-build.log), [EF](evidence/g05-final-fb01b2c1/ef.log).
+- F01/F05: [integration TRX](evidence/g05-final-fb01b2c1/integration.trx), [Node controls](evidence/g05-final-fb01b2c1/node.log), [seed](evidence/g05-final-fb01b2c1/g05_seed.log); integration fixture dùng GUID và guard, từng database integration không được liệt kê riêng trong log.
+- F02: [business JSON](evidence/g05-final-fb01b2c1/g05_business_e2e.json), [business log](evidence/g05-final-fb01b2c1/g05_business_e2e.log), [unit TRX](evidence/g05-final-fb01b2c1/unit.trx), [integration TRX](evidence/g05-final-fb01b2c1/integration.trx). SMTP sink gắn marker với ticket `tkt_44ca447da1c946eaa4f5f67e1e485baf` và message riêng `tkm_c55f92919d56453fb049c76699973270`.
+- F03: [browser JSON](evidence/g05-final-fb01b2c1/g05_routes_responsive.json), [browser log](evidence/g05-final-fb01b2c1/g05_browser_routes_responsive.log), [Node controls](evidence/g05-final-fb01b2c1/node.log).
+- F04: G03 historical TRX trong evidence G03, tổng 90; EF trên build cuối như regression report.
+- Cross-role: E2E bao gồm published Toán 12, course approval, assignment, exam, wallet, support và AI quota. Teacher/Admin analytics được review qua các nơi đọc `OverallProgress` và kiểm thử trường đã lưu; không có assertion integration riêng cho analytics. Authentication/ownership, financial invariants, quota/entitlement và DatabaseSafetyGuard dựa trên evidence và targeted controls hiện có, không phải audit toàn repository.
+- Migration Notes/backup: không chạy lại migration; bằng chứng backup/RESTORE VERIFYONLY hiện có không xác minh độc lập backup production.
+
+---
+
 # G05 — Evidence traceability
 
 Baseline source/remote `d07bacdc6308115cdb0514fd2f467f8acdf0ad48`. Đây là đánh giá bằng chứng, không phải chạy lại toàn bộ.

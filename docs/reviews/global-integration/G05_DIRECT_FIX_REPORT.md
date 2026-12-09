@@ -1,3 +1,13 @@
+> **Cập nhật cuối G05 — 2026-12-09:** Kết quả dưới đây thay thế trạng thái chưa hoàn tất trong phần lịch sử phía sau. Source được xác minh: `fb01b2c1d50d244f2dfa6280f9c29a06500e9953`; đây là tự xác minh sau direct fix, không phải một independent review mới. Kết luận: **APPROVED WITH CONDITIONS — READY FOR G06** cho nghiệm thu đồ án; chưa sẵn sàng production.
+
+### Direct fix và giới hạn
+
+- Đồng bộ tiến độ khi hoàn thành bài: tạo bản ghi nếu chưa có, giữ nội dung đã học; assessment chưa làm không được tính hoàn thành. Điểm exam chỉ được trả sau khi giáo viên công bố. Các bản ghi tiến độ cũ không nhất quán chỉ được tính lại khi có cập nhật hoặc hoàn thành bài tiếp theo; chưa đối soát hàng loạt.
+- Browser harness chỉ miễn GET `ERR_ABORTED` có tương quan điều hướng hoặc React cleanup; lỗi HTTP bất ngờ, console, page và failed request còn lại gây fail. Negative controls gồm 400/409/429.
+- F01–F05 đã kiểm tra trong phạm vi G05, gồm mock Testing loopback, credential/proxy và redirect; business persistence và local sinks; harness; EF và safety guard. Xem bằng chứng cuối và giới hạn trong regression và traceability.
+
+---
+
 # G05 direct fix — incomplete
 
 Verdict: **CHANGES REQUIRED — G05 OPEN; NOT READY FOR G06**. This is self-verification of direct fixes, not an independent review. Historical independent reports remain unchanged.

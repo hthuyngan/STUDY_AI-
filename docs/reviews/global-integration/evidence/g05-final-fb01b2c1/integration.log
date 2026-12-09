@@ -1,0 +1,6 @@
+Test run for D:\TN\backend\tests\StudyAI.IntegrationTests\bin\Debug\net10.0\StudyAI.IntegrationTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+Results File: D:\TN\backend\tests\StudyAI.IntegrationTests\TestResults\g05-final-fb01b2c1.trx
+
+Passed!  - Failed:     0, Passed:    52, Skipped:     0, Total:    52, Duration: 44 s - StudyAI.IntegrationTests.dll (net10.0)
+exit=0

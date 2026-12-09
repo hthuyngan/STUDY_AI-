@@ -1,3 +1,11 @@
+> **Cập nhật cuối G05 — 2026-12-09:** Kết quả dưới đây thay thế trạng thái chưa hoàn tất trong phần lịch sử phía sau. Source được xác minh: `fb01b2c1d50d244f2dfa6280f9c29a06500e9953`; đây là tự xác minh sau direct fix, không phải một independent review mới. Kết luận: **APPROVED WITH CONDITIONS — READY FOR G06** cho nghiệm thu đồ án; chưa sẵn sàng production.
+
+### G05 cập nhật cuối
+
+**APPROVED WITH CONDITIONS — READY FOR G06** đối với đồ án; production chưa sẵn sàng. Source được xác minh `fb01b2c1d50d244f2dfa6280f9c29a06500e9953`; xem G05_FINAL_ACCEPTANCE.md và G05_FINAL_REGRESSION_REPORT.md. Bảy thay đổi Content Manager chưa commit tiếp tục thuộc G06.
+
+---
+
 # Global Integration Status
 
 **Latest: CHANGES REQUIRED — G05 OPEN; NOT READY FOR G06.** Direct fixes at `38cd5955` have partial checks only; the earlier remediation-complete statements below are historical. See `G05_DIRECT_FIX_REPORT.md` and `G05_FINAL_REGRESSION_REPORT.md`.

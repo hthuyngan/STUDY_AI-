@@ -1,0 +1,10 @@
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  StudyAI.Api -> D:\TN\backend\src\StudyAI.Api\bin\Debug\net10.0\StudyAI.Api.dll
+  StudyAI.UnitTests -> D:\TN\backend\tests\StudyAI.UnitTests\bin\Debug\net10.0\StudyAI.UnitTests.dll
+Test run for D:\TN\backend\tests\StudyAI.UnitTests\bin\Debug\net10.0\StudyAI.UnitTests.dll (.NETCoreApp,Version=v10.0)
+A total of 1 test files matched the specified pattern.
+Results File: D:\TN\backend\tests\StudyAI.UnitTests\TestResults\g05-final-fb01b2c1.trx
+
+Passed!  - Failed:     0, Passed:    30, Skipped:     0, Total:    30, Duration: 3 s - StudyAI.UnitTests.dll (net10.0)
+exit=0

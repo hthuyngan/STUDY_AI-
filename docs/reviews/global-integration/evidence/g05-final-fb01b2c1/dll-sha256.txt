@@ -1,0 +1,5 @@
+
+Algorithm : SHA256
+Hash      : D7C3AF1B73419433757976BAC7CB34010AEC59AC51CBD1E68C061132FEE4DF62
+Path      : D:\TN\backend\src\StudyAI.Api\bin\Debug\net10.0\StudyAI.Api.dll
+

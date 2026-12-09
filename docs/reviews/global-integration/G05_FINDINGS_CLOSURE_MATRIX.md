@@ -1,3 +1,20 @@
+> **Cập nhật cuối G05 — 2026-12-09:** Kết quả dưới đây thay thế trạng thái chưa hoàn tất trong phần lịch sử phía sau. Source được xác minh: `fb01b2c1d50d244f2dfa6280f9c29a06500e9953`; đây là tự xác minh sau direct fix, không phải một independent review mới. Kết luận: **APPROVED WITH CONDITIONS — READY FOR G06** cho nghiệm thu đồ án; chưa sẵn sàng production.
+
+### Trạng thái cuối
+
+| Finding | Trạng thái | Cơ sở |
+|---|---|---|
+| F01 AI Mock Isolation | CLOSED | Testing-only loopback, chặn redirect, cô lập credentials và proxy, không fallback; targeted controls. |
+| F02 Business Evidence | CLOSED | Persistence, wallet/ledger/entitlement, exam publication và local SMTP marker; thêm fix progress và ẩn điểm trước publication. |
+| F03 Browser Harness | CLOSED | Strict 401, lỗi không mong đợi fail, markers và negative controls; browser cuối exit 0. |
+| F04 EF & Evidence | CLOSED | G03 90 lịch sử; build và EF output/exit cuối được lưu. |
+| F05 Seeder Safety | CLOSED | Admin verification Testing và Clean GUID, fail closed trước mutation và không redirect; negative controls. |
+| Progress và điểm chưa công bố phát hiện khi closure | CLOSED | Direct fix và targeted integration/unit; dữ liệu lịch sử cần đối soát riêng. |
+
+Đóng finding trong phạm vi bằng chứng G05 không đồng nghĩa xác nhận production.
+
+---
+
 # G05 — Findings Closure Matrix
 
 ## Direct fix self-verification at 38cd5955
