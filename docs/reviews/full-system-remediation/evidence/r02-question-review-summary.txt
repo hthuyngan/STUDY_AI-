@@ -1,0 +1,32 @@
+R02 question review summary (isolated copy)
+Snapshot: StudyAIDb COPY_ONLY CHECKSUM backup created 2026-12-09 22:22:48 local; RESTORE VERIFYONLY passed.
+Clone: StudyAIDb_Clean_a987f56605b04c619eef953d6fc0f514.
+Clone integrity: DBCC CHECKDB reported 0 allocation and 0 consistency errors; DBCC CHECKCONSTRAINTS completed without violations.
+
+Scope and identity
+- 34 published assessment headers; 577 total linked rows.
+- 233 ineligible links map to 233 distinct question IDs (no duplicate question among these links).
+- All 233 affected questions are draft; none is deleted.
+- All 34 assessment lessons and chapters are published/active.
+
+Question and snapshot facts
+- All 233 have a nonempty CorrectAnswer and Explanation, valid JSON OptionsJson, and supported current question type according to the readiness evaluator.
+- 89 multiple-choice, 40 short-answer, 104 true-false-group. 40 have empty options arrays; this is not automatically invalid for short-answer but needs content review.
+- All 233 link snapshots match current version, fingerprint, question type, options JSON, and correct answer. No historical pin/snapshot rewrite is justified.
+- All 233 have Grade and Topic missing; their SubjectId is present, but no row has SubjectId='math12' (assessment scope uses catalog binding, so this alone is not a mismatch).
+- 21 questions share the assessment LessonId; all 233 have AssessmentId equal to the linked assessment.
+
+Provenance and quality evidence
+- All 233 rows identify SourceType=manual and CopyrightStatus=proprietary; all have no SourceBatchId, SourceUrl, or CopyrightProofRef.
+- None has ReviewedBy. No question_created audit row exists for these IDs. They share one CreatedAt timestamp (2026-11-28 06:25:57.1345320 +00:00), consistent with a one-time import but not proof of source/review.
+- The local math12 validation_manifest.json is pre-existing user data and was left unchanged. Its 1,200-question inventory contains 681 entries marked MATH_AUTO_VERIFIED only by structural/KaTeX checks and 519 HUMAN_REVIEW_REQUIRED. No stable mapping from its record IDs/contentHash to these database question IDs was established, so it is not evidence that any affected answer is correct.
+- Therefore each of the 233 is disposition D / MANUAL REVIEW: content, LaTeX, answer, solution, source and grade/topic mapping cannot be approved from available provenance. This is not a claim that all 233 are mathematically wrong.
+
+Runtime readiness
+- No assessment is ready under publication rules; Teacher assessment-sources is expected to filter all 34 (0 before; no data changes, 0 after by same readiness calculation). The API endpoint was not called because no authenticated test-role session was available.
+- Student start was not executed through an authenticated session. The current readiness gate rejects these assessments because linked questions are draft; submit/finalize/scoring cannot be exercised without creating a valid session. No readiness checks were bypassed.
+- No question, assessment, attempt, answer, score, snapshot, audit row, or production data was changed in this pass.
+
+Recovery decision
+- No publish, metadata rewrite, fingerprint/version update, assessment replacement, or production apply is safe until an authoritative source-to-question mapping and human answer/content review are available.
+- No write remediation was performed on the clone, so there was no data-changing remediation to rehearse. Existing backup remains available for rollback; no rollback was needed.
