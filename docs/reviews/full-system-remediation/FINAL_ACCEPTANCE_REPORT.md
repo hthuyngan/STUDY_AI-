@@ -20,7 +20,7 @@
 ### Change/deployment record
 - Production DB changes: none.
 - Source/test changes: R01 manual-review behavior, legacy scoring denominator correction, targeted test; route/audit test-contract corrections.
-- Commit SHA: none. Push/deploy/restart: none; acceptance gates remain open.
+- Commit SHA: `a065cbfffc5a7eb52564b7cdad092d0678cb5eeb` (pushed to `origin/feature/content-manager-v3`). Deploy/restart: none; acceptance gates remain open.
 - Website URL: not verified in this pass.
 
 Do not represent the system as HEALTHY. The audit produced verified improvements, but requested full acceptance and browser evidence remain outstanding.
