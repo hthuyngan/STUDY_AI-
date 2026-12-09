@@ -1,0 +1,269 @@
+{
+  "timestamp": "2026-12-09T09:33:47.810Z",
+  "baseUrl": "http://localhost:5199",
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "Failed to load resource: the server responded with a status of 404 (Not Found)"
+  ],
+  "pageErrors": [],
+  "failedRequests": [
+    {
+      "url": "http://localhost:5199/api/v1/auth/refresh",
+      "status": 401
+    },
+    {
+      "url": "http://localhost:5199/api/v1/practice/sessions/test_session",
+      "status": 404
+    }
+  ],
+  "checks": [
+    {
+      "name": "Student login",
+      "passed": true,
+      "details": {
+        "url": "http://localhost:5199/student/overview"
+      }
+    },
+    {
+      "name": "Popup visible on Overview",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "name": "Popup visible on Học Toán 12",
+      "passed": true,
+      "details": {
+        "url": "http://localhost:5199/student/learn"
+      }
+    },
+    {
+      "name": "Opened Lesson 1",
+      "passed": true,
+      "details": {
+        "url": "http://localhost:5199/student/learn?lessonId=les_08c2a90dae144048966f3c7e063cb1c2"
+      }
+    },
+    {
+      "name": "Popup opens, fixed bottom-right, no icon, focus on textarea",
+      "passed": true,
+      "details": {
+        "launchBox": {
+          "x": 1327.03125,
+          "y": 827.609375,
+          "width": 88.96875,
+          "height": 48.390625
+        },
+        "popupBox": {
+          "x": 996,
+          "y": 176,
+          "width": 420,
+          "height": 700
+        },
+        "launchHasSvg": 0,
+        "popupHasIconInHeader": 0,
+        "activeTagAfterOpen": "TEXTAREA"
+      }
+    },
+    {
+      "name": "Selected multiple choices (theory + formulas) with KaTeX preview",
+      "passed": true,
+      "details": {
+        "choiceCount": 5,
+        "selectedCount": 4,
+        "previewCount": 4,
+        "katexCountInPreview": 7
+      }
+    },
+    {
+      "name": "Suggestion button produces AI reply with math formulas",
+      "passed": true,
+      "details": {
+        "msgCount1": 2,
+        "katexInReply": 5,
+        "replySnippet": "Gia sư AIBài học: Bài 1: Tích phân, Đạo hàm và Căn thứcĐây là giải thích dựa trên nội dung bài học bạn đã chọn:Tích phân: Ta áp dụng nguyên hàm cơ bản ∫01x2 dx="
+      }
+    },
+    {
+      "name": "Follow-up custom question in same conversation",
+      "passed": true,
+      "details": {
+        "msgCount2": 4
+      }
+    },
+    {
+      "name": "Minimize and reopen preserves conversation",
+      "passed": true,
+      "details": {
+        "minimized": true,
+        "msgCountAfterReopen": 4
+      }
+    },
+    {
+      "name": "Escape closes popup and returns focus",
+      "passed": true,
+      "details": {
+        "closedByEsc": true,
+        "focusReturned": true
+      }
+    },
+    {
+      "name": "Switch lesson while AI responding preserves old snapshot and updates new snapshot",
+      "passed": true,
+      "details": {
+        "busyVisible": true,
+        "urlBeforeSwitch": "http://localhost:5199/student/learn?lessonId=les_08c2a90dae144048966f3c7e063cb1c2",
+        "urlAfterSwitch": "http://localhost:5199/student/learn?lessonId=les_f4f5134d03194e4499d709254c1a7b5e",
+        "contextLabelsCount": 8,
+        "lastContextLabel": "Bài học: Bài 2: Tọa độ trong không gian Oxyz"
+      }
+    },
+    {
+      "name": "Responsive 1440px no overflow & fits viewport",
+      "passed": true,
+      "details": {
+        "scrollWidth": 1440,
+        "innerWidth": 1440,
+        "overflowX": false,
+        "popupRect": {
+          "left": 996,
+          "right": 1416,
+          "top": 176,
+          "bottom": 876,
+          "width": 420,
+          "height": 700
+        }
+      }
+    },
+    {
+      "name": "Responsive 768px no overflow & fits viewport",
+      "passed": true,
+      "details": {
+        "scrollWidth": 768,
+        "innerWidth": 768,
+        "overflowX": false,
+        "popupRect": {
+          "left": 324,
+          "right": 744,
+          "top": 300,
+          "bottom": 1000,
+          "width": 420,
+          "height": 700
+        }
+      }
+    },
+    {
+      "name": "Responsive 375px no overflow & fits viewport",
+      "passed": true,
+      "details": {
+        "scrollWidth": 375,
+        "innerWidth": 375,
+        "overflowX": false,
+        "popupRect": {
+          "left": 16,
+          "right": 359,
+          "top": 96,
+          "bottom": 796,
+          "width": 343,
+          "height": 700
+        }
+      }
+    },
+    {
+      "name": "Full-screen Gia sư AI shows conversation history and hides popup",
+      "passed": true,
+      "details": {
+        "onAiTutor": true,
+        "popupHiddenOnAiTutor": true,
+        "url": "http://localhost:5199/student/ai-tutor"
+      }
+    },
+    {
+      "name": "Popup visible on allowed page: Tổng quan",
+      "passed": true,
+      "details": {
+        "url": "http://localhost:5199/student/overview",
+        "visible": true
+      }
+    },
+    {
+      "name": "Popup visible on allowed page: Học Toán 12",
+      "passed": true,
+      "details": {
+        "url": "http://localhost:5199/student/learn",
+        "visible": true
+      }
+    },
+    {
+      "name": "Popup visible on allowed page: Luyện tập",
+      "passed": true,
+      "details": {
+        "url": "http://localhost:5199/student/practice",
+        "visible": true
+      }
+    },
+    {
+      "name": "Popup visible on allowed page: Lộ trình và kết quả",
+      "passed": true,
+      "details": {
+        "url": "http://localhost:5199/student/path",
+        "visible": true
+      }
+    },
+    {
+      "name": "Popup hidden on disallowed page: Bài tập và kiểm tra",
+      "passed": true,
+      "details": {
+        "url": "http://localhost:5199/student/assignments",
+        "visible": false
+      }
+    },
+    {
+      "name": "Popup hidden on disallowed page: Khóa học",
+      "passed": true,
+      "details": {
+        "url": "http://localhost:5199/student/courses",
+        "visible": false
+      }
+    },
+    {
+      "name": "Popup hidden on disallowed page: Lớp học",
+      "passed": true,
+      "details": {
+        "url": "http://localhost:5199/student/classrooms",
+        "visible": false
+      }
+    },
+    {
+      "name": "Popup hidden on disallowed page: Gói học tập và ví",
+      "passed": true,
+      "details": {
+        "url": "http://localhost:5199/student/subscription",
+        "visible": false
+      }
+    },
+    {
+      "name": "Popup hidden on disallowed page: Tài khoản",
+      "passed": true,
+      "details": {
+        "url": "http://localhost:5199/student/profile",
+        "visible": false
+      }
+    },
+    {
+      "name": "Popup hidden on disallowed page: Hỗ trợ",
+      "passed": true,
+      "details": {
+        "url": "http://localhost:5199/student/support",
+        "visible": false
+      }
+    },
+    {
+      "name": "Popup hidden on active practice/exam sessionId route",
+      "passed": true,
+      "details": {
+        "url": "http://localhost:5199/student/practice?sessionId=test_session",
+        "visible": false
+      }
+    }
+  ]
+}

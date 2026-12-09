@@ -536,4 +536,23 @@ public class PhaseAi04ExamPreparationUnitTests
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             aiTutor.SendMessageAsync(userId, "learner", "conv_during_exam", new SendAiMessageRequestDto("Hỏi đáp án câu 1")));
     }
+
+    [Theory]
+    [InlineData("{ \"mode\" : \"exam\" }")]
+    [InlineData("{\"mode\":\"practice\",\"teacherExamId\":\"exam_123\"}")]
+    [InlineData("{invalid")]
+    public async Task ExamSecurity_BlockStructuredAndUnverifiableAttempts(string suspendData)
+    {
+        using var db = CreateInMemoryDb(Guid.NewGuid().ToString());
+        db.AssessmentAttempts.Add(new AssessmentAttempt
+        {
+            Id = "attempt", UserId = "student", SubjectId = "sub_math12",
+            AssessmentId = "other", CompletionStatus = "in_progress",
+            SuspendDataJson = suspendData, LastActivityAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+        var tutor = new AiTutorService(db, new FakeLlmProvider(), NullLogger<AiTutorService>.Instance);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            tutor.SendMessageAsync("student", "learner", "any", new SendAiMessageRequestDto("Giải thích")));
+    }
 }

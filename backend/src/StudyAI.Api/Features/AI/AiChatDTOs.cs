@@ -22,11 +22,14 @@ public record SendAiMessageRequestDto(
     string Message = "",
     string? LessonId = null,
     string? AssistanceMode = null,
-    string? LearningContextJson = null
+    string? LearningContextJson = null,
+    AiPageContextDto? PageContext = null
 )
 {
-    public SendAiMessageRequestDto() : this("", null, null, null) { }
+    public SendAiMessageRequestDto() : this("", null, null, null, null) { }
 }
+
+public record AiPageContextDto(string? PageType = null, string[]? ContentBlockIds = null, string[]? Sections = null, string? QuestionId = null);
 
 public record AiMessageDto(
     string Id,

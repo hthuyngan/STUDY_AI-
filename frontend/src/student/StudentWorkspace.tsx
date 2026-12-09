@@ -63,7 +63,7 @@ export default function StudentWorkspace({ view, tab, onTabChange, user, navigat
     if (lessonId) return <StudentLearnPage navigate={navigate} lessonId={lessonId} setLessonId={setLessonId} />
     return <StudentOverviewPage user={user} navigate={navigate} openLesson={openLesson} openPractice={() => navigate('practice')} openPath={() => navigate('path')} onAi={() => navigate('ai-tutor')} />
   }
-  if (view === 'learn') return <StudentLearnPage navigate={navigate} lessonId={lessonId} setLessonId={id => { setLessonId(id); navigate('learn', undefined, id ? { lessonId: id } : {}) }} />
+  if (view === 'learn') return <StudentLearnPage navigate={navigate} lessonId={lessonId} setLessonId={id => { setLessonId(id); navigate('learn', undefined, { lessonId: id ?? '' }) }} />
   if (view === 'courses') return <StudentCoursesPage />
   if (view === 'practice') {
     const selected = tab ?? defaultTab

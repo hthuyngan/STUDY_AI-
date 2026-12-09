@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Activity, BookOpen, Bot, ChevronDown, ChevronRight, ClipboardCheck, CreditCard, GraduationCap, LayoutDashboard, LifeBuoy, LogOut, Menu, School, Settings2, Target, UserRound, X, type LucideIcon } from 'lucide-react'
 import type { AuthUser } from '../auth'
 import StudentWorkspace from './StudentWorkspace'
+import { ContextAwareAiPopup } from './ContextAwareAiPopup'
 import '../content/content.css'
 import './student.css'
 
@@ -72,5 +73,6 @@ export default function StudentShell({ user, onLogout }: { user: AuthUser; onLog
   return <div className="app-shell student-shell"><a className="skip-link" href="#student-main">Đến nội dung chính</a>{menuOpen && <button className="sidebar-backdrop" aria-label="Đóng điều hướng" onClick={() => setMenuOpen(false)} />}
     <aside className={`sidebar ${menuOpen ? 'open' : ''}`} aria-label="Điều hướng học tập"><a className="brand" href="/student/overview"><span className="brand-mark"><GraduationCap size={24} /></span><span>AI TUTOR<small>Không gian học tập</small></span></a><button className="mobile-close icon-button" aria-label="Đóng menu" onClick={() => setMenuOpen(false)}><X size={18} /></button><div className="sidebar-content"><div className="workspace"><span className="workspace-icon"><BookOpen size={18} /></span><div>Toán học<small>Lớp 12 · GDPT 2018</small></div></div><nav aria-label="Các hoạt động học tập">{groups.map(group => <div key={group.label}><p className="nav-label">{group.label}</p>{group.items.map(item => { const Icon = item.icon; const selected = item.view === active; return <button type="button" key={item.view} className={`nav-item ${selected ? 'active' : ''}`} aria-current={selected ? 'page' : undefined} onClick={() => navigate(item.view)}><Icon size={18} /><span>{STUDENT_LABELS[item.view]}</span>{selected && <span className="active-dot" />}</button> })}</div>)}</nav></div><div className="sidebar-footer"><div className="footer-rule" /><span className="footer-brand">AI TUTOR <span>/</span> STUDENT</span><p>Học tập theo tiến độ của bạn</p></div></aside>
     <div className="main-shell"><header className="topbar"><nav className="breadcrumb" aria-label="Đường dẫn"><button type="button" className="mobile-menu icon-button" aria-label="Mở menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(v => !v)}><Menu size={18} /></button><span>Không gian học tập</span><ChevronRight size={14} /><strong>{STUDENT_LABELS[active]}</strong></nav><AccountMenu user={user} onLogout={onLogout} onNavigate={navigate} /></header><main id="student-main" className="student-main"><StudentWorkspace view={active} tab={activeTab} onTabChange={tab => navigate(active, tab)} user={user} navigate={navigate} routeKey={routeKey} /></main></div>
+    <ContextAwareAiPopup view={active} routeKey={routeKey} navigate={navigate} />
   </div>
 }
