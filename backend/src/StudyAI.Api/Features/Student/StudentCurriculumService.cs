@@ -277,7 +277,7 @@ public class StudentCurriculumService : ILearnerCurriculumService
         return chapter.Subject is { IsActive: true };
     }
 
-    private static bool IsLessonVisibleToLearner(ContentLesson? lesson)
+    internal static bool IsLessonVisibleToLearner(ContentLesson? lesson)
         => lesson != null && lesson.Status == "published" && IsChapterVisibleToLearner(lesson.Chapter);
 
     public async Task<List<object>> GetPublishedEditionsAsync(string? gradeLevelId = null, string? subjectId = null, CancellationToken ct = default)

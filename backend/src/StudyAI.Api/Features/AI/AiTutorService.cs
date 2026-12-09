@@ -435,9 +435,9 @@ public class AiTutorService : IAiTutorService
             {
                 var chapter = lesson?.Chapter;
                 var curriculum = chapter?.CurriculumEdition?.Curriculum;
-                var valid = lesson?.Status == "published" && chapter is { IsActive: true } &&
-                    (chapter.CurriculumEditionId == null
-                        ? chapter.Subject is { IsActive: true } && ProductScope.IsSupportedSubjectId(chapter.SubjectId) && ProductScope.IsSupportedGrade(chapter.Subject.Grade)
+                var valid = StudyAI.Features.Student.StudentCurriculumService.IsLessonVisibleToLearner(lesson) && chapter != null &&
+                    (string.IsNullOrWhiteSpace(chapter.CurriculumEditionId)
+                        ? chapter.Subject is { IsActive: true } && (!string.IsNullOrWhiteSpace(chapter.Subject.Code) ? ProductScope.IsSupportedSubjectId(chapter.Subject.Code) : !string.IsNullOrWhiteSpace(chapter.SubjectId) && ProductScope.IsSupportedSubjectId(chapter.SubjectId)) && ProductScope.IsSupportedGrade(chapter.Subject.Grade)
                         : chapter.Status == "published" && chapter.CurriculumEdition?.Status == "published" && curriculum?.Status == "published" && curriculum.GradeLevel is { Status: not "archived", Code: "12" } && curriculum.Subject is { Status: not "archived" } && ProductScope.IsSupportedSubjectId(curriculum.Subject.Code));
                 if (!valid)
                 {
@@ -702,7 +702,20 @@ public class AiTutorService : IAiTutorService
             var parts = section.Split(':');
             if (parts.Length != 2 || !int.TryParse(parts[1], out var index) || index < 0)
                 throw new ArgumentException("Nội dung được chọn không hợp lệ.");
-            var source = parts[0] switch { "definition" => lesson.DefinitionsJson, "formula" => lesson.FormulasJson, "example" => lesson.ExamplesJson, _ => null };
+            if (parts[0] == "introduction")
+            {
+                if (index != 0 || string.IsNullOrWhiteSpace(lesson.Introduction)) throw new UnauthorizedAccessException("Không tìm thấy nội dung được chọn.");
+                selected.Add(new { section, content = lesson.Introduction });
+                continue;
+            }
+            if (parts[0] == "objective")
+            {
+                var objectives = await _context.LessonObjectives.AsNoTracking().Where(lo => lo.LessonId == lesson.Id && lo.Objective != null && lo.Objective.Status == "published").OrderBy(lo => lo.OrderIndex).Select(lo => lo.Objective!.Code + ": " + lo.Objective.Title).ToListAsync(ct);
+                if (index >= objectives.Count) throw new UnauthorizedAccessException("Không tìm thấy nội dung được chọn.");
+                selected.Add(new { section, content = objectives[index] });
+                continue;
+            }
+            var source = parts[0] switch { "definition" => lesson.DefinitionsJson, "formula" => lesson.FormulasJson, "example" => lesson.ExamplesJson, "note" => lesson.ImportantNotesJson, "summary" => lesson.SummaryPointsJson, _ => null };
             if (string.IsNullOrEmpty(source)) throw new UnauthorizedAccessException("Không tìm thấy nội dung được chọn.");
             using var json = JsonDocument.Parse(source);
             if (json.RootElement.ValueKind != JsonValueKind.Array || index >= json.RootElement.GetArrayLength())

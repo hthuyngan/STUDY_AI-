@@ -53,6 +53,37 @@ public sealed class ContextAiIntegrationTests : IClassFixture<ContextCaptureFixt
     public ContextAiIntegrationTests(ContextCaptureFixture fixture) { this.fixture = fixture; client = fixture.CreateClient(); }
 
     [Fact]
+    public async Task LegacyMathSubjectWithNoncanonicalId_IsReadableAndUsableForAi()
+    {
+        var suffix = Guid.NewGuid().ToString("N")[..10];
+        var subjectId = "ctx_subject_" + suffix;
+        var chapterId = "ctx_ch_" + suffix;
+        var lessonId = "ctx_l_" + suffix;
+        using (var scope = fixture.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+            var author = await db.Users.FirstAsync(u => u.EmailNormalized == "LEARNER@STUDYAI.INTERNAL" || u.EmailNormalized == "learner@studyai.internal");
+            db.ContentSubjects.Add(new ContentSubject { Id = subjectId, Code = "MATH", Name = "Toán 12", Grade = "12", IsActive = true });
+            db.ContentChapters.Add(new ContentChapter { Id = chapterId, SubjectId = subjectId, Title = "Context", IsActive = true });
+            db.ContentLessons.Add(new ContentLesson { Id = lessonId, ChapterId = chapterId, AuthorId = author.Id, Title = "Bài học", Slug = lessonId, Status = "published", Introduction = "Nội dung được xuất bản" });
+            await db.SaveChangesAsync();
+        }
+        var login = await client.PostAsJsonAsync("/api/v1/auth/login", new { email = "learner@studyai.internal", password = "Learner@123456" });
+        login.EnsureSuccessStatusCode();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", (await login.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("accessToken").GetString());
+        var lesson = await client.GetAsync("/api/v1/curriculum/lessons/" + lessonId);
+        Assert.Equal(HttpStatusCode.OK, lesson.StatusCode);
+        var create = await client.PostAsJsonAsync("/api/v1/ai/conversations", new { title = "Kiểm tra quyền" });
+        create.EnsureSuccessStatusCode();
+        var id = (await create.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetString();
+        var response = await client.PostAsJsonAsync($"/api/v1/ai/conversations/{id}/messages", new { message = "Giải thích", lessonId, pageContext = new { pageType = "learn", sections = new[] { "introduction:0" } } });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        using var snapshot = JsonDocument.Parse(body.GetProperty("userMessage").GetProperty("learningContextSnapshotJson").GetString()!);
+        Assert.Equal("Nội dung được xuất bản", snapshot.RootElement.GetProperty("selected")[0].GetProperty("content").GetString());
+    }
+
+    [Fact]
     public async Task PublishedFormula_IsResolvedOnServer_AndInvalidSelectionsFailClosed()
     {
         var suffix = Guid.NewGuid().ToString("N")[..12];
@@ -343,4 +374,5 @@ public sealed class ContextAiIntegrationTests : IClassFixture<ContextCaptureFixt
         }
     }
 }
+
 

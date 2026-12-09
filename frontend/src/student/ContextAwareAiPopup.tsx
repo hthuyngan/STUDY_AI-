@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import MathRenderer from '../content/MathRenderer'
 import ContentMarkdownPreview from '../content/ContentMarkdownPreview'
 import { normalizeStudentFormula, normalizeStudentMath } from './studentMath'
-import { createConversation, getLesson, getLessonQuestions, sendAiMessage, type AiMessage, type Lesson } from './studentApi'
+import { createConversation, getLesson, sendAiMessage, type AiMessage, type Lesson } from './studentApi'
 import type { StudentView } from './StudentShell'
 import { errorText } from './studentShared'
 import './context-ai.css'
@@ -21,10 +21,11 @@ function contextTitle(snapshot: string): string {
   return ''
 }
 
-export function ContextAwareAiPopup({ view, routeKey, navigate }: { view: StudentView; routeKey: string; navigate: (view: StudentView) => void }) {
+export function ContextAwareAiPopup({ view, routeKey }: { view: StudentView; routeKey: string }) {
   const lessonId = view === 'learn' ? new URLSearchParams(routeKey.split('?')[1] ?? '').get('lessonId') : null
   const [lesson, setLesson] = useState<Lesson | null>(null)
-  const [questions, setQuestions] = useState<{ id: string; prompt: string }[]>([])
+  const [group, setGroup] = useState<string | null>(null)
+  const [question, setQuestion] = useState<{ id: string; prompt: string } | null>(null)
   const [selected, setSelected] = useState<string[]>([])
   const [open, setOpen] = useState(false)
   const [conversationId, setConversationId] = useState<string | null>(null)
@@ -38,27 +39,45 @@ export function ContextAwareAiPopup({ view, routeKey, navigate }: { view: Studen
 
   useEffect(() => {
     const controller = new AbortController()
-    setLesson(null); setQuestions([]); setSelected([])
+    setLesson(null); setQuestion(null); setSelected([]); setGroup(null)
     if (lessonId) {
       void getLesson(lessonId, controller.signal).then(setLesson).catch(() => {})
-      void getLessonQuestions(lessonId, controller.signal).then(setQuestions).catch(() => {})
     }
     return () => controller.abort()
   }, [lessonId])
+  useEffect(() => {
+    const handle = (event: Event) => {
+      const detail = (event as CustomEvent<{ lessonId: string; group: string; question?: { id: string; prompt: string }; updateOnly?: boolean }>).detail
+      if (view !== 'learn' || detail.lessonId !== lessonId) return
+      if (detail.updateOnly) { if (group === 'question') setQuestion(detail.question ?? null); return }
+      setGroup(detail.group); setQuestion(detail.question ?? null); setSelected([]); setOpen(true)
+    }
+    window.addEventListener('student-ai-reference', handle)
+    return () => window.removeEventListener('student-ai-reference', handle)
+  }, [lessonId, view, group])
   useEffect(() => { if (open) inputRef.current?.focus() }, [open])
   useEffect(() => { const key = (event: KeyboardEvent) => { if (event.key === 'Escape' && open) { setOpen(false); requestAnimationFrame(() => launchRef.current?.focus()) } }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key) }, [open])
 
-  const choices: Choice[] = lesson ? [
-    ...lesson.contentBlocks.filter(block => ['text', 'markdown', 'formula', 'example', 'exercise', 'summary'].includes(block.blockType)).map((block, index) => ({ key: `block:${block.id}`, blockId: block.id, label: `${block.blockType === 'formula' ? 'Công thức' : block.blockType === 'example' ? 'Ví dụ' : block.blockType === 'exercise' ? 'Bài tập' : 'Lý thuyết'} ${index + 1}`, preview: preview(block.payload), formula: block.blockType === 'formula' })),
-    ...(['definitions', 'formulas', 'examples'] as const).flatMap((kind) => lesson[kind].map((value, index) => ({ key: `${kind}:${index}`, section: `${kind === 'definitions' ? 'definition' : kind === 'formulas' ? 'formula' : 'example'}:${index}`, label: `${kind === 'definitions' ? 'Lý thuyết' : kind === 'formulas' ? 'Công thức' : 'Ví dụ'} ${index + 1}`, preview: preview(value), formula: kind === 'formulas' }))),
-    ...questions.map((q, index) => ({ key: `question:${q.id}`, questionId: q.id, label: `Câu hỏi ${index + 1}`, preview: q.prompt, formula: false }))
-  ] : []
+  const groups: Record<string, Choice[]> = lesson ? {
+    introduction: lesson.introduction ? [{ key: 'introduction:0', section: 'introduction:0', label: 'Giới thiệu', preview: lesson.introduction, formula: false }] : [],
+    objectives: lesson.objectives.map((value, index) => ({ key: `objective:${index}`, section: `objective:${index}`, label: value, preview: value, formula: false })),
+    definitions: lesson.definitions.map((value, index) => ({ key: `definition:${index}`, section: `definition:${index}`, label: preview(value).slice(0, 90) || `Mục ${index + 1}`, preview: preview(value), formula: false })),
+    formulas: lesson.formulas.map((value, index) => ({ key: `formula:${index}`, section: `formula:${index}`, label: preview(value).slice(0, 90) || `Mục ${index + 1}`, preview: preview(value), formula: true })),
+    examples: lesson.examples.map((value, index) => ({ key: `example:${index}`, section: `example:${index}`, label: preview(value).slice(0, 90) || `Mục ${index + 1}`, preview: preview(value), formula: false })),
+    notes: lesson.importantNotes.map((value, index) => ({ key: `note:${index}`, section: `note:${index}`, label: preview(value).slice(0, 90) || `Mục ${index + 1}`, preview: preview(value), formula: false })),
+    summary: lesson.summaryPoints.map((value, index) => ({ key: `summary:${index}`, section: `summary:${index}`, label: preview(value).slice(0, 90) || `Mục ${index + 1}`, preview: preview(value), formula: false })),
+    ...Object.fromEntries(['text', 'markdown', 'formula', 'example', 'exercise', 'summary'].map(type => [`block-${type}`, lesson.contentBlocks.filter(block => block.blockType.toLowerCase() === type).map(block => ({ key: `block:${block.id}`, blockId: block.id, label: preview(block.payload).slice(0, 90) || type, preview: preview(block.payload), formula: type === 'formula' }))])),
+    question: question ? [{ key: `question:${question.id}`, questionId: question.id, label: 'Câu hỏi hiện tại', preview: question.prompt, formula: false }] : []
+  } : {}
+  const titles: Record<string, string> = { introduction: 'Giới thiệu', objectives: 'Mục tiêu học tập', definitions: 'Kiến thức trọng tâm', formulas: 'Công thức', examples: 'Ví dụ minh họa', notes: 'Lưu ý', summary: 'Tổng kết', question: 'Kiểm tra nhanh', 'block-text': 'Nội dung', 'block-markdown': 'Nội dung', 'block-formula': 'Công thức', 'block-example': 'Ví dụ minh họa', 'block-exercise': 'Bài tập vận dụng', 'block-summary': 'Tổng kết' }
+  const choices = group ? groups[group] ?? [] : []
+  const effectiveSelected = choices.length === 1 ? choices : choices.filter(choice => selected.includes(choice.key))
 
   async function send(text: string) {
     const message = text.trim()
     if (!message || lock.current) return
     lock.current = true; setBusy(true); setError('')
-    const selectedItems = choices.filter(choice => selected.includes(choice.key))
+    const selectedItems = effectiveSelected
     const snapshot = { pageType: view, contentBlockIds: selectedItems.flatMap(c => c.blockId ? [c.blockId] : []), sections: selectedItems.flatMap(c => c.section ? [c.section] : []), questionId: selectedItems.find(c => c.questionId)?.questionId }
     const snapshotLesson = lessonId
     try {
@@ -72,13 +91,14 @@ export function ContextAwareAiPopup({ view, routeKey, navigate }: { view: Studen
   if (!visible) return null
   return <div className="context-ai-root">
     {!open ? <button ref={launchRef} type="button" className="context-ai-launch" onClick={() => setOpen(true)}>Hỏi AI</button> : <section className="context-ai-popup" role="dialog" aria-label="Gia sư AI">
-      <header><strong>Gia sư AI</strong><div><button type="button" onClick={() => setOpen(false)}>Thu nhỏ</button><button type="button" onClick={() => setOpen(false)}>Đóng</button></div></header>
+      <header><strong>Gia sư AI</strong><button type="button" onClick={() => setOpen(false)}>Thu nhỏ</button></header>
       <div className="context-ai-content"><p>Đang tham chiếu: <strong>{lesson?.title ?? (lessonId ? 'Đang tải bài học…' : 'Toán 12')}</strong></p><p>Bạn muốn tôi giải đáp phần nào?</p>
-        {choices.map(choice => <label key={choice.key} className="context-ai-choice"><input type="checkbox" checked={selected.includes(choice.key)} onChange={() => setSelected(current => current.includes(choice.key) ? current.filter(k => k !== choice.key) : [...current.filter(k => !choice.questionId || !k.startsWith('question:')), choice.key])} /><span>{choice.label}</span></label>)}
-        {choices.filter(choice => selected.includes(choice.key)).map(choice => <div className="context-ai-preview" key={choice.key}><strong>{choice.label}</strong>{choice.formula ? <MathRenderer content={normalizeStudentFormula(choice.preview, true)} /> : <MathRenderer content={normalizeStudentMath(choice.preview)} />}</div>)}
-        <div className="context-ai-suggestions">{['Giải thích dễ hiểu', 'Tại sao lại như vậy?', 'Cho ví dụ tương tự'].map(text => <button type="button" key={text} disabled={busy || Boolean(lessonId && !lesson)} onClick={() => void send(text)}>{text}</button>)}</div>
+        {group ? <p><strong>{titles[group]}</strong> <button type="button" onClick={() => { setGroup(null); setSelected([]) }}>Đổi nội dung</button></p> : Object.entries(groups).filter(([, items]) => items.length > 0).map(([key]) => <button type="button" key={key} onClick={() => { setGroup(key); setSelected([]) }}>{titles[key]}</button>)}
+        {choices.length > 1 && choices.map(choice => <label key={choice.key} className="context-ai-choice"><input type="checkbox" checked={selected.includes(choice.key)} onChange={() => setSelected(current => current.includes(choice.key) ? current.filter(k => k !== choice.key) : [...current, choice.key])} /><span>{choice.formula ? <MathRenderer content={normalizeStudentFormula(choice.preview, true)} /> : choice.label}</span></label>)}
+        {effectiveSelected.map(choice => <div className="context-ai-preview" key={choice.key}>{choice.formula ? <MathRenderer content={normalizeStudentFormula(choice.preview, true)} /> : <MathRenderer content={normalizeStudentMath(choice.preview)} />}</div>)}
         <div aria-live="polite">{messages.map(message => <article key={message.id} className="context-ai-message"><strong>{message.role === 'user' ? 'Bạn' : 'Gia sư AI'}</strong>{message.learningContextSnapshotJson && <small className="context-ai-message-context">{contextTitle(message.learningContextSnapshotJson)}</small>}<ContentMarkdownPreview content={message.content} /></article>)}{busy && <p>Đang xử lý…</p>}{error && <p role="alert">{error}</p>}</div>
-      </div><form onSubmit={(event: FormEvent) => { event.preventDefault(); void send(draft) }}><textarea ref={inputRef} aria-label="Câu hỏi" value={draft} maxLength={2000} onChange={event => setDraft(event.target.value)} /><button type="submit" disabled={busy || !draft.trim() || Boolean(lessonId && !lesson)}>Gửi</button><button type="button" onClick={() => navigate('ai-tutor')}>Mở Gia sư AI</button></form>
+        <div className="context-ai-suggestions">{['Giải thích dễ hiểu', 'Tại sao lại như vậy?', 'Cho ví dụ tương tự'].map(text => <button type="button" key={text} disabled={busy || Boolean(lessonId && !lesson)} onClick={() => void send(text)}>{text}</button>)}</div>
+      </div><form onSubmit={(event: FormEvent) => { event.preventDefault(); void send(draft) }}><textarea ref={inputRef} aria-label="Câu hỏi" value={draft} maxLength={2000} onChange={event => setDraft(event.target.value)} /><button type="submit" disabled={busy || !draft.trim() || Boolean(lessonId && !lesson)}>Gửi</button></form>
     </section>}
   </div>
 }

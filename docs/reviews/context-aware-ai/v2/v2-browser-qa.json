@@ -1,0 +1,184 @@
+{
+  "timestamp": "2026-12-09T13:53:53.428Z",
+  "baseUrl": "http://localhost:5199",
+  "database": "StudyAIDb_Clean_b54069a240924583a6ba6301fcc3257f",
+  "consoleErrors": [
+    "[student] Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "[student] Failed to load resource: the server responded with a status of 404 (Not Found)",
+    "[content] Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "[content] Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version. ",
+    "[content] Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version. ",
+    "[content] Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version. ",
+    "[content] Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version. ",
+    "[content] Encountered two children with the same key, `%s`. Keys should be unique so that components maintain their identity across updates. Non-unique keys may cause children to be duplicated and/or omitted — the behavior is unsupported and could change in a future version. ",
+    "[teacher] Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "pageErrors": [],
+  "failedRequests": [
+    {
+      "role": "student",
+      "url": "http://localhost:5199/api/v1/practice/sessions/test_exam_session",
+      "status": 404
+    }
+  ],
+  "checks": [
+    {
+      "name": "Student login",
+      "passed": true,
+      "details": {
+        "url": "http://localhost:5199/student/overview"
+      }
+    },
+    {
+      "name": "Student opened Bài 1 (les_math12_c1_b1)",
+      "passed": true,
+      "details": {
+        "url": "http://localhost:5199/student/learn?lessonId=les_math12_c1_b1"
+      }
+    },
+    {
+      "name": "Explain buttons present at lesson sections",
+      "passed": true,
+      "details": {
+        "explainCount": 7
+      }
+    },
+    {
+      "name": "Single-item section (Giới thiệu) auto-references without checkbox list",
+      "passed": true,
+      "details": {
+        "popupVisible": true,
+        "checkboxCount": 0,
+        "previewCount": 1
+      }
+    },
+    {
+      "name": "Multi-item section shows only related sub-items and does NOT list 77 questions",
+      "passed": true,
+      "details": {
+        "multiChoicesCount": 3,
+        "listsAll77Questions": false
+      }
+    },
+    {
+      "name": "AI replies without permission error and renders response",
+      "passed": true,
+      "details": {
+        "errAlert": 0,
+        "replySnippet": "Gia sư AIBài học: Bài 1: Tính đơn điệu của hàm sốĐây là giải thích dựa trên nội dung bài học bạn đã chọn:Đạo hàm: Với hàm đa thức f(x)=x3−3x"
+      }
+    },
+    {
+      "name": "Quick Quiz Giải thích references ONLY current question (no 77-question list)",
+      "passed": true,
+      "details": {
+        "qCheckboxes": 0,
+        "qPreviewSnippet": "Cho hàm số y=f(x)y = f(x)y=f(x) có bảng biến thiên với đạo hàm f′(x)<0f'(x) < 0f"
+      }
+    },
+    {
+      "name": "Student responsive 1440px no overflow & fits",
+      "passed": true,
+      "details": {
+        "overflowX": false,
+        "fits": true
+      }
+    },
+    {
+      "name": "Student responsive 768px no overflow & fits",
+      "passed": true,
+      "details": {
+        "overflowX": false,
+        "fits": true
+      }
+    },
+    {
+      "name": "Student responsive 375px no overflow & fits",
+      "passed": true,
+      "details": {
+        "overflowX": false,
+        "fits": true
+      }
+    },
+    {
+      "name": "Full-screen Gia sư AI shows history and hides popup",
+      "passed": true,
+      "details": {
+        "popupHidden": true
+      }
+    },
+    {
+      "name": "Popup hidden on active practice/exam sessionId route",
+      "passed": true,
+      "details": {}
+    },
+    {
+      "name": "Content Manager login & dashboard loaded",
+      "passed": true,
+      "details": {
+        "url": "http://localhost:5199/content/overview"
+      }
+    },
+    {
+      "name": "Content Manager preserves 6 chapters, 19 lessons, question bank, and 34 assessments",
+      "passed": true,
+      "details": {
+        "chCount": 6,
+        "lCount": 19,
+        "qStats": {
+          "totalQuestions": 3746,
+          "draftCount": 3063,
+          "inReviewCount": 0,
+          "approvedCount": 0,
+          "publishedCount": 683,
+          "rejectedCount": 0,
+          "deletedCount": 0,
+          "byDifficulty": {
+            "thong_hieu": 2541,
+            "van_dung": 3,
+            "easy": 310,
+            "medium": 703,
+            "hard": 189
+          },
+          "byType": {
+            "multiple-choice": 3143,
+            "short-answer": 303,
+            "true-false-group": 300
+          },
+          "bySubject": {
+            "Toán 12": 3746
+          },
+          "bySource": {
+            "vnhsge": 2544,
+            "manual": 1202
+          }
+        },
+        "aCount": 34
+      }
+    },
+    {
+      "name": "Teacher login & workspace loaded",
+      "passed": true,
+      "details": {
+        "url": "http://localhost:5199/teacher/overview"
+      }
+    },
+    {
+      "name": "Teacher published materials, classrooms, and assessment sources accessible",
+      "passed": true,
+      "details": {
+        "coursesCount": 2,
+        "classroomsCount": 2,
+        "assessmentSourcesCount": 0,
+        "materialsCount": 3
+      }
+    },
+    {
+      "name": "Mock AI received original lesson context & LaTeX from server",
+      "passed": true,
+      "details": {
+        "logBytes": 35848
+      }
+    }
+  ]
+}
