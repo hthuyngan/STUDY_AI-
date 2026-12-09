@@ -20,6 +20,7 @@ public sealed class AdminAiProvidersController(IAiProviderManagementService serv
     {
         try { return Ok(await service.SaveAsync(id, request, Actor, ct)); }
         catch (ArgumentException ex) { return BadRequest(new { detail = ex.Message }); }
+        catch (HttpRequestException ex) { return ProviderFailure(ex); }
     }
 
     [HttpPost("{id}/models")]

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -72,13 +73,13 @@ public sealed class AiProviderBootstrapService(IServiceScopeFactory scopeFactory
 
             if (!string.IsNullOrWhiteSpace(state?.ActiveId))
             {
-                var active = state.Providers.FirstOrDefault(x => x.Id == state.ActiveId && x.Enabled && x.Verified && x.VerifiedModel == x.Model);
+                var active = state.Providers.FirstOrDefault(x => x.Id == state.ActiveId && x.Enabled);
                 if (active is null) { catalog.SetActive(null); return; }
                 try
                 {
                     var decryptedKey = protectionProvider.CreateProtector("STUDY_AI.AdminAiProvider.ApiKey.v1").Unprotect(active.ProtectedApiKey);
                     catalog.SetActive(string.IsNullOrWhiteSpace(decryptedKey) ? null : new(active.Id, active.Name, active.Provider,
-                        active.Model, decryptedKey, true, true));
+                        active.Model, decryptedKey, true, active.Verified && active.VerifiedModel == active.Model));
                 }
                 catch (CryptographicException)
                 {
@@ -89,7 +90,7 @@ public sealed class AiProviderBootstrapService(IServiceScopeFactory scopeFactory
             }
         }
 
-        // Legacy environment configuration remains an unverified fallback until an Admin activates a saved provider.
+        // Use legacy environment configuration only when no saved active provider exists.
         var provider = (configuration["Llm:Provider"] ?? configuration["Llm:ProviderName"] ?? "").Trim().ToLowerInvariant();
         var key = configuration["Llm:ApiKey"] ?? Environment.GetEnvironmentVariable("STUDY_AI_LLM_API_KEY");
         if (environment.IsEnvironment("Testing") && !TestingAiMockHandlerFactory.IsQaMockCredential(key))
@@ -147,6 +148,8 @@ public sealed class AiProviderManagementService(IApplicationDbContext db, IDataP
     private static readonly Dictionary<string, DateTimeOffset> LastTest = new(StringComparer.Ordinal);
     private static readonly object LastTestLock = new();
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly ConcurrentDictionary<string, (DateTimeOffset Expires, IReadOnlyList<AiProviderModelDto> Models)> ModelCache = new();
+    private static readonly ConcurrentDictionary<string, Lazy<Task<IReadOnlyList<AiProviderModelDto>>>> ModelRequests = new();
 
     public async Task<AiProviderManagementDto> GetAsync(CancellationToken ct)
     {
@@ -159,14 +162,14 @@ public sealed class AiProviderManagementService(IApplicationDbContext db, IDataP
     public async Task<AiProviderSummaryDto> SaveAsync(string id, SaveAiProviderRequest request, string actor, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(id) || id.Length > 64) throw new ArgumentException("Mã cấu hình không hợp lệ.");
-        if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Trim().Length > 80) throw new ArgumentException("Tên cấu hình cần từ 1 đến 80 ký tự.");
+        if (request.Name?.Trim().Length > 80) throw new ArgumentException("Tên cấu hình tối đa 80 ký tự.");
         if (string.IsNullOrWhiteSpace(request.Provider)) throw new ArgumentException("Chọn một Provider được hỗ trợ.");
         string provider;
         try { provider = AiProviderBootstrapService.NormalizeProvider(request.Provider); }
         catch (ArgumentException ex) { throw new ArgumentException(ex.Message); }
         var model = request.Model?.Trim() ?? string.Empty;
-        if (model.Length > 200 || model.Any(char.IsControl) || (string.IsNullOrWhiteSpace(model) && request.Enabled))
-            throw new ArgumentException("Chọn model từ danh sách Provider trước khi bật cấu hình.");
+        if (model.Length > 200 || model.Any(char.IsControl) || string.IsNullOrWhiteSpace(model))
+            throw new ArgumentException("Chọn model từ danh sách Provider trước khi lưu cấu hình.");
         if (request.ApiKey?.Length > 4096 || request.ApiKey?.Any(char.IsControl) == true)
             throw new ArgumentException("API key không hợp lệ.");
 
@@ -178,25 +181,21 @@ public sealed class AiProviderManagementService(IApplicationDbContext db, IDataP
             ? current is null ? null : Unprotect(current.ProtectedApiKey)
             : request.ApiKey.Trim();
         if (string.IsNullOrWhiteSpace(key)) throw new ArgumentException("Nhập API key trước khi lưu cấu hình.");
-        if (!string.IsNullOrWhiteSpace(model))
-        {
-            var models = await FetchModelsAsync(provider, key, ct);
-            if (!models.Any(x => string.Equals(x.Id, model, StringComparison.Ordinal)))
-                throw new ArgumentException("Model phải được chọn từ danh sách hiện tại do Provider trả về.");
-        }
-
-        var changedRuntime = current is null || current.Provider != provider || current.Model != model ||
-                             current.Enabled != request.Enabled || (request.ApiKey?.Length > 0);
-        var saveAsNew = current is not null && state.ActiveId == id && changedRuntime;
-        var targetId = saveAsNew ? Guid.NewGuid().ToString("N") : id;
-        var item = new AiProviderStoredProvider(targetId, request.Name.Trim(), provider, model, Protect(key), request.Enabled,
-            current is null || saveAsNew ? now : current.CreatedAt, now, changedRuntime ? false : current!.Verified,
-            changedRuntime ? null : current!.VerifiedModel, changedRuntime ? null : current!.VerifiedAt);
-        if (current is null || saveAsNew) state.Providers.Add(item);
+        var models = await FetchModelsAsync(provider, key, ct);
+        if (!models.Any(x => string.Equals(x.Id, model, StringComparison.Ordinal)))
+            throw new ArgumentException("Model không khả dụng với API key và Provider hiện tại.");
+        var displayName = string.IsNullOrWhiteSpace(request.Name) ? $"{ProviderDisplay(provider)} · {model}" : request.Name.Trim();
+        var sameRuntimeConfiguration = current is not null && current.Provider == provider && current.Model == model &&
+            string.IsNullOrWhiteSpace(request.ApiKey);
+        var item = new AiProviderStoredProvider(id, displayName, provider, model, Protect(key), true,
+            current?.CreatedAt ?? now, now, sameRuntimeConfiguration && current!.Verified,
+            sameRuntimeConfiguration ? current!.VerifiedModel : null, sameRuntimeConfiguration ? current!.VerifiedAt : null);
+        if (current is null) state.Providers.Add(item);
         else state.Providers[state.Providers.IndexOf(current)] = item;
+        state.ActiveId = item.Id;
         state.History.Insert(0, History("configuration_saved", item, actor, now, null));
         await WriteAsync(setting, state, actor, ct);
-        if (!saveAsNew && state.ActiveId == id && item.Enabled) catalog.SetActive(ToRuntime(item));
+        catalog.SetActive(ToRuntime(item));
         return ToDto(item, state.ActiveId);
     }
 
@@ -265,15 +264,14 @@ public sealed class AiProviderManagementService(IApplicationDbContext db, IDataP
     {
         var (setting, state) = await ReadAsync(ct);
         var item = RequireProvider(state, id);
-        if (!item.Enabled) throw new InvalidOperationException("Hãy bật cấu hình trước khi kích hoạt.");
-        if (!item.Verified || item.VerifiedModel != item.Model || item.VerifiedAt is null || clock.UtcNow - item.VerifiedAt > TimeSpan.FromMinutes(15))
-            throw new InvalidOperationException("Chạy kiểm tra kết nối và generation thành công trong 15 phút gần đây trước khi kích hoạt.");
         var previous = state.Providers.FirstOrDefault(x => x.Id == state.ActiveId);
+        item = item with { Enabled = true };
+        state.Providers[state.Providers.FindIndex(x => x.Id == id)] = item;
         state.ActiveId = id;
         state.History.Insert(0, History("provider_activated", item, actor, clock.UtcNow,
             previous is null ? null : $"Switched from {previous.Provider}/{previous.Model}"));
         await WriteAsync(setting, state, actor, ct);
-        catalog.SetActive(ToRuntime(item) with { GenerationVerified = true });
+        catalog.SetActive(ToRuntime(item));
         return await GetAsync(ct);
     }
 
@@ -345,6 +343,28 @@ public sealed class AiProviderManagementService(IApplicationDbContext db, IDataP
     }
 
     private async Task<IReadOnlyList<AiProviderModelDto>> FetchModelsAsync(string provider, string key, CancellationToken ct)
+    {
+        var fingerprintInput = Encoding.UTF8.GetBytes($"{provider}\0{key}");
+        var fingerprint = Convert.ToHexString(SHA256.HashData(fingerprintInput));
+        CryptographicOperations.ZeroMemory(fingerprintInput);
+        if (ModelCache.TryGetValue(fingerprint, out var cached) && cached.Expires > clock.UtcNow) return cached.Models;
+        var request = ModelRequests.GetOrAdd(fingerprint, _ => new Lazy<Task<IReadOnlyList<AiProviderModelDto>>>(
+            () => FetchModelsUncachedAsync(provider, key, CancellationToken.None), LazyThreadSafetyMode.ExecutionAndPublication));
+        try
+        {
+            var result = await request.Value.WaitAsync(ct);
+            ModelCache[fingerprint] = (clock.UtcNow.AddMinutes(10), result);
+            return result;
+        }
+        finally
+        {
+            if (request.IsValueCreated && request.Value.IsCompleted)
+                ((ICollection<KeyValuePair<string, Lazy<Task<IReadOnlyList<AiProviderModelDto>>>>>)ModelRequests)
+                    .Remove(new KeyValuePair<string, Lazy<Task<IReadOnlyList<AiProviderModelDto>>>>(fingerprint, request));
+        }
+    }
+
+    private async Task<IReadOnlyList<AiProviderModelDto>> FetchModelsUncachedAsync(string provider, string key, CancellationToken ct)
     {
         using var request = CreateModelsRequest(provider, key);
         using var client = clients.CreateClient("ai-provider");
@@ -440,10 +460,12 @@ public sealed class RuntimeLlmProvider(IHttpClientFactory clients, AiProviderRun
     public async Task<LlmCompletionResponse> GenerateCompletionAsync(LlmCompletionRequest request)
     {
         var snapshot = await ResolveSnapshotAsync(request.CancellationToken);
-        if (snapshot is null || !snapshot.Enabled || string.IsNullOrWhiteSpace(snapshot.ApiKey) || !snapshot.GenerationVerified)
-            throw new InvalidOperationException("AI provider chưa vượt qua kiểm tra sinh nội dung và chưa được kích hoạt bởi Admin.");
+        if (snapshot is null || !snapshot.Enabled || string.IsNullOrWhiteSpace(snapshot.ApiKey))
+            throw new InvalidOperationException("Dịch vụ AI chưa được cấu hình. Vui lòng thử lại sau hoặc liên hệ quản trị viên.");
         catalog.SetActive(snapshot);
-        return await GenerateForConfigurationAsync(snapshot, request);
+        var response = await GenerateForConfigurationAsync(snapshot, request);
+        catalog.SetActive(snapshot with { GenerationVerified = true });
+        return response;
     }
 
     private async Task<AiProviderRuntimeConfiguration?> ResolveSnapshotAsync(CancellationToken ct)
@@ -456,11 +478,12 @@ public sealed class RuntimeLlmProvider(IHttpClientFactory clients, AiProviderRun
         catch (JsonException) { return null; }
         if (string.IsNullOrWhiteSpace(state.ActiveId)) return catalog.Active;
         var active = state.Providers.FirstOrDefault(x => x.Id == state.ActiveId && x.Enabled);
-        if (active is null || !active.Verified || active.VerifiedModel != active.Model) return null;
+        if (active is null) return null;
         try
         {
             var key = protectionProvider.CreateProtector("STUDY_AI.AdminAiProvider.ApiKey.v1").Unprotect(active.ProtectedApiKey);
-            return string.IsNullOrWhiteSpace(key) ? null : new(active.Id, active.Name, active.Provider, active.Model, key, true, true);
+            return string.IsNullOrWhiteSpace(key) ? null : new(active.Id, active.Name, active.Provider, active.Model, key, true,
+                active.Verified && active.VerifiedModel == active.Model);
         }
         catch (CryptographicException) { return null; }
     }

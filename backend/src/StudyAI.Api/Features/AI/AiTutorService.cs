@@ -108,7 +108,7 @@ public class AiTutorService : IAiTutorService
         {
             var provider = _llmProvider.ProviderName;
             return new AiProviderStatusDto(provider.ToLowerInvariant(),
-                runtime.GenerationVerified ? $"Đã kiểm tra sinh nội dung · {provider}" : $"Đã cấu hình · chưa kiểm tra generation · {provider}",
+                runtime.GenerationVerified ? $"Đang hoạt động · {provider}" : $"Đã cấu hình · {provider}",
                 runtime.GenerationVerified, _llmProvider.DefaultModel);
         }
 

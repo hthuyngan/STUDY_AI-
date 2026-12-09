@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react'
-import { Activity, Bot, CheckCircle2, CircleAlert, Cpu, DollarSign, Info, KeyRound, Plus, RefreshCw, Save, ShieldAlert, Sparkles, TestTube2, X, Zap } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Activity, Bot, CheckCircle2, CircleAlert, Cpu, DollarSign, Info, KeyRound, Plus, RefreshCw, Save, ShieldAlert, Sparkles, X, Zap } from 'lucide-react'
 import {
   ApiError,
-  activateAiProvider,
   getAiProviderModels,
   getAiProviders,
   getAiCost,
@@ -10,8 +9,6 @@ import {
   getAiStatus,
   getAiUsageStats,
   saveAiProvider,
-  setAiProviderEnabled,
-  testAiProvider,
   toggleAiFeature,
   type AiCostReport,
   type AiFeatureKey,
@@ -21,7 +18,6 @@ import {
   type AdminAiProvider,
   type AdminAiProviderHistory,
   type AdminAiProviderModel,
-  type AdminAiProviderTest,
   type AdminAiProviders,
 } from './api'
 
@@ -57,11 +53,13 @@ const historyLabel = (item: AdminAiProviderHistory) => ({
   configuration_saved: 'Đã lưu cấu hình', connection_verified: 'Đã xác minh API key', generation_verified: 'Đã xác minh sinh nội dung',
   provider_activated: 'Đã kích hoạt Provider', configuration_enabled: 'Đã bật cấu hình', configuration_disabled: 'Đã tắt cấu hình',
 }[item.action] ?? item.action)
+const modelCache = new Map<string, { expiresAt: number; models: AdminAiProviderModel[] }>()
 
 export default function AiManagement() {
   const [tab, setTab] = useState<'provider'|'usage'>('provider')
   const [days, setDays] = useState<number>(30)
   const [reload, setReload] = useState(0)
+  const usageLoaded = useRef(new Set<string>())
   const [status, setStatus] = useState<Resource<AiStatus>>({ kind: 'loading' })
   const [stats, setStats] = useState<Resource<AiUsageStats>>({ kind: 'loading' })
   const [cost, setCost] = useState<Resource<AiCostReport>>({ kind: 'loading' })
@@ -75,13 +73,14 @@ export default function AiManagement() {
   const [providerModels, setProviderModels] = useState<AdminAiProviderModel[]>([])
   const [modelsLoading, setModelsLoading] = useState(false)
   const [providerSaving, setProviderSaving] = useState(false)
-  const [providerTesting, setProviderTesting] = useState(false)
-  const [providerActivating, setProviderActivating] = useState(false)
-  const [providerTestResult, setProviderTestResult] = useState<AdminAiProviderTest | null>(null)
+  const [modelSearch, setModelSearch] = useState('')
+  const [modelsRefresh, setModelsRefresh] = useState(0)
   const [providerError, setProviderError] = useState('')
   const [providerToast, setProviderToast] = useState('')
 
   useEffect(() => {
+    const usageKey = `${days}:${reload}`
+    if (tab !== 'usage' || usageLoaded.current.has(usageKey)) return
     const controller = new AbortController()
     const timeout = window.setTimeout(() => controller.abort('timeout'), 12000)
     setStatus({ kind: 'loading' })
@@ -109,32 +108,52 @@ export default function AiManagement() {
       .then(data => { if (!controller.signal.aborted) setLogs({ kind: 'ready', data }) })
       .catch(e => { if (!controller.signal.aborted || controller.signal.reason === 'timeout') setLogs({ kind: 'error', error: toErr(e) }) })
 
-    void Promise.allSettled([p1, p2, p3, p4]).finally(() => window.clearTimeout(timeout))
+    void Promise.allSettled([p1, p2, p3, p4]).finally(() => { window.clearTimeout(timeout); if (!controller.signal.aborted) usageLoaded.current.add(usageKey) })
     return () => { controller.abort(); window.clearTimeout(timeout) }
-  }, [days, reload])
+  }, [tab, days, reload])
 
   useEffect(() => {
     const controller = new AbortController()
     setProviderState({ kind: 'loading' })
     getAiProviders(controller.signal)
-      .then(data => { if (!controller.signal.aborted) setProviderState({ kind: 'ready', data }) })
+      .then(data => {
+        if (controller.signal.aborted) return
+        setProviderState({ kind: 'ready', data })
+        if (data.active) setProviderDraft(current => current.id ? current : {
+          id: data.active!.id, name: data.active!.name, provider: providerKey(data.active!.provider),
+          model: data.active!.model, apiKey: '', enabled: data.active!.enabled,
+        })
+      })
       .catch(error => { if (!controller.signal.aborted) setProviderState({ kind: 'error', error: error instanceof ApiError ? error.message : 'Không tải được cấu hình Provider.' }) })
     return () => controller.abort()
   }, [reload])
 
-  const providerVersion = providerState.kind === 'ready' ? providerState.data.configurationVersion : ''
   const hasSavedProvider = providerState.kind === 'ready' && providerState.data.providers.some(x => x.id === providerDraft.id)
   useEffect(() => {
-    if (!providerDraft.id || providerState.kind !== 'ready' || !providerState.data.providers.some(x => x.id === providerDraft.id)) { setProviderModels([]); return }
+    const savedWithoutNewKey = !providerDraft.apiKey.trim() && providerState.kind === 'ready' && providerState.data.providers.some(x => x.id === providerDraft.id)
+    if (!providerDraft.apiKey.trim() && (!savedWithoutNewKey || modelsRefresh === 0)) { setProviderModels([]); setModelsLoading(false); return }
     const controller = new AbortController()
-    setModelsLoading(true)
-    getAiProviderModels(providerDraft.id, providerDraft.provider, '', controller.signal).then(items => {
-      if (!controller.signal.aborted) setProviderModels(items)
-    }).catch(() => {
-      if (!controller.signal.aborted) setProviderModels([])
-    }).finally(() => { if (!controller.signal.aborted) setModelsLoading(false) })
-    return () => controller.abort()
-  }, [providerDraft.id, providerDraft.provider, providerState.kind, providerVersion, reload])
+    let fingerprint = ''
+    const timer = window.setTimeout(() => {
+      void crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${providerDraft.provider}\0${providerDraft.apiKey.trim()}`)).then(async digest => {
+        if (controller.signal.aborted) return
+        fingerprint = `${providerDraft.provider}:${Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2, '0')).join('')}`
+        const cached = modelCache.get(fingerprint)
+        if (cached && cached.expiresAt > Date.now()) { setProviderModels(cached.models); setModelsLoading(false); return }
+        if (cached) modelCache.delete(fingerprint)
+        setModelsLoading(true)
+        try {
+          const models = await getAiProviderModels(providerDraft.id || crypto.randomUUID(), providerDraft.provider, providerDraft.apiKey.trim(), controller.signal)
+          if (modelCache.size >= 32) modelCache.delete(modelCache.keys().next().value!)
+          modelCache.set(fingerprint, { expiresAt: Date.now() + 10 * 60 * 1000, models })
+          if (!controller.signal.aborted) setProviderModels(models)
+        }
+        catch (error) { if (!controller.signal.aborted) { setProviderModels([]); setProviderError(error instanceof ApiError ? error.message : 'Không tải được danh sách model.') } }
+        finally { if (!controller.signal.aborted) setModelsLoading(false) }
+      }).catch(() => { if (!controller.signal.aborted) setProviderError('Trình duyệt không thể xác thực cache model.') })
+    }, providerDraft.apiKey.trim() ? 450 : 0)
+    return () => { window.clearTimeout(timer); controller.abort() }
+  }, [providerDraft.apiKey, providerDraft.provider, providerDraft.id, modelsRefresh, providerState])
 
   useEffect(() => {
     if (!toast) return
@@ -165,70 +184,28 @@ export default function AiManagement() {
   }
 
   const beginNewProvider = () => {
-    setProviderDraft({ id: crypto.randomUUID(), name: '', provider: 'gemini', model: '', apiKey: '', enabled: false })
+    setProviderDraft({ id: crypto.randomUUID(), name: '', provider: 'gemini', model: '', apiKey: '', enabled: true })
     setProviderModels([])
-    setProviderTestResult(null)
     setProviderError('')
   }
 
   const selectProvider = (item: AdminAiProvider) => {
     setProviderDraft({ id: item.id, name: item.name, provider: providerKey(item.provider), model: item.model, apiKey: '', enabled: item.enabled })
-    setProviderTestResult(null)
     setProviderError('')
   }
 
   const saveProviderDraft = async () => {
-    if (!providerDraft.name.trim()) { setProviderError('Nhập tên cấu hình để tiếp tục.'); return }
-    setProviderSaving(true); setProviderError(''); setProviderTestResult(null)
+    setProviderSaving(true); setProviderError('')
     try {
       const version = providerState.kind === 'ready' ? providerState.data.configurationVersion : 'initial'
-      const saved = await saveAiProvider(providerDraft.id, { name: providerDraft.name, provider: providerDraft.provider,
-        model: providerDraft.model, apiKey: providerDraft.apiKey || undefined, enabled: providerDraft.enabled, version })
+      const saved = await saveAiProvider(providerDraft.id, { name: providerDraft.name.trim() || `${providerDraft.provider} · ${providerDraft.model}`, provider: providerDraft.provider,
+        model: providerDraft.model, apiKey: providerDraft.apiKey || undefined, enabled: true, version })
       setProviderDraft(draft => ({ ...draft, id: saved.id, apiKey: '' }))
       const next = await getAiProviders(AbortSignal.timeout(12000))
       setProviderState({ kind: 'ready', data: next })
       setProviderToast('Đã lưu cấu hình; API key không được trả về trình duyệt.')
     } catch (error) { setProviderError(error instanceof ApiError ? error.message : 'Không thể lưu cấu hình Provider.') }
     finally { setProviderSaving(false) }
-  }
-
-  const loadProviderModels = async () => {
-    if (!providerDraft.id) return
-    setModelsLoading(true); setProviderError(''); setProviderTestResult(null)
-    try { setProviderModels(await getAiProviderModels(providerDraft.id, providerDraft.provider, providerDraft.apiKey, AbortSignal.timeout(25000))) }
-    catch (error) { setProviderError(error instanceof ApiError ? error.message : 'Không tải được danh sách model thực tế từ Provider.') }
-    finally { setModelsLoading(false) }
-  }
-
-  const runProviderTest = async () => {
-    setProviderTesting(true); setProviderError(''); setProviderTestResult(null)
-    try {
-      setProviderTestResult(await testAiProvider(providerDraft.id, true))
-      const next = await getAiProviders(AbortSignal.timeout(12000))
-      setProviderState({ kind: 'ready', data: next })
-    }
-    catch (error) { setProviderError(error instanceof ApiError ? error.message : 'Provider không vượt qua kiểm tra kết nối hoặc sinh nội dung.') }
-    finally { setProviderTesting(false) }
-  }
-
-  const activateProvider = async () => {
-    setProviderActivating(true); setProviderError('')
-    try {
-      const next = await activateAiProvider(providerDraft.id)
-      setProviderState({ kind: 'ready', data: next })
-      setReload(n => n + 1)
-      setProviderToast('Đã kích hoạt. Các request AI mới sẽ dùng cấu hình này.')
-    } catch (error) { setProviderError(error instanceof ApiError ? error.message : 'Không thể kích hoạt cấu hình này.') }
-    finally { setProviderActivating(false) }
-  }
-
-  const toggleProviderEnabled = async (item: AdminAiProvider) => {
-    setProviderError('')
-    try {
-      const next = await setAiProviderEnabled(item.id, !item.enabled)
-      setProviderState({ kind: 'ready', data: next })
-      if (providerDraft.id === item.id) setProviderDraft(current => ({ ...current, enabled: !item.enabled }))
-    } catch (error) { setProviderError(error instanceof ApiError ? error.message : 'Không thể thay đổi trạng thái cấu hình.') }
   }
 
   const isLoading = status.kind === 'loading' || stats.kind === 'loading'
@@ -255,9 +232,7 @@ export default function AiManagement() {
   const maxDailyCost = Math.max(0.000001, ...dailyCostEntries.map(([, v]) => v))
   const featureRows = Array.isArray(cr?.usageByFeature) ? cr.usageByFeature : []
   const logRows = logs.kind === 'ready' && Array.isArray(logs.data) ? logs.data : []
-  const savedProvider = providerState.kind === 'ready' ? providerState.data.providers.find(x => x.id === providerDraft.id) : undefined
-  const providerDraftSaved = Boolean(savedProvider && !providerDraft.apiKey && savedProvider.name === providerDraft.name.trim() &&
-    providerKey(savedProvider.provider) === providerDraft.provider && savedProvider.model === providerDraft.model && savedProvider.enabled === providerDraft.enabled)
+  const filteredProviderModels = providerModels.filter(model => `${model.id} ${model.displayName}`.toLowerCase().includes(modelSearch.toLowerCase()))
 
   return (
     <div className="admin-page">
@@ -306,7 +281,7 @@ export default function AiManagement() {
             <h2><Cpu size={18} aria-hidden="true" />Nhà cung cấp AI</h2>
             <p>Cấu hình mới áp dụng cho request tiếp theo sau khi kiểm tra sinh nội dung và kích hoạt.</p>
           </div>
-          <span className={`um-badge ${st?.generationVerified ? 'active' : 'suspended'}`}>{st?.generationVerified ? 'Generation đã xác minh' : 'AI chưa xác minh'}</span>
+          <span className={`um-badge ${providerState.kind === 'ready' && providerState.data.active ? 'active' : 'suspended'}`}>{providerState.kind === 'ready' && providerState.data.active ? 'Đã cấu hình' : 'Chưa cấu hình'}</span>
         </header>
         {providerState.kind === 'loading' ? <div className="loading-lines"><i className="skeleton" /><i className="skeleton" /></div> : null}
         {providerState.kind === 'error' && <div className="error-banner" role="alert"><CircleAlert size={18} /><div style={{ flex: 1 }}><strong>Không tải được cấu hình AI</strong><p>{providerState.error}</p></div><button className="um-btn-secondary" onClick={() => setReload(n => n + 1)}>Thử lại</button></div>}
@@ -318,43 +293,36 @@ export default function AiManagement() {
                 <div className={`ai-provider-row ${providerDraft.id === item.id ? 'selected' : ''}`} key={item.id}>
                   <button type="button" className="ai-provider-select" onClick={() => selectProvider(item)}>
                     <strong>{item.name}</strong><span>{item.provider} · {item.model || 'Chưa chọn model'}</span>
-                    <small>{item.isActive ? 'Đang hoạt động' : item.enabled ? 'Đã bật' : 'Đang tắt'}{item.hasApiKey ? ' · API key đã lưu' : ''}</small>
+                    <small>{item.isActive ? 'Đang hoạt động' : 'Đã lưu'}{item.hasApiKey ? ' · API key đã mã hóa' : ''}</small>
                   </button>
-                  <button type="button" role="switch" aria-checked={item.enabled} aria-label={`${item.enabled ? 'Tắt' : 'Bật'} ${item.name}`} title={item.isActive ? 'Kích hoạt một Provider khác trước khi tắt cấu hình đang chạy' : undefined} disabled={item.isActive} className={`um-switch ${item.enabled ? 'on' : ''}`} onClick={() => void toggleProviderEnabled(item)}><span className="um-switch-thumb" /></button>
                 </div>
               ))}
               <div className="ai-provider-active">
                 <span>Runtime hiện tại</span>
                 <strong>{providerState.data.active ? `${providerState.data.active.name} · ${providerState.data.active.model || 'chưa có model'}` : 'Chưa kích hoạt Provider'}</strong>
-                <small>{st?.generationVerified ? `Generation đã xác minh · ${st.providerName}` : 'Chưa xác minh khả năng sinh nội dung thật'}</small>
+                <small>{providerState.data.active ? 'Tự áp dụng cho request AI tiếp theo' : 'Chưa có cấu hình hoạt động'}</small>
               </div>
             </div>
             <div className="ai-provider-editor">
               <h3>{providerDraft.id && providerState.data.providers.some(x => x.id === providerDraft.id) ? 'Chỉnh sửa cấu hình' : 'Cấu hình provider'}</h3>
-              <label className="ai-field">Tên cấu hình<input value={providerDraft.name} maxLength={80} onChange={e => setProviderDraft({ ...providerDraft, name: e.target.value })} placeholder="Ví dụ: Gemini chính" /></label>
-              <label className="ai-field">Provider<select value={providerDraft.provider} onChange={e => { setProviderDraft({ ...providerDraft, provider: e.target.value, model: '' }); setProviderModels([]); setProviderTestResult(null) }}>
+              <label className="ai-field">Tên cấu hình <span>(không bắt buộc)</span><input value={providerDraft.name} maxLength={80} onChange={e => setProviderDraft({ ...providerDraft, name: e.target.value })} placeholder={`Tự đặt: ${providerDraft.provider} · ${providerDraft.model || 'model'}`} /></label>
+              <label className="ai-field">Provider<select value={providerDraft.provider} onChange={e => { setProviderDraft({ ...providerDraft, provider: e.target.value, model: '' }); setProviderModels([]) }}>
                 <option value="gemini">Google Gemini</option><option value="openai">OpenAI</option><option value="openrouter">OpenRouter</option>
               </select></label>
               <label className="ai-field">API key<input type="password" autoComplete="new-password" value={providerDraft.apiKey} onChange={e => setProviderDraft({ ...providerDraft, apiKey: e.target.value })} placeholder={providerDraft.id && providerState.data.providers.some(x => x.id === providerDraft.id) ? 'Để trống để giữ key đã mã hóa' : 'Nhập API key'} /></label>
-              <div className="ai-model-field">
-                <label className="ai-field">Model<select value={providerDraft.model} onChange={e => { setProviderDraft({ ...providerDraft, model: e.target.value }); setProviderTestResult(null) }} disabled={!providerModels.length || modelsLoading}>
-                  <option value="">{modelsLoading ? 'Đang tải model…' : providerModels.length ? 'Chọn model từ Provider' : 'Nhập key rồi tải danh sách model'}</option>
-                  {providerModels.map(model => <option key={model.id} value={model.id}>{model.displayName}</option>)}
-                </select></label>
-                <button type="button" className="um-btn-secondary" onClick={() => void loadProviderModels()} disabled={(!providerDraft.apiKey && !hasSavedProvider) || modelsLoading}><RefreshCw size={14} className={modelsLoading ? 'spin' : ''} />Tải model</button>
-              </div>
+              <label className="ai-field">Tìm model<input type="search" value={modelSearch} onChange={e => setModelSearch(e.target.value)} placeholder="Tìm trong danh sách model đã tải" /></label>
+              <button type="button" className="um-btn-secondary" onClick={() => setModelsRefresh(value => value + 1)} disabled={modelsLoading || (!providerDraft.apiKey && !hasSavedProvider)}><RefreshCw size={14} className={modelsLoading ? 'spin' : ''} />{modelsLoading ? 'Đang tải model…' : 'Tải danh sách model'}</button>
+              <label className="ai-field">Model<select value={providerDraft.model} onChange={e => setProviderDraft({ ...providerDraft, model: e.target.value })} disabled={!providerModels.length && !providerDraft.model}>
+                {!providerModels.length && providerDraft.model && <option value={providerDraft.model}>{providerDraft.model} · model đang lưu</option>}
+                <option value="">{modelsLoading ? 'Đang tải model…' : providerModels.length ? 'Chọn model từ Provider' : providerDraft.apiKey ? 'Đang tìm model…' : 'Nhập API key để tải model'}</option>
+                {filteredProviderModels.map(model => <option key={model.id} value={model.id}>{model.displayName}</option>)}
+              </select></label>
               <div className="ai-key-note"><KeyRound size={15} /><span>Key được mã hóa trước khi lưu. API không trả key gốc và không đưa key vào lịch sử.</span></div>
               {providerError && <div className="error-banner ai-provider-message" role="alert"><CircleAlert size={17} /><span>{providerError}</span></div>}
-              {providerTestResult && <div className={`ai-provider-test ${providerTestResult.generationVerified ? 'verified' : ''}`} role="status">
-                <strong>{providerTestResult.generationVerified ? 'Generation đã xác minh' : 'Xác thực API thành công'}</strong><span>{providerTestResult.message}</span>
-                {providerTestResult.generatedText && <blockquote>{providerTestResult.generatedText}</blockquote>}
-              </div>}
               <div className="ai-provider-actions">
-                <button className="um-btn-primary" type="button" onClick={() => void saveProviderDraft()} disabled={providerSaving || !providerDraft.name.trim()}><Save size={15} />{providerSaving ? 'Đang lưu…' : 'Lưu cấu hình'}</button>
-                <button className="um-btn-secondary" type="button" onClick={() => void runProviderTest()} disabled={!providerDraftSaved || !providerDraft.model || providerTesting}><TestTube2 size={15} />{providerTesting ? 'Đang kiểm tra…' : 'Kiểm tra & sinh thử'}</button>
-                <button className="um-btn-secondary" type="button" onClick={() => void activateProvider()} disabled={!providerDraftSaved || providerActivating}><CheckCircle2 size={15} />{providerActivating ? 'Đang kích hoạt…' : 'Kích hoạt'}</button>
+                <button className="um-btn-primary" type="button" onClick={() => void saveProviderDraft()} disabled={providerSaving || !providerDraft.model || modelsLoading}><Save size={15} />{providerSaving ? 'Đang lưu…' : 'Lưu cấu hình'}</button>
               </div>
-              <p className="ai-provider-footnote">Kích hoạt cần một kết quả generation thật thành công trong 15 phút gần nhất. Chuyển đổi có hiệu lực với request AI mới. Base URL, timeout và routing không được hỗ trợ bởi API hiện tại.</p>
+              <p className="ai-provider-footnote">Sau khi lưu thành công, cấu hình được áp dụng tự động cho các request AI mới. API key được mã hóa khi lưu và không trả về trình duyệt.</p>
             </div>
           </div>
           <div className="ai-history">

@@ -126,27 +126,33 @@ export default function StudentSubscriptionPage() {
     {error && <p className="student-inline-error" role="alert">{error}</p>}
     {success && <p role="status">{success}</p>}
     {data && <>
-      <section className="student-surface student-settings-card">
+      <section className="student-surface student-settings-card student-current-plan">
         <h2>Gói hiện tại · {data.current.plan.name}</h2>
         <p>Còn {fmt(data.current.remaining)} / {fmt(data.current.plan.dailyAiRequestLimit)} lượt AI hôm nay. Lượt được làm mới lúc 00:00 UTC.</p>
         {planBenefits(data.current.plan).length > 0 && <ul>{planBenefits(data.current.plan).map((benefit, index) => <li key={index}>{benefit}</li>)}</ul>}
         {data.current.subscription?.expiresAt && <p>Hết hạn {fmtDate(data.current.subscription.expiresAt)}</p>}
       </section>
-      <section className="student-surface student-settings-card">
+      <section className="student-surface student-settings-card student-plans-section">
         <h2>Các gói có thể đăng ký</h2>
         <p>Số dư ví: {fmt(data.wallet.balanceVnd)} ₫</p>
         {data.current.plan.id !== 'free' && data.current.subscription?.status === 'active' && data.current.subscription.expiresAt && <p>Gói hiện tại có hiệu lực đến {fmtDate(data.current.subscription.expiresAt)}. Chính sách gia hạn và đổi gói chưa được thiết lập, nên hệ thống không cho mua chồng gói.</p>}
         {pending && <p>Bạn có một yêu cầu đang chờ duyệt.</p>}
-        {data.plans.filter(plan => plan.id !== 'free').map(plan => <article key={plan.id}>
-          <h3>{plan.name}</h3>
-          <p>{fmt(plan.priceVndMonthly)} ₫/tháng · {fmt(plan.dailyAiRequestLimit)} lượt AI/ngày</p>
-          <ul>{planBenefits(plan).map((benefit, index) => <li key={index}>{benefit}</li>)}</ul>
-          <button className="cm-btn cm-btn-primary" disabled={checkoutBusy || pending || Boolean(pendingOrderId) || (data.current.plan.id !== 'free' && data.current.subscription?.status === 'active')} onClick={() => void purchase(plan, 'wallet')}>Thanh toán bằng ví</button>{' '}
-          <button className="cm-btn" disabled={checkoutBusy || pending || Boolean(pendingOrderId) || (data.current.plan.id !== 'free' && data.current.subscription?.status === 'active')} onClick={() => void purchase(plan, 'vietqr')}>Chuyển khoản VietQR</button>
-          <button className="cm-btn cm-btn-primary" disabled={busy || pending || plan.id === data.current.plan.id} onClick={() => void request(plan.id)}>
+        <div className="student-plan-grid">{data.plans.filter(plan => plan.id !== 'free').map(plan => {
+          const isCurrent = plan.id === data.current.plan.id
+          const currentSubscription = data.current.plan.id !== 'free' && data.current.subscription?.status === 'active'
+          const walletInsufficient = data.wallet.balanceVnd < plan.priceVndMonthly
+          const checkoutDisabled = checkoutBusy || pending || Boolean(pendingOrderId) || currentSubscription
+          return <article className={`student-plan-card${isCurrent ? ' current' : ''}`} key={plan.id}>
+          <div className="student-plan-card-heading"><div><h3>{plan.name}</h3><p className="student-plan-price">{fmt(plan.priceVndMonthly)} ₫<span> / tháng</span></p></div>{plan.id === data.current.plan.id && <span className="student-plan-badge">Đang sử dụng</span>}</div>
+          <p className="student-plan-quota">{fmt(plan.dailyAiRequestLimit)} lượt AI mỗi ngày</p>
+          <ul className="student-plan-benefits">{planBenefits(plan).map((benefit, index) => <li key={index}>{benefit}</li>)}</ul>
+          <div className="student-plan-actions"><button className="cm-btn cm-btn-primary" disabled={checkoutDisabled || walletInsufficient} onClick={() => void purchase(plan, 'wallet')}>{checkoutBusy ? 'Đang xử lý…' : walletInsufficient ? 'Không đủ số dư ví' : 'Thanh toán bằng ví'}</button>
+          <button className="cm-btn" disabled={checkoutDisabled} onClick={() => void purchase(plan, 'vietqr')}>{checkoutBusy ? 'Đang xử lý…' : 'Chuyển khoản VietQR'}</button>
+          <button className="cm-btn" disabled={busy || pending || plan.id === data.current.plan.id} onClick={() => void request(plan.id)}>
             {plan.id === data.current.plan.id ? 'Đang sử dụng' : 'Yêu cầu gói ' + plan.name}
-          </button>
-        </article>)}
+          </button></div>
+        </article>
+        })}</div>
         {!data.plans.some(plan => plan.id !== 'free') && <p>Hiện chưa có gói nâng cấp.</p>}
       </section>
       {qr && <section className="student-surface student-wallet-qr" aria-live="polite"><h2>Thanh toán gói qua VietQR</h2><p>Trạng thái: {qr.status === 'awaiting_verification' ? 'Đang chờ đối soát' : qr.status === 'confirmed' ? 'Đã xác nhận' : qr.status === 'expired' ? 'Đã hết hạn' : qr.status === 'cancelled' ? 'Đã hủy' : qr.status}</p><p>Giá gói: <strong>{fmt(qr.amountVnd)} ₫</strong></p><p>Ngân hàng: {qr.bankBin} · Tài khoản: {qr.accountNumber} · {qr.accountHolder}</p><p>Nội dung chuyển khoản: <strong>{qr.transferReference}</strong> <button type="button" className="cm-btn" onClick={() => void navigator.clipboard.writeText(qr.transferReference).catch(() => setError('Không thể sao chép. Vui lòng chọn và sao chép nội dung chuyển khoản.'))}>Sao chép</button></p><p>Hạn thanh toán: {fmtDate(qr.expiresAt)}</p><img src={qr.qrImageUrl} alt="Mã VietQR thanh toán gói" width="240" height="240" /><p>Gói chỉ được kích hoạt sau khi khoản thanh toán được quản trị viên xác nhận.</p>{qr.status === 'pending_payment' && <><button type="button" className="cm-btn cm-btn-primary" disabled={checkoutBusy} onClick={() => void reportSubscriptionTransfer()}>Tôi đã chuyển khoản</button><button type="button" className="cm-btn" disabled={checkoutBusy} onClick={() => void cancelSubscriptionOrder()}>Hủy đơn</button></>}</section>}
