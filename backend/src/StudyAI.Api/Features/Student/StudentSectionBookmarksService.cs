@@ -70,7 +70,7 @@ public sealed class StudentSectionBookmarksService : IStudentSectionBookmarksSer
         }
 
         var now = _clock.UtcNow;
-        var bookmarkId = $"bm_{dto.LessonId}_{dto.SectionId}";
+        var bookmarkId = $"bm_{Guid.NewGuid():N}";
 
         string lessonTitle = dto.LessonTitle ?? string.Empty;
         string subjectName = dto.SubjectName ?? string.Empty;
