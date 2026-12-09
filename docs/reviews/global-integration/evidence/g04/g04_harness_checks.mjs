@@ -23,7 +23,7 @@ export function shouldExemptFailedRequest(event) {
   return event.error === 'net::ERR_ABORTED' && event.method === 'GET' &&
     ((event.navigationAt != null && event.startedAt <= event.navigationAt &&
     event.failedAt >= event.navigationAt && event.failedAt - event.navigationAt < 3000) ||
-    (Boolean(event.requestId) && event.signalAbortAt != null && event.signalAbortAt >= event.startedAt &&
+    (Boolean(event.requestId) && event.componentCleanup === true && event.signalAbortAt != null && event.signalAbortAt >= event.startedAt - 100 &&
     Math.abs(event.failedAt - event.signalAbortAt) < 1000));
 }
 

@@ -46,7 +46,7 @@ function sanitizedUrl(raw) {
 }
 
 async function attachListeners(page, label, state) {
-  await page.exposeBinding('__g05Abort', (_source, id, at) => signalAborts.set(id, at));
+  await page.exposeBinding('__g05Abort', (_source, id, at, stack) => signalAborts.set(id, { at, stack }));
   await page.addInitScript(() => {
     const originalFetch = window.fetch;
     window.fetch = function(input, init) {
@@ -54,7 +54,7 @@ async function attachListeners(page, label, state) {
       if (request.method === 'GET' && new URL(request.url).origin === location.origin) {
         const id = crypto.randomUUID();
         request.headers.set('x-g05-request-id', id);
-        request.signal.addEventListener('abort', () => { void window.__g05Abort(id, Date.now()); }, { once: true });
+        request.signal.addEventListener('abort', () => { void window.__g05Abort(id, Date.now(), new Error().stack); }, { once: true });
       }
       return originalFetch.call(this, request);
     };
@@ -326,7 +326,10 @@ for (const event of consoleCandidates) {
 }
 
 for (const item of pendingFailures) {
-  item.signalAbortAt = signalAborts.get(item.requestId) ?? null;
+  const signal = signalAborts.get(item.requestId);
+  item.signalAbortAt = signal?.at ?? null;
+  item.componentCleanup = /commitHookEffectListUnmount|commitHookPassiveUnmountEffects|commitPassiveUnmountOnFiber|disconnectPassiveEffect/.test(signal?.stack ?? '');
+  item.abortStack = signal?.stack?.replace(/\?[^\s)]*/g, '') ?? null;
   (shouldExemptFailedRequest(item) ? expectedCancellations : failedRequests).push(item);
 }
 const summary = {

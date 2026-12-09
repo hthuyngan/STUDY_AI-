@@ -44,6 +44,14 @@ public class LessonProgressIntegrityTests
         Assert.Equal(100, result.ContentProgress);
         Assert.Equal(100, result.OverallProgress);
         Assert.Contains("lesson", result.CompletedSectionIds);
+
+        db.TeacherExams.Add(new TeacherExam { Id = "exam", SourceAssessmentId = "assessment", PublishResults = false });
+        await db.SaveChangesAsync();
+        Assert.Null((await service.GetSingleProgressAsync("student", "student", false, "lesson")).AssessmentScore);
+        Assert.Null((await service.ListUserProgressAsync("student", "student", false)).Single().AssessmentScore);
+        (await db.TeacherExams.SingleAsync()).PublishResults = true;
+        await db.SaveChangesAsync();
+        Assert.Equal(0.8, (await service.GetSingleProgressAsync("student", "student", false, "lesson")).AssessmentScore);
     }
 
     [Fact]

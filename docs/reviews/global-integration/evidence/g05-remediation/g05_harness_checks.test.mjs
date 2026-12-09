@@ -37,9 +37,10 @@ test('Failed requests are not blanket-exempted', () => {
   assert.equal(shouldExemptFailedRequest({ ...navigation, method: 'POST' }), false);
   assert.equal(shouldExemptFailedRequest({ ...navigation, navigationAt: null }), false);
   assert.equal(shouldExemptFailedRequest({ ...navigation, startedAt: 125 }), false);
-  const component = { error: 'net::ERR_ABORTED', method: 'GET', startedAt: 100, failedAt: 130, requestId: 'one', signalAbortAt: 125 };
+  const component = { error: 'net::ERR_ABORTED', method: 'GET', startedAt: 100, failedAt: 130, requestId: 'one', signalAbortAt: 125, componentCleanup: true };
   assert.equal(shouldExemptFailedRequest(component), true);
   assert.equal(shouldExemptFailedRequest({ ...component, requestId: null }), false);
+  assert.equal(shouldExemptFailedRequest({ ...component, componentCleanup: false }), false);
   assert.equal(shouldExemptFailedRequest({ ...component, method: 'POST' }), false);
 });
 
