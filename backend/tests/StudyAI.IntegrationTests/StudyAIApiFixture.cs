@@ -62,15 +62,14 @@ public class StudyAIApiFixture : WebApplicationFactory<Program>
         if (!string.IsNullOrWhiteSpace(envConn))
         {
             // Validate strictly (rejects StudyAIDb, StudyAIDb_Dev, StudyAIDb_E2E)
-            var dbName = DatabaseSafetyGuard.EnsureSafeTestDatabase(envConn, "StudyAIApiFixture.EnvConnection");
+            DatabaseSafetyGuard.EnsureSafeTestDatabase(envConn, "StudyAIApiFixture.EnvConnection");
+            var dbName = $"StudyAIDb_Clean_{Guid.NewGuid():N}";
             var masterBuilder = new SqlConnectionStringBuilder(envConn) { InitialCatalog = "master" };
-
-            // Recover any dead interrupted runs owned by manifests before proceeding
-            DisposableDatabaseOrchestrator.RecoverInterruptedOwnedDatabases(masterBuilder.ConnectionString);
 
             using var checkConn = new SqlConnection(masterBuilder.ConnectionString);
             checkConn.Open();
-            if (!DisposableDatabaseOrchestrator.DatabaseExists(checkConn, dbName))
+            if (DisposableDatabaseOrchestrator.DatabaseExists(checkConn, dbName))
+                throw new InvalidOperationException("Integration test database already exists; supply a fresh Clean GUID database name.");
             {
                 // Fixture creates the DB if it didn't exist -> fixture owns its manifest & cleanup
                 var entry = DisposableDatabaseOrchestrator.CreateOwnedDatabase(
@@ -83,14 +82,13 @@ public class StudyAIApiFixture : WebApplicationFactory<Program>
                 _ownedOwnershipToken = entry.OwnershipToken;
             }
 
-            _resolvedConnStr = envConn;
+            _resolvedConnStr = new SqlConnectionStringBuilder(envConn) { InitialCatalog = dbName }.ConnectionString;
             return _resolvedConnStr;
         }
 
         // Provision a fresh disposable StudyAIDb_Clean_{GUID} on local .\SQLEXPRESS after recovering interrupted runs
         var cleanDbName = $"StudyAIDb_Clean_{Guid.NewGuid():N}";
         var localMaster = "Server=.\\SQLEXPRESS;Database=master;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true;";
-        DisposableDatabaseOrchestrator.RecoverInterruptedOwnedDatabases(localMaster);
 
         var ownedEntry = DisposableDatabaseOrchestrator.CreateOwnedDatabase(
             localMaster,
@@ -114,26 +112,8 @@ public class StudyAIApiFixture : WebApplicationFactory<Program>
         }
         _disposed = true;
 
-        var dbName = _ownedDisposableDbName;
-        var masterConn = _ownedMasterConnStr;
-        var runId = _ownedRunId;
-        var token = _ownedOwnershipToken;
-        _ownedDisposableDbName = null;
-        _ownedMasterConnStr = null;
-        _ownedRunId = null;
-        _ownedOwnershipToken = null;
+        // Preserve all test databases; this fixture never drops or recovers databases.
 
-        if (!string.IsNullOrWhiteSpace(dbName) &&
-            !string.IsNullOrWhiteSpace(masterConn) &&
-            !string.IsNullOrWhiteSpace(runId) &&
-            !string.IsNullOrWhiteSpace(token))
-        {
-            DisposableDatabaseOrchestrator.SafeDropOwnedDatabase(
-                masterConn,
-                dbName,
-                runId,
-                token);
-        }
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

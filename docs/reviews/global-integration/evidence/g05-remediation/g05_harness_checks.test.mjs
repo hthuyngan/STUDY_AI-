@@ -20,7 +20,8 @@ test('401 exemption applies only to pre-login refresh and intentional negative l
 test('Console 401 is not blanket-suppressed after login', () => {
   assert.equal(shouldExemptConsoleError({ text: 'Failed to load resource: the server responded with a status of 401 (Unauthorized)', isLoggedIn: true, expectNegativeLogin401: false }), false);
   assert.equal(shouldExemptConsoleError({ text: 'Uncaught TypeError: boom', isLoggedIn: false, expectNegativeLogin401: false }), false);
-  assert.equal(shouldExemptConsoleError({ text: 'status of 401 (Unauthorized)', url: 'http://localhost/api/v1/auth/refresh', isLoggedIn: false, expectNegativeLogin401: false }), true);
+  assert.equal(shouldExemptConsoleError({ text: 'status of 401 (Unauthorized)', url: 'http://localhost/api/v1/auth/refresh' }), false);
+  assert.equal(shouldExemptConsoleError({ text: 'status of 401 (Unauthorized)', url: 'http://localhost/api/v1/auth/refresh', observedResponse: { status: 401, url: 'http://localhost/api/v1/auth/refresh', method: 'POST', expected: true, isLoggedIn: false, testCase: 'unauthenticated-refresh' } }), true);
   assert.equal(shouldExemptConsoleError({ text: 'status of 401 (Unauthorized)', url: 'http://localhost/api/v1/private', isLoggedIn: false, expectNegativeLogin401: false }), false);
 });
 
@@ -31,6 +32,11 @@ test('response handling fails for all unexpected client errors', () => {
 test('Failed requests are not blanket-exempted', () => {
   assert.equal(shouldExemptFailedRequest('net::ERR_ABORTED'), false);
   assert.equal(shouldExemptFailedRequest('net::ERR_CONNECTION_REFUSED'), false);
+  const navigation = { error: 'net::ERR_ABORTED', method: 'GET', startedAt: 100, navigationAt: 120, failedAt: 130 };
+  assert.equal(shouldExemptFailedRequest(navigation), true);
+  assert.equal(shouldExemptFailedRequest({ ...navigation, method: 'POST' }), false);
+  assert.equal(shouldExemptFailedRequest({ ...navigation, navigationAt: null }), false);
+  assert.equal(shouldExemptFailedRequest({ ...navigation, startedAt: 125 }), false);
 });
 
 test('Route-specific marker check fails if only generic shell text exists without route marker', () => {

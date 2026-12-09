@@ -7,17 +7,22 @@ export function shouldExempt401({ status, url, isLoggedIn, expectNegativeLogin40
   return false;
 }
 
-export function shouldExemptConsoleError({ text, url, isLoggedIn, expectNegativeLogin401 }) {
-  if (!text.includes('status of 401 (Unauthorized)')) return false;
-  return shouldExempt401({ status: 401, url, isLoggedIn, expectNegativeLogin401 });
+export function shouldExemptConsoleError({ text, url, observedResponse }) {
+  return text.includes('status of 401 (Unauthorized)') && !!observedResponse &&
+    observedResponse.status === 401 && observedResponse.url === url &&
+    observedResponse.method === 'POST' && observedResponse.expected === true &&
+    observedResponse.isLoggedIn === false && !!observedResponse.testCase;
 }
 
 export function isUnexpectedResponse({ status, url, isLoggedIn, expectNegativeLogin401 }) {
   return status >= 400 && !shouldExempt401({ status, url, isLoggedIn, expectNegativeLogin401 });
 }
 
-export function shouldExemptFailedRequest(errorText) {
-  return false;
+export function shouldExemptFailedRequest(event) {
+  if (!event || typeof event !== 'object') return false;
+  return event.error === 'net::ERR_ABORTED' && event.method === 'GET' &&
+    event.navigationAt != null && event.startedAt <= event.navigationAt &&
+    event.failedAt >= event.navigationAt && event.failedAt - event.navigationAt < 3000;
 }
 
 export function checkRouteMarkers(bodyText, expectedMarkers = []) {

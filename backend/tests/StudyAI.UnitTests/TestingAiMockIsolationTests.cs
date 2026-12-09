@@ -136,6 +136,38 @@ public sealed class TestingAiMockIsolationTests
         Assert.DoesNotContain("api.openai.com", capturedRequest, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task TestingEnvironment_RealProxySinkReceivesNoRequests()
+    {
+        using var mock = new TcpListener(IPAddress.Loopback, 0);
+        using var proxy = new TcpListener(IPAddress.Loopback, 0);
+        mock.Start(); proxy.Start();
+        var mockPort = ((IPEndPoint)mock.LocalEndpoint).Port;
+        var proxyPort = ((IPEndPoint)proxy.LocalEndpoint).Port;
+        var previous = HttpClient.DefaultProxy;
+        try
+        {
+            HttpClient.DefaultProxy = new WebProxy($"http://127.0.0.1:{proxyPort}") { BypassProxyOnLocal = false };
+            var sink = Task.Run(async () => {
+                using var socket = await mock.AcceptTcpClientAsync();
+                await using var stream = socket.GetStream();
+                var buffer = new byte[4096];
+                var read = await stream.ReadAsync(buffer);
+                await stream.WriteAsync(Encoding.UTF8.GetBytes("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}"));
+                return Encoding.UTF8.GetString(buffer, 0, read);
+            });
+            using var handler = TestingAiMockHandlerFactory.CreatePrimaryHandler(new TestHostEnvironment("Testing"), BuildConfig($"http://127.0.0.1:{mockPort}", "qa-mock-proxy-test"));
+            using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(5) };
+            using var request = new HttpRequestMessage(HttpMethod.Get, "https://example.invalid/v1/models");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", "qa-mock-caller");
+            using var response = await client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Contains("GET /v1/models", await sink);
+            Assert.False(proxy.Pending());
+        }
+        finally { HttpClient.DefaultProxy = previous; }
+    }
+
     [Theory]
     [InlineData("Bearer", "sk-live-not-allowed-key")]
     [InlineData("Bearer", "real-production-secret")]

@@ -31,7 +31,8 @@ public class StudentProgressService : ILearnerProgressService
             .OrderByDescending(p => p.UpdatedAt)
             .ToListAsync(cancellationToken);
 
-        return list.Select(FormatLessonProgress).ToList();
+        var hidden = await UnreleasedAttemptIdsAsync(cancellationToken);
+        return list.Select(p => FormatLessonProgress(p, hidden)).ToList();
     }
 
     public async Task<LessonProgressResponseDto> GetSingleProgressAsync(
@@ -50,7 +51,7 @@ public class StudentProgressService : ILearnerProgressService
         if (progress == null)
             throw new NotFoundException($"Lesson progress for '{lessonId}' not found");
 
-        return FormatLessonProgress(progress);
+        return FormatLessonProgress(progress, await UnreleasedAttemptIdsAsync(cancellationToken));
     }
 
     public async Task<LessonProgressResponseDto> PutLessonProgressAsync(
@@ -116,10 +117,33 @@ public class StudentProgressService : ILearnerProgressService
             : (progress.ContentProgress + (attempt != null ? 100 : 0)) / 2;
 
         await _db.SaveChangesAsync(cancellationToken);
-        return FormatLessonProgress(progress);
+        return FormatLessonProgress(progress, await UnreleasedAttemptIdsAsync(cancellationToken));
     }
 
-    private static LessonProgressResponseDto FormatLessonProgress(LessonProgress p)
+    private async Task<HashSet<string>> UnreleasedAttemptIdsAsync(CancellationToken ct) =>
+        (await (from a in _db.AssessmentAttempts.AsNoTracking()
+                join e in _db.TeacherExams.AsNoTracking() on a.AssessmentId equals e.SourceAssessmentId
+                where !e.PublishResults select a.Id).ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
+
+    // Called within the attempt's SaveChanges transaction. Only an existing row for the
+    // same learner, lesson and published lesson assessment may be changed.
+    internal static async Task SynchronizeFinalizedAttemptAsync(IApplicationDbContext db, AssessmentAttempt attempt, DateTimeOffset now, CancellationToken ct)
+    {
+        if (!attempt.IsFinalized || attempt.CompletionStatus != "completed" || string.IsNullOrWhiteSpace(attempt.LessonId)) return;
+        var assessmentId = await db.ContentAssessments.AsNoTracking()
+            .Where(a => a.LessonId == attempt.LessonId && a.Status == "published")
+            .Select(a => a.Id).FirstOrDefaultAsync(ct);
+        if (assessmentId == null || assessmentId != attempt.AssessmentId) return;
+        var progress = await db.LessonProgresses.FirstOrDefaultAsync(p => p.UserId == attempt.UserId && p.LessonId == attempt.LessonId, ct);
+        if (progress == null) return;
+        progress.AssessmentStatus = "completed";
+        progress.AssessmentAttemptId = attempt.Id;
+        progress.AssessmentScore = attempt.ScoreScaled;
+        progress.OverallProgress = (progress.ContentProgress + 100) / 2;
+        progress.UpdatedAt = now;
+    }
+
+    private static LessonProgressResponseDto FormatLessonProgress(LessonProgress p, HashSet<string> hiddenAssessmentIds)
     {
         List<string> completedSectionIds;
         try
@@ -140,7 +164,7 @@ public class StudentProgressService : ILearnerProgressService
             OverallProgress = p.OverallProgress,
             AssessmentStatus = p.AssessmentStatus,
             AssessmentAttemptId = p.AssessmentAttemptId,
-            AssessmentScore = p.AssessmentScore,
+            AssessmentScore = p.AssessmentAttemptId != null && hiddenAssessmentIds.Contains(p.AssessmentAttemptId) ? null : p.AssessmentScore,
             CompletedSectionIds = completedSectionIds,
             UpdatedAt = p.UpdatedAt
         };

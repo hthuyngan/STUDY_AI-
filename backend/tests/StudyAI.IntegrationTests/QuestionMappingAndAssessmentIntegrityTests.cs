@@ -191,6 +191,16 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
         Assert.DoesNotContain("correctAnswer", bankList, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("SKILL-GENERAL", bankList, StringComparison.OrdinalIgnoreCase);
 
+        // Progress must not trust client completion and must synchronize on finalize.
+        var progressPut = await student.PutAsJsonAsync($"/api/v1/me/lesson-progress/{lessonId}", new {
+            subjectId = subjId, contentProgress = 100, overallProgress = 100,
+            assessmentStatus = "completed", assessmentAttemptId = "forged", completedSectionIds = new[] { "section-1" }
+        });
+        progressPut.EnsureSuccessStatusCode();
+        var beforeProgress = await progressPut.Content.ReadFromJsonAsync<JsonElement>(JsonOpts);
+        Assert.Equal(50, beforeProgress.GetProperty("overallProgress").GetInt32());
+        Assert.Equal("not-attempted", beforeProgress.GetProperty("assessmentStatus").GetString());
+
         // 8. Create attempt, verify cross-user isolation (403), server-side finalize, and immutability (409)
         var createAttResp = await student.PostAsJsonAsync("/api/v1/me/assessment-attempts", new
         {
@@ -229,6 +239,13 @@ public class QuestionMappingAndAssessmentIntegrityTests : IClassFixture<StudyAIA
         Assert.Equal("passed", finalized.GetProperty("successStatus").GetString());
         Assert.Equal(2.0, finalized.GetProperty("scoreRaw").GetDouble());
         Assert.Equal(2.0, finalized.GetProperty("scoreMax").GetDouble());
+
+        var afterProgress = await (await student.GetAsync($"/api/v1/me/lesson-progress/{lessonId}")).Content.ReadFromJsonAsync<JsonElement>(JsonOpts);
+        Assert.Equal(100, afterProgress.GetProperty("contentProgress").GetInt32());
+        Assert.Equal(100, afterProgress.GetProperty("overallProgress").GetInt32());
+        Assert.Equal("completed", afterProgress.GetProperty("assessmentStatus").GetString());
+        Assert.Equal(attId, afterProgress.GetProperty("assessmentAttemptId").GetString());
+        Assert.Contains(afterProgress.GetProperty("completedSectionIds").EnumerateArray(), x => x.GetString() == "section-1");
 
         // Finalized attempt is immutable: repeated finalize or PUT returns 409 Conflict
         var reFinalize = await student.PostAsJsonAsync($"/api/v1/me/assessment-attempts/{attId}/finalize", new

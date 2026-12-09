@@ -426,6 +426,8 @@ public class StudentAssessmentService : ILearnerAssessmentService
             }
         }
 
+        if (shouldCompleteFreePractice)
+            await StudentProgressService.SynchronizeFinalizedAttemptAsync(_db, attempt, now, cancellationToken);
         await _db.SaveChangesAsync(cancellationToken);
         return attempt;
     }
@@ -849,6 +851,7 @@ public class StudentAssessmentService : ILearnerAssessmentService
         attempt.CompletedAt = now;
         attempt.LastActivityAt = now;
 
+        await StudentProgressService.SynchronizeFinalizedAttemptAsync(_db, attempt, now, cancellationToken);
         try
         {
             await _db.SaveChangesAsync(cancellationToken);

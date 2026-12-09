@@ -30,36 +30,47 @@ const pageErrors = [];
 const failedRequests = [];
 const httpErrors = [];
 const notesRequests = [];
+const expectedResponses = [];
+const expectedCancellations = [];
+const consoleCandidates = [];
 
 function record(list, name, pass, detail = '') {
   list.push({ name, pass, detail });
   console.log(`[${pass ? 'PASS' : 'FAIL'}] ${name}${detail ? ': ' + detail : ''}`);
 }
 
+function sanitizedUrl(raw) {
+  try { const u = new URL(raw); return `${u.origin}${u.pathname}`; } catch { return ''; }
+}
+
 function attachListeners(page, label, state) {
+  const starts = new WeakMap();
+  state.navigationAt = null;
+  page.on('framenavigated', frame => { if (frame === page.mainFrame()) state.navigationAt = Date.now(); });
   page.on('console', msg => {
-    if (msg.type() === 'error') {
-      const text = msg.text();
-      if (shouldExemptConsoleError({ text, url: msg.location().url, isLoggedIn: state.isLoggedIn, expectNegativeLogin401: state.expectNegativeLogin401 })) return;
-      consoleErrors.push({ context: label, text });
-    }
+    if (msg.type() === 'error') consoleCandidates.push({ context: label, text: msg.text(), url: sanitizedUrl(msg.location().url) });
   });
   page.on('pageerror', err => pageErrors.push({ context: label, text: String(err) }));
   page.on('requestfailed', req => {
-    const err = req.failure()?.errorText || 'failed';
-    if (shouldExemptFailedRequest(err)) return;
-    failedRequests.push({ context: label, url: req.url(), error: err });
+    const item = { context: label, url: sanitizedUrl(req.url()), method: req.method(), resourceType: req.resourceType(),
+      startedAt: starts.get(req), failedAt: Date.now(), navigationAt: state.navigationAt, error: req.failure()?.errorText || 'failed' };
+    (shouldExemptFailedRequest(item) ? expectedCancellations : failedRequests).push(item);
   });
   page.on('request', req => {
+    starts.set(req, Date.now());
+    if (req.isNavigationRequest() && req.frame() === page.mainFrame()) state.navigationAt = Date.now();
     const u = req.url().toLowerCase();
-    if (u.includes('/api/') && u.includes('/notes')) notesRequests.push({ context: label, url: req.url(), method: req.method() });
+    if (u.includes('/api/') && u.includes('/notes')) notesRequests.push({ context: label, url: sanitizedUrl(req.url()), method: req.method() });
   });
   page.on('response', res => {
     const status = res.status();
-    const url = res.url();
-    if (isUnexpectedResponse({ status, url, isLoggedIn: state.isLoggedIn, expectNegativeLogin401: state.expectNegativeLogin401 })) {
-      httpErrors.push({ context: label, status, url });
-    }
+    const url = sanitizedUrl(res.url());
+    if (status < 400) return;
+    const method = res.request().method();
+    const testCase = state.expectNegativeLogin401 ? 'invalid-login' : 'unauthenticated-refresh';
+    const expected = method === 'POST' && !isUnexpectedResponse({ status, url, isLoggedIn: state.isLoggedIn, expectNegativeLogin401: state.expectNegativeLogin401 });
+    const response = { context: label, status, url, method, testCase, isLoggedIn: state.isLoggedIn, expected };
+    (expected ? expectedResponses : httpErrors).push(response);
   });
 }
 
@@ -290,7 +301,17 @@ try {
   await browser.close();
 }
 
+// Correlate each console event to one actually observed expected response in the same page.
+for (const event of consoleCandidates) {
+  const index = expectedResponses.findIndex(r => !r.consoleMatched && r.context === event.context &&
+    shouldExemptConsoleError({ ...event, observedResponse: r }));
+  if (index >= 0) expectedResponses[index].consoleMatched = true;
+  else consoleErrors.push(event);
+}
+
 const summary = {
+  expectedResponses,
+  expectedCancellations,
   authResults,
   routeResults,
   responsiveResults,
