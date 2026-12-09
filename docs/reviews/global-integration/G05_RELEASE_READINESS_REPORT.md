@@ -1,0 +1,11 @@
+# G05 — Release readiness
+
+**CHANGES REQUIRED** trước G06: đóng G05-F01 và F02 bằng sửa đổi và targeted evidence độc lập; F04 cần xác minh EF và sửa số liệu. Không có kết luận rằng đã xảy ra rò rỉ hoặc mất tiền. G05-F03/F05 cần xử lý theo điều kiện đóng trong findings; chưa thể phê duyệt dựa trên các con số PASS hiện tại.
+
+- G00-F01: 7 thay đổi local không thuộc baseline remote; chủ dự án quyết định commit riêng hay lưu trữ trước đóng gói. Không tự đưa vào release.
+- G00-F02: live AI, bank/VietQR, SMTP chưa xác minh; cấu hình, kiểm thử có kiểm soát và quy trình vận hành là điều kiện production, không đồng nghĩa blocker đồ án nếu công bố giới hạn.
+- G00-F03: 6 lint warnings lịch sử có thể defer sau xác minh không ảnh hưởng.
+- G00-F04: artifacts local, backup và package cần chủ dự án phân loại, giữ nguyên; package hiện có không được xác nhận là tương ứng baseline.
+- G03-F01: không có self-service forgot-password; Admin reset là quy trình thay thế, chủ dự án quyết định chấp nhận cho đồ án. Không tự mở rộng phạm vi.
+
+Graduation readiness và production readiness là hai quyết định riêng; release thực tế cần kiểm chứng dịch vụ ngoài, secret, vận hành, khôi phục và dữ liệu theo chủ dự án. G05 không phê duyệt production.

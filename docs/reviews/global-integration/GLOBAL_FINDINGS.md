@@ -7,3 +7,7 @@
 - **G02-F01 (P3 — `dotnet-ef` Local Runtime — RESOLVED in G03.06)**: Root cause identified: `DOTNET_ROOT` pointed to `C:\Users\nguyen\AppData\Local\dotnet` (.NET 8.0.33 only) while .NET 10.0.14/10.0.15 is installed in `C:\Program Files\dotnet`. Running `dotnet ef` (11.0.0) with `DOTNET_ROOT=C:\Program Files\dotnet` succeeded (`No changes have been made to the model since the last migration.`, ExitCode=0).
 - **G03-F01 (P2 — Self-Service Forgot-Password Flow Not Implemented)**: `AuthController` implements `POST /api/v1/auth/change-password` and `AdminUsersController` implements `POST /api/v1/admin/users/{userId}/reset-password` (Admin-assisted reset with session revocation), but self-service `forgot-password` / reset-token endpoints are not implemented (`NOT IMPLEMENTED`).
 - **G04-F01 (P3 — React DOM Nesting in `MathRenderer.tsx` — RESOLVED in G04.09)**: `MathRenderer` rendered `<div class="math-block">` inside `<p>` when `ContentMarkdownPreview` rendered block LaTeX (`$$...$$`). Replaced with `<span className="math-block" style={{ display: 'block' }}>`; verified `tsc`, `eslint`, `vite build`, and Playwright re-run with `0` console errors.
+
+## G05 independent findings
+
+G05-F01/F02 P1; G05-F03/F04/F05 P2 đang mở. Chi tiết, bằng chứng và điều kiện đóng: G05_FINAL_FINDINGS.md. G03 TRX tổng 90, không phải 91; G04 hybrid có assertion chưa đủ.

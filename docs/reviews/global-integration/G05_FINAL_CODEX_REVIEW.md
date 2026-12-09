@@ -1,0 +1,11 @@
+# G05 — Independent final review
+
+**Verdict: CHANGES REQUIRED.** HEAD local và remote nhánh `feature/content-manager-v3` tại thời điểm review trùng target `d07bacdc6308115cdb0514fd2f467f8acdf0ad48`. Các thay đổi local Content Manager và artifacts được bảo toàn. G05 không sửa source, không chạy test hoặc migration, không gọi dịch vụ thật, không ghi StudyAIDb.
+
+Hai blocker P1: isolation mock Testing chưa fail closed với redirect/credential, và các assertion workflow trọng yếu có false positive (xem `G05_FINAL_FINDINGS.md`). Không suy luận có sự cố production chỉ từ các lỗ hổng này. Hướng xử lý và tiêu chí đóng ở findings; đối chiếu claim ở `G05_EVIDENCE_TRACEABILITY_MATRIX.md` và quyết định release ở `G05_RELEASE_READINESS_REPORT.md`.
+
+Cross-role: G02 có dữ liệu JSON trước/sau publication, course, assignment, support và G03 có TRX tài chính/quota; đó là bằng chứng lịch sử trên DB được báo cáo cô lập, không chứng minh mọi ownership hay lifecycle tại HEAD. Review này chưa kiểm toán đầy đủ mọi contract FE/BE, từng cơ chế tài chính và toàn bộ enforcement Toán 12; không xác nhận toàn hệ thống giới hạn Toán 12 chỉ dựa trên báo cáo. G01/G03 cung cấp bằng chứng lịch sử RBAC, refresh, IDOR, ledger, idempotency, concurrency, entitlement, reset Admin và refund gate nhưng chưa xác minh độc lập từng assertion/source của toàn bộ chúng. Không tuyên bố đã hoàn tất security audit toàn diện.
+
+G04 là browser smoke, responsive checks và hybrid API/browser E2E; không phải full UI business E2E. Console/HTTP số 0 là kết quả ghi nhận, không bảo đảm harness sẽ fail khi có mọi lỗi. MathRenderer đổi div sang span block; KaTeX nodes được quan sát trong screenshot/log nhưng không chứng minh mọi trường hợp layout hoặc accessibility. Không chạy regression mới; `git diff --check` thoát 0 (có cảnh báo line ending ở file local của người dùng). Build/typecheck/lint và EF tại HEAD chưa chạy lại trong G05; log EF không đủ chi tiết để xác minh. Các hạn chế này không được trình bày là PASS mới.
+
+Dừng trước G06. Review chưa bao phủ đầy đủ mọi hạng mục được yêu cầu: cần hoàn tất kiểm tra contract/security có trọng tâm và bằng chứng migration/backup sau khi blocker được xử lý; không được coi tài liệu này là chứng nhận hoàn tất toàn bộ audit.
