@@ -1,0 +1,245 @@
+﻿{
+    "teacherClassrooms":  {
+                              "value":  [
+                                            {
+                                                "classroomId":  "cls-47ea314d",
+                                                "name":  "12A1 G02 RM dedc00",
+                                                "code":  "CLS-8DA7F7",
+                                                "grade":  "12",
+                                                "subject":  "Toan hoc",
+                                                "studentCount":  1,
+                                                "activeAssignmentsCount":  2,
+                                                "averageMasteryPercent":  97.5,
+                                                "atRiskStudentCount":  0,
+                                                "createdAt":  "2026-12-09T02:23:11.7575484+00:00"
+                                            }
+                                        ],
+                              "Count":  1
+                          },
+    "practiceSessionId":  "sess_a27e797bfa464eddb8775714bf6b373d",
+    "attemptId":  "att_c9d9d3b9181e40ef9e9ce1566dbf8e33",
+    "adminDashboard":  {
+                           "metrics":  {
+                                           "totalUsers":  142,
+                                           "activeUsers":  142,
+                                           "suspendedUsers":  0,
+                                           "disabledUsers":  0,
+                                           "learnersCount":  45,
+                                           "teachersCount":  44,
+                                           "contentCount":  30,
+                                           "supportCount":  0,
+                                           "adminsCount":  23,
+                                           "recentNewUsersCount":  142,
+                                           "newUsersInRange":  142,
+                                           "activeLearnersInRange":  44,
+                                           "completedLessonsTotal":  6,
+                                           "practiceSessionsInRange":  0,
+                                           "assessmentAttemptsInRange":  12,
+                                           "aiRequestsInRange":  0,
+                                           "aiTotalTokensInRange":  0,
+                                           "aiErrorCountInRange":  0,
+                                           "aiErrorRatePercent":  0,
+                                           "openSupportTicketsCount":  3,
+                                           "subscriptionsModuleAvailable":  false,
+                                           "activeSubscriptionsCount":  null,
+                                           "actualRevenueVnd":  null,
+                                           "staffAccounts":  97,
+                                           "systemStatus":  "healthy",
+                                           "timezone":  "Asia/Bangkok",
+                                           "rangeStartUtc":  "2026-12-02T17:00:00.0000000+00:00",
+                                           "rangeEndUtc":  "2026-12-09T17:00:00.0000000+00:00"
+                                       },
+                           "recentActivities":  [
+                                                    {
+                                                        "id":  "log_cbb0d07f",
+                                                        "action":  "grade_submission",
+                                                        "actor":  "g02-t1-ec599f",
+                                                        "targetType":  "submission",
+                                                        "targetId":  "sub-acf2eac1",
+                                                        "payload":  "{\"assignmentId\":\"asg-a866fcbb\",\"studentId\":\"usr_df269fc0bb1048b0a5023bbca1d331f5\",\"score\":9.5,\"previousScore\":null,\"isRegrade\":false}",
+                                                        "timestamp":  "2026-12-09T02:23:12.2565200+00:00"
+                                                    },
+                                                    {
+                                                        "id":  "audit_12f1628a4d25429590aa73f227de8c97",
+                                                        "action":  "assessment_status_changed",
+                                                        "actor":  "g02-content-ec599f",
+                                                        "targetType":  "content_assessment",
+                                                        "targetId":  "asm_2b7e093a4399432cbb3c94a9223667a6",
+                                                        "payload":  "{\"before\":null,\"after\":\"{\\u0022Id\\u0022:\\u0022asm_2b7e093a4399432cbb3c94a9223667a6\\u0022,\\u0022status\\u0022:\\u0022published\\u0022}\",\"timestamp\":\"2026-12-09T02:23:11.7402799+00:00\"}",
+                                                        "timestamp":  "2026-12-09T02:23:11.7402948+00:00"
+                                                    },
+                                                    {
+                                                        "id":  "audit_a907ffd12f2842c9983aec1c3baa3ade",
+                                                        "action":  "assessment_questions_composed",
+                                                        "actor":  "g02-content-ec599f",
+                                                        "targetType":  "content_assessment",
+                                                        "targetId":  "asm_2b7e093a4399432cbb3c94a9223667a6",
+                                                        "payload":  "{\"before\":null,\"after\":\"{\\u0022assessmentId\\u0022:\\u0022asm_2b7e093a4399432cbb3c94a9223667a6\\u0022,\\u0022questionIds\\u0022:[\\u0022qst_0f4f0c495a53451ab0a966ffe47b8d57\\u0022],\\u0022actor\\u0022:\\u0022usr_dd3fcdec12984e1e99307c0ad5be2cc4\\u0022}\",\"timestamp\":\"2026-12-09T02:23:11.6740102+00:00\"}",
+                                                        "timestamp":  "2026-12-09T02:23:11.6740207+00:00"
+                                                    },
+                                                    {
+                                                        "id":  "audit_776c517008274fa6afb6907f285a9339",
+                                                        "action":  "question_published",
+                                                        "actor":  "g02-content2-ec599f",
+                                                        "targetType":  "content_question",
+                                                        "targetId":  "qst_0f4f0c495a53451ab0a966ffe47b8d57",
+                                                        "payload":  "{\"before\":null,\"after\":\"{\\u0022code\\u0022:\\u0022Q_G02_dedc00\\u0022,\\u0022revisionId\\u0022:\\u0022rev_q_b971db7463144e9d9a85f3b72a868899\\u0022}\",\"timestamp\":\"2026-12-09T02:23:11.6498784+00:00\"}",
+                                                        "timestamp":  "2026-12-09T02:23:11.6499118+00:00"
+                                                    },
+                                                    {
+                                                        "id":  "audit_4371bb9240bf4c238eac73d768093826",
+                                                        "action":  "question_approved",
+                                                        "actor":  "g02-content2-ec599f",
+                                                        "targetType":  "content_question",
+                                                        "targetId":  "qst_0f4f0c495a53451ab0a966ffe47b8d57",
+                                                        "payload":  "{\"before\":null,\"after\":\"{\\u0022code\\u0022:\\u0022Q_G02_dedc00\\u0022}\",\"timestamp\":\"2026-12-09T02:23:11.6275591+00:00\"}",
+                                                        "timestamp":  "2026-12-09T02:23:11.6275704+00:00"
+                                                    },
+                                                    {
+                                                        "id":  "audit_cea0d9b30c354460af58424bdf8d2cbd",
+                                                        "action":  "question_submitted_review",
+                                                        "actor":  "g02-content-ec599f",
+                                                        "targetType":  "content_question",
+                                                        "targetId":  "qst_0f4f0c495a53451ab0a966ffe47b8d57",
+                                                        "payload":  "{\"before\":null,\"after\":\"{\\u0022code\\u0022:\\u0022Q_G02_dedc00\\u0022}\",\"timestamp\":\"2026-12-09T02:23:11.6054447+00:00\"}",
+                                                        "timestamp":  "2026-12-09T02:23:11.6054551+00:00"
+                                                    },
+                                                    {
+                                                        "id":  "audit_d24746a8d267426b8fff1ee7309b4e6b",
+                                                        "action":  "question_created",
+                                                        "actor":  "g02-content-ec599f",
+                                                        "targetType":  "content_question",
+                                                        "targetId":  "qst_0f4f0c495a53451ab0a966ffe47b8d57",
+                                                        "payload":  "{\"before\":null,\"after\":\"{\\u0022code\\u0022:\\u0022Q_G02_dedc00\\u0022,\\u0022questionKey\\u0022:\\u0022qkey_fbfaa576bcc04730bd56a883b3536a89\\u0022,\\u0022fingerprint\\u0022:\\u0022bba037942d54b0c063bbb32901b0de287ed896f85a7b77eaa54e646c89e96164\\u0022,\\u0022skillIds\\u0022:[],\\u0022prompt\\u0022:\\u0022Dao ham cua ham so y = x^2 (dedc00) la gi?\\u0022,\\u0022type\\u0022:\\u0022multiple-choice\\u0022}\",\"timestamp\":\"2026-12-09T02:23:11.5789668+00:00\"}",
+                                                        "timestamp":  "2026-12-09T02:23:11.5789868+00:00"
+                                                    },
+                                                    {
+                                                        "id":  "audit_1c31edc6babc4ee5b21487e45afccbe8",
+                                                        "action":  "assessment_created",
+                                                        "actor":  "g02-content-ec599f",
+                                                        "targetType":  "content_assessment",
+                                                        "targetId":  "asm_2b7e093a4399432cbb3c94a9223667a6",
+                                                        "payload":  "{\"before\":null,\"after\":\"{\\u0022Id\\u0022:\\u0022asm_2b7e093a4399432cbb3c94a9223667a6\\u0022,\\u0022LessonId\\u0022:\\u0022les_9ec017e6f21444efb819efb65da0e3aa\\u0022,\\u0022Title\\u0022:\\u0022De kiem tra Toan 12 G02 dedc00\\u0022}\",\"timestamp\":\"2026-12-09T02:23:11.5508205+00:00\"}",
+                                                        "timestamp":  "2026-12-09T02:23:11.5508324+00:00"
+                                                    },
+                                                    {
+                                                        "id":  "audit_95976a03f17f432684ddc15af733a9c3",
+                                                        "action":  "lesson_published",
+                                                        "actor":  "g02-admin-ec599f",
+                                                        "targetType":  "content_lesson",
+                                                        "targetId":  "les_9ec017e6f21444efb819efb65da0e3aa",
+                                                        "payload":  "{\"before\":null,\"after\":\"{\\u0022actorUserId\\u0022:\\u0022usr_0f6a3f71d8ba433491c1eea39753f3d0\\u0022,\\u0022Reason\\u0022:null}\",\"timestamp\":\"2026-12-09T02:23:11.530723+00:00\"}",
+                                                        "timestamp":  "2026-12-09T02:23:11.5307322+00:00"
+                                                    },
+                                                    {
+                                                        "id":  "audit_0d5c749a11724a34873d93bac89842ee",
+                                                        "action":  "lesson_approved",
+                                                        "actor":  "g02-admin-ec599f",
+                                                        "targetType":  "content_lesson",
+                                                        "targetId":  "les_9ec017e6f21444efb819efb65da0e3aa",
+                                                        "payload":  "{\"before\":null,\"after\":\"{\\u0022title\\u0022:\\u0022Bai hoc Toan 12 G02 dedc00\\u0022,\\u0022authorId\\u0022:\\u0022usr_dd3fcdec12984e1e99307c0ad5be2cc4\\u0022,\\u0022reviewerId\\u0022:\\u0022usr_0f6a3f71d8ba433491c1eea39753f3d0\\u0022}\",\"timestamp\":\"2026-12-09T02:23:11.5105079+00:00\"}",
+                                                        "timestamp":  "2026-12-09T02:23:11.5105184+00:00"
+                                                    },
+                                                    {
+                                                        "id":  "audit_b008d211441d489887a8764761101f23",
+                                                        "action":  "lesson_submitted",
+                                                        "actor":  "g02-content-ec599f",
+                                                        "targetType":  "content_lesson",
+                                                        "targetId":  "les_9ec017e6f21444efb819efb65da0e3aa",
+                                                        "payload":  "{\"before\":null,\"after\":\"{\\u0022title\\u0022:\\u0022Bai hoc Toan 12 G02 dedc00\\u0022}\",\"timestamp\":\"2026-12-09T02:23:11.4900802+00:00\"}",
+                                                        "timestamp":  "2026-12-09T02:23:11.4900975+00:00"
+                                                    },
+                                                    {
+                                                        "id":  "audit_c6da2a5d70f94d16b1366612f2d3c902",
+                                                        "action":  "lesson_created",
+                                                        "actor":  "g02-content-ec599f",
+                                                        "targetType":  "content_lesson",
+                                                        "targetId":  "les_9ec017e6f21444efb819efb65da0e3aa",
+                                                        "payload":  "{\"before\":null,\"after\":\"{\\u0022title\\u0022:\\u0022Bai hoc Toan 12 G02 dedc00\\u0022,\\u0022chapterId\\u0022:\\u0022chp_c9ca2294337d46f99dc68b080b107724\\u0022}\",\"timestamp\":\"2026-12-09T02:23:11.4673574+00:00\"}",
+                                                        "timestamp":  "2026-12-09T02:23:11.4673685+00:00"
+                                                    },
+                                                    {
+                                                        "id":  "audit_994622ea2df54a93a404d8d78cb6a920",
+                                                        "action":  "topic_created",
+                                                        "actor":  "g02-content-ec599f",
+                                                        "targetType":  "content_topic",
+                                                        "targetId":  "top_ecf2d62376034af5b78d799d3e727503",
+                                                        "payload":  "{\"before\":null,\"after\":\"{\\u0022title\\u0022:\\u0022Chu de G02 RM dedc00\\u0022,\\u0022chapterId\\u0022:\\u0022chp_c9ca2294337d46f99dc68b080b107724\\u0022}\",\"timestamp\":\"2026-12-09T02:23:11.4451683+00:00\"}",
+                                                        "timestamp":  "2026-12-09T02:23:11.4451764+00:00"
+                                                    },
+                                                    {
+                                                        "id":  "audit_cc94d3e9bb3140ccb89d9121537e16a7",
+                                                        "action":  "chapter_published",
+                                                        "actor":  "g02-admin-ec599f",
+                                                        "targetType":  "content_chapter",
+                                                        "targetId":  "chp_c9ca2294337d46f99dc68b080b107724",
+                                                        "payload":  "{\"before\":null,\"after\":\"{\\u0022actorUserId\\u0022:\\u0022usr_0f6a3f71d8ba433491c1eea39753f3d0\\u0022,\\u0022Title\\u0022:\\u0022Chuong G02 RM dedc00\\u0022,\\u0022Code\\u0022:\\u0022CH_DEDC00\\u0022,\\u0022CurriculumEditionId\\u0022:\\u0022ced_a670e6629e3b472b\\u0022,\\u0022reason\\u0022:null}\",\"timestamp\":\"2026-12-09T02:23:11.4254982+00:00\"}",
+                                                        "timestamp":  "2026-12-09T02:23:11.4255129+00:00"
+                                                    },
+                                                    {
+                                                        "id":  "audit_a01731132e5d42e69857b15da4292dcb",
+                                                        "action":  "chapter_approved",
+                                                        "actor":  "g02-admin-ec599f",
+                                                        "targetType":  "content_chapter",
+                                                        "targetId":  "chp_c9ca2294337d46f99dc68b080b107724",
+                                                        "payload":  "{\"before\":null,\"after\":\"{\\u0022actorUserId\\u0022:\\u0022usr_0f6a3f71d8ba433491c1eea39753f3d0\\u0022,\\u0022Title\\u0022:\\u0022Chuong G02 RM dedc00\\u0022,\\u0022Code\\u0022:\\u0022CH_DEDC00\\u0022,\\u0022CurriculumEditionId\\u0022:\\u0022ced_a670e6629e3b472b\\u0022,\\u0022reason\\u0022:null}\",\"timestamp\":\"2026-12-09T02:23:11.4043937+00:00\"}",
+                                                        "timestamp":  "2026-12-09T02:23:11.4044082+00:00"
+                                                    }
+                                                ],
+                           "attentionItems":  [
+                                                  {
+                                                      "id":  "att_les_les_a6826047fa59413da10d8caa6c1215c6",
+                                                      "title":  "Bài học \u0027Bai hoc Toan 12 G02 bbceb4\u0027 đang ở trạng thái draft",
+                                                      "description":  "Học liệu cần kiểm duyệt chuyên môn trước khi xuất bản chính thức.",
+                                                      "severity":  "info",
+                                                      "timestamp":  "2026-12-09T02:16:29.0594849+00:00",
+                                                      "actionUrl":  "/content/review"
+                                                  }
+                                              ]
+                       },
+    "assignmentScore":  9.5,
+    "lessonId":  "les_9ec017e6f21444efb819efb65da0e3aa",
+    "examId":  "texam-0fda08219a9d47be8047a5c23a09f1c3",
+    "studentDashboardStats":  {
+                                  "completedLessons":  1,
+                                  "totalQuestionsPracticed":  2,
+                                  "totalCorrectAnswers":  2,
+                                  "accuracyRate":  100,
+                                  "streakDays":  1,
+                                  "totalMistakes":  0,
+                                  "dueReviewsCount":  0,
+                                  "totalStudyMinutes":  0,
+                                  "subjectProgress":  [
+                                                          {
+                                                              "subjectId":  "sub_math12",
+                                                              "subjectName":  "Toan hoc 12",
+                                                              "completedLessons":  0,
+                                                              "totalLessons":  0,
+                                                              "questionsPracticed":  2,
+                                                              "accuracyRate":  100,
+                                                              "progressPercent":  0
+                                                          }
+                                                      ],
+                                  "recentAttempts":  [
+                                                         {
+                                                             "attemptId":  "sess_a27e797bfa464eddb8775714bf6b373d",
+                                                             "subjectId":  "sub_math12",
+                                                             "mode":  "Luyện tập",
+                                                             "scoreScaled":  10,
+                                                             "totalQuestions":  1,
+                                                             "correctCount":  1,
+                                                             "completedAt":  "2026-12-09T02:23:12.1364553+00:00"
+                                                         },
+                                                         {
+                                                             "attemptId":  "att_c9d9d3b9181e40ef9e9ce1566dbf8e33",
+                                                             "subjectId":  "sub_math12",
+                                                             "mode":  "Luyện tập",
+                                                             "scoreScaled":  1,
+                                                             "totalQuestions":  1,
+                                                             "correctCount":  1,
+                                                             "completedAt":  "2026-12-09T02:23:11.8744578+00:00"
+                                                         }
+                                                     ]
+                              },
+    "assignmentId":  "asg-a866fcbb"
+}

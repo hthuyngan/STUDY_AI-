@@ -1,25 +1,35 @@
-# G02 Cross-Role Integration Report
+# G02 Cross-Role Integration Report (Remediation Closed)
 
-- **Timestamp**: 2026-12-09T09:02:00+07:00
-- **Baseline**: `e16f26649e4cd16b6dc591f701cf419dc14c8235`
+- **Timestamp**: 2026-12-09T09:24:00+07:00
+- **Baseline**: `9678def9` (remediated from `e16f2664`)
 - **Branch**: `feature/content-manager-v3`
-- **Isolated Test DB**: `StudyAIDb_Clean_be48c02500674d9b9c0a79c82ff6ab7d` (`Testing` environment, `DatabaseSafetyGuard` active)
+- **Isolated Test DBs**:
+  - `StudyAIDb_Clean_be48c02500674d9b9c0a79c82ff6ab7d` (Initial G02.00–G02.05)
+  - `StudyAIDb_Clean_0d3ba910d928469db23c8bf2da9e4209` (G02 Remediation RM01–RM03)
+  - `StudyAIDb_Clean_{GUID}` (`AuthIntegrationTests` RM04)
 - **Evidence**:
   - [g02_cross_role_e2e.ps1](file:///d:/TN/docs/reviews/global-integration/evidence/g02/g02_cross_role_e2e.ps1)
-  - [g02_cross_role_e2e.log](file:///d:/TN/docs/reviews/global-integration/evidence/g02/g02_cross_role_e2e.log)
+  - [g02_remediation_e2e.ps1](file:///d:/TN/docs/reviews/global-integration/evidence/g02/g02_remediation_e2e.ps1) & [g02_remediation_e2e.log](file:///d:/TN/docs/reviews/global-integration/evidence/g02/g02_remediation_e2e.log) (exit code `0`)
   - [g02_course_lifecycle.json](file:///d:/TN/docs/reviews/global-integration/evidence/g02/g02_course_lifecycle.json)
   - [g02_assignment_lifecycle.json](file:///d:/TN/docs/reviews/global-integration/evidence/g02/g02_assignment_lifecycle.json)
-  - [g02_exam_before_publish.json](file:///d:/TN/docs/reviews/global-integration/evidence/g02/g02_exam_before_publish.json)
+  - [g02_exam_before_publish.json](file:///d:/TN/docs/reviews/global-integration/evidence/g02/g02_exam_before_publish.json) & [g02_exam_after_publish.json](file:///d:/TN/docs/reviews/global-integration/evidence/g02/g02_exam_after_publish.json)
+  - [g02_analytics_summary.json](file:///d:/TN/docs/reviews/global-integration/evidence/g02/g02_analytics_summary.json)
+  - [g02_support_lifecycle.json](file:///d:/TN/docs/reviews/global-integration/evidence/g02/g02_support_lifecycle.json)
   - [g02_db_integrity.log](file:///d:/TN/docs/reviews/global-integration/evidence/g02/g02_db_integrity.log)
+  - [g02_auth_closure.log](file:///d:/TN/docs/reviews/global-integration/evidence/g02/g02_auth_closure.log) & [g02_auth_closure.trx](file:///d:/TN/docs/reviews/global-integration/evidence/g02/g02_auth_closure.trx)
 
-## Summary
+## Remediation Summary (RM01–RM04)
 
-- **G02.00 (QA Environment & Change Password)**: **PASS** — Isolated `StudyAIDb_Clean_{GUID}` created; temp user registered (`201`), password changed (`200`), old password rejected (`401`), new password accepted (`200`).
-- **G02.01 (Content Manager -> Student)**: **PASS** — Draft lesson `les-math12-g02-draft` hidden from Student (`404`), published lesson `les-math12-g02` readable (`200`), lesson progress updated via `PUT /api/v1/me/lesson-progress/les-math12-g02` (`200`).
-- **G02.02 (Content Manager -> Teacher)**: **PASS** — Teacher `GET /api/v1/teacher/workspace/assessment-sources` returned `200` with >= 1 eligible Math 12 assessment source.
-- **G02.03 (Teacher -> Admin -> Student Course Lifecycle)**: **PASS** — Teacher A created draft course (`201`), Teacher B IDOR edit blocked (`403`), Teacher A submitted (`200`), Learner blocked from pending course (`404`), Admin approved (`200`), Learner read approved course detail (`200`).
-- **G02.04 (Teacher -> Student Classroom & Ownership)**: **PASS** — Teacher A created classroom (`201`), enrolled Learner A (`201`), Teacher B IDOR blocked (`403`), Learner B IDOR blocked (`403`).
-- **G02.05 (Assignment Lifecycle)**: **PASS** — Teacher A created assignment (`201`), Learner A submitted (`201`), Teacher A graded (`9.5`, `200`), Learner A read graded submission (`200`, `score = 9.5`).
-- **G02.06 (Examination Lifecycle)**: **PARTIAL / FAIL** — Teacher A created exam (`201`), published exam (`200`), Learner A started attempt (`201`), finalized attempt (`200`), `before publish: scoreScaled is null` (`PASS`), Teacher A `publishResults` (`200`), but `after publish: scoreScaled is not null` **FAILED** because `asmt-math12-g02` had empty `questionOrder` in the attempt fixture.
-- **G02.07–G02.08 (Analytics & Support)**: **NOT RUN** in `g02_cross_role_e2e.ps1` (script exited at G02.06 failure).
-- **G02.09 (Database Integrity)**: **PASS** — `user_study_notes` does not exist (`0`); `lesson_progress` (`9`), `assignment_submissions` (`5`), `assessment_attempts` (`5`) persisted cleanly.
+- **RM01 — Examination Lifecycle (G02.06)**: **PASS**
+  - **Root cause of prior `questionOrder` empty**: The initial `asmt-math12-g02` seed fixture lacked a published, linked question in `ContentAssessmentQuestions`. No backend bug was found.
+  - **Fix & Verification**: Created Math 12 Catalog, Chapter, Topic, Lesson, Question, and Assessment via Content API with 4-eyes independent review (`submit-review` → `approve` → `publish`) and verified `GET /api/v1/content/assessments/{id}/readiness` (`isReady: true`).
+  - Verified Student attempt start (`201`), finalize with real answer `["2x"]` (`200`), before-publish state (`completionStatus: "completed"`, `successStatus: "pending_release"`, `scoreRaw: null`, `scoreScaled: null`, `publishResults: false`), Teacher `publishResults: true` (`200`), and after-publish state (`successStatus: "passed"`, `scoreRaw: 1`, `scoreMax: 1`, `scoreScaled: 1`, `responses[qId].isCorrect: true`, `publishResults: true`) with matching `examId` and `attemptId` in `g02_exam_before_publish.json` and `g02_exam_after_publish.json`. Teacher B (`403`) and Learner B (`404`) IDOR verified.
+- **RM02 — Learning Analytics (G02.07)**: **PASS**
+  - Executed lesson progress (`200`), practice session create/submit (`200`), assignment create/submit/grade `9.5` (`200`), and exam (`1/1`) on the same isolated DB.
+  - Cross-checked `GET /api/v1/practice/dashboard-stats` (`200`), `GET /api/v1/teacher/classrooms` (`200`, `studentCount: 1`, `averageMasteryPercent: 97.5`), and `GET /api/v1/admin/dashboard?range=7d` (`200`).
+  - Confirmed `learning_events` is only written by `RevisionPlannerService`, `SpacedRepetitionService`, `StudentEventsService`, `StudentProfileService`, and `TeacherManagementService` (not directly by `PUT /lesson-progress` or assignments); in the remediation DB `learning_events_count = 6`.
+- **RM03 — Cross-role Support (G02.08)**: **PASS (SMTP reply deferred to G03)**
+  - Learner A created ticket (`201`), Admin read ticket (`200`) and updated status to `IN_PROGRESS` (`200`). Admin `POST .../messages` failed closed with `HTTP 503` in `Testing` because SMTP is unconfigured (`G00-F02`; real SMTP verification belongs to G03). Learner A posted follow-up message (`200`) and read persisted messages & `IN_PROGRESS` status (`200`). Learner B IDOR denied (`403`).
+- **RM04 — Coverage Closure**: **PASS (EF CLI NOT RUN)**
+  - `AuthIntegrationTests`: **16/16 PASSED** (`Failed: 0, Passed: 16, Skipped: 0`, `g02_auth_closure.trx`) covering refresh token rotation/revocation, disabled account, registration validation, session invalidation, and ownership.
+  - `dotnet-ef` pending model changes check remains `NOT RUN` locally due to missing `.NET 10.0.0` shared runtime in `AppData\Local\dotnet` (no EF model changes occurred in G02).

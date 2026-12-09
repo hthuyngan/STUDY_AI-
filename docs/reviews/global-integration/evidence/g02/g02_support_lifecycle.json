@@ -1,0 +1,46 @@
+﻿{
+    "ticketDetail":  {
+                         "messages":  [
+                                          {
+                                              "id":  "tkm_ba2be1a735bc4a2d80d094bca988e391",
+                                              "ticketId":  "tkt_d1455de4cead48fe8cf76056ab792d87",
+                                              "senderUserId":  "usr_df269fc0bb1048b0a5023bbca1d331f5",
+                                              "senderName":  "g02-l1-ec599f",
+                                              "senderRole":  "user",
+                                              "body":  "Can ho tro bai tap Toan 12",
+                                              "createdAt":  "2026-12-09T02:23:12.4274602+00:00"
+                                          },
+                                          {
+                                              "id":  "tkm_e9d877520b7f4dafa6096b9c8213b8dd",
+                                              "ticketId":  "tkt_d1455de4cead48fe8cf76056ab792d87",
+                                              "senderUserId":  "usr_df269fc0bb1048b0a5023bbca1d331f5",
+                                              "senderName":  "g02-l1-ec599f",
+                                              "senderRole":  "user",
+                                              "body":  "Learner A follow-up dedc00",
+                                              "createdAt":  "2026-12-09T02:23:12.5124659+00:00"
+                                          }
+                                      ],
+                         "id":  "tkt_d1455de4cead48fe8cf76056ab792d87",
+                         "ticketCode":  "TK-20261209-792D87",
+                         "userId":  "usr_df269fc0bb1048b0a5023bbca1d331f5",
+                         "userName":  "g02-l1-ec599f",
+                         "userEmail":  "g02-l1-ec599f@example.test",
+                         "subject":  "G02 Support dedc00",
+                         "category":  "OTHER",
+                         "priority":  "MEDIUM",
+                         "status":  "IN_PROGRESS",
+                         "assignedToUserId":  null,
+                         "assignedToName":  null,
+                         "messageCount":  2,
+                         "createdAt":  "2026-12-09T02:23:12.4274602+00:00",
+                         "updatedAt":  "2026-12-09T02:23:12.5124659+00:00",
+                         "resolvedAt":  null,
+                         "closedAt":  null
+                     },
+    "learnerBStatus":  403,
+    "learnerFollowUpVerified":  true,
+    "adminReplyAttemptNote":  "HTTP 503 expected in Testing when SMTP is unconfigured (deferred to G03)",
+    "ticketId":  "tkt_d1455de4cead48fe8cf76056ab792d87",
+    "adminReplyAttemptStatus":  503,
+    "status":  "IN_PROGRESS"
+}
