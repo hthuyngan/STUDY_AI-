@@ -1,0 +1,43 @@
+﻿{
+    "attempt":  {
+                    "id":  "att_b16adcec3784468bb06f900021ee6f4c",
+                    "userId":  "usr_aba1dcbec4de4cbbba2c89417ce83967",
+                    "assessmentId":  "asmt-math12-g02",
+                    "lessonId":  "les-math12-g02",
+                    "subjectId":  "sub_math12",
+                    "attemptNumber":  1,
+                    "startedAt":  "2026-12-09T02:01:24.6627737+00:00",
+                    "lastActivityAt":  "2026-12-09T02:01:24.7180717+00:00",
+                    "completedAt":  "2026-12-09T02:01:24.7180717+00:00",
+                    "completionStatus":  "completed",
+                    "successStatus":  "pending_release",
+                    "progressMeasure":  1,
+                    "scoreRaw":  null,
+                    "scoreMin":  0,
+                    "scoreMax":  1,
+                    "scoreScaled":  null,
+                    "sessionTimeMs":  0,
+                    "currentQuestionId":  null,
+                    "exitReason":  null,
+                    "suspendData":  null,
+                    "schemaVersion":  1,
+                    "isFinalized":  true,
+                    "finalizedAt":  "2026-12-09T02:01:24.7180717+00:00",
+                    "rowVersion":  "AAAAAAAAB/w=",
+                    "responses":  {
+                                      "qst_9e98aef895a745cfbed8c2f3a371050c":  {
+                                                                                   "questionId":  "qst_9e98aef895a745cfbed8c2f3a371050c",
+                                                                                   "selectedOptionIds":  [
+
+                                                                                                         ],
+                                                                                   "firstAnsweredAt":  "2026-12-09T02:01:24.7180717+00:00",
+                                                                                   "lastAnsweredAt":  "2026-12-09T02:01:24.7180717+00:00",
+                                                                                   "changeCount":  0,
+                                                                                   "timeSpentMs":  0,
+                                                                                   "isCorrect":  null
+                                                                               }
+                                  }
+                },
+    "attemptId":  "att_b16adcec3784468bb06f900021ee6f4c",
+    "examId":  "texam-0d55dac061d54cdc8301da9bf6792d1a"
+}

@@ -1,0 +1,18 @@
+﻿{
+    "id":  "crs_a58fae62ef4b49739defbe84a365a200",
+    "teacherId":  "usr_a8d67c908fdb402293c0579414f143f2",
+    "title":  "G02 Toan 12 Course",
+    "description":  "",
+    "subject":  "Toan hoc",
+    "grade":  "12",
+    "priceVnd":  350000,
+    "status":  "approved",
+    "rejectionReason":  null,
+    "submittedAt":  "2026-12-09T02:01:23.0735021",
+    "reviewedAt":  "2026-12-09T02:01:23.5436211",
+    "reviewedBy":  "usr_918c3ba90a7746d7a433ffd233637331",
+    "publishedAt":  "2026-12-09T02:01:23.5436211",
+    "createdAt":  "2026-12-09T02:01:22.86311",
+    "updatedAt":  "2026-12-09T02:01:23.5436211",
+    "rowVersion":  "AAAAAAAAB/o="
+}

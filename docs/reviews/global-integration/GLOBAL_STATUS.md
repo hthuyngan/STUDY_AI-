@@ -1,7 +1,8 @@
-# Global Integration — Status
+# Global Integration Status
 
-- **Current Stage**: **G01 Shared Auth & RBAC COMPLETE — Ready for G02**
+- **Current Phase**: G02 Cross-Role Business Workflows
 - **Branch**: `feature/content-manager-v3`
-- **Baseline SHA**: `3834a61a5a44cea767186cd5c2b87e40dc24c6e2`
-- **Production DB (`StudyAIDb`)**: Read-only verified (`20261208162226_RemoveStudentNotes` applied, `user_study_notes` dropped, backup intact).
-- **Next Action**: Execute **G02 — Cross-Role Business Workflows**.
+- **G00 Global Preflight**: PASS (with backend build unblocked in G01.00)
+- **G01 Shared Authentication & RBAC**: PASS
+- **G02 Cross-Role Business Workflows**: PARTIAL (G02.00–G02.05, G02.09 PASS; G02.06 `after publish scoreScaled` FAIL due to empty `questionOrder` in fixture; G02.07–G02.08 NOT RUN)
+- **Next Phase**: G03 AI, Financial & Runtime Configuration

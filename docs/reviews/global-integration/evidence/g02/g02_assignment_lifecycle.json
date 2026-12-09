@@ -1,0 +1,20 @@
+﻿{
+    "assignmentId":  "asg-12e6ae5b",
+    "submission":  {
+                       "id":  "sub-08ab1de2",
+                       "assignmentId":  "asg-12e6ae5b",
+                       "assignmentTitle":  "G02 Assignment",
+                       "studentId":  "usr_aba1dcbec4de4cbbba2c89417ce83967",
+                       "studentName":  "g02-l1-04a1e6",
+                       "studentEmail":  "g02-l1-04a1e6@example.test",
+                       "content":  "G02 Learner A answer",
+                       "submittedAt":  "2026-12-09T02:01:24.2048797+00:00",
+                       "status":  "graded",
+                       "score":  9.5,
+                       "feedback":  "Xuat sac",
+                       "gradedAt":  "2026-12-09T02:01:24.2715156+00:00",
+                       "gradedByTeacherId":  "usr_a8d67c908fdb402293c0579414f143f2"
+                   },
+    "classroomId":  "cls-4d851824",
+    "submissionId":  "sub-08ab1de2"
+}
