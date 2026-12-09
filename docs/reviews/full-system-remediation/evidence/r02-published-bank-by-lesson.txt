@@ -1,0 +1,23 @@
+LessonId|LessonTitle|ChapterTitle|PublishedCount|MultipleChoice|ShortAnswer
+--------|-----------|------------|--------------|--------------|-----------
+les_math12_c1_b1|Bài 1: Tính đơn điệu của hàm số|Chương 1: Ứng dụng đạo hàm để khảo sát và vẽ đồ thị của hàm số|77|33|44
+les_math12_c1_b2|Bài 2: Cực trị của hàm số|Chương 1: Ứng dụng đạo hàm để khảo sát và vẽ đồ thị của hàm số|30|30|0
+les_math12_c1_b3|Bài 3: Giá trị lớn nhất và nhỏ nhất của hàm số|Chương 1: Ứng dụng đạo hàm để khảo sát và vẽ đồ thị của hàm số|0|0|0
+les_math12_c1_b4|Bài 4: Đường tiệm cận của đồ thị hàm số|Chương 1: Ứng dụng đạo hàm để khảo sát và vẽ đồ thị của hàm số|0|0|0
+les_math12_c1_b5|Bài 5: Khảo sát sự biến thiên và vẽ đồ thị hàm số|Chương 1: Ứng dụng đạo hàm để khảo sát và vẽ đồ thị của hàm số|0|0|0
+les_math12_c2_b1|Bài 6: Vectơ trong không gian|Chương 2: Vectơ và hệ toạ độ trong không gian|30|30|0
+les_math12_c2_b2|Bài 7: Hệ trục toạ độ trong không gian|Chương 2: Vectơ và hệ toạ độ trong không gian|30|30|0
+les_math12_c2_b3|Bài 8: Biểu thức toạ độ của các phép toán vectơ|Chương 2: Vectơ và hệ toạ độ trong không gian|74|30|44
+les_math12_c3_b1|Bài 9: Khoảng biến thiên và khoảng tứ phân vị|Chương 3: Các số đặc trưng đo mức độ phân tán cho mẫu số liệu ghép nhóm|45|45|0
+les_math12_c3_b2|Bài 10: Phương sai và độ lệch chuẩn của mẫu số liệu ghép nhóm|Chương 3: Các số đặc trưng đo mức độ phân tán cho mẫu số liệu ghép nhóm|88|45|43
+les_math12_c4_b1|Bài 11: Nguyên hàm|Chương 4: Nguyên hàm và tích phân|30|30|0
+les_math12_c4_b2|Bài 12: Tích phân|Chương 4: Nguyên hàm và tích phân|73|30|43
+les_math12_c4_b3|Bài 13: Ứng dụng hình học của tích phân|Chương 4: Nguyên hàm và tích phân|30|30|0
+les_math12_c5_b1|Bài 14: Phương trình mặt phẳng|Chương 5: Phương pháp toạ độ trong không gian|43|0|43
+les_math12_c5_b2|Bài 15: Phương trình đường thẳng trong không gian|Chương 5: Phương pháp toạ độ trong không gian|0|0|0
+les_math12_c5_b3|Bài 16: Công thức tính góc trong không gian|Chương 5: Phương pháp toạ độ trong không gian|0|0|0
+les_math12_c5_b4|Bài 17: Phương trình mặt cầu|Chương 5: Phương pháp toạ độ trong không gian|0|0|0
+les_math12_c6_b1|Bài 18: Xác suất có điều kiện|Chương 6: Xác suất có điều kiện|88|45|43
+les_math12_c6_b2|Bài 19: Công thức xác suất toàn phần và công thức Bayes|Chương 6: Xác suất có điều kiện|45|45|0
+
+(19 rows affected)

@@ -1,0 +1,5 @@
+Metric|Value
+------|-----
+published_assessments|34
+published_question_links|577
+distinct_draft_questions_linked|233
