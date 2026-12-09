@@ -1,0 +1,22 @@
+{
+  "sessionResult": {
+    "id": "sess_438d4482ae074ec6814ce41461493dcf",
+    "status": null,
+    "scoreRaw": 20,
+    "scoreMax": 20,
+    "scoreScaled": 10
+  },
+  "mastery": {
+    "overallMasteryScore": 100,
+    "skillsEvaluated": 2,
+    "skillsMastered": 1
+  },
+  "knowledgeProfile": {
+    "subjectId": "sub_math12",
+    "overallMasteryScore": 100,
+    "overallStatus": "mastered"
+  },
+  "lessonProgressCount": 1,
+  "studentMasteryOkFalseRootCause": "Test script called non-existent /learner/analytics/mastery (404) instead of /ai/mastery (200 OK). No source bug.",
+  "four401Explanation": "Expected: 1x POST /api/v1/auth/refresh 401 per unauthenticated browser context on initial boot when no refresh cookie exists."
+}

@@ -32,14 +32,19 @@ A fresh COPY_ONLY CHECKSUM backup passed `RESTORE VERIFYONLY`, was restored to `
 
 Backup paths and raw SQL transcripts are in the evidence directory and are not committed as binary backups.
 
-## Task 05 — Real Browser QA
+## Task 05 — Real Browser QA & Final R02 Closure (2026-12-09)
 
-**NOT RUN — acceptance gate remains open.** At inspection, no local API/UI listener was available and no authenticated test-role sessions were present. Therefore Admin, Content Manager, Teacher and Student workflows; the cross-role assessment lifecycle; current Popup V2 regression; 1440/768/375 responsive checks; and current duplicate-key console check were not verified. No server was restarted against an unverified database configuration. Historical Content Manager screenshots are not treated as current system acceptance.
+- **Software & E2E Assessment Lifecycle (Clean DB `StudyAIDb_Clean_8ba926b02ef542dca838aa76054adcf8`)**: **PASS**.
+  - Verified 6-question intake (`draft -> in-review -> approved -> published`), QA assessment readiness/publish (`asm_01c5ab14f4254a2e883b4437c7b173ac`), Teacher `assessment-sources`, Teacher exam (`texam-f63be28041264f53ab32bc2e4da4fa49`), Student submit (`HTTP 202`), Teacher publish/results (`scoreRaw=20`, `scoreMax=20`, `scoreScaled=10`), `/api/v1/ai/mastery` (`100`), `/api/v1/ai/knowledge-profile` (`mastered`), and `/api/v1/me/lesson-progress`.
+  - Diagnosed `studentMasteryOk=false` (script queried non-existent `/learner/analytics/mastery` instead of `/ai/mastery`) and 4x `401` (expected initial `POST /api/v1/auth/refresh` probe before login).
+  - 4-role Real Browser QA (`Admin`, `Content Manager`, `Teacher`, `Student`), Popup V2 `Giải thích` + KaTeX (`8` elements), and `1440/768/375` responsive checks all PASSED (`evidence/r02-browser-qa.json`). Fixed React duplicate key in `frontend/src/content/ContentOverviewPage.tsx` (`duplicateKeyCount=0`).
+- **Production Draft Intake (`StudyAIDb`)**:
+  - Pre-intake `COPY_ONLY` backup `StudyAIDb_r02_pre_intake_20261209_2314.bak` passed `RESTORE VERIFYONLY`.
+  - Rehearsed `evidence/r02_studyaidb_draft_intake.sql` on a fresh Clean DB copy (including idempotency re-run and `DBCC CHECKCONSTRAINTS`), then applied to `StudyAIDb`: inserted **6 draft questions** (`qst_r02_draft_c1_b3_001`..`c5_b4_001`) and **5 draft assessments** (`asm_r02_c1_b1`, `c2_b1`, `c4_b1`, `c5_b1`, `c6_b1`, 5 questions each). Preserved 34 old assessments, 233+ draft questions, attempt history, financial tables, and Gemini config.
+- **Production Content Status**: **PENDING HUMAN REVIEW** — R02 remains open for content approval until Content Manager / owner reviews and publishes the 6 draft questions and 5 draft assessments directly on `http://127.0.0.1:5173/`.
 
 ## Task 06 — Final acceptance and deployment
 
-No application code changed, so the prior 448-unit-test run was not repeated. Database correction was validated through isolated clone rehearsal/idempotency and post-write read-only counts. Frontend/browser gates remain open, so the main website was not restarted. Gemini configuration, payment/financial records, assessment snapshots, unrelated content and pre-existing user workspace changes were preserved.
-
-Branch at start: `feature/content-manager-v3`. Baseline: `c57fe57284e5f21f2b7c845c9d71e919764ac27e`. Commit/push is limited to verified remediation closeout artifacts; no pre-existing dirty files or generated unrelated artifacts are included.
-
-Do not represent the application as fully accepted until R02 owner/runtime review and the four-role browser/responsive gates are completed.
+- **Software Acceptance**: **VERIFIED PASS** (`ContextAiIntegrationTests` 6/6, Frontend `typecheck`, `lint` 0 errors, `build`, `vitest` 19/19).
+- **Production Content Approval**: **PENDING HUMAN REVIEW** (do not close R02 until production has published, owner-approved assessments).
+- **Main Website**: Running at `http://127.0.0.1:5173/` and `http://127.0.0.1:8000` (`Development` / `StudyAIDb`, Gemini `gemini-3.5-flash-lite` preserved).
