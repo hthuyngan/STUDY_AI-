@@ -1,0 +1,15 @@
+﻿Timestamp: 2026-12-09T10:44:29.6007186+07:00
+CommitSHA: b8bf248720cb66dfcc6d32778560ff0072648efe
+Environment: Testing
+TargetIsolatedDatabase: StudyAIDb_Clean_1f7e018dc70d445cb13c439d66c5f11b
+Command: dotnet ef migrations has-pending-model-changes --project backend/src/StudyAI.Api/StudyAI.Api.csproj --startup-project backend/src/StudyAI.Api/StudyAI.Api.csproj --no-build
+ExitCode: 0
+Output:
+dotnet.exe : No changes have been made to the model since the last migration.
+At line:1 char:637
++ ... d"; $out = (& dotnet ef migrations has-pending-model-changes --projec ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (No changes have...last migration.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+

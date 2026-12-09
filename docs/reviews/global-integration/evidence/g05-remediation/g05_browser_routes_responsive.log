@@ -1,0 +1,116 @@
+﻿DB=StudyAIDb_Clean_be18bdb715bb47ba9a69a30dd7f24f04
+Commit=b8bf248720cb66dfcc6d32778560ff0072648efe
+ExitCode=0
+[PASS] Invalid login shows error state: Email hoặc mật khẩu chưa đúng.
+[PASS] Forgot password link absent/handled without fake token reset: No fake reset form
+[PASS] Register & auto-redirect to /student/overview
+[PASS] Protected route /admin blocked for learner: http://127.0.0.1:5173/student/overview
+[PASS] Browser back navigation (/student/practice -> /student/learn): http://127.0.0.1:5173/student/learn
+[PASS] Browser forward navigation (/student/learn -> /student/practice): http://127.0.0.1:5173/student/practice
+[PASS] Logout returns to login screen
+[PASS] admin dashboard @1440x900: overflow=0px, utf8Ok=true
+[PASS] admin route /admin: markers=Tổng quan|Quản trị
+[PASS] admin statistics @1440x900: overflow=0px, utf8Ok=true
+[PASS] admin route /admin?view=statistics: markers=Thống kê
+[PASS] admin users @1440x900: overflow=0px, utf8Ok=true
+[PASS] admin route /admin?view=users: markers=Người dùng
+[PASS] admin subscriptions @1440x900: overflow=0px, utf8Ok=true
+[PASS] admin route /admin?view=subscriptions: markers=Gói
+[PASS] admin finance @1440x900: overflow=0px, utf8Ok=true
+[PASS] admin route /admin?view=finance: markers=Tài chính|VietQR|Nạp
+[PASS] admin courses @1440x900: overflow=0px, utf8Ok=true
+[PASS] admin route /admin?view=courses: markers=Khóa học
+[PASS] admin ai @1440x900: overflow=0px, utf8Ok=true
+[PASS] admin route /admin?view=ai: markers=AI|Provider|Nhà cung cấp
+[PASS] admin support @1440x900: overflow=0px, utf8Ok=true
+[PASS] admin route /admin?view=support: markers=Hỗ trợ|Ticket
+[PASS] admin audit @1440x900: overflow=0px, utf8Ok=true
+[PASS] admin route /admin?view=audit: markers=Nhật ký
+[PASS] admin settings @1440x900: overflow=0px, utf8Ok=true
+[PASS] admin route /admin?view=settings: markers=Cài đặt
+[PASS] admin /admin @768x1024: overflow=0px, utf8Ok=true
+[PASS] admin /admin?view=users @768x1024: overflow=0px, utf8Ok=true
+[PASS] admin /admin?view=finance @768x1024: overflow=0px, utf8Ok=true
+[PASS] admin /admin @375x812: overflow=0px, utf8Ok=true
+[PASS] admin /admin?view=users @375x812: overflow=0px, utf8Ok=true
+[PASS] admin /admin?view=finance @375x812: overflow=0px, utf8Ok=true
+[PASS] content overview @1440x900: overflow=0px, utf8Ok=true
+[PASS] content route /content/overview: markers=Tổng quan|Nội dung
+[PASS] content learning-materials @1440x900: overflow=0px, utf8Ok=true
+[PASS] content route /content/learning-materials: markers=Học liệu|Chương|Bài học
+[PASS] content questions @1440x900: overflow=0px, utf8Ok=true
+[PASS] content route /content/questions: markers=Ngân hàng
+[PASS] content assessments @1440x900: overflow=0px, utf8Ok=true
+[PASS] content route /content/assessments: markers=Đề
+[PASS] content import-review @1440x900: overflow=0px, utf8Ok=true
+[PASS] content route /content/import-review: markers=Nhập|Import
+[PASS] content knowledge-sources @1440x900: overflow=0px, utf8Ok=true
+[PASS] content route /content/knowledge-sources: markers=Nguồn
+[PASS] content support @1440x900: overflow=0px, utf8Ok=true
+[PASS] content route /content/support: markers=Hỗ trợ
+[PASS] content /content/overview @768x1024: overflow=0px, utf8Ok=true
+[PASS] content /content/learning-materials @768x1024: overflow=0px, utf8Ok=true
+[PASS] content /content/questions @768x1024: overflow=0px, utf8Ok=true
+[PASS] content /content/overview @375x812: overflow=0px, utf8Ok=true
+[PASS] content /content/learning-materials @375x812: overflow=0px, utf8Ok=true
+[PASS] content /content/questions @375x812: overflow=0px, utf8Ok=true
+[PASS] teacher overview @1440x900: overflow=0px, utf8Ok=true
+[PASS] teacher route /teacher/overview: markers=Tổng quan
+[PASS] teacher schedule @1440x900: overflow=0px, utf8Ok=true
+[PASS] teacher route /teacher/schedule: markers=Lịch
+[PASS] teacher classrooms @1440x900: overflow=0px, utf8Ok=true
+[PASS] teacher route /teacher/classrooms: markers=Lớp học|Học sinh
+[PASS] teacher courses @1440x900: overflow=0px, utf8Ok=true
+[PASS] teacher route /teacher/courses: markers=Khóa học|Tạo khóa học
+[PASS] teacher materials @1440x900: overflow=0px, utf8Ok=true
+[PASS] teacher route /teacher/materials: markers=Học liệu|Tài liệu
+[PASS] teacher assessment @1440x900: overflow=0px, utf8Ok=true
+[PASS] teacher route /teacher/assessment: markers=Kiểm tra
+[PASS] teacher analytics @1440x900: overflow=0px, utf8Ok=true
+[PASS] teacher route /teacher/analytics: markers=Phân tích
+[PASS] teacher ai-assistant @1440x900: overflow=0px, utf8Ok=true
+[PASS] teacher route /teacher/ai-assistant: markers=Trợ lý|AI
+[PASS] teacher support @1440x900: overflow=0px, utf8Ok=true
+[PASS] teacher route /teacher/support: markers=Hỗ trợ
+[PASS] teacher profile @1440x900: overflow=0px, utf8Ok=true
+[PASS] teacher route /teacher/profile: markers=Hồ sơ
+[PASS] teacher /teacher/overview @768x1024: overflow=0px, utf8Ok=true
+[PASS] teacher /teacher/classrooms @768x1024: overflow=0px, utf8Ok=true
+[PASS] teacher /teacher/assessment @768x1024: overflow=0px, utf8Ok=true
+[PASS] teacher /teacher/overview @375x812: overflow=0px, utf8Ok=true
+[PASS] teacher /teacher/classrooms @375x812: overflow=0px, utf8Ok=true
+[PASS] teacher /teacher/assessment @375x812: overflow=0px, utf8Ok=true
+[PASS] student overview @1440x900: overflow=0px, utf8Ok=true
+[PASS] student route /student/overview: markers=Tổng quan|Học tập|Toán 12
+[PASS] student learn @1440x900: overflow=0px, utf8Ok=true
+[PASS] student route /student/learn?lessonId=les_6c6f9e651cad4af2b0fb648790edf592: markers=Giới thiệu|Kiểm tra nhanh|Toán 12
+[PASS] Student Lesson KaTeX rendered (.katex > 0): katexCount=9
+[PASS] student practice @1440x900: overflow=0px, utf8Ok=true
+[PASS] student route /student/practice: markers=Luyện tập|Câu hỏi
+[PASS] student assignments @1440x900: overflow=0px, utf8Ok=true
+[PASS] student route /student/assignments: markers=Bài tập
+[PASS] student progress @1440x900: overflow=0px, utf8Ok=true
+[PASS] student route /student/progress: markers=Kết quả
+[PASS] student ai-tutor @1440x900: overflow=0px, utf8Ok=true
+[PASS] student route /student/ai-tutor: markers=Gia sư|AI
+[PASS] student courses @1440x900: overflow=0px, utf8Ok=true
+[PASS] student route /student/courses: markers=Khóa học|Toán 12
+[PASS] student classrooms @1440x900: overflow=0px, utf8Ok=true
+[PASS] student route /student/classrooms: markers=Lớp học|Tham gia
+[PASS] student subscription @1440x900: overflow=0px, utf8Ok=true
+[PASS] student route /student/subscription: markers=Gói|Ví
+[PASS] student profile @1440x900: overflow=0px, utf8Ok=true
+[PASS] student route /student/profile: markers=Hồ sơ|Thông tin
+[PASS] student support @1440x900: overflow=0px, utf8Ok=true
+[PASS] student route /student/support: markers=Hỗ trợ|Ticket
+[PASS] Student /student/notes redirected & Notes UI absent: http://127.0.0.1:5173/student/learn
+[PASS] student /student/overview @768x1024: overflow=0px, utf8Ok=true
+[PASS] student /student/learn?lessonId=les_6c6f9e651cad4af2b0fb648790edf592 @768x1024: overflow=0px, utf8Ok=true
+[PASS] student /student/subscription @768x1024: overflow=0px, utf8Ok=true
+[PASS] student /student/overview @375x812: overflow=0px, utf8Ok=true
+[PASS] student /student/learn?lessonId=les_6c6f9e651cad4af2b0fb648790edf592 @375x812: overflow=0px, utf8Ok=true
+[PASS] student /student/subscription @375x812: overflow=0px, utf8Ok=true
+
+Routes/Auth/Responsive: 109/109 passed
+ConsoleErrors=0, PageErrors=0, FailedReq=0, HttpErrors=0, NotesReq=0
+
