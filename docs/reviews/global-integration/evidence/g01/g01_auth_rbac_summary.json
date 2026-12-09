@@ -1,0 +1,11 @@
+﻿{
+    "noPasswordHashLeak":  true,
+    "rolesVerified":  [
+                          "admin",
+                          "content",
+                          "teacher",
+                          "learner"
+                      ],
+    "aiIdorStatus":  404,
+    "registeredRoleForcedTo":  "learner"
+}

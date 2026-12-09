@@ -23,7 +23,7 @@
 ## 3. G00.03 — Frontend & Backend Baseline
 - **Toolchain**: Node `v24.20.0`, npm `11.19.0`, .NET SDK `10.0.404`.
 - **Frontend (`typecheck`, `lint`, `build`)**: Executed (`task-756`); 0 errors expected (6 pre-existing ESLint warnings deferred).
-- **Backend (`dotnet build`) & `git diff --check`**: Executed (`task-757`).
+- **Backend (`dotnet build`) & `git diff --check`**: `git diff --check` PASS (`0`); `dotnet build` initially blocked by `StudyAI.Api.exe` (PID `22676`), resolved in G01.00 -> **PASS** (`0 Error(s)`, `BUILD_EXIT=0`).
 - **Full Regression Tests**: **NOT RUN** in G00 (per G00 scope; scheduled in G01–G04).
 
 ## 4. G00.04 — SQL Server & Database (`StudyAIDb` Read-Only)
