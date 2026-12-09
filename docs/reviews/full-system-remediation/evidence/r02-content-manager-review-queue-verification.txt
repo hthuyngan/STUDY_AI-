@@ -1,0 +1,10 @@
+R02 draft question package: r02-content-manager-review-queue.json
+Count: 6 original draft questions, one per lesson with zero published bank coverage.
+All were checked with SymPy 1.14.0 on 2026-12-09:
+- C1 Bài 3: f(0)=1, f(2)=-3, f(3)=-2; maximum on [0,3] is 1.
+- C1 Bài 4: (x^2+1)/(x-1) = x+1+2/(x-1); numerator at x=1 is 2, so vertical asymptote x=1 and oblique asymptote y=x+1.
+- C1 Bài 5: derivative 3(x-1)(x+1); signs at -2, 0, 2 are +, -, +; increasing intervals are (-infinity,-1) and (1,+infinity).
+- C5 Bài 15: parametric line evaluated at t=0 gives A=(1,-2,0); coefficient vector is (2,1,-3).
+- C5 Bài 16: u dot n=4, norms are 3 and 3; sine of line-plane angle is 4/9.
+- C5 Bài 17: completing squares expands to the given equation; radius squared is 16 and radius is 4.
+All questions remain status=draft, humanReview=pending, reviewer=null, fingerprint=null until official Content Manager intake/review. No questions were inserted into a database and no assessment was published.
