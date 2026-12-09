@@ -1,0 +1,558 @@
+{
+  "authResults": [
+    {
+      "name": "Invalid login shows error state",
+      "pass": true,
+      "detail": "Email hoặc mật khẩu chưa đúng."
+    },
+    {
+      "name": "Forgot password link absent/handled without fake token reset",
+      "pass": true,
+      "detail": "No fake reset form"
+    },
+    {
+      "name": "Register & auto-redirect to /student/overview",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Protected route /admin blocked for learner",
+      "pass": true,
+      "detail": "http://127.0.0.1:5173/student/overview"
+    },
+    {
+      "name": "Browser back navigation (/student/practice -> /student/learn)",
+      "pass": true,
+      "detail": "http://127.0.0.1:5173/student/learn"
+    },
+    {
+      "name": "Browser forward navigation (/student/learn -> /student/practice)",
+      "pass": true,
+      "detail": "http://127.0.0.1:5173/student/practice"
+    },
+    {
+      "name": "Logout returns to login screen",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "routeResults": [
+    {
+      "name": "admin route /admin",
+      "pass": true,
+      "detail": "markers=Tổng quan|Quản trị"
+    },
+    {
+      "name": "admin route /admin?view=statistics",
+      "pass": true,
+      "detail": "markers=Thống kê"
+    },
+    {
+      "name": "admin route /admin?view=users",
+      "pass": true,
+      "detail": "markers=Người dùng"
+    },
+    {
+      "name": "admin route /admin?view=subscriptions",
+      "pass": true,
+      "detail": "markers=Gói"
+    },
+    {
+      "name": "admin route /admin?view=finance",
+      "pass": true,
+      "detail": "markers=Tài chính|VietQR|Nạp"
+    },
+    {
+      "name": "admin route /admin?view=courses",
+      "pass": true,
+      "detail": "markers=Khóa học"
+    },
+    {
+      "name": "admin route /admin?view=ai",
+      "pass": true,
+      "detail": "markers=AI|Provider|Nhà cung cấp"
+    },
+    {
+      "name": "admin route /admin?view=support",
+      "pass": true,
+      "detail": "markers=Hỗ trợ|Ticket"
+    },
+    {
+      "name": "admin route /admin?view=audit",
+      "pass": true,
+      "detail": "markers=Nhật ký"
+    },
+    {
+      "name": "admin route /admin?view=settings",
+      "pass": true,
+      "detail": "markers=Cài đặt"
+    },
+    {
+      "name": "content route /content/overview",
+      "pass": true,
+      "detail": "markers=Tổng quan|Nội dung"
+    },
+    {
+      "name": "content route /content/learning-materials",
+      "pass": true,
+      "detail": "markers=Học liệu|Chương|Bài học"
+    },
+    {
+      "name": "content route /content/questions",
+      "pass": true,
+      "detail": "markers=Ngân hàng"
+    },
+    {
+      "name": "content route /content/assessments",
+      "pass": true,
+      "detail": "markers=Đề"
+    },
+    {
+      "name": "content route /content/import-review",
+      "pass": true,
+      "detail": "markers=Nhập|Import"
+    },
+    {
+      "name": "content route /content/knowledge-sources",
+      "pass": true,
+      "detail": "markers=Nguồn"
+    },
+    {
+      "name": "content route /content/support",
+      "pass": true,
+      "detail": "markers=Hỗ trợ"
+    },
+    {
+      "name": "teacher route /teacher/overview",
+      "pass": true,
+      "detail": "markers=Tổng quan"
+    },
+    {
+      "name": "teacher route /teacher/schedule",
+      "pass": true,
+      "detail": "markers=Lịch"
+    },
+    {
+      "name": "teacher route /teacher/classrooms",
+      "pass": true,
+      "detail": "markers=Lớp học|Học sinh"
+    },
+    {
+      "name": "teacher route /teacher/courses",
+      "pass": true,
+      "detail": "markers=Khóa học|Tạo khóa học"
+    },
+    {
+      "name": "teacher route /teacher/materials",
+      "pass": true,
+      "detail": "markers=Học liệu|Tài liệu"
+    },
+    {
+      "name": "teacher route /teacher/assessment",
+      "pass": true,
+      "detail": "markers=Kiểm tra"
+    },
+    {
+      "name": "teacher route /teacher/analytics",
+      "pass": true,
+      "detail": "markers=Phân tích"
+    },
+    {
+      "name": "teacher route /teacher/ai-assistant",
+      "pass": true,
+      "detail": "markers=Trợ lý|AI"
+    },
+    {
+      "name": "teacher route /teacher/support",
+      "pass": true,
+      "detail": "markers=Hỗ trợ"
+    },
+    {
+      "name": "teacher route /teacher/profile",
+      "pass": true,
+      "detail": "markers=Hồ sơ"
+    },
+    {
+      "name": "student route /student/overview",
+      "pass": true,
+      "detail": "markers=Tổng quan|Học tập|Toán 12"
+    },
+    {
+      "name": "student route /student/learn?lessonId=les_6c6f9e651cad4af2b0fb648790edf592",
+      "pass": true,
+      "detail": "markers=Giới thiệu|Kiểm tra nhanh|Toán 12"
+    },
+    {
+      "name": "Student Lesson KaTeX rendered (.katex > 0)",
+      "pass": true,
+      "detail": "katexCount=9"
+    },
+    {
+      "name": "student route /student/practice",
+      "pass": true,
+      "detail": "markers=Luyện tập|Câu hỏi"
+    },
+    {
+      "name": "student route /student/assignments",
+      "pass": true,
+      "detail": "markers=Bài tập"
+    },
+    {
+      "name": "student route /student/progress",
+      "pass": true,
+      "detail": "markers=Kết quả"
+    },
+    {
+      "name": "student route /student/ai-tutor",
+      "pass": true,
+      "detail": "markers=Gia sư|AI"
+    },
+    {
+      "name": "student route /student/courses",
+      "pass": true,
+      "detail": "markers=Khóa học|Toán 12"
+    },
+    {
+      "name": "student route /student/classrooms",
+      "pass": true,
+      "detail": "markers=Lớp học|Tham gia"
+    },
+    {
+      "name": "student route /student/subscription",
+      "pass": true,
+      "detail": "markers=Gói|Ví"
+    },
+    {
+      "name": "student route /student/profile",
+      "pass": true,
+      "detail": "markers=Hồ sơ|Thông tin"
+    },
+    {
+      "name": "student route /student/support",
+      "pass": true,
+      "detail": "markers=Hỗ trợ|Ticket"
+    },
+    {
+      "name": "Student /student/notes redirected & Notes UI absent",
+      "pass": true,
+      "detail": "http://127.0.0.1:5173/student/learn"
+    }
+  ],
+  "responsiveResults": [
+    {
+      "name": "admin dashboard @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "admin statistics @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "admin users @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "admin subscriptions @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "admin finance @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "admin courses @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "admin ai @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "admin support @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "admin audit @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "admin settings @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "admin /admin @768x1024",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "admin /admin?view=users @768x1024",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "admin /admin?view=finance @768x1024",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "admin /admin @375x812",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "admin /admin?view=users @375x812",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "admin /admin?view=finance @375x812",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "content overview @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "content learning-materials @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "content questions @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "content assessments @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "content import-review @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "content knowledge-sources @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "content support @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "content /content/overview @768x1024",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "content /content/learning-materials @768x1024",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "content /content/questions @768x1024",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "content /content/overview @375x812",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "content /content/learning-materials @375x812",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "content /content/questions @375x812",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "teacher overview @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "teacher schedule @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "teacher classrooms @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "teacher courses @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "teacher materials @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "teacher assessment @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "teacher analytics @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "teacher ai-assistant @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "teacher support @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "teacher profile @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "teacher /teacher/overview @768x1024",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "teacher /teacher/classrooms @768x1024",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "teacher /teacher/assessment @768x1024",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "teacher /teacher/overview @375x812",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "teacher /teacher/classrooms @375x812",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "teacher /teacher/assessment @375x812",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "student overview @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "student learn @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "student practice @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "student assignments @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "student progress @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "student ai-tutor @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "student courses @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "student classrooms @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "student subscription @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "student profile @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "student support @1440x900",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "student /student/overview @768x1024",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "student /student/learn?lessonId=les_6c6f9e651cad4af2b0fb648790edf592 @768x1024",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "student /student/subscription @768x1024",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "student /student/overview @375x812",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "student /student/learn?lessonId=les_6c6f9e651cad4af2b0fb648790edf592 @375x812",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    },
+    {
+      "name": "student /student/subscription @375x812",
+      "pass": true,
+      "detail": "overflow=0px, utf8Ok=true"
+    }
+  ],
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "httpErrors": [],
+  "notesRequests": []
+}

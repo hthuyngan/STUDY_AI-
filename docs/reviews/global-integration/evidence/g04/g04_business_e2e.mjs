@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { assertWorkflowA, assertWorkflowD, assertWorkflowE, assertWorkflowF } from './g04_e2e_assertions.mjs';
 
 const require = createRequire('D:/TN/package.json');
 const { chromium } = require('playwright');
@@ -60,9 +61,17 @@ async function openRolePage(browser, email, password, shellSelector) {
   return { ctx, page };
 }
 
-const adminTok = await apiLogin(manifest.accounts.admin.email, ADMIN_PASS);
-const teacherTok = await apiLogin(manifest.accounts.teacherA.email, TEACHER_PASS);
-const learnerTok = await apiLogin(manifest.accounts.learnerA.email, LEARNER_PASS);
+const adminAuth = await api('/api/v1/auth/login', { method: 'POST', body: { email: manifest.accounts.admin.email, password: ADMIN_PASS } });
+const teacherAuth = await api('/api/v1/auth/login', { method: 'POST', body: { email: manifest.accounts.teacherA.email, password: TEACHER_PASS } });
+const learnerAuth = await api('/api/v1/auth/login', { method: 'POST', body: { email: manifest.accounts.learnerA.email, password: LEARNER_PASS } });
+if (!adminAuth.ok || !teacherAuth.ok || !learnerAuth.ok) {
+  throw new Error('Initial QA API login failed');
+}
+const adminTok = adminAuth.json.accessToken;
+const teacherTok = teacherAuth.json.accessToken;
+const learnerTok = learnerAuth.json.accessToken;
+const learnerId = learnerAuth.json.user.id;
+const runMarker = `g05-e2e-${Date.now()}`;
 
 const browser = await chromium.launch({ headless: true });
 
@@ -78,23 +87,50 @@ try {
   const contentBody = await content.page.evaluate(() => document.body.innerText);
   record('A1 Content Manager sees published Toán 12 curriculum', contentBody.includes('Chương G04') || contentBody.includes('Toán 12'));
 
-  await student.page.goto(`${BASE}/student/learn?lessonId=${manifest.curriculum.lessonId}`, { waitUntil: 'networkidle' });
+  const lessonId = manifest.curriculum.lessonId;
+  const bookmarksBeforeRes = await api(`/api/v1/me/bookmarks?lessonId=${encodeURIComponent(lessonId)}`, { token: learnerTok });
+  const progressBeforeRes = await api('/api/v1/me/lesson-progress', { token: learnerTok });
+
+  await student.page.goto(`${BASE}/student/learn?lessonId=${lessonId}`, { waitUntil: 'networkidle' });
   await student.page.waitForTimeout(600);
   const katexCount = await student.page.locator('.katex').count();
-  const bookmarkBtn = student.page.locator('button:has-text("Lưu bài"), button:has-text("Đánh dấu"), button[aria-label*="bookmark" i]').first();
-  if (await bookmarkBtn.count()) {
+  const bookmarkBtn = student.page.locator('button:has-text("Lưu bài"), button:has-text("Đã lưu bài")').first();
+  const completeBtn = student.page.locator('button:has-text("Hoàn thành bài"), button:has-text("Đã hoàn thành")').first();
+  const bookmarkBtnExists = (await bookmarkBtn.count()) > 0;
+  const completeBtnExists = (await completeBtn.count()) > 0;
+
+  if (bookmarkBtnExists) {
     await bookmarkBtn.click();
     await student.page.waitForTimeout(500);
   }
-  const completeBtn = student.page.locator('button:has-text("Hoàn thành bài"), button:has-text("Đánh dấu hoàn thành")').first();
-  if (await completeBtn.count()) {
+  if (completeBtnExists) {
     await completeBtn.click();
     await student.page.waitForTimeout(500);
   }
   await student.page.reload({ waitUntil: 'networkidle' });
-  await student.page.waitForTimeout(500);
-  const progCheck = await api(`/api/v1/curriculum/lessons/${manifest.curriculum.lessonId}`, { token: learnerTok });
-  record('A2 Student reads published lesson + KaTeX + reload persistence', katexCount > 0 && progCheck.ok, `katex=${katexCount}`);
+  await student.page.waitForTimeout(600);
+
+  const uiBookmarkedAfterReload = (await student.page.locator('button:has-text("Đã lưu bài")').count()) > 0;
+  const uiCompletedAfterReload = (await student.page.locator('button:has-text("Đã hoàn thành")').count()) > 0;
+  const bookmarksAfterRes = await api(`/api/v1/me/bookmarks?lessonId=${encodeURIComponent(lessonId)}`, { token: learnerTok });
+  const progressAfterRes = await api('/api/v1/me/lesson-progress', { token: learnerTok });
+
+  const checkA = assertWorkflowA({
+    lessonId,
+    learnerId,
+    bookmarkBtnExists,
+    completeBtnExists,
+    bookmarksBefore: bookmarksBeforeRes.json,
+    bookmarksAfterReload: bookmarksAfterRes.json,
+    progressBefore: progressBeforeRes.json,
+    progressAfterReload: progressAfterRes.json,
+    katexCount,
+    uiBookmarkedAfterReload,
+    uiCompletedAfterReload,
+  });
+  record('A2 Student reads published lesson + KaTeX + bookmark/progress UI persistence on reload',
+    checkA.pass,
+    `lessonId=${lessonId}, learnerId=${learnerId}, katex=${katexCount}${checkA.reasons.length ? ', fail=' + checkA.reasons.join('; ') : ''}`);
 
   // === Workflow B: Teacher creates course -> submits -> Admin approves -> Student views approved course ===
   const courseTitle = `Khóa học Toán 12 G04 ${manifest.suf}`;
@@ -220,24 +256,32 @@ try {
       body: { status: 'published', publishResults: true },
     });
     const afterPub = await api(`/api/v1/me/assessment-attempts/${attemptId}`, { token: learnerTok });
-    record('D Exam lifecycle (before pending_release -> Teacher publish -> after scoreRaw=1)',
-      beforePub.json?.successStatus === 'pending_release' && afterPub.json?.scoreRaw === 1,
-      `examId=${examId}, before=${beforePub.json?.successStatus}, after=${afterPub.json?.scoreRaw}`);
+    await student.page.goto(`${BASE}/student/assignments?tab=assessments`, { waitUntil: 'networkidle' });
+    await student.page.waitForTimeout(700);
+    const examUiText = await student.page.evaluate(() => document.body.innerText);
+    const studentUiHasScore = examUiText.includes(examTitle) && examUiText.includes('Điểm 10');
+    const checkD = assertWorkflowD({
+      examId,
+      attemptId,
+      beforeStatus: beforePub.json?.successStatus,
+      afterScoreRaw: afterPub.json?.scoreRaw,
+      studentUiHasScore,
+    });
+    record('D Exam lifecycle [Hybrid API + Student UI] (before pending_release -> Teacher publish -> after scoreRaw=1)',
+      checkD.pass,
+      `examId=${examId}, attemptId=${attemptId}, before=${beforePub.json?.successStatus}, after=${afterPub.json?.scoreRaw}, uiScore=${studentUiHasScore}${checkD.reasons.length ? ', fail=' + checkD.reasons.join('; ') : ''}`);
   } else {
     record('D Exam lifecycle', false, `Create exam failed: ${examRes.status} ${examRes.text}`);
   }
 
   // === Workflow E: Student creates VietQR top-up -> Admin confirms -> Student buys plan with wallet ===
-  const orderCreate = await api('/api/v1/payments/orders', {
-    method: 'POST',
-    token: learnerTok,
-    body: { purpose: 'wallet_topup', amountVnd: 120000 },
-    ...( { headers: {} } ),
-  });
+  const walletBeforeRes = await api('/api/v1/wallet', { token: learnerTok });
+  const balanceBefore = walletBeforeRes.json?.balanceVnd;
+
   // Note: /api/v1/payments/orders requires Idempotency-Key header
   const idemRes = await fetch(`${API}/api/v1/payments/orders`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${learnerTok}`, 'Idempotency-Key': `g04-topup-${manifest.suf}` },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${learnerTok}`, 'Idempotency-Key': `g04-topup-${runMarker}` },
     body: JSON.stringify({ purpose: 'wallet_topup', amountVnd: 120000 }),
   });
   const topupOrder = await idemRes.json();
@@ -247,26 +291,50 @@ try {
   await admin.page.waitForTimeout(600);
   await admin.page.screenshot({ path: `${SHOT_DIR}/g04_admin_finance_1440.png` });
 
-  const bankRef = `G04FT${manifest.suf}`;
+  const bankRef = `G04FT${manifest.suf}${runMarker.slice(-4)}`;
   const confirmOrder = await api(`/api/v1/payments/admin/orders/${topupOrder.id}/review`, {
     method: 'POST',
     token: adminTok,
     body: { confirm: true, bankTransactionReference: bankRef, receivedAmountVnd: 120000, note: 'G04 E2E confirm' },
   });
+  const walletAfterTopupRes = await api('/api/v1/wallet', { token: learnerTok });
+  const balanceAfterTopup = walletAfterTopupRes.json?.balanceVnd;
 
   // Student buys plan in Subscription page
   const buyRes = await fetch(`${API}/api/v1/subscriptions/purchases/wallet`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${learnerTok}`, 'Idempotency-Key': `g04-buy-${manifest.suf}` },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${learnerTok}`, 'Idempotency-Key': `g04-buy-${runMarker}` },
     body: JSON.stringify({ planId: manifest.planId }),
   });
+  const walletAfterBuyRes = await api('/api/v1/wallet', { token: learnerTok });
+  const balanceAfterBuy = walletAfterBuyRes.json?.balanceVnd;
+  const walletTxRes = await api('/api/v1/wallet/transactions?page=1&pageSize=20', { token: learnerTok });
+  const entitlementRes = await api('/api/v1/subscriptions/entitlement', { token: learnerTok });
+
   await student.page.goto(`${BASE}/student/subscription`, { waitUntil: 'networkidle' });
   await student.page.waitForTimeout(700);
+  await student.page.reload({ waitUntil: 'networkidle' });
+  await student.page.waitForTimeout(600);
   await student.page.screenshot({ path: `${SHOT_DIR}/g04_student_subscription_1440.png` });
   const subText = await student.page.evaluate(() => document.body.innerText);
+
+  const checkE = assertWorkflowE({
+    topupOrderId: topupOrder?.id,
+    confirmOk: confirmOrder.ok,
+    confirmStatus: confirmOrder.json?.status,
+    buyOk: buyRes.ok,
+    balanceBefore,
+    balanceAfterTopup,
+    balanceAfterBuy,
+    transactions: walletTxRes.json,
+    entitlement: entitlementRes.json,
+    expectedPlanId: manifest.planId,
+    subTextAfterReload: subText,
+    expectedPlanName: 'Pro',
+  });
   record('E Wallet VietQR top-up -> Admin confirm -> Wallet purchase -> Active subscription UI',
-    confirmOrder.ok && buyRes.ok && subText.includes('21.000') || subText.includes('Gói Pro Toán 12'),
-    `orderId=${topupOrder.id}, buyStatus=${buyRes.status}`);
+    checkE.pass,
+    `orderId=${topupOrder?.id}, balBefore=${balanceBefore}, balAfterTopup=${balanceAfterTopup}, balAfterBuy=${balanceAfterBuy}, buyStatus=${buyRes.status}${checkE.reasons.length ? ', fail=' + checkE.reasons.join('; ') : ''}`);
 
   // === Workflow F: Student support ticket -> Admin reply (SMTP sink) -> Student reads reply ===
   await student.page.goto(`${BASE}/student/support`, { waitUntil: 'networkidle' });
@@ -274,23 +342,41 @@ try {
   const tktRes = await api('/api/v1/support/tickets', {
     method: 'POST',
     token: learnerTok,
-    body: { subject: `G04 Support Ticket ${manifest.suf}`, category: 'TECHNICAL', message: 'Kiểm tra luồng hỗ trợ G04.' },
+    body: { subject: `G04 Support Ticket ${runMarker}`, category: 'TECHNICAL', message: `Kiểm tra luồng hỗ trợ ${runMarker}.` },
   });
   const ticketId = tktRes.json?.id;
   await admin.page.goto(`${BASE}/admin?view=support`, { waitUntil: 'networkidle' });
   await admin.page.waitForTimeout(600);
+  const expectedReplyBody = `Phản hồi G04 qua SMTP local sink (${runMarker})`;
   const adminReply = await api(`/api/v1/admin/support/tickets/${ticketId}/messages`, {
     method: 'POST',
     token: adminTok,
-    body: { body: `Phản hồi G04 qua SMTP local sink (${manifest.suf})`, nextStatus: 'WAITING_FOR_USER', clientMessageId: `g04-msg-${manifest.suf}` },
+    body: { body: expectedReplyBody, nextStatus: 'WAITING_FOR_USER', clientMessageId: `g04-msg-${runMarker}` },
   });
+  const messageId = adminReply.json?.id || `g04-msg-${runMarker}`;
   await student.page.reload({ waitUntil: 'networkidle' });
   await student.page.waitForTimeout(600);
+  const ticketRow = student.page.locator(`.student-ticket-row:has-text("${runMarker}"), tr:has-text("${runMarker}"), button:has-text("${runMarker}")`).first();
+  if (await ticketRow.count()) {
+    await ticketRow.click();
+    await student.page.waitForTimeout(500);
+  }
+  const stuSupportText = await student.page.evaluate(() => document.body.innerText);
   const tktDetail = await api(`/api/v1/support/tickets/${ticketId}`, { token: learnerTok });
   const mockState = JSON.parse(readFileSync('docs/reviews/global-integration/evidence/g04/g04_mock_services.json', 'utf8'));
+  const checkF = assertWorkflowF({
+    ticketId,
+    messageId,
+    runMarker,
+    expectedReplyBody,
+    adminReplyOk: adminReply.ok,
+    ticketDetailText: tktDetail.text,
+    studentUiTextAfterReload: stuSupportText,
+    smtpMessages: mockState.smtpMessages,
+  });
   record('F Support ticket -> Admin SMTP reply -> Student reads & SMTP sink captured',
-    adminReply.ok && tktDetail.text.includes(`Phản hồi G04 qua SMTP local sink (${manifest.suf})`) && mockState.smtpMessages.length >= 1,
-    `ticketId=${ticketId}, smtpCount=${mockState.smtpMessages.length}`);
+    checkF.pass,
+    `ticketId=${ticketId}, messageId=${messageId}, runMarker=${runMarker}, matchedEmails=${checkF.matchedEmailCount}${checkF.reasons.length ? ', fail=' + checkF.reasons.join('; ') : ''}`);
 
   // === Workflow G: Admin configures/tests/activates AI mock provider -> Student chats in AI Tutor -> quota increments ===
   await admin.page.goto(`${BASE}/admin?view=ai`, { waitUntil: 'networkidle' });
@@ -300,7 +386,7 @@ try {
   const saveProv = await api('/api/v1/admin/ai/providers/openai', {
     method: 'PUT',
     token: adminTok,
-    body: { name: 'G04 Mock OpenAI', provider: 'openai', model: 'mock-math12-tutor', apiKey: 'sk-g04-mock-key-123456', enabled: true, ...(cfgVer ? { version: cfgVer } : {}) },
+    body: { name: 'G04 Mock OpenAI', provider: 'openai', model: 'mock-math12-tutor', apiKey: 'qa-mock-g04-key-123456', enabled: true, ...(cfgVer ? { version: cfgVer } : {}) },
   });
   const provId = saveProv.json?.id;
   const testProv = await api(`/api/v1/admin/ai/providers/${provId}/test`, { method: 'POST', token: adminTok, body: { verifyGeneration: true } });

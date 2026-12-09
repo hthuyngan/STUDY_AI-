@@ -1,41 +1,41 @@
 {
   "apiOrigin": "http://127.0.0.1:8000",
-  "suf": "452862",
+  "suf": "634924",
   "accounts": {
     "admin": {
-      "id": "usr_admin_39fdc1faf1884a6aba1b6cdd153b59c5",
+      "id": "usr_admin_41f059fe6054422386b993480f44b8b5",
       "email": "admin@studyai.internal"
     },
     "content": {
-      "id": "usr_content_4b23cdbf697b484dafa3f4007665d0ae",
+      "id": "usr_content_e1f06b03838a42ebb24495d91b550411",
       "email": "content@studyai.internal"
     },
     "teacherA": {
-      "id": "usr_f255af048f8f4ad89789844ec0993866",
+      "id": "usr_8c43dff4a0064e969d153834f4e31745",
       "email": "teacher_a_g04@studyai.internal"
     },
     "teacherB": {
-      "id": "usr_137287f2f29a4677bdae3e90b19c9d46",
+      "id": "usr_550598fb59a549959374900d7fd9c10b",
       "email": "teacher_b_g04@studyai.internal"
     },
     "learnerA": {
-      "id": "usr_learner_77ce8b2f89a84e75a025c5b8feac301a",
+      "id": "usr_learner_06ea338d21ee44f7bff2280315a51da4",
       "email": "learner@studyai.internal"
     },
     "learnerB": {
-      "id": "usr_9f7ed71a6a9341209a4bb3c644b978ef",
+      "id": "usr_e34097073e06490e942d2220579c3bc4",
       "email": "learner_b_g04@studyai.internal"
     }
   },
   "curriculum": {
-    "subjectId": "subj_194706c8e53d4c3",
-    "curriculumId": "cur_975402ccabd14205",
-    "editionId": "ced_316f513314634724",
-    "chapterId": "chp_67cf88c476ca4a8cb17ea7c3e6bd750c",
-    "topicId": "top_05698f992171454e8829bb921c9f5a24",
-    "lessonId": "les_0ab3f4796e9147dc950b57d63009b7bf",
-    "questionId": "qst_8d82a30dfac340b19ade287d77015390",
-    "assessmentId": "asm_d76b3b5b13574f4e88ec6362c1da24ba"
+    "subjectId": "subj_125fd799262e4d4",
+    "curriculumId": "cur_a0bbf31fb96b4075",
+    "editionId": "ced_dbb8a968520e43ae",
+    "chapterId": "chp_495ee20880834139a981556c7ba25d19",
+    "topicId": "top_1b580b0baed94d518401c7689c6a07d3",
+    "lessonId": "les_6c6f9e651cad4af2b0fb648790edf592",
+    "questionId": "qst_03b34c38266747c795b25429e59d8bd0",
+    "assessmentId": "asm_4332d8b98d254b5881b1b922bfa92193"
   },
-  "planId": "g04_pro_452862"
+  "planId": "g04_pro_634924"
 }

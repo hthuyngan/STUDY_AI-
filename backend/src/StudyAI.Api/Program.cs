@@ -184,16 +184,7 @@ builder.Services.AddScoped<StudyAI.Features.Student.ISubscriptionsService, Study
 builder.Services.AddHttpClient();
 builder.Services.AddHttpClient("ai-provider", client => client.Timeout = Timeout.InfiniteTimeSpan)
     .ConfigurePrimaryHttpMessageHandler(() =>
-    {
-        var mockBase = builder.Environment.IsEnvironment("Testing")
-            ? builder.Configuration["AiProviders:MockBaseUrl"]
-            : null;
-        if (!string.IsNullOrWhiteSpace(mockBase) && Uri.TryCreate(mockBase, UriKind.Absolute, out var mockUri) && mockUri.IsLoopback)
-        {
-            return new TestingLoopbackRewriteHandler(mockUri);
-        }
-        return new HttpClientHandler();
-    });
+        TestingAiMockHandlerFactory.CreatePrimaryHandler(builder.Environment, builder.Configuration));
 builder.Services.AddScoped<RuntimeLlmProvider>();
 builder.Services.AddScoped<ILlmProvider>(sp => sp.GetRequiredService<RuntimeLlmProvider>());
 
@@ -668,21 +659,3 @@ static string ReadMaskedPassword()
 }
 
 public partial class Program { }
-
-internal sealed class TestingLoopbackRewriteHandler(Uri mockBaseUri) : HttpClientHandler
-{
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-    {
-        if (request.RequestUri != null)
-        {
-            var builder = new UriBuilder(request.RequestUri)
-            {
-                Scheme = mockBaseUri.Scheme,
-                Host = mockBaseUri.Host,
-                Port = mockBaseUri.Port
-            };
-            request.RequestUri = builder.Uri;
-        }
-        return base.SendAsync(request, cancellationToken);
-    }
-}

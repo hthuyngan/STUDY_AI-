@@ -35,7 +35,8 @@ public sealed class AiProviderRuntimeCatalog
 }
 
 public sealed class AiProviderBootstrapService(IServiceScopeFactory scopeFactory, AiProviderRuntimeCatalog catalog,
-    IDataProtectionProvider protectionProvider, IConfiguration configuration, ILogger<AiProviderBootstrapService> logger) : BackgroundService
+    IDataProtectionProvider protectionProvider, IConfiguration configuration, IHostEnvironment environment,
+    ILogger<AiProviderBootstrapService> logger) : BackgroundService
 {
     private const string SettingId = "ai_providers";
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -91,6 +92,10 @@ public sealed class AiProviderBootstrapService(IServiceScopeFactory scopeFactory
         // Legacy environment configuration remains an unverified fallback until an Admin activates a saved provider.
         var provider = (configuration["Llm:Provider"] ?? configuration["Llm:ProviderName"] ?? "").Trim().ToLowerInvariant();
         var key = configuration["Llm:ApiKey"] ?? Environment.GetEnvironmentVariable("STUDY_AI_LLM_API_KEY");
+        if (environment.IsEnvironment("Testing") && !TestingAiMockHandlerFactory.IsQaMockCredential(key))
+        {
+            key = null;
+        }
         var model = configuration["Llm:Model"] ?? Environment.GetEnvironmentVariable("STUDY_AI_LLM_DEFAULT_MODEL");
         if (provider is "gemini" or "google" or "openai" or "openrouter" && !string.IsNullOrWhiteSpace(key) && !string.IsNullOrWhiteSpace(model))
             catalog.SetActive(new("environment", "Environment configuration", NormalizeProvider(provider), model.Trim(), key, true));

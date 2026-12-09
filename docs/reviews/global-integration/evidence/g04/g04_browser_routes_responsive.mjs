@@ -1,5 +1,12 @@
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import {
+  checkRouteMarkers,
+  evaluateHarnessExit,
+  shouldExempt401,
+  shouldExemptConsoleError,
+  shouldExemptFailedRequest,
+} from './g04_harness_checks.mjs';
 
 const require = createRequire('D:/TN/package.json');
 const { chromium } = require('playwright');
@@ -29,18 +36,18 @@ function record(list, name, pass, detail = '') {
   console.log(`[${pass ? 'PASS' : 'FAIL'}] ${name}${detail ? ': ' + detail : ''}`);
 }
 
-function attachListeners(page, label, allowAuthNegative = false) {
+function attachListeners(page, label, state) {
   page.on('console', msg => {
     if (msg.type() === 'error') {
       const text = msg.text();
-      if (text.includes('status of 401 (Unauthorized)')) return;
+      if (shouldExemptConsoleError({ text, isLoggedIn: state.isLoggedIn, expectNegativeLogin401: state.expectNegativeLogin401 })) return;
       consoleErrors.push({ context: label, text });
     }
   });
   page.on('pageerror', err => pageErrors.push({ context: label, text: String(err) }));
   page.on('requestfailed', req => {
     const err = req.failure()?.errorText || 'failed';
-    if (err === 'net::ERR_ABORTED') return;
+    if (shouldExemptFailedRequest(err)) return;
     failedRequests.push({ context: label, url: req.url(), error: err });
   });
   page.on('request', req => {
@@ -53,20 +60,19 @@ function attachListeners(page, label, allowAuthNegative = false) {
     if (status >= 500) {
       httpErrors.push({ context: label, status, url });
     } else if (status === 401 || status === 403 || status === 404) {
-      // Pre-login /auth/refresh 401 is expected contract when no cookie/session exists
-      if (status === 401 && url.includes('/api/v1/auth/refresh')) return;
-      if (allowAuthNegative && status === 401 && url.includes('/api/v1/auth/login')) return;
+      if (shouldExempt401({ status, url, isLoggedIn: state.isLoggedIn, expectNegativeLogin401: state.expectNegativeLogin401 })) return;
       httpErrors.push({ context: label, status, url });
     }
   });
 }
 
-async function loginUi(page, email, password, shellSelector) {
+async function loginUi(page, email, password, shellSelector, state) {
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await page.fill('input[type="email"]', email);
   await page.fill('input[type="password"]', password);
   await page.click('button[type="submit"]');
   await page.waitForSelector(shellSelector, { timeout: 15000 });
+  state.isLoggedIn = true;
 }
 
 async function checkOverflow(page, role, routeName, vp) {
@@ -93,15 +99,18 @@ try {
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
-    attachListeners(page, 'G04.01-Auth', true);
+    const authState = { isLoggedIn: false, expectNegativeLogin401: false };
+    attachListeners(page, 'G04.01-Auth', authState);
 
     await page.goto(BASE, { waitUntil: 'networkidle' });
-    // Negative login test
+    // Negative login test (intentional 401 on /api/v1/auth/login)
+    authState.expectNegativeLogin401 = true;
     await page.fill('input[type="email"]', 'learner@studyai.internal');
     await page.fill('input[type="password"]', 'WrongPass@999');
     await page.click('button[type="submit"]');
     const alertEl = page.locator('.login-error p[role="alert"]');
     await alertEl.waitFor({ state: 'visible', timeout: 10000 });
+    authState.expectNegativeLogin401 = false;
     const errText = await alertEl.innerText();
     record(authResults, 'Invalid login shows error state', errText.trim().length > 0, errText.trim());
 
@@ -125,6 +134,7 @@ try {
     await page.fill('#register-confirm', 'QaUser@123456!');
     await page.click('button[type="submit"]');
     await page.waitForSelector('.student-shell', { timeout: 15000 });
+    authState.isLoggedIn = true;
     record(authResults, 'Register & auto-redirect to /student/overview', page.url().includes('/student/'));
 
     // Protected route check: learner navigating to /admin redirects back to /student/
@@ -146,6 +156,7 @@ try {
     await page.click('.account-trigger');
     await page.click('.account-menu button:has-text("Đăng xuất")');
     await page.waitForSelector('input[type="email"]', { timeout: 10000 });
+    authState.isLoggedIn = false;
     record(authResults, 'Logout returns to login screen', true);
 
     await ctx.close();
@@ -159,16 +170,16 @@ try {
       pass: ADMIN_PASS,
       shell: '.sidebar',
       routes: [
-        { name: 'dashboard', path: '/admin' },
-        { name: 'statistics', path: '/admin?view=statistics' },
-        { name: 'users', path: '/admin?view=users' },
-        { name: 'subscriptions', path: '/admin?view=subscriptions' },
-        { name: 'finance', path: '/admin?view=finance' },
-        { name: 'courses', path: '/admin?view=courses' },
-        { name: 'ai', path: '/admin?view=ai' },
-        { name: 'support', path: '/admin?view=support' },
-        { name: 'audit', path: '/admin?view=audit' },
-        { name: 'settings', path: '/admin?view=settings' },
+        { name: 'dashboard', path: '/admin', markers: ['Tổng quan', 'Quản trị'] },
+        { name: 'statistics', path: '/admin?view=statistics', markers: ['Thống kê', 'Số liệu'] },
+        { name: 'users', path: '/admin?view=users', markers: ['Người dùng', 'Tài khoản'] },
+        { name: 'subscriptions', path: '/admin?view=subscriptions', markers: ['Gói', 'Đăng ký'] },
+        { name: 'finance', path: '/admin?view=finance', markers: ['Tài chính', 'VietQR', 'Nạp'] },
+        { name: 'courses', path: '/admin?view=courses', markers: ['Khóa học', 'Duyệt'] },
+        { name: 'ai', path: '/admin?view=ai', markers: ['AI', 'Provider', 'Nhà cung cấp'] },
+        { name: 'support', path: '/admin?view=support', markers: ['Hỗ trợ', 'Ticket'] },
+        { name: 'audit', path: '/admin?view=audit', markers: ['Nhật ký', 'Audit'] },
+        { name: 'settings', path: '/admin?view=settings', markers: ['Cài đặt', 'Thiết lập'] },
       ],
       respPaths: ['/admin', '/admin?view=users', '/admin?view=finance'],
     },
@@ -178,13 +189,13 @@ try {
       pass: CONTENT_PASS,
       shell: '.content-shell',
       routes: [
-        { name: 'overview', path: '/content/overview' },
-        { name: 'learning-materials', path: '/content/learning-materials' },
-        { name: 'questions', path: '/content/questions' },
-        { name: 'assessments', path: '/content/assessments' },
-        { name: 'import-review', path: '/content/import-review' },
-        { name: 'knowledge-sources', path: '/content/knowledge-sources' },
-        { name: 'support', path: '/content/support' },
+        { name: 'overview', path: '/content/overview', markers: ['Tổng quan', 'Nội dung'] },
+        { name: 'learning-materials', path: '/content/learning-materials', markers: ['Học liệu', 'Chương', 'Bài học'] },
+        { name: 'questions', path: '/content/questions', markers: ['Câu hỏi', 'Ngân hàng'] },
+        { name: 'assessments', path: '/content/assessments', markers: ['Bài đánh giá', 'Đề'] },
+        { name: 'import-review', path: '/content/import-review', markers: ['Nhập', 'Import', 'Duyệt'] },
+        { name: 'knowledge-sources', path: '/content/knowledge-sources', markers: ['Nguồn', 'Kiến thức'] },
+        { name: 'support', path: '/content/support', markers: ['Hỗ trợ', 'Ticket'] },
       ],
       respPaths: ['/content/overview', '/content/learning-materials', '/content/questions'],
     },
@@ -194,16 +205,16 @@ try {
       pass: TEACHER_PASS,
       shell: '.teacher-shell',
       routes: [
-        { name: 'overview', path: '/teacher/overview' },
-        { name: 'schedule', path: '/teacher/schedule' },
-        { name: 'classrooms', path: '/teacher/classrooms' },
-        { name: 'courses', path: '/teacher/courses' },
-        { name: 'materials', path: '/teacher/materials' },
-        { name: 'assessment', path: '/teacher/assessment' },
-        { name: 'analytics', path: '/teacher/analytics' },
-        { name: 'ai-assistant', path: '/teacher/ai-assistant' },
-        { name: 'support', path: '/teacher/support' },
-        { name: 'profile', path: '/teacher/profile' },
+        { name: 'overview', path: '/teacher/overview', markers: ['Tổng quan', 'Giáo viên'] },
+        { name: 'schedule', path: '/teacher/schedule', markers: ['Lịch', 'Thời khóa biểu'] },
+        { name: 'classrooms', path: '/teacher/classrooms', markers: ['Lớp học', 'Học sinh'] },
+        { name: 'courses', path: '/teacher/courses', markers: ['Khóa học', 'Tạo khóa học'] },
+        { name: 'materials', path: '/teacher/materials', markers: ['Học liệu', 'Tài liệu'] },
+        { name: 'assessment', path: '/teacher/assessment', markers: ['Kiểm tra', 'Đánh giá'] },
+        { name: 'analytics', path: '/teacher/analytics', markers: ['Phân tích', 'Thống kê'] },
+        { name: 'ai-assistant', path: '/teacher/ai-assistant', markers: ['Trợ lý', 'AI'] },
+        { name: 'support', path: '/teacher/support', markers: ['Hỗ trợ', 'Ticket'] },
+        { name: 'profile', path: '/teacher/profile', markers: ['Hồ sơ', 'Tài khoản'] },
       ],
       respPaths: ['/teacher/overview', '/teacher/classrooms', '/teacher/assessment'],
     },
@@ -213,17 +224,17 @@ try {
       pass: LEARNER_PASS,
       shell: '.student-shell',
       routes: [
-        { name: 'overview', path: '/student/overview' },
-        { name: 'learn', path: `/student/learn?lessonId=${manifest.curriculum.lessonId}` },
-        { name: 'practice', path: '/student/practice' },
-        { name: 'assignments', path: '/student/assignments' },
-        { name: 'progress', path: '/student/progress' },
-        { name: 'ai-tutor', path: '/student/ai-tutor' },
-        { name: 'courses', path: '/student/courses' },
-        { name: 'classrooms', path: '/student/classrooms' },
-        { name: 'subscription', path: '/student/subscription' },
-        { name: 'profile', path: '/student/profile' },
-        { name: 'support', path: '/student/support' },
+        { name: 'overview', path: '/student/overview', markers: ['Tổng quan', 'Học tập', 'Toán 12'] },
+        { name: 'learn', path: `/student/learn?lessonId=${manifest.curriculum.lessonId}`, markers: ['Giới thiệu', 'Kiểm tra nhanh', 'Toán 12'] },
+        { name: 'practice', path: '/student/practice', markers: ['Luyện tập', 'Câu hỏi'] },
+        { name: 'assignments', path: '/student/assignments', markers: ['Bài tập', 'Kiểm tra'] },
+        { name: 'progress', path: '/student/progress', markers: ['Tiến độ', 'Kết quả'] },
+        { name: 'ai-tutor', path: '/student/ai-tutor', markers: ['Gia sư', 'AI'] },
+        { name: 'courses', path: '/student/courses', markers: ['Khóa học', 'Toán 12'] },
+        { name: 'classrooms', path: '/student/classrooms', markers: ['Lớp học', 'Tham gia'] },
+        { name: 'subscription', path: '/student/subscription', markers: ['Gói', 'Ví'] },
+        { name: 'profile', path: '/student/profile', markers: ['Hồ sơ', 'Thông tin'] },
+        { name: 'support', path: '/student/support', markers: ['Hỗ trợ', 'Ticket'] },
       ],
       respPaths: ['/student/overview', `/student/learn?lessonId=${manifest.curriculum.lessonId}`, '/student/subscription'],
     },
@@ -232,16 +243,19 @@ try {
   for (const r of roles) {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
-    attachListeners(page, `Role-${r.role}`, false);
-    await loginUi(page, r.email, r.pass, r.shell);
+    const roleState = { isLoggedIn: false, expectNegativeLogin401: false };
+    attachListeners(page, `Role-${r.role}`, roleState);
+    await loginUi(page, r.email, r.pass, r.shell, roleState);
 
     for (const rt of r.routes) {
       await page.goto(`${BASE}${rt.path}`, { waitUntil: 'networkidle' });
       await page.waitForSelector(r.shell, { timeout: 10000 });
       await page.waitForTimeout(400);
       await checkOverflow(page, r.role, rt.name, { width: 1440, height: 900 });
-      const textLen = await page.evaluate(() => (document.body?.innerText || '').trim().length);
-      record(routeResults, `${r.role} route ${rt.path}`, textLen > 20);
+      const bodyText = await page.evaluate(() => document.body?.innerText || '');
+      const markerCheck = checkRouteMarkers(bodyText, rt.markers || []);
+      record(routeResults, `${r.role} route ${rt.path}`, markerCheck.ok,
+        markerCheck.ok ? `markers=${markerCheck.matchedMarkers.join('|')}` : `missing markers=${(rt.markers || []).join('|')}`);
 
       // KaTeX check on Student lesson page
       if (r.role === 'student' && rt.name === 'learn') {
@@ -293,8 +307,9 @@ writeFileSync('docs/reviews/global-integration/evidence/g04/g04_routes_responsiv
 
 const all = [...authResults, ...routeResults, ...responsiveResults];
 const fails = all.filter(x => !x.pass);
+const exitEval = evaluateHarnessExit(summary);
 console.log(`\nRoutes/Auth/Responsive: ${all.length - fails.length}/${all.length} passed`);
 console.log(`ConsoleErrors=${consoleErrors.length}, PageErrors=${pageErrors.length}, FailedReq=${failedRequests.length}, HttpErrors=${httpErrors.length}, NotesReq=${notesRequests.length}`);
-if (fails.length > 0 || pageErrors.length > 0 || httpErrors.some(e => e.status >= 500) || notesRequests.length > 0) {
+if (exitEval.shouldFail) {
   process.exit(1);
 }

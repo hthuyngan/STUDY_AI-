@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
+import { validateAllowedApiOrigin, verifyTestingServerTarget } from './g04_seed_safety.mjs';
 
-const API = process.env.AI_TUTOR_API_ORIGIN || 'http://127.0.0.1:8000';
+const API = validateAllowedApiOrigin(process.env.AI_TUTOR_API_ORIGIN || 'http://127.0.0.1:8000');
 const ADMIN_PASS = process.env.G04_ADMIN_PASS || 'Admin@123456';
 const CONTENT_PASS = process.env.G04_CONTENT_PASS || 'Content@123456';
 const TEACHER_PASS = process.env.G04_TEACHER_PASS || 'Teacher@123456';
@@ -50,6 +51,9 @@ function itemsOf(res) {
 }
 
 const adminAuth = await login('admin@studyai.internal', ADMIN_PASS);
+const verifiedTarget = await verifyTestingServerTarget(API, adminAuth.accessToken);
+console.log(`[Seeder] Verified server target: env=${verifiedTarget.environment}, db=${verifiedTarget.databaseName}`);
+
 const contentAuth = await login('content@studyai.internal', CONTENT_PASS);
 const content2Auth = await ensureUser(adminAuth.accessToken, 'content2_g04@studyai.internal', CONTENT_PASS, 'Content Reviewer 2 G04', 'content');
 const teacherAuth = await ensureUser(adminAuth.accessToken, 'teacher_a_g04@studyai.internal', TEACHER_PASS, 'Teacher A G04', 'teacher');
@@ -68,8 +72,15 @@ if (!g12) {
   g12 = (await api('/api/v1/content/catalog/grades', { method: 'POST', token: chTok, body: { code: '12', name: 'Lớp 12', orderIndex: 12 } })).json;
 }
 
+const contentSubRes = await api('/api/v1/content/subjects', { token: chTok });
+const hasContentSubM12 = itemsOf(contentSubRes).some(s => s.id === 'sub_math12');
+if (!hasContentSubM12) {
+  const cSubPost = await api('/api/v1/content/subjects', { method: 'POST', token: chTok, body: { code: 'MATH12', name: 'Toán 12', grade: '12' } });
+  if (!cSubPost.ok && cSubPost.status !== 409) throw new Error(`ContentSubject create failed: ${cSubPost.status} ${cSubPost.text}`);
+}
+
 const subRes = await api('/api/v1/content/catalog/subjects', { token: chTok });
-let subM12 = itemsOf(subRes).find(s => s.code === 'MATH12');
+let subM12 = itemsOf(subRes).find(s => s.id === 'sub_math12' || s.code === 'sub_math12' || s.code === 'MATH12');
 if (!subM12) {
   subM12 = (await api('/api/v1/content/catalog/subjects', { method: 'POST', token: chTok, body: { code: 'MATH12', name: 'Toán 12', grade: '12' } })).json;
 }

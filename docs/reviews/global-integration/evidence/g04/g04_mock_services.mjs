@@ -21,15 +21,27 @@ const aiServer = http.createServer((req, res) => {
   let body = '';
   req.on('data', chunk => { body += chunk; });
   req.on('end', () => {
+    const authHeader = req.headers.authorization || '';
+    const googleKey = req.headers['x-goog-api-key'] || '';
+    const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    const token = bearerToken || String(googleKey).trim();
+    const hasQaAuth = token.startsWith('qa-mock-');
+
     state.aiRequests.push({
       method: req.method,
       url: req.url,
-      hasAuth: Boolean(req.headers.authorization),
+      hasQaAuth,
+      authScheme: bearerToken ? 'Bearer' : (googleKey ? 'x-goog-api-key' : 'none'),
       timestamp: new Date().toISOString(),
     });
     persist();
 
     res.setHeader('Content-Type', 'application/json');
+    if (!hasQaAuth) {
+      res.writeHead(401);
+      res.end(JSON.stringify({ error: { message: 'QA mock credential required' } }));
+      return;
+    }
     if (req.method === 'GET' && req.url?.includes('/models')) {
       res.writeHead(200);
       res.end(JSON.stringify({

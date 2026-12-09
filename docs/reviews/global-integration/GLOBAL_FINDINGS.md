@@ -10,4 +10,9 @@
 
 ## G05 independent findings
 
-G05-F01/F02 P1; G05-F03/F04/F05 P2 đang mở. Chi tiết, bằng chứng và điều kiện đóng: G05_FINAL_FINDINGS.md. G03 TRX tổng 90, không phải 91; G04 hybrid có assertion chưa đủ.
+G05-F01/F02 (P1) and G05-F03/F04/F05 (P2) were opened at baseline `d07bacdc` (`G05_FINAL_FINDINGS.md`, preserved for history) and remediated in G05 Remediation (`G05_REMEDIATION_REPORT.md`, `G05_FINDINGS_CLOSURE_MATRIX.md`, `G05_REGRESSION_REPORT.md`, `evidence/g05-remediation/`):
+- **G05-F01**: `TestingAiMockIsolation.cs`, `Program.cs`, `AiProviderManagement.cs`, `g04_mock_services.mjs` hardened (Testing-only, HTTP/HTTPS loopback-only, redirects disabled & 3xx blocked, `qa-mock-*` credential isolation, fail-closed on missing/invalid config).
+- **G05-F02**: `StudentLearnPage.tsx`, `g04_e2e_assertions.mjs`, `g04_business_e2e.mjs` fixed (UI bookmark/progress reload persistence, fixed E operator precedence + balance/ledger/entitlement assertions, per-run SMTP marker matching, Hybrid D UI score check, negative controls).
+- **G05-F03**: `g04_harness_checks.mjs`, `g04_browser_routes_responsive.mjs` hardened (scoped 401 exemptions, strict exit code on unexpected errors, route-specific markers, negative controls).
+- **G05-F04**: G03 TRX total clarified as `49 + 14 + 11 + 9 + 7 = 90` in `G03_AI_FINANCE_RUNTIME_REPORT.md`; EF pending model check re-verified with full command/stdout/stderr/DB/SHA in `g05_ef_pending_model_check.log`.
+- **G05-F05**: Admin-only `GET /api/v1/admin/system/testing-runtime-verification` + `g04_seed_safety.mjs` enforce server-side `Testing` + `StudyAIDb_Clean_{GUID}` verification before any seeder mutation.

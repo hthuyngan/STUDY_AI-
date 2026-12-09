@@ -3,70 +3,36 @@
     {
       "method": "GET",
       "url": "/v1/models",
-      "hasAuth": true,
-      "timestamp": "2026-12-09T03:26:33.807Z"
+      "hasQaAuth": true,
+      "authScheme": "Bearer",
+      "timestamp": "2026-12-09T03:57:56.348Z"
     },
     {
       "method": "GET",
       "url": "/v1/models",
-      "hasAuth": true,
-      "timestamp": "2026-12-09T03:26:33.853Z"
+      "hasQaAuth": true,
+      "authScheme": "Bearer",
+      "timestamp": "2026-12-09T03:57:56.404Z"
     },
     {
       "method": "POST",
       "url": "/v1/chat/completions",
-      "hasAuth": true,
-      "timestamp": "2026-12-09T03:26:33.873Z"
+      "hasQaAuth": true,
+      "authScheme": "Bearer",
+      "timestamp": "2026-12-09T03:57:56.416Z"
     },
     {
       "method": "POST",
       "url": "/v1/chat/completions",
-      "hasAuth": true,
-      "timestamp": "2026-12-09T03:26:37.528Z"
-    },
-    {
-      "method": "POST",
-      "url": "/v1/chat/completions",
-      "hasAuth": true,
-      "timestamp": "2026-12-09T03:27:30.791Z"
-    },
-    {
-      "method": "GET",
-      "url": "/v1/models",
-      "hasAuth": true,
-      "timestamp": "2026-12-09T03:29:25.998Z"
-    },
-    {
-      "method": "GET",
-      "url": "/v1/models",
-      "hasAuth": true,
-      "timestamp": "2026-12-09T03:29:26.022Z"
-    },
-    {
-      "method": "POST",
-      "url": "/v1/chat/completions",
-      "hasAuth": true,
-      "timestamp": "2026-12-09T03:29:26.025Z"
-    },
-    {
-      "method": "POST",
-      "url": "/v1/chat/completions",
-      "hasAuth": true,
-      "timestamp": "2026-12-09T03:29:29.308Z"
+      "hasQaAuth": true,
+      "authScheme": "Bearer",
+      "timestamp": "2026-12-09T03:58:00.402Z"
     }
   ],
   "smtpMessages": [
     {
-      "timestamp": "2026-12-09T03:26:30.716Z",
-      "raw": "MIME-Version: 1.0\nFrom: \"StudyAI QA Support\" <support@studyai.local>\nTo: \"Integration Test Learner\" <learner@studyai.internal>\nDate: 9 Dec 2026 10:26:30 +0700\nSubject: =?utf-8?B?W1RLLTIwMjYxMjA5LTE1NDU3NV0gUGjhuqNuIGjhu5NpOiBH?=\n =?utf-8?B?MDQgU3VwcG9ydCBUaWNrZXQgNDUyODYy?=\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: base64\n\nUGjhuqNuIGjhu5NpIEcwNCBxdWEgU01UUCBsb2NhbCBzaW5rICg0NTI4NjIp\n"
-    },
-    {
-      "timestamp": "2026-12-09T03:27:24.561Z",
-      "raw": "MIME-Version: 1.0\nFrom: \"StudyAI QA Support\" <support@studyai.local>\nTo: \"Integration Test Learner\" <learner@studyai.internal>\nDate: 9 Dec 2026 10:27:24 +0700\nSubject: =?utf-8?B?W1RLLTIwMjYxMjA5LTM5RTA5N10gUGjhuqNuIGjhu5NpOiBH?=\n =?utf-8?B?MDQgU3VwcG9ydCBUaWNrZXQgNDUyODYy?=\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: base64\n\nUGjhuqNuIGjhu5NpIEcwNCBxdWEgU01UUCBsb2NhbCBzaW5rICg0NTI4NjIp\n"
-    },
-    {
-      "timestamp": "2026-12-09T03:29:23.182Z",
-      "raw": "MIME-Version: 1.0\nFrom: \"StudyAI QA Support\" <support@studyai.local>\nTo: \"Integration Test Learner\" <learner@studyai.internal>\nDate: 9 Dec 2026 10:29:23 +0700\nSubject: =?utf-8?B?W1RLLTIwMjYxMjA5LTQyNTlCM10gUGjhuqNuIGjhu5NpOiBH?=\n =?utf-8?B?MDQgU3VwcG9ydCBUaWNrZXQgNDUyODYy?=\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: base64\n\nUGjhuqNuIGjhu5NpIEcwNCBxdWEgU01UUCBsb2NhbCBzaW5rICg0NTI4NjIp\n"
+      "timestamp": "2026-12-09T03:57:52.699Z",
+      "raw": "MIME-Version: 1.0\nFrom: \"StudyAI Support\" <noreply@studyai.local>\nTo: \"Integration Test Learner\" <learner@studyai.internal>\nDate: 9 Dec 2026 10:57:52 +0700\nSubject: =?utf-8?B?W1RLLTIwMjYxMjA5LUVFODY1RF0gUGjhuqNuIGjhu5NpOiBH?=\n =?utf-8?B?MDQgU3VwcG9ydCBUaWNrZXQgZzA1LWUyZS0xNzk2Nzg4NjQwMjAx?=\nContent-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: base64\n\nUGjhuqNuIGjhu5NpIEcwNCBxdWEgU01UUCBsb2NhbCBzaW5rIChnMDUtZTJlLTE3OTY3\nODg2NDAyMDEp\n"
     }
   ]
 }
