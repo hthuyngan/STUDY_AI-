@@ -1,0 +1,6 @@
+﻿DB=StudyAIDb_Clean_70c446ab2f15486e9e8f7457ffbb595d
+Commit=8c11bf1d98830b922b78ac56f1239ee683c52e5c
+ExitCode=0
+[Seeder] Verified server target: env=Testing, db=StudyAIDb_Clean_70c446ab2f15486e9e8f7457ffbb595d
+G04 SEED OK: {"chapterId":"chp_19d20a0b12114c12983ee31bc3d8d4e0","topicId":"top_b2f06805d0744955bbebee20ff902ca0","lessonId":"les_9a80aa7fb1ec4c8a98c571e53867ac3b","questionId":"qst_dde5fa443bbc491c9b44e53790cc0f8b","assessmentId":"asm_2af86116db9944a4b7b77ff54241ea23","planId":"g04_pro_183881"}
+

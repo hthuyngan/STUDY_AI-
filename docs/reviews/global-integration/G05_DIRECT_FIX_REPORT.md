@@ -11,3 +11,11 @@ Support assertions now obtain the persisted message ID from ticket messages and 
 Required before closing: establish the progress business rule and historical behavior; implement safe isolated bootstrap and negative controls proving zero mutation before failed preflight; correlate console exemptions with actual expected responses; exercise support correlation, A–G, browser and targeted integration on the exact source; complete proxy/redirect sink controls and record sanitized evidence. Do not carry forward the old 8/8 or 109/109 as proof of the changed source.
 
 Live AI, real bank/VietQR, real SMTP, self-service forgot-password and independent production backup recovery remain unverified or unavailable. Seven pre-existing Content Manager changes remain for G06. Graduation readiness and production readiness are separate; neither is accepted by this report.
+
+## Resume checkpoint — 8c11bf1d
+
+**CHANGES REQUIRED; G05 OPEN; NOT READY FOR G06.** Content-only lessons can reach 100%; lessons with published assessments weight content and finalized assessment equally. Unit checks cover no assessment, forged payload, pending and completed attempts, and reload. Finalizing an attempt does not itself recalculate a persisted progress row; existing invalid assessment fields may remain without a matching attempt. Teacher/Admin analytics remain unverified. C01 remains open.
+
+The runner bootstrapped a randomly credentialed QA admin on a newly generated Clean database, verified the runtime target before HTTP seeding, and seeded successfully. Bootstrap is an intentional isolated-database mutation, distinct from HTTP seeding after verification. Mutation-free rejected preflight still needs end-to-end proof.
+
+AI proxy sink integration and browser console/network correlation remain open. The browser run failed on 137 failed requests although 109 route/auth/responsive assertions passed. Exact-source fresh-build provenance and final targeted regression remain required.
