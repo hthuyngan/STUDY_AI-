@@ -61,9 +61,10 @@ function MathRenderer({
             strict: 'ignore',
           })
           return seg.display ? (
-            <div
+            <span
               key={idx}
               className="math-block"
+              style={{ display: 'block' }}
               dangerouslySetInnerHTML={{ __html: html }}
             />
           ) : (

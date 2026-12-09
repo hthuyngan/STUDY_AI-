@@ -1,0 +1,41 @@
+{
+  "apiOrigin": "http://127.0.0.1:8000",
+  "suf": "452862",
+  "accounts": {
+    "admin": {
+      "id": "usr_admin_39fdc1faf1884a6aba1b6cdd153b59c5",
+      "email": "admin@studyai.internal"
+    },
+    "content": {
+      "id": "usr_content_4b23cdbf697b484dafa3f4007665d0ae",
+      "email": "content@studyai.internal"
+    },
+    "teacherA": {
+      "id": "usr_f255af048f8f4ad89789844ec0993866",
+      "email": "teacher_a_g04@studyai.internal"
+    },
+    "teacherB": {
+      "id": "usr_137287f2f29a4677bdae3e90b19c9d46",
+      "email": "teacher_b_g04@studyai.internal"
+    },
+    "learnerA": {
+      "id": "usr_learner_77ce8b2f89a84e75a025c5b8feac301a",
+      "email": "learner@studyai.internal"
+    },
+    "learnerB": {
+      "id": "usr_9f7ed71a6a9341209a4bb3c644b978ef",
+      "email": "learner_b_g04@studyai.internal"
+    }
+  },
+  "curriculum": {
+    "subjectId": "subj_194706c8e53d4c3",
+    "curriculumId": "cur_975402ccabd14205",
+    "editionId": "ced_316f513314634724",
+    "chapterId": "chp_67cf88c476ca4a8cb17ea7c3e6bd750c",
+    "topicId": "top_05698f992171454e8829bb921c9f5a24",
+    "lessonId": "les_0ab3f4796e9147dc950b57d63009b7bf",
+    "questionId": "qst_8d82a30dfac340b19ade287d77015390",
+    "assessmentId": "asm_d76b3b5b13574f4e88ec6362c1da24ba"
+  },
+  "planId": "g04_pro_452862"
+}
