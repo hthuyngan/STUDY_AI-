@@ -1,0 +1,6 @@
+LogicalName|PhysicalName|Type|FileGroupName|Size|MaxSize|FileId|CreateLSN|DropLSN|UniqueId|ReadOnlyLSN|ReadWriteLSN|BackupSizeInBytes|SourceBlockSize|FileGroupId|LogGroupGUID|DifferentialBaseLSN|DifferentialBaseGUID|IsReadOnly|IsPresent|TDEThumbprint|SnapshotUrl
+-----------|------------|----|-------------|----|-------|------|---------|-------|--------|-----------|------------|-----------------|---------------|-----------|------------|-------------------|--------------------|----------|---------|-------------|-----------
+StudyAIDb|C:\Program Files\Microsoft SQL Server\MSSQL17.SQLEXPRESS\MSSQL\DATA\StudyAIDb.mdf|D|PRIMARY|142606336|35184372080640|1|0|0|17AA18E3-9F45-4611-8071-DE3A28A02BFB|0|0|113180672|512|1|NULL|53000006776400001|F270625B-0801-46F3-B483-890BAE424627|0|1|NULL|NULL
+StudyAIDb_log|C:\Program Files\Microsoft SQL Server\MSSQL17.SQLEXPRESS\MSSQL\DATA\StudyAIDb_log.ldf|L|NULL|276824064|2199023255552|2|0|0|958CB923-F9EE-4EA2-85C4-F6AFC011C14C|0|0|0|512|0|NULL|0|00000000-0000-0000-0000-000000000000|0|1|NULL|NULL
+
+(2 rows affected)

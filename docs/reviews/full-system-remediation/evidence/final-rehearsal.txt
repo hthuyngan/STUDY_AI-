@@ -1,0 +1,6 @@
+Stage             ScoreDenominators CompletionTimes ScoreAuditRows TimeAuditRows
+----------------- ----------------- --------------- -------------- -------------
+REHEARSAL_APPLIED                15               9             15             9
+Stage             ScoreAnomaliesRemaining MissingCompletionTimesRemaining
+----------------- ----------------------- -------------------------------
+ROLLBACK_VERIFIED                      21                               9

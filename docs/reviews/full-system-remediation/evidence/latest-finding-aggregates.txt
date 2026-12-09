@@ -1,0 +1,20 @@
+R02 assessment and pinned snapshot readiness
+AssessmentStatus|Assessments|Links|EligibleLinks|IneligibleLinks|CompletePinnedSnapshots|IncompletePinnedSnapshots
+----------------|-----------|-----|-------------|---------------|-----------------------|-------------------------
+published|34|577|344|233|577|0
+R03/R04 recoverability input coverage (counts only)
+TargetAttempts|ValidSuspendJson|HasResponses|ScoreAnomalies|MissingCompletionTimes|HasFinalizedAt
+--------------|----------------|------------|--------------|----------------------|--------------
+30|15|9|21|9|30
+R05 table counts
+TableName|RowCountEstimate
+---------|----------------
+backup_content_chapters_mojibake|6
+backup_content_lesson_videos_mojibake|5
+backup_content_lessons_mojibake|12
+backup_content_subjects_mojibake|1
+backup_content_topics_mojibake|12
+R06 session state aggregates
+AllSessions|ExpiredUnrevoked|LiveUnrevoked
+-----------|----------------|-------------
+637|193|15

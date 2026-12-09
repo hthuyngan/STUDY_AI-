@@ -1,0 +1,13 @@
+10 percent processed.
+20 percent processed.
+30 percent processed.
+40 percent processed.
+50 percent processed.
+60 percent processed.
+70 percent processed.
+80 percent processed.
+90 percent processed.
+100 percent processed.
+Processed 13832 pages for database 'StudyAIDb_Clean_e4ef94cdfcc144509798cc07f86dd7b8', file 'StudyAIDb' on file 1.
+Processed 1 pages for database 'StudyAIDb_Clean_e4ef94cdfcc144509798cc07f86dd7b8', file 'StudyAIDb_log' on file 1.
+RESTORE DATABASE successfully processed 13833 pages in 0.717 seconds (150.716 MB/sec).

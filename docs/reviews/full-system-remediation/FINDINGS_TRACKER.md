@@ -1,25 +1,25 @@
 # Findings tracker
 
-| ID | Priority | Finding | Evidence/status | Root cause | Scope | Remediation / validation | State |
-|---|---|---|---|---|---|---|---|
-| R01 | P1 | Admin repair endpoint clamps score and infers historical values | Source confirmed in `LearningDataConsistencyService`; tests previously asserted clamp | Repair logic assumed bounds/invariants prove historical truth | Admin tool can overwrite score/mastery, counts, timestamps | Disable inferred writes; dry-run labels manual review; unit regression; inspect persisted values only in isolated test | SOURCE FIXED; UNIT TEST PASS |
-| R02 | P1 | 34 published assessments link 233 draft questions | Prior read-only evidence; current student start flow validates current status | Lifecycle/mapping mismatch is plausible; not yet established whether immutable snapshots are sufficient | Student start and all affected assessments | Re-query IDs/counts without exposing identities; inspect snapshot completeness/access rules; isolated integration regression | OPEN |
-| R03 | P2 | 21 finalized attempts have raw score above max | Prior aggregate read-only query | Unknown: units, bonus/partial credit, legacy scoring or bad max | Historical result/progress/analytics | Trace scoring and reconstruct from original responses/rubric; manual review if not exact; no clamp | OPEN / MANUAL REVIEW |
-| R04 | P2 | 9 completed attempts have null completion timestamp | Prior aggregate only | Unknown semantics/backfill history | Progress and reports | Inspect relevant lifecycle and aggregate distribution; do not invent timestamps | OPEN |
-| R05 | P3 | Legacy/E2E catalog and backup tables | Prior metadata/count evidence; no row payload or consumer proof | Provenance unknown | Catalog and recovery dependencies | Trace FKs/source/API scope; preserve until proven safe to archive | OPEN |
-| R06 | P2 | 193 expired unrevoked refresh sessions | Prior aggregate only | Expiry may be enforced without revocation cleanup | Authentication/session storage | Inspect token validation and cleanup policy; no mass revocation without impact analysis | OPEN |
-| R07 | P1 | Physical database integrity not verified | Clone DBCC CHECKDB/CHECKCONSTRAINTS evidence: zero errors/violations | Verified on isolated restored Clean GUID clone | Entire DB | Keep production read-only; repeat if DB changes | VERIFIED ON CLONE |
-| R08 | P2 | Seven Content Manager files and other local artifacts are user changes | Current git status confirms dirty/untracked files | Existing local work/output | User workspace | Leave all unrelated files untouched; stage only task-owned files if commit is eventually safe | VERIFIED PRESERVED |
+Scope: close remaining findings only; no whole-system re-audit and no changes to previously closed findings. StudyAIDb was never used for automated tests or browser workflows.
 
-## Closing criteria
+| ID | Priority | Finding | Evidence and disposition | Remediation / validation | State |
+|---|---|---|---|---|---|
+| R01 | P1 | Admin repair inferred historical values | Previously fixed and unit-tested; untouched in this pass. | No re-audit or reopening. | CLOSED |
+| R02 | P1 | 34 published assessments contain 233 links to draft/ineligible questions | Latest isolated snapshot confirms all 34 assessment headers published and 233/577 linked questions currently ineligible. Pinned fields are populated, but runtime publication readiness checks current question status, pinned version/fingerprint, scope, type and answer. `TeacherWorkspaceService` filters sources through the same readiness evaluator, so an empty `assessment-sources` result is expected from the present state. No assessment/question was published or rewritten. Actual authenticated Student start and Teacher endpoint call were not run because no app listener or test-role session was available. | Preserve historical snapshots and existing attempts. Content owner review is required to establish each question’s lifecycle/provenance before any state transition. | OPEN — MANUAL REVIEW |
+| R03 | P2 | 21 completed attempts have `ScoreRaw > ScoreMax` | On the latest restored Clean clone, 15 records have complete persisted `resultBreakdown`: every item has question id, student/correct answer, points and max points; sum of earned points equals stored `ScoreRaw`, sum of max points reconstructs the denominator, and the existing `ScoreScaled` matches the ratio. Six records lack enough source detail. `passScorePercent` is absent, so historical pass/fail was not inferred. | On StudyAIDb, corrected `ScoreMax` only for the 15 exact candidates, with per-row concurrency guard and audit rows; preserved `ScoreRaw`, `ScoreScaled`, success status, responses, snapshots and attempts. Remaining anomalies: 6. Rehearsal, rollback, committed clone run and idempotent second run passed. | PARTIALLY FIXED — 6 MANUAL REVIEW |
+| R04 | P2 | 9 completed attempts have null `CompletedAt` | All nine have `IsFinalized=1`, `FinalizedAt` present and exactly equal to `LastActivityAt`, and persisted completion/score data. Current finalization path sets these timestamps together. | Backfilled `CompletedAt` from the exact matching `FinalizedAt` for 9 rows, with audit rows and rowversion guard. Postcheck: zero completed attempts remain missing `CompletedAt`. No progress record or historical snapshot was rewritten. | FIXED — VERIFIED |
+| R05 | P3 | Legacy/E2E and backup tables | Latest clone has five `backup_content_*_mojibake` tables (6/5/12/1/12 rows). No FK dependency or runtime API reference was found; no E2E/test-named database tables were found. | Preserve all backup rows/tables because recovery value is plausible and deletion is unnecessary. | VERIFIED — PRESERVED |
+| R06 | P2 | 193 expired, unrevoked refresh sessions | Expiry is checked before refresh rotation and rejected as unauthorized. There are 193 expired rows and 15 active unrevoked rows on the snapshot. No cleanup job or expiry index was found. Current volume does not establish a material performance/security failure. | No mass revocation or cleanup without retention policy. Classify expired rows as informational while policy/retention remains an operational question. | INFORMATIONAL — VERIFIED |
+| R07 | P1/P2 | Physical database integrity | Latest COPY_ONLY backup passed `RESTORE VERIFYONLY`; restored `StudyAIDb_Clean_e4ef94cdfcc144509798cc07f86dd7b8` passed CHECKDB and CHECKCONSTRAINTS. R03/R04 rollback rehearsal on this clone restored the original 21/9 baseline. | No automated tests ran on StudyAIDb. A second COPY_ONLY backup was verified immediately before the authorized data correction. | VERIFIED ON CLONE |
+| R08 | P2 | Existing local changes/artifacts | Pre-existing dirty Content Manager files, math manifest, Playwright artifacts, output, release archive and test results remain untouched. | Only remediation-owned tracker/report/SQL/evidence files are staged for closeout. | VERIFIED — PRESERVED |
 
-`FIXED` requires code/data change and a targeted regression. `VERIFIED` requires evidence for current state. `FALSE POSITIVE` requires a reproducible counter-proof. `MANUAL REVIEW` is appropriate when original source data or business rules cannot produce a unique correct value. `BLOCKED` requires a named external dependency.
+## Closeout criteria
 
+`FIXED` requires exact source reconstruction and a guarded write; ambiguous records remain `MANUAL REVIEW`. R02 is not resolved by publishing all links or by relying on snapshot completeness. R05 tables and historical snapshots remain preserved. R06 expiry enforcement is not classified as a security defect absent evidence of acceptance of expired tokens.
 
-## Closeout snapshot
+## Remaining acceptance gates
 
-- R01: fixed and unit-tested; historical rows protected from inference.
-- R02–R06: unresolved/manual review or business workflow verification; no production data cleanup.
-- R07: isolated clone integrity verified.
-- Frontend and backend unit checks pass; integration pass evidence split across initial 305 passing tests and 7 isolated financial reruns.
-- Overall acceptance: AUDIT INCOMPLETE; browser role matrix and responsive checks remain unverified.
+- R02 needs question-level content provenance/owner review and an authenticated Student/Teacher runtime session.
+- Six R03 attempts need original scoring source data or rubric evidence.
+- Admin, Content Manager, Teacher and Student browser workflows; Popup V2 regression; 1440/768/375 layout; and current duplicate-key console check were not run in this pass because no app listener/test-role sessions were available.
+- Deployment/restart remains gated on browser acceptance. Gemini configuration and all out-of-scope data were left unchanged.

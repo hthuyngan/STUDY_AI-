@@ -1,0 +1,7 @@
+Finding|Remaining
+-------|---------
+score_anomalies|6
+missing_completion|0
+published_assessments|34
+
+(3 rows affected)

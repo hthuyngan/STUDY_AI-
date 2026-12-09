@@ -1,0 +1,6 @@
+ExactBreakdownCandidates|MaxNeedsChange|ScaledNeedsChange|HasPassScore|StatusMatchesRawRule|MissingPassScore|ValidMaxGteEarned
+------------------------|--------------|-----------------|------------|--------------------|----------------|-----------------
+15|15|0|0|0|15|15
+MissingCompletion|FinalizedEqualsLastActivity|FinalizedFlagSet|CompletedScored
+-----------------|---------------------------|----------------|---------------
+9|9|9|9

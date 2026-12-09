@@ -1,0 +1,379 @@
+DBCC results for 'StudyAIDb_Clean_e4ef94cdfcc144509798cc07f86dd7b8'.
+Service Broker Msg 9675, State 1: Message Types analyzed: 14.
+Service Broker Msg 9676, State 1: Service Contracts analyzed: 6.
+Service Broker Msg 9667, State 1: Services analyzed: 3.
+Service Broker Msg 9668, State 1: Service Queues analyzed: 3.
+Service Broker Msg 9669, State 1: Conversation Endpoints analyzed: 0.
+Service Broker Msg 9674, State 1: Conversation Groups analyzed: 0.
+Service Broker Msg 9670, State 1: Remote Service Bindings analyzed: 0.
+Service Broker Msg 9605, State 1: Conversation Priorities analyzed: 0.
+DBCC results for 'sys.sysrscols'.
+There are 2704 rows in 30 pages for object "sys.sysrscols".
+DBCC results for 'sys.sysrowsets'.
+There are 417 rows in 5 pages for object "sys.sysrowsets".
+DBCC results for 'sys.sysclones'.
+There are 0 rows in 0 pages for object "sys.sysclones".
+DBCC results for 'sys.sysallocunits'.
+There are 514 rows in 6 pages for object "sys.sysallocunits".
+DBCC results for 'sys.sysfiles1'.
+There are 2 rows in 1 pages for object "sys.sysfiles1".
+DBCC results for 'sys.sysseobjvalues'.
+There are 0 rows in 0 pages for object "sys.sysseobjvalues".
+DBCC results for 'sys.syspriorities'.
+There are 0 rows in 0 pages for object "sys.syspriorities".
+DBCC results for 'sys.sysdbfrag'.
+There are 0 rows in 0 pages for object "sys.sysdbfrag".
+DBCC results for 'sys.sysfgfrag'.
+There are 0 rows in 0 pages for object "sys.sysfgfrag".
+DBCC results for 'sys.sysdbfiles'.
+There are 2 rows in 1 pages for object "sys.sysdbfiles".
+DBCC results for 'sys.syspru'.
+There are 0 rows in 0 pages for object "sys.syspru".
+DBCC results for 'sys.sysbrickfiles'.
+There are 0 rows in 0 pages for object "sys.sysbrickfiles".
+DBCC results for 'sys.sysphfg'.
+There are 1 rows in 1 pages for object "sys.sysphfg".
+DBCC results for 'sys.sysprufiles'.
+There are 2 rows in 1 pages for object "sys.sysprufiles".
+DBCC results for 'sys.sysftinds'.
+There are 0 rows in 0 pages for object "sys.sysftinds".
+DBCC results for 'sys.sysowners'.
+There are 14 rows in 1 pages for object "sys.sysowners".
+DBCC results for 'sys.sysdbreg'.
+There are 0 rows in 0 pages for object "sys.sysdbreg".
+DBCC results for 'sys.sysprivs'.
+There are 235 rows in 1 pages for object "sys.sysprivs".
+DBCC results for 'sys.sysschobjs'.
+There are 3181 rows in 75 pages for object "sys.sysschobjs".
+DBCC results for 'sys.syscsrowgroups'.
+There are 0 rows in 0 pages for object "sys.syscsrowgroups".
+DBCC results for 'sys.sysextsources'.
+There are 0 rows in 0 pages for object "sys.sysextsources".
+DBCC results for 'sys.sysexttables'.
+There are 0 rows in 0 pages for object "sys.sysexttables".
+DBCC results for 'sys.sysextfileformats'.
+There are 0 rows in 0 pages for object "sys.sysextfileformats".
+DBCC results for 'sys.sysmultiobjvalues'.
+There are 0 rows in 0 pages for object "sys.sysmultiobjvalues".
+DBCC results for 'sys.syscolpars'.
+There are 2049 rows in 33 pages for object "sys.syscolpars".
+DBCC results for 'sys.sysxlgns'.
+There are 0 rows in 0 pages for object "sys.sysxlgns".
+DBCC results for 'sys.sysxsrvs'.
+There are 0 rows in 0 pages for object "sys.sysxsrvs".
+DBCC results for 'sys.sysnsobjs'.
+There are 1 rows in 1 pages for object "sys.sysnsobjs".
+DBCC results for 'sys.sysusermsgs'.
+There are 0 rows in 0 pages for object "sys.sysusermsgs".
+DBCC results for 'sys.syscerts'.
+There are 0 rows in 0 pages for object "sys.syscerts".
+DBCC results for 'sys.sysrmtlgns'.
+There are 0 rows in 0 pages for object "sys.sysrmtlgns".
+DBCC results for 'sys.syslnklgns'.
+There are 0 rows in 0 pages for object "sys.syslnklgns".
+DBCC results for 'sys.sysxprops'.
+There are 0 rows in 0 pages for object "sys.sysxprops".
+DBCC results for 'sys.sysscalartypes'.
+There are 36 rows in 1 pages for object "sys.sysscalartypes".
+DBCC results for 'sys.systypedsubobjs'.
+There are 0 rows in 0 pages for object "sys.systypedsubobjs".
+DBCC results for 'sys.sysidxstats'.
+There are 645 rows in 11 pages for object "sys.sysidxstats".
+DBCC results for 'sys.sysiscols'.
+There are 944 rows in 7 pages for object "sys.sysiscols".
+DBCC results for 'sys.sysendpts'.
+There are 0 rows in 0 pages for object "sys.sysendpts".
+DBCC results for 'sys.syswebmethods'.
+There are 0 rows in 0 pages for object "sys.syswebmethods".
+DBCC results for 'sys.sysbinobjs'.
+There are 23 rows in 1 pages for object "sys.sysbinobjs".
+DBCC results for 'sys.sysaudacts'.
+There are 0 rows in 0 pages for object "sys.sysaudacts".
+DBCC results for 'sys.sysobjvalues'.
+There are 778 rows in 102 pages for object "sys.sysobjvalues".
+DBCC results for 'sys.syscscolsegments'.
+There are 0 rows in 0 pages for object "sys.syscscolsegments".
+DBCC results for 'sys.syscsdictionaries'.
+There are 0 rows in 0 pages for object "sys.syscsdictionaries".
+DBCC results for 'sys.sysclsobjs'.
+There are 26 rows in 1 pages for object "sys.sysclsobjs".
+DBCC results for 'sys.sysrowsetrefs'.
+There are 0 rows in 0 pages for object "sys.sysrowsetrefs".
+DBCC results for 'sys.sysremsvcbinds'.
+There are 0 rows in 0 pages for object "sys.sysremsvcbinds".
+DBCC results for 'sys.sysxmitqueue'.
+There are 0 rows in 0 pages for object "sys.sysxmitqueue".
+DBCC results for 'sys.sysrts'.
+There are 1 rows in 1 pages for object "sys.sysrts".
+DBCC results for 'sys.sysconvgroup'.
+There are 0 rows in 0 pages for object "sys.sysconvgroup".
+DBCC results for 'sys.sysdesend'.
+There are 0 rows in 0 pages for object "sys.sysdesend".
+DBCC results for 'sys.sysdercv'.
+There are 0 rows in 0 pages for object "sys.sysdercv".
+DBCC results for 'sys.syssingleobjrefs'.
+There are 535 rows in 3 pages for object "sys.syssingleobjrefs".
+DBCC results for 'sys.sysmultiobjrefs'.
+There are 141 rows in 1 pages for object "sys.sysmultiobjrefs".
+DBCC results for 'sys.sysguidrefs'.
+There are 0 rows in 0 pages for object "sys.sysguidrefs".
+DBCC results for 'sys.sysfoqueues'.
+There are 0 rows in 0 pages for object "sys.sysfoqueues".
+DBCC results for 'sys.syschildinsts'.
+There are 0 rows in 0 pages for object "sys.syschildinsts".
+DBCC results for 'sys.syscompfragments'.
+There are 0 rows in 0 pages for object "sys.syscompfragments".
+DBCC results for 'sys.sysftsemanticsdb'.
+There are 0 rows in 0 pages for object "sys.sysftsemanticsdb".
+DBCC results for 'sys.sysftstops'.
+There are 0 rows in 0 pages for object "sys.sysftstops".
+DBCC results for 'sys.sysftproperties'.
+There are 0 rows in 0 pages for object "sys.sysftproperties".
+DBCC results for 'sys.sysxmitbody'.
+There are 0 rows in 0 pages for object "sys.sysxmitbody".
+DBCC results for 'sys.sysfos'.
+There are 0 rows in 0 pages for object "sys.sysfos".
+DBCC results for 'sys.sysqnames'.
+There are 98 rows in 1 pages for object "sys.sysqnames".
+DBCC results for 'sys.sysxmlcomponent'.
+There are 100 rows in 1 pages for object "sys.sysxmlcomponent".
+DBCC results for 'sys.sysxmlfacet'.
+There are 112 rows in 1 pages for object "sys.sysxmlfacet".
+DBCC results for 'sys.sysxmlplacement'.
+There are 19 rows in 1 pages for object "sys.sysxmlplacement".
+DBCC results for 'sys.sysobjkeycrypts'.
+There are 0 rows in 0 pages for object "sys.sysobjkeycrypts".
+DBCC results for 'sys.sysasymkeys'.
+There are 0 rows in 0 pages for object "sys.sysasymkeys".
+DBCC results for 'sys.syssqlguides'.
+There are 0 rows in 0 pages for object "sys.syssqlguides".
+DBCC results for 'sys.sysbinsubobjs'.
+There are 3 rows in 1 pages for object "sys.sysbinsubobjs".
+DBCC results for 'sys.syssoftobjrefs'.
+There are 0 rows in 0 pages for object "sys.syssoftobjrefs".
+DBCC results for 'classroom_alerts'.
+There are 0 rows in 0 pages for object "classroom_alerts".
+DBCC results for 'sys.sqlagent_jobs'.
+There are 0 rows in 0 pages for object "sys.sqlagent_jobs".
+DBCC results for 'support_tickets'.
+There are 0 rows in 0 pages for object "support_tickets".
+DBCC results for 'backup_content_chapters_mojibake'.
+There are 6 rows in 1 pages for object "backup_content_chapters_mojibake".
+DBCC results for 'sys.sqlagent_jobsteps'.
+There are 0 rows in 0 pages for object "sys.sqlagent_jobsteps".
+DBCC results for 'backup_content_topics_mojibake'.
+There are 12 rows in 1 pages for object "backup_content_topics_mojibake".
+DBCC results for 'sys.sqlagent_job_history'.
+There are 0 rows in 0 pages for object "sys.sqlagent_job_history".
+DBCC results for 'backup_content_lessons_mojibake'.
+There are 12 rows in 6 pages for object "backup_content_lessons_mojibake".
+DBCC results for 'sys.sqlagent_jobsteps_logs'.
+There are 0 rows in 0 pages for object "sys.sqlagent_jobsteps_logs".
+DBCC results for 'backup_content_lesson_videos_mojibake'.
+There are 5 rows in 1 pages for object "backup_content_lesson_videos_mojibake".
+DBCC results for 'sys.plan_persist_query_text'.
+There are 85 rows in 17 pages for object "sys.plan_persist_query_text".
+DBCC results for 'support_ticket_messages'.
+There are 0 rows in 0 pages for object "support_ticket_messages".
+DBCC results for 'backup_content_subjects_mojibake'.
+There are 1 rows in 1 pages for object "backup_content_subjects_mojibake".
+DBCC results for 'sys.plan_persist_query'.
+There are 89 rows in 5 pages for object "sys.plan_persist_query".
+DBCC results for 'sys.plan_persist_plan'.
+There are 195 rows in 4 pages for object "sys.plan_persist_plan".
+DBCC results for 'system_settings'.
+There are 0 rows in 0 pages for object "system_settings".
+DBCC results for 'sys.plan_persist_runtime_stats'.
+There are 0 rows in 0 pages for object "sys.plan_persist_runtime_stats".
+DBCC results for 'sys.plan_persist_runtime_stats_interval'.
+There are 97 rows in 1 pages for object "sys.plan_persist_runtime_stats_interval".
+DBCC results for 'ai_knowledge_sources'.
+There are 30 rows in 2 pages for object "ai_knowledge_sources".
+DBCC results for 'user_section_bookmarks'.
+There are 8 rows in 1 pages for object "user_section_bookmarks".
+DBCC results for 'sys.plan_persist_context_settings'.
+There are 9 rows in 1 pages for object "sys.plan_persist_context_settings".
+DBCC results for 'sys.plan_persist_query_hints'.
+There are 0 rows in 0 pages for object "sys.plan_persist_query_hints".
+DBCC results for 'content_error_reports'.
+There are 0 rows in 0 pages for object "content_error_reports".
+DBCC results for 'sys.plan_persist_query_template_parameterization'.
+There are 0 rows in 0 pages for object "sys.plan_persist_query_template_parameterization".
+DBCC results for 'sys.plan_persist_wait_stats'.
+There are 0 rows in 0 pages for object "sys.plan_persist_wait_stats".
+DBCC results for 'content_materials'.
+There are 30 rows in 7 pages for object "content_materials".
+DBCC results for 'sys.persistent_version_store'.
+There are 0 rows in 0 pages for object "sys.persistent_version_store".
+DBCC results for 'sys.persistent_version_store_long_term'.
+There are 0 rows in 0 pages for object "sys.persistent_version_store_long_term".
+DBCC results for 'ai_knowledge_chunks'.
+There are 197 rows in 19 pages for object "ai_knowledge_chunks".
+DBCC results for 'sys.db_ledger_blocks'.
+There are 0 rows in 0 pages for object "sys.db_ledger_blocks".
+DBCC results for 'sys.db_ledger_transactions'.
+There are 0 rows in 0 pages for object "sys.db_ledger_transactions".
+DBCC results for 'catalog_subjects'.
+There are 2 rows in 1 pages for object "catalog_subjects".
+DBCC results for 'sys.backup_metadata_store'.
+There are 0 rows in 0 pages for object "sys.backup_metadata_store".
+DBCC results for 'classroom_announcements'.
+There are 0 rows in 0 pages for object "classroom_announcements".
+DBCC results for 'sys.plan_persist_plan_feedback'.
+There are 0 rows in 0 pages for object "sys.plan_persist_plan_feedback".
+DBCC results for 'sys.plan_persist_query_variant'.
+There are 0 rows in 0 pages for object "sys.plan_persist_query_variant".
+DBCC results for 'classroom_materials'.
+There are 7 rows in 1 pages for object "classroom_materials".
+DBCC results for 'grade_levels'.
+There are 2 rows in 1 pages for object "grade_levels".
+DBCC results for 'teacher_exams'.
+There are 10 rows in 1 pages for object "teacher_exams".
+DBCC results for 'textbook_series'.
+There are 0 rows in 0 pages for object "textbook_series".
+DBCC results for 'curricula'.
+There are 2 rows in 1 pages for object "curricula".
+DBCC results for 'sys.ledger_tables_history_internal'.
+There are 0 rows in 0 pages for object "sys.ledger_tables_history_internal".
+DBCC results for 'sys.ledger_tables_history_internal_history'.
+There are 0 rows in 0 pages for object "sys.ledger_tables_history_internal_history".
+DBCC results for 'sys.ledger_columns_history_internal'.
+There are 0 rows in 0 pages for object "sys.ledger_columns_history_internal".
+DBCC results for 'curriculum_editions'.
+There are 2 rows in 1 pages for object "curriculum_editions".
+DBCC results for 'sys.ledger_columns_history_internal_history'.
+There are 0 rows in 0 pages for object "sys.ledger_columns_history_internal_history".
+DBCC results for 'subscription_plans'.
+There are 3 rows in 1 pages for object "subscription_plans".
+DBCC results for 'sys.db_ledger_digest_locations'.
+There are 0 rows in 0 pages for object "sys.db_ledger_digest_locations".
+DBCC results for 'sys.plan_persist_replicas'.
+There are 4 rows in 1 pages for object "sys.plan_persist_replicas".
+DBCC results for 'user_subscriptions'.
+There are 0 rows in 0 pages for object "user_subscriptions".
+DBCC results for 'ai_conversations'.
+There are 56 rows in 9 pages for object "ai_conversations".
+DBCC results for 'sys.plan_persist_plan_forcing_locations'.
+There are 0 rows in 0 pages for object "sys.plan_persist_plan_forcing_locations".
+DBCC results for 'sys.plan_persist_runtime_stats_v2'.
+There are 641 rows in 52 pages for object "sys.plan_persist_runtime_stats_v2".
+DBCC results for 'sys.plan_persist_wait_stats_v2'.
+There are 476 rows in 6 pages for object "sys.plan_persist_wait_stats_v2".
+DBCC results for 'subscription_requests'.
+There are 0 rows in 0 pages for object "subscription_requests".
+DBCC results for 'ai_messages'.
+There are 84 rows in 16 pages for object "ai_messages".
+DBCC results for 'subscription_history'.
+There are 0 rows in 0 pages for object "subscription_history".
+DBCC results for 'wallets'.
+There are 5 rows in 1 pages for object "wallets".
+DBCC results for 'payment_orders'.
+There are 0 rows in 0 pages for object "payment_orders".
+DBCC results for 'sys.wpr_bucket_table'.
+There are 0 rows in 0 pages for object "sys.wpr_bucket_table".
+DBCC results for 'wallet_transactions'.
+There are 0 rows in 0 pages for object "wallet_transactions".
+DBCC results for 'classrooms'.
+There are 10 rows in 1 pages for object "classrooms".
+DBCC results for 'bank_account_configs'.
+There are 0 rows in 0 pages for object "bank_account_configs".
+DBCC results for 'classroom_students'.
+There are 30 rows in 1 pages for object "classroom_students".
+DBCC results for 'financial_audit_logs'.
+There are 0 rows in 0 pages for object "financial_audit_logs".
+DBCC results for 'subscription_purchases'.
+There are 0 rows in 0 pages for object "subscription_purchases".
+DBCC results for 'assignments'.
+There are 30 rows in 3 pages for object "assignments".
+DBCC results for 'refund_requests'.
+There are 0 rows in 0 pages for object "refund_requests".
+DBCC results for 'knowledge_units'.
+There are 0 rows in 0 pages for object "knowledge_units".
+DBCC results for 'assignment_submissions'.
+There are 30 rows in 3 pages for object "assignment_submissions".
+DBCC results for '__EFMigrationsHistory'.
+There are 33 rows in 1 pages for object "__EFMigrationsHistory".
+DBCC results for 'assessment_attempts'.
+There are 65 rows in 43 pages for object "assessment_attempts".
+DBCC results for 'learning_objectives'.
+There are 0 rows in 0 pages for object "learning_objectives".
+DBCC results for 'teacher_courses'.
+There are 10 rows in 1 pages for object "teacher_courses".
+DBCC results for 'content_subjects'.
+There are 1 rows in 1 pages for object "content_subjects".
+DBCC results for 'lesson_content_blocks'.
+There are 190 rows in 18 pages for object "lesson_content_blocks".
+DBCC results for 'learning_events'.
+There are 252 rows in 21 pages for object "learning_events".
+DBCC results for 'lesson_progress'.
+There are 31 rows in 1 pages for object "lesson_progress".
+DBCC results for 'lesson_prerequisites'.
+There are 0 rows in 0 pages for object "lesson_prerequisites".
+DBCC results for 'ai_hint_usage'.
+There are 1 rows in 1 pages for object "ai_hint_usage".
+DBCC results for 'staff_audit_logs'.
+There are 590 rows in 58 pages for object "staff_audit_logs".
+DBCC results for 'ai_learning_recommendations'.
+There are 0 rows in 0 pages for object "ai_learning_recommendations".
+DBCC results for 'users'.
+There are 149 rows in 16 pages for object "users".
+DBCC results for 'skills'.
+There are 0 rows in 0 pages for object "skills".
+DBCC results for 'assessment_responses'.
+There are 21 rows in 1 pages for object "assessment_responses".
+DBCC results for 'lesson_knowledge_units'.
+There are 0 rows in 0 pages for object "lesson_knowledge_units".
+DBCC results for 'ai_usage_logs'.
+There are 1 rows in 1 pages for object "ai_usage_logs".
+DBCC results for 'content_chapters'.
+There are 6 rows in 1 pages for object "content_chapters".
+DBCC results for 'lesson_objectives'.
+There are 0 rows in 0 pages for object "lesson_objectives".
+DBCC results for 'student_topic_mastery'.
+There are 56 rows in 3 pages for object "student_topic_mastery".
+DBCC results for 'sys.pause_resume_history'.
+There are 0 rows in 0 pages for object "sys.pause_resume_history".
+DBCC results for 'sys.fulltext_thesaurus_metadata_table'.
+There are 0 rows in 0 pages for object "sys.fulltext_thesaurus_metadata_table".
+DBCC results for 'refresh_sessions'.
+There are 637 rows in 61 pages for object "refresh_sessions".
+DBCC results for 'sys.fulltext_thesaurus_state_table'.
+There are 0 rows in 0 pages for object "sys.fulltext_thesaurus_state_table".
+DBCC results for 'lesson_skills'.
+There are 0 rows in 0 pages for object "lesson_skills".
+DBCC results for 'sys.fulltext_thesaurus_phrase_table'.
+There are 0 rows in 0 pages for object "sys.fulltext_thesaurus_phrase_table".
+DBCC results for 'sys.plan_persist_ce_feedback_for_expressions'.
+There are 0 rows in 0 pages for object "sys.plan_persist_ce_feedback_for_expressions".
+DBCC results for 'content_lessons'.
+There are 19 rows in 10 pages for object "content_lessons".
+DBCC results for 'question_skills'.
+There are 0 rows in 0 pages for object "question_skills".
+DBCC results for 'content_assessments'.
+There are 34 rows in 1 pages for object "content_assessments".
+DBCC results for 'content_questions'.
+There are 3746 rows in 2385 pages for object "content_questions".
+DBCC results for 'content_topics'.
+There are 13 rows in 1 pages for object "content_topics".
+DBCC results for 'sys.queue_messages_1977058079'.
+There are 0 rows in 0 pages for object "sys.queue_messages_1977058079".
+DBCC results for 'content_lesson_videos'.
+There are 27 rows in 5 pages for object "content_lesson_videos".
+DBCC results for 'sys.queue_messages_2009058193'.
+There are 0 rows in 0 pages for object "sys.queue_messages_2009058193".
+DBCC results for 'TeacherProfiles'.
+There are 0 rows in 0 pages for object "TeacherProfiles".
+DBCC results for 'sys.queue_messages_2041058307'.
+There are 0 rows in 0 pages for object "sys.queue_messages_2041058307".
+DBCC results for 'sys.filestream_tombstone_2073058421'.
+There are 0 rows in 0 pages for object "sys.filestream_tombstone_2073058421".
+DBCC results for 'sys.syscommittab'.
+There are 0 rows in 0 pages for object "sys.syscommittab".
+DBCC results for 'sys.filetable_updates_2105058535'.
+There are 0 rows in 0 pages for object "sys.filetable_updates_2105058535".
+DBCC results for 'assessment_questions'.
+There are 577 rows in 44 pages for object "assessment_questions".
+DBCC results for 'content_revisions'.
+There are 19 rows in 9 pages for object "content_revisions".
+CHECKDB found 0 allocation errors and 0 consistency errors in database 'StudyAIDb_Clean_e4ef94cdfcc144509798cc07f86dd7b8'.
+DBCC execution completed. If DBCC printed error messages, contact your system administrator.

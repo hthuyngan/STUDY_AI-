@@ -1,0 +1,6 @@
+AttemptCount|ValidJson|HasResultBreakdown|HasQuestionSnapshots|HasResponseRows|HasResponsesAndBreakdown
+------------|---------|------------------|--------------------|---------------|------------------------
+21|15|15|0|0|0
+AttemptCount|HasFinalizedAt|FinalizedEqualsLastActivity|HasBreakdown
+------------|--------------|---------------------------|------------
+9|9|9|0
