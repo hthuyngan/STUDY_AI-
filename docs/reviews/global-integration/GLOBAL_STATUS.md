@@ -13,3 +13,7 @@
 
 - **Independent Review (`d07bacdc`)**: `CHANGES REQUIRED` (G05-F01/F02 P1; G05-F03/F04/F05 P2) — see `G05_FINAL_CODEX_REVIEW.md` and `G05_FINAL_FINDINGS.md` (preserved untouched).
 - **G05 Targeted Remediation**: **REMEDIATION COMPLETE** — all 5 findings G05-F01..G05-F05 remediated and verified on isolated `Testing` / `StudyAIDb_Clean_{GUID}` (`G05_REMEDIATION_REPORT.md`, `G05_FINDINGS_CLOSURE_MATRIX.md`, `G05_REGRESSION_REPORT.md`). Awaiting G05 Codex Final Closure before G06.
+
+## G05 independent closure at 1dea32d6
+
+**CHANGES REQUIRED — G05 OPEN; NOT READY FOR G06.** Independent review found P1 assessment-state regression and incomplete Testing mock query/proxy isolation; F01–F05 require the targeted conditions documented in `G05_FINAL_CLOSURE_REPORT.md`. Graduation and production readiness are separate. Live AI, VietQR/bank and SMTP remain untested; forgot-password self-service is absent. Seven local Content Manager files remain reserved for G06.

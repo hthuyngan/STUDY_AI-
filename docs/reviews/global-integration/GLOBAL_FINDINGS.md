@@ -16,3 +16,7 @@ G05-F01/F02 (P1) and G05-F03/F04/F05 (P2) were opened at baseline `d07bacdc` (`G
 - **G05-F03**: `g04_harness_checks.mjs`, `g04_browser_routes_responsive.mjs` hardened (scoped 401 exemptions, strict exit code on unexpected errors, route-specific markers, negative controls).
 - **G05-F04**: G03 TRX total clarified as `49 + 14 + 11 + 9 + 7 = 90` in `G03_AI_FINANCE_RUNTIME_REPORT.md`; EF pending model check re-verified with full command/stdout/stderr/DB/SHA in `g05_ef_pending_model_check.log`.
 - **G05-F05**: Admin-only `GET /api/v1/admin/system/testing-runtime-verification` + `g04_seed_safety.mjs` enforce server-side `Testing` + `StudyAIDb_Clean_{GUID}` verification before any seeder mutation.
+
+## G05 independent closure at 1dea32d6
+
+**CHANGES REQUIRED:** G05-C01 (P1) lesson completion marks unattempted assessment completed; G05-C02 (P1) Testing mock isolation leaves URI credentials and proxy paths unguarded. G05-F01–F05 remain open; see `G05_FINAL_CLOSURE_REPORT.md` for evidence and closure criteria. No actual credential leak is asserted.

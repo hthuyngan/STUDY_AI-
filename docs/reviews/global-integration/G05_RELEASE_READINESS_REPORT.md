@@ -9,3 +9,7 @@
 - G03-F01: không có self-service forgot-password; Admin reset là quy trình thay thế, chủ dự án quyết định chấp nhận cho đồ án. Không tự mở rộng phạm vi.
 
 Graduation readiness và production readiness là hai quyết định riêng; release thực tế cần kiểm chứng dịch vụ ngoài, secret, vận hành, khôi phục và dữ liệu theo chủ dự án. G05 không phê duyệt production.
+
+## Independent closure update at 1dea32d6
+
+**CHANGES REQUIRED; not READY FOR G06.** P1 C01 fabricates assessment completion and P1 C02 leaves mock query/proxy credential isolation incomplete. F01–F05 remain open with specific conditions in `G05_FINAL_CLOSURE_REPORT.md`. Graduation and production decisions remain separate; live AI, VietQR/bank, SMTP and self-service forgot-password limitations must be disclosed. Seven local Content Manager files are reserved for G06. No production readiness or acceptance is asserted.

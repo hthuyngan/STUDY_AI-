@@ -15,3 +15,7 @@ Baseline source/remote `d07bacdc6308115cdb0514fd2f467f8acdf0ad48`. Đây là đ�
 | Remote evidence | `git ls-tree` baseline và remote HEAD trùng | Các log G01, G02, EF, G04 và TRX được tracked trong commit remote; không xác minh tính đúng chỉ bằng việc file tồn tại. |
 
 G02 JSON before/after exam và G03 TRX là bằng chứng API/test lịch sử, không thay thế live payment/AI/SMTP. Các bằng chứng có baseline trước d07bacdc; không tự động chứng minh regression ở HEAD.
+
+## Independent delta assessment at 1dea32d6
+
+Tracked remediation TRX: 21/21 unit and 4/4 integration. Node log: 18/18. Hybrid JSON: 8/8; browser log: 109/109. These are recorded results with assertion limitations, not independent reruns. E2E/EF logs identify b8bf2487 and use `--no-build`; exact ed39c702 build provenance is unproved. Build/typecheck/lint are reported PASS but raw outputs are not tracked in remediation evidence. EF output/command/exit 0 is now present but binary provenance remains open. G03 total is 90. Support JSON messageId is actually the ticket ID per response DTO; marker matching is partial evidence. Migration log records VERIFYONLY PASS as a summary, not raw SQL output. See `G05_FINAL_CLOSURE_REPORT.md`.
