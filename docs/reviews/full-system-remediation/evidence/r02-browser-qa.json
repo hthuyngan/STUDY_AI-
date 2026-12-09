@@ -1,0 +1,71 @@
+{
+  "timestamp": "2026-12-09T16:06:33.391Z",
+  "baseUrl": "http://localhost:5199",
+  "database": "StudyAIDb_Clean_8ba926b02ef542dca838aa76054adcf8",
+  "consoleErrors": [
+    "[admin] Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "[content] Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "[teacher] Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+    "[student] Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+  ],
+  "duplicateKeyWarnings": [],
+  "pageErrors": [],
+  "checks": [
+    {
+      "name": "Admin login & workspace",
+      "passed": true,
+      "details": {
+        "url": "http://localhost:5199/admin"
+      }
+    },
+    {
+      "name": "Content Manager login & workspace",
+      "passed": true,
+      "details": {
+        "url": "http://localhost:5199/content/overview"
+      }
+    },
+    {
+      "name": "Teacher login & workspace",
+      "passed": true,
+      "details": {
+        "url": "http://localhost:5199/teacher/overview"
+      }
+    },
+    {
+      "name": "Student Popup V2 Giải thích + LaTeX + AI reply",
+      "passed": true,
+      "details": {
+        "katexCount": 8
+      }
+    },
+    {
+      "name": "Responsive 1440px no horizontal overflow",
+      "passed": true,
+      "details": {
+        "overflowX": false
+      }
+    },
+    {
+      "name": "Responsive 768px no horizontal overflow",
+      "passed": true,
+      "details": {
+        "overflowX": false
+      }
+    },
+    {
+      "name": "Responsive 375px no horizontal overflow",
+      "passed": true,
+      "details": {
+        "overflowX": false
+      }
+    },
+    {
+      "name": "Zero React duplicate key warnings across all 4 roles",
+      "passed": true,
+      "details": {
+        "duplicateKeyCount": 0
+      }
+    }
+  ]
+}

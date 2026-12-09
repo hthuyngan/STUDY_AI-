@@ -1,0 +1,39 @@
+{
+  "task02": {
+    "intakeCount": 6,
+    "questionIds": [
+      "qst_210228f266ad4742b05599ac7103215c",
+      "qst_43f443b6b9b8496690b1f627bed63484",
+      "qst_a437ffeb04e641f0a62d330d35206f4a",
+      "qst_99015d919ee1456a96d263253c550c07",
+      "qst_ef1c83bc1a9c4225afebe01c3448e7f0",
+      "qst_7771999f598343fa83c0357d223d75bf"
+    ],
+    "answerPositions": [
+      0,
+      1,
+      2,
+      3,
+      1,
+      2
+    ],
+    "lifecycleVerified": "draft -> in-review -> approved -> published (clean DB QA)"
+  },
+  "task03": {
+    "assessmentId": "asm_01c5ab14f4254a2e883b4437c7b173ac",
+    "readiness": {
+      "assessmentId": "asm_01c5ab14f4254a2e883b4437c7b173ac",
+      "isReady": true,
+      "issues": []
+    },
+    "teacherAssessmentSourcesCount": 1,
+    "teacherExamId": "texam-f63be28041264f53ab32bc2e4da4fa49",
+    "studentSessionId": "sess_438d4482ae074ec6814ce41461493dcf",
+    "submitStatus": 202,
+    "submitDetail": "Bài đã nộp. Giáo viên chưa công bố kết quả.",
+    "scoreScaled": null,
+    "teacherResultsCount": 1,
+    "teacherAnalyticsOk": true,
+    "studentMasteryOk": false
+  }
+}

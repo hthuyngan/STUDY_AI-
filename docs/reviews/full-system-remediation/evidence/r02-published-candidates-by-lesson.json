@@ -1,0 +1,1055 @@
+{
+  "sourceDatabase": "StudyAIDb (read-only)",
+  "totalPublishedReadyQuestions": 678,
+  "lessonsWithPublishedQuestions": 13,
+  "lessons": [
+    {
+      "lessonId": "les_math12_c1_b1",
+      "lessonTitle": "Bài 1: Tính đơn điệu của hàm số",
+      "totalPublishedReady": 77,
+      "sampleCandidates": [
+        {
+          "id": "q_m12_c1_exp_mc_01",
+          "type": "multiple-choice",
+          "difficulty": "medium",
+          "prompt": "Giá trị cực tiểu của hàm số $y = x^3 - 3x^2 + 4$ bằng bao nhiêu?",
+          "options": [
+            "$0$",
+            "$1$",
+            "$2$",
+            "$4$"
+          ],
+          "correctAnswer": "$0$",
+          "explanation": "Ta có $y' = 3x^2 - 6x = 0 \\Leftrightarrow x=0$ hoặc $x=2$. Cực tiểu tại $x=2$ cho $y=0$."
+        },
+        {
+          "id": "q_v12_c1_mc_003",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Tính đạo hàm của hàm số $y = 4x^3 - 1x^2 + 2x$ tại điểm $x = 2$.",
+          "options": [
+            "$46$",
+            "$48$",
+            "$43$",
+            "$51$"
+          ],
+          "correctAnswer": "$46$",
+          "explanation": "Ta có $y' = 12x^2 - 2x + 2$. Tại $x=2$, $y'(2) = 46$."
+        },
+        {
+          "id": "q_v12_c1_mc_006",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Tính đạo hàm của hàm số $y = 7x^3 - 1x^2 + 2x$ tại điểm $x = 2$.",
+          "options": [
+            "$82$",
+            "$84$",
+            "$79$",
+            "$87$"
+          ],
+          "correctAnswer": "$82$",
+          "explanation": "Ta có $y' = 21x^2 - 2x + 2$. Tại $x=2$, $y'(2) = 82$."
+        },
+        {
+          "id": "q_v12_c1_mc_009",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Tính đạo hàm của hàm số $y = 3x^3 - 2x^2 + 2x$ tại điểm $x = 2$.",
+          "options": [
+            "$30$",
+            "$32$",
+            "$27$",
+            "$35$"
+          ],
+          "correctAnswer": "$30$",
+          "explanation": "Ta có $y' = 9x^2 - 4x + 2$. Tại $x=2$, $y'(2) = 30$."
+        },
+        {
+          "id": "q_v12_c1_mc_012",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Tính đạo hàm của hàm số $y = 6x^3 - 2x^2 + 2x$ tại điểm $x = 2$.",
+          "options": [
+            "$66$",
+            "$68$",
+            "$63$",
+            "$71$"
+          ],
+          "correctAnswer": "$66$",
+          "explanation": "Ta có $y' = 18x^2 - 4x + 2$. Tại $x=2$, $y'(2) = 66$."
+        }
+      ]
+    },
+    {
+      "lessonId": "les_math12_c1_b2",
+      "lessonTitle": "Bài 2: Cực trị của hàm số",
+      "totalPublishedReady": 30,
+      "sampleCandidates": [
+        {
+          "id": "q_v12_c1_mc_001",
+          "type": "multiple-choice",
+          "difficulty": "medium",
+          "prompt": "Tìm giá trị cực tiểu của hàm số $y = x^3 - 6x^2 + 11$.",
+          "options": [
+            "$-21$",
+            "$11$",
+            "$-17$",
+            "$-23$"
+          ],
+          "correctAnswer": "$-21$",
+          "explanation": "$y' = 3x^2 - 12x = 0 \\Leftrightarrow x=0$ hoặc $x=4$. Cực tiểu tại $x=4$ cho $y=-21$."
+        },
+        {
+          "id": "q_v12_c1_mc_004",
+          "type": "multiple-choice",
+          "difficulty": "medium",
+          "prompt": "Tìm giá trị cực tiểu của hàm số $y = x^3 - 15x^2 + 11$.",
+          "options": [
+            "$-489$",
+            "$11$",
+            "$-485$",
+            "$-491$"
+          ],
+          "correctAnswer": "$-489$",
+          "explanation": "$y' = 3x^2 - 30x = 0 \\Leftrightarrow x=0$ hoặc $x=10$. Cực tiểu tại $x=10$ cho $y=-489$."
+        },
+        {
+          "id": "q_v12_c1_mc_007",
+          "type": "multiple-choice",
+          "difficulty": "medium",
+          "prompt": "Tìm giá trị cực tiểu của hàm số $y = x^3 - 3x^2 + 12$.",
+          "options": [
+            "$8$",
+            "$12$",
+            "$6$",
+            "$9$"
+          ],
+          "correctAnswer": "$8$",
+          "explanation": "$y' = 3x^2 - 6x = 0 \\Leftrightarrow x=0$ hoặc $x=2$. Cực tiểu tại $x=2$ cho $y=8$."
+        },
+        {
+          "id": "q_v12_c1_mc_010",
+          "type": "multiple-choice",
+          "difficulty": "medium",
+          "prompt": "Tìm giá trị cực tiểu của hàm số $y = x^3 - 12x^2 + 12$.",
+          "options": [
+            "$-244$",
+            "$12$",
+            "$-240$",
+            "$-246$"
+          ],
+          "correctAnswer": "$-244$",
+          "explanation": "$y' = 3x^2 - 24x = 0 \\Leftrightarrow x=0$ hoặc $x=8$. Cực tiểu tại $x=8$ cho $y=-244$."
+        },
+        {
+          "id": "q_v12_c1_mc_013",
+          "type": "multiple-choice",
+          "difficulty": "medium",
+          "prompt": "Tìm giá trị cực tiểu của hàm số $y = x^3 - 21x^2 + 12$.",
+          "options": [
+            "$-1360$",
+            "$12$",
+            "$-1356$",
+            "$-1362$"
+          ],
+          "correctAnswer": "$-1360$",
+          "explanation": "$y' = 3x^2 - 42x = 0 \\Leftrightarrow x=0$ hoặc $x=14$. Cực tiểu tại $x=14$ cho $y=-1360$."
+        }
+      ]
+    },
+    {
+      "lessonId": "les_math12_c2_b1",
+      "lessonTitle": "Bài 6: Vectơ trong không gian",
+      "totalPublishedReady": 30,
+      "sampleCandidates": [
+        {
+          "id": "q_v12_c2_mc_003",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Trong không gian$Oxyz$, cho $\\vec{u}=(4; 1; 1)$ và $\\vec{v}=(2; 0; 2)$. Tính tích vô hướng $\\vec{u}\\cdot\\vec{v}$.",
+          "options": [
+            "$10$",
+            "$11$",
+            "$8$",
+            "$13$"
+          ],
+          "correctAnswer": "$10$",
+          "explanation": "$\\vec{u}\\cdot\\vec{v} = 4\\cdot2 + 1\\cdot(0) + 1\\cdot2 = 10$."
+        },
+        {
+          "id": "q_v12_c2_mc_006",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Trong không gian $Oxyz$, cho $\\vec{u}=(2; 2; 1)$ và $\\vec{v}=(1; 0; 2)$. Tính tích vô hướng $\\vec{u}\\cdot\\vec{v}$.",
+          "options": [
+            "$4$",
+            "$5$",
+            "$2$",
+            "$7$"
+          ],
+          "correctAnswer": "$4$",
+          "explanation": "$\\vec{u}\\cdot\\vec{v} = 2\\cdot1 + 2\\cdot(0) + 1\\cdot2 = 4$."
+        },
+        {
+          "id": "q_v12_c2_mc_009",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Trong không gian $Oxyz$, cho $\\vec{u}=(5; 2; 1)$ và $\\vec{v}=(4; 0; 2)$. Tính tích vô hướng $\\vec{u}\\cdot\\vec{v}$.",
+          "options": [
+            "$22$",
+            "$23$",
+            "$20$",
+            "$25$"
+          ],
+          "correctAnswer": "$22$",
+          "explanation": "$\\vec{u}\\cdot\\vec{v} = 5\\cdot4 + 2\\cdot(0) + 1\\cdot2 = 22$."
+        },
+        {
+          "id": "q_v12_c2_mc_012",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Trong không gian $Oxyz$, cho $\\vec{u}=(3; 3; 1)$ và $\\vec{v}=(3; 0; 2)$. Tính tích vô hướng $\\vec{u}\\cdot\\vec{v}$.",
+          "options": [
+            "$11$",
+            "$12$",
+            "$9$",
+            "$14$"
+          ],
+          "correctAnswer": "$11$",
+          "explanation": "$\\vec{u}\\cdot\\vec{v} = 3\\cdot3 + 3\\cdot(0) + 1\\cdot2 = 11$."
+        },
+        {
+          "id": "q_v12_c2_mc_015",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Trong không gian $Oxyz$, cho $\\vec{u}=(1; 4; 1)$ và $\\vec{v}=(2; 0; 2)$. Tính tích vô hướng $\\vec{u}\\cdot\\vec{v}$.",
+          "options": [
+            "$4$",
+            "$5$",
+            "$2$",
+            "$7$"
+          ],
+          "correctAnswer": "$4$",
+          "explanation": "$\\vec{u}\\cdot\\vec{v} = 1\\cdot2 + 4\\cdot(0) + 1\\cdot2 = 4$."
+        }
+      ]
+    },
+    {
+      "lessonId": "les_math12_c2_b2",
+      "lessonTitle": "Bài 7: Hệ trục toạ độ trong không gian",
+      "totalPublishedReady": 30,
+      "sampleCandidates": [
+        {
+          "id": "q_v12_c2_mc_001",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Trong không gian $Oxyz$, cho $\\vec{u}=(2; 1; 1)$ và $\\vec{v}=(4; 1; 3)$. Tính tích vô hướng $\\vec{u}\\cdot\\vec{v}$.",
+          "options": [
+            "$12$",
+            "$13$",
+            "$10$",
+            "$15$"
+          ],
+          "correctAnswer": "$12$",
+          "explanation": "$\\vec{u}\\cdot\\vec{v} = 2\\cdot4 + 1\\cdot(1) + 1\\cdot3 = 12$."
+        },
+        {
+          "id": "q_v12_c2_mc_004",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Trong không gian $Oxyz$, cho $\\vec{u}=(5; 1; 1)$ và $\\vec{v}=(3; 1; 3)$. Tính tích vô hướng $\\vec{u}\\cdot\\vec{v}$.",
+          "options": [
+            "$19$",
+            "$20$",
+            "$17$",
+            "$22$"
+          ],
+          "correctAnswer": "$19$",
+          "explanation": "$\\vec{u}\\cdot\\vec{v} = 5\\cdot3 + 1\\cdot(1) + 1\\cdot3 = 19$."
+        },
+        {
+          "id": "q_v12_c2_mc_007",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Trong không gian $Oxyz$, cho $\\vec{u}=(3; 2; 1)$ và $\\vec{v}=(2; 1; 3)$. Tính tích vô hướng $\\vec{u}\\cdot\\vec{v}$.",
+          "options": [
+            "$11$",
+            "$12$",
+            "$9$",
+            "$14$"
+          ],
+          "correctAnswer": "$11$",
+          "explanation": "$\\vec{u}\\cdot\\vec{v} = 3\\cdot2 + 2\\cdot(1) + 1\\cdot3 = 11$."
+        },
+        {
+          "id": "q_v12_c2_mc_010",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Trong không gian $Oxyz$, cho $\\vec{u}=(1; 3; 1)$ và $\\vec{v}=(1; 1; 3)$. Tính tích vô hướng $\\vec{u}\\cdot\\vec{v}$.",
+          "options": [
+            "$7$",
+            "$8$",
+            "$5$",
+            "$10$"
+          ],
+          "correctAnswer": "$7$",
+          "explanation": "$\\vec{u}\\cdot\\vec{v} = 1\\cdot1 + 3\\cdot(1) + 1\\cdot3 = 7$."
+        },
+        {
+          "id": "q_v12_c2_mc_013",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Trong không gian $Oxyz$, cho $\\vec{u}=(4; 3; 1)$ và $\\vec{v}=(4; 1; 3)$. Tính tích vô hướng $\\vec{u}\\cdot\\vec{v}$.",
+          "options": [
+            "$22$",
+            "$23$",
+            "$20$",
+            "$25$"
+          ],
+          "correctAnswer": "$22$",
+          "explanation": "$\\vec{u}\\cdot\\vec{v} = 4\\cdot4 + 3\\cdot(1) + 1\\cdot3 = 22$."
+        }
+      ]
+    },
+    {
+      "lessonId": "les_math12_c2_b3",
+      "lessonTitle": "Bài 8: Biểu thức toạ độ của các phép toán vectơ",
+      "totalPublishedReady": 69,
+      "sampleCandidates": [
+        {
+          "id": "q_v12_c2_mc_002",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Trong không gian $Oxyz$, cho $\\vec{u}=(3; 1; 1)$ và $\\vec{v}=(1; -1; 4)$. Tính tích vô hướng $\\vec{u}\\cdot\\vec{v}$.",
+          "options": [
+            "$6$",
+            "$7$",
+            "$4$",
+            "$9$"
+          ],
+          "correctAnswer": "$6$",
+          "explanation": "$\\vec{u}\\cdot\\vec{v} = 3\\cdot1 + 1\\cdot(-1) + 1\\cdot4 = 6$."
+        },
+        {
+          "id": "q_v12_c2_mc_005",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Trong không gian $Oxyz$, cho $\\vec{u}=(1; 2; 1)$ và $\\vec{v}=(4; -1; 4)$. Tính tích vô hướng $\\vec{u}\\cdot\\vec{v}$.",
+          "options": [
+            "$6$",
+            "$7$",
+            "$4$",
+            "$9$"
+          ],
+          "correctAnswer": "$6$",
+          "explanation": "$\\vec{u}\\cdot\\vec{v} = 1\\cdot4 + 2\\cdot(-1) + 1\\cdot4 = 6$."
+        },
+        {
+          "id": "q_v12_c2_mc_008",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Trong không gian $Oxyz$, cho $\\vec{u}=(4; 2; 1)$ và $\\vec{v}=(3; -1; 4)$. Tính tích vô hướng $\\vec{u}\\cdot\\vec{v}$.",
+          "options": [
+            "$14$",
+            "$15$",
+            "$12$",
+            "$17$"
+          ],
+          "correctAnswer": "$14$",
+          "explanation": "$\\vec{u}\\cdot\\vec{v} = 4\\cdot3 + 2\\cdot(-1) + 1\\cdot4 = 14$."
+        },
+        {
+          "id": "q_v12_c2_mc_011",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Trong không gian $Oxyz$, cho $\\vec{u}=(2; 3; 1)$ và $\\vec{v}=(2; -1; 4)$. Tính tích vô hướng $\\vec{u}\\cdot\\vec{v}$.",
+          "options": [
+            "$5$",
+            "$6$",
+            "$3$",
+            "$8$"
+          ],
+          "correctAnswer": "$5$",
+          "explanation": "$\\vec{u}\\cdot\\vec{v} = 2\\cdot2 + 3\\cdot(-1) + 1\\cdot4 = 5$."
+        },
+        {
+          "id": "q_v12_c2_mc_014",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Trong không gian $Oxyz$, cho $\\vec{u}=(5; 3; 1)$ và $\\vec{v}=(1; -1; 4)$. Tính tích vô hướng $\\vec{u}\\cdot\\vec{v}$.",
+          "options": [
+            "$6$",
+            "$7$",
+            "$4$",
+            "$9$"
+          ],
+          "correctAnswer": "$6$",
+          "explanation": "$\\vec{u}\\cdot\\vec{v} = 5\\cdot1 + 3\\cdot(-1) + 1\\cdot4 = 6$."
+        }
+      ]
+    },
+    {
+      "lessonId": "les_math12_c3_b1",
+      "lessonTitle": "Bài 9: Khoảng biến thiên và khoảng tứ phân vị",
+      "totalPublishedReady": 45,
+      "sampleCandidates": [
+        {
+          "id": "q_v12_c3_mc_002",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Một mẫu số liệu ghép nhóm có nhóm đầu là $[20; 30)$ và nhóm cuối là $[50; 60]$. Khoảng biến thiên của mẫu số liệu ghép nhóm là bao nhiêu?",
+          "options": [
+            "$40$",
+            "$35$",
+            "$45$",
+            "$50$"
+          ],
+          "correctAnswer": "$40$",
+          "explanation": "Khoảng biến thiên $R = 60 - 20 = 40$."
+        },
+        {
+          "id": "q_v12_c3_mc_004",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Một mẫu số liệu ghép nhóm có nhóm đầu là $[30; 40)$ và nhóm cuối là $[40; 50]$. Khoảng biến thiên của mẫu số liệu ghép nhóm là bao nhiêu?",
+          "options": [
+            "$20$",
+            "$15$",
+            "$25$",
+            "$30$"
+          ],
+          "correctAnswer": "$20$",
+          "explanation": "Khoảng biến thiên $R = 50 - 30 = 20$."
+        },
+        {
+          "id": "q_v12_c3_mc_006",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Một mẫu số liệu ghép nhóm có nhóm đầu là $[15; 25)$ và nhóm cuối là $[45; 55]$. Khoảng biến thiên của mẫu số liệu ghép nhóm là bao nhiêu?",
+          "options": [
+            "$40$",
+            "$35$",
+            "$45$",
+            "$50$"
+          ],
+          "correctAnswer": "$40$",
+          "explanation": "Khoảng biến thiên $R = 55 - 15 = 40$."
+        },
+        {
+          "id": "q_v12_c3_mc_008",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Một mẫu số liệu ghép nhóm có nhóm đầu là $[25; 35)$ và nhóm cuối là $[35; 45]$. Khoảng biến thiên của mẫu số liệu ghép nhóm là bao nhiêu?",
+          "options": [
+            "$20$",
+            "$15$",
+            "$25$",
+            "$30$"
+          ],
+          "correctAnswer": "$20$",
+          "explanation": "Khoảng biến thiên $R = 45 - 25 = 20$."
+        },
+        {
+          "id": "q_v12_c3_mc_010",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Một mẫu số liệu ghép nhóm có nhóm đầu là $[10; 20)$ và nhóm cuối là $[40; 50]$. Khoảng biến thiên của mẫu số liệu ghép nhóm là bao nhiêu?",
+          "options": [
+            "$40$",
+            "$35$",
+            "$45$",
+            "$50$"
+          ],
+          "correctAnswer": "$40$",
+          "explanation": "Khoảng biến thiên $R = 50 - 10 = 40$."
+        }
+      ]
+    },
+    {
+      "lessonId": "les_math12_c3_b2",
+      "lessonTitle": "Bài 10: Phương sai và độ lệch chuẩn của mẫu số liệu ghép nhóm",
+      "totalPublishedReady": 88,
+      "sampleCandidates": [
+        {
+          "id": "q_v12_c3_mc_001",
+          "type": "multiple-choice",
+          "difficulty": "medium",
+          "prompt": "Một mẫu số liệu ghép nhóm có tứ phân vị thứ nhất $Q_1 = 19$ và tứ phân vị thứ ba $Q_3 = 31$. Khoảng tứ phân vị $\\Delta_Q$ bằng bao nhiêu?",
+          "options": [
+            "$12$",
+            "$14$",
+            "$10$",
+            "$50$"
+          ],
+          "correctAnswer": "$12$",
+          "explanation": "Khoảng tứ phân vị $\\Delta_Q = Q_3 - Q_1 = 31 - 19 = 12$."
+        },
+        {
+          "id": "q_v12_c3_mc_003",
+          "type": "multiple-choice",
+          "difficulty": "medium",
+          "prompt": "Một mẫu số liệu ghép nhóm có tứ phân vị thứ nhất $Q_1 = 29$ và tứ phân vị thứ ba $Q_3 = 45$. Khoảng tứ phân vị $\\Delta_Q$ bằng bao nhiêu?",
+          "options": [
+            "$16$",
+            "$18$",
+            "$14$",
+            "$74$"
+          ],
+          "correctAnswer": "$16$",
+          "explanation": "Khoảng tứ phân vị $\\Delta_Q = Q_3 - Q_1 = 45 - 29 = 16$."
+        },
+        {
+          "id": "q_v12_c3_mc_005",
+          "type": "multiple-choice",
+          "difficulty": "medium",
+          "prompt": "Một mẫu số liệu ghép nhóm có tứ phân vị thứ nhất $Q_1 = 14$ và tứ phân vị thứba $Q_3 = 34$. Khoảng tứ phân vị $\\Delta_Q$ bằng bao nhiêu?",
+          "options": [
+            "$20$",
+            "$22$",
+            "$18$",
+            "$48$"
+          ],
+          "correctAnswer": "$20$",
+          "explanation": "Khoảng tứ phân vị $\\Delta_Q = Q_3 - Q_1 = 34 - 14 = 20$."
+        },
+        {
+          "id": "q_v12_c3_mc_007",
+          "type": "multiple-choice",
+          "difficulty": "medium",
+          "prompt": "Một mẫu số liệu ghép nhóm có tứ phân vị thứ nhất $Q_1 = 24$ và tứ phân vị thứ ba $Q_3 = 36$. Khoảng tứ phân vị $\\Delta_Q$ bằng bao nhiêu?",
+          "options": [
+            "$12$",
+            "$14$",
+            "$10$",
+            "$60$"
+          ],
+          "correctAnswer": "$12$",
+          "explanation": "Khoảng tứ phân vị $\\Delta_Q = Q_3 - Q_1 = 36 - 24 = 12$."
+        },
+        {
+          "id": "q_v12_c3_mc_009",
+          "type": "multiple-choice",
+          "difficulty": "medium",
+          "prompt": "Một mẫu số liệu ghép nhóm có tứ phân vị thứ nhất $Q_1 = 34$ và tứ phân vị thứ ba $Q_3 = 50$. Khoảng tứ phân vị $\\Delta_Q$ bằng bao nhiêu?",
+          "options": [
+            "$16$",
+            "$18$",
+            "$14$",
+            "$84$"
+          ],
+          "correctAnswer": "$16$",
+          "explanation": "Khoảng tứ phân vị $\\Delta_Q = Q_3 - Q_1 = 50 - 34 = 16$."
+        }
+      ]
+    },
+    {
+      "lessonId": "les_math12_c4_b1",
+      "lessonTitle": "Bài 11: Nguyên hàm",
+      "totalPublishedReady": 30,
+      "sampleCandidates": [
+        {
+          "id": "q_v12_c4_mc_003",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Tính tích phân $I = \\int_0^{2} (12x^2 + 2x)\\,dx$.",
+          "options": [
+            "$36$",
+            "$38$",
+            "$33$",
+            "$42$"
+          ],
+          "correctAnswer": "$36$",
+          "explanation": "$I = \\left.(4x^3 + 1x^2)\\right|_0^{2} = 36$."
+        },
+        {
+          "id": "q_v12_c4_mc_006",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Tính tích phân $I = \\int_0^{2} (3x^2 +4x)\\,dx$.",
+          "options": [
+            "$16$",
+            "$18$",
+            "$13$",
+            "$22$"
+          ],
+          "correctAnswer": "$16$",
+          "explanation": "$I = \\left.(1x^3 + 2x^2)\\right|_0^{2} = 16$."
+        },
+        {
+          "id": "q_v12_c4_mc_009",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Tính tích phân $I = \\int_0^{2} (12x^2 + 4x)\\,dx$.",
+          "options": [
+            "$40$",
+            "$42$",
+            "$37$",
+            "$46$"
+          ],
+          "correctAnswer": "$40$",
+          "explanation": "$I = \\left.(4x^3 + 2x^2)\\right|_0^{2} = 40$."
+        },
+        {
+          "id": "q_v12_c4_mc_012",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Tính tích phân $I = \\int_0^{2} (3x^2 + 6x)\\,dx$.",
+          "options": [
+            "$20$",
+            "$22$",
+            "$17$",
+            "$26$"
+          ],
+          "correctAnswer": "$20$",
+          "explanation": "$I = \\left.(1x^3 + 3x^2)\\right|_0^{2} = 20$."
+        },
+        {
+          "id": "q_v12_c4_mc_015",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Tính tích phân $I = \\int_0^{2} (12x^2 + 6x)\\,dx$.",
+          "options": [
+            "$44$",
+            "$46$",
+            "$41$",
+            "$50$"
+          ],
+          "correctAnswer": "$44$",
+          "explanation": "$I = \\left.(4x^3 + 3x^2)\\right|_0^{2} = 44$."
+        }
+      ]
+    },
+    {
+      "lessonId": "les_math12_c4_b2",
+      "lessonTitle": "Bài 12: Tích phân",
+      "totalPublishedReady": 73,
+      "sampleCandidates": [
+        {
+          "id": "q_v12_c4_mc_001",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Tính tích phân $I = \\int_0^{3} (6x^2 + 2x)\\,dx$.",
+          "options": [
+            "$63$",
+            "$65$",
+            "$60$",
+            "$69$"
+          ],
+          "correctAnswer": "$63$",
+          "explanation": "$I = \\left.(2x^3 + 1x^2)\\right|_0^{3} = 63$."
+        },
+        {
+          "id": "q_v12_c4_mc_004",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Tính tích phân $I = \\int_0^{3} (15x^2 + 2x)\\,dx$.",
+          "options": [
+            "$144$",
+            "$146$",
+            "$141$",
+            "$150$"
+          ],
+          "correctAnswer": "$144$",
+          "explanation": "$I = \\left.(5x^3 + 1x^2)\\right|_0^{3} = 144$."
+        },
+        {
+          "id": "q_v12_c4_mc_007",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Tính tích phân $I = \\int_0^{3} (6x^2 + 4x)\\,dx$.",
+          "options": [
+            "$72$",
+            "$74$",
+            "$69$",
+            "$78$"
+          ],
+          "correctAnswer": "$72$",
+          "explanation": "$I = \\left.(2x^3 + 2x^2)\\right|_0^{3} = 72$."
+        },
+        {
+          "id": "q_v12_c4_mc_010",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Tính tích phân $I = \\int_0^{3} (15x^2 + 4x)\\,dx$.",
+          "options": [
+            "$153$",
+            "$155$",
+            "$150$",
+            "$159$"
+          ],
+          "correctAnswer": "$153$",
+          "explanation": "$I = \\left.(5x^3 + 2x^2)\\right|_0^{3} = 153$."
+        },
+        {
+          "id": "q_v12_c4_mc_013",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Tính tích phân $I = \\int_0^{3} (6x^2 + 6x)\\,dx$.",
+          "options": [
+            "$81$",
+            "$83$",
+            "$78$",
+            "$87$"
+          ],
+          "correctAnswer": "$81$",
+          "explanation": "$I = \\left.(2x^3 + 3x^2)\\right|_0^{3} = 81$."
+        }
+      ]
+    },
+    {
+      "lessonId": "les_math12_c4_b3",
+      "lessonTitle": "Bài 13: Ứng dụng hình học của tích phân",
+      "totalPublishedReady": 30,
+      "sampleCandidates": [
+        {
+          "id": "q_v12_c4_mc_002",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Tính tích phân $I = \\int_0^{4} (9x^2 + 2x)\\,dx$.",
+          "options": [
+            "$208$",
+            "$210$",
+            "$205$",
+            "$214$"
+          ],
+          "correctAnswer": "$208$",
+          "explanation": "$I = \\left.(3x^3 + 1x^2)\\right|_0^{4} = 208$."
+        },
+        {
+          "id": "q_v12_c4_mc_005",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Tính tích phân $I = \\int_0^{4} (18x^2 + 2x)\\,dx$.",
+          "options": [
+            "$400$",
+            "$402$",
+            "$397$",
+            "$406$"
+          ],
+          "correctAnswer": "$400$",
+          "explanation": "$I = \\left.(6x^3 + 1x^2)\\right|_0^{4} = 400$."
+        },
+        {
+          "id": "q_v12_c4_mc_008",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Tính tích phân $I = \\int_0^{4} (9x^2 + 4x)\\,dx$.",
+          "options": [
+            "$224$",
+            "$226$",
+            "$221$",
+            "$230$"
+          ],
+          "correctAnswer": "$224$",
+          "explanation": "$I = \\left.(3x^3 + 2x^2)\\right|_0^{4} = 224$."
+        },
+        {
+          "id": "q_v12_c4_mc_011",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Tính tích phân $I = \\int_0^{4} (18x^2 + 4x)\\,dx$.",
+          "options": [
+            "$416$",
+            "$418$",
+            "$413$",
+            "$422$"
+          ],
+          "correctAnswer": "$416$",
+          "explanation": "$I = \\left.(6x^3 + 2x^2)\\right|_0^{4} = 416$."
+        },
+        {
+          "id": "q_v12_c4_mc_014",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Tính tích phân $I = \\int_0^{4} (9x^2 + 6x)\\,dx$.",
+          "options": [
+            "$240$",
+            "$242$",
+            "$237$",
+            "$246$"
+          ],
+          "correctAnswer": "$240$",
+          "explanation": "$I = \\left.(3x^3 + 3x^2)\\right|_0^{4} = 240$."
+        }
+      ]
+    },
+    {
+      "lessonId": "les_math12_c5_b1",
+      "lessonTitle": "Bài 14: Phương trình mặt phẳng",
+      "totalPublishedReady": 43,
+      "sampleCandidates": [
+        {
+          "id": "q_v12_c5_sa_001",
+          "type": "short-answer",
+          "difficulty": "hard",
+          "prompt": "Mặt phẳng $(P): x + 2y + 3z - m = 0$ đi qua điểm $M(2; 1; 1)$. Tìm $m$.",
+          "options": [],
+          "correctAnswer": "7",
+          "explanation": "$m = 2 + 2(1) + 3(1) = 7$."
+        },
+        {
+          "id": "q_v12_c5_sa_002",
+          "type": "short-answer",
+          "difficulty": "hard",
+          "prompt": "Mặt phẳng $(P): x + 2y + 3z - m = 0$ đi qua điểm $M(3; 1; 1)$. Tìm $m$.",
+          "options": [],
+          "correctAnswer": "8",
+          "explanation": "$m = 3 + 2(1) + 3(1) = 8$."
+        },
+        {
+          "id": "q_v12_c5_sa_003",
+          "type": "short-answer",
+          "difficulty": "hard",
+          "prompt": "Mặt phẳng $(P): x + 2y + 3z - m = 0$ đi qua điểm $M(4; 1; 1)$. Tìm $m$.",
+          "options": [],
+          "correctAnswer": "9",
+          "explanation": "$m = 4 + 2(1) + 3(1) = 9$."
+        },
+        {
+          "id": "q_v12_c5_sa_004",
+          "type": "short-answer",
+          "difficulty": "hard",
+          "prompt": "Mặt phẳng $(P): x + 2y + 3z - m = 0$ đi qua điểm $M(5; 1; 1)$. Tìm $m$.",
+          "options": [],
+          "correctAnswer": "10",
+          "explanation": "$m = 5 + 2(1) + 3(1) = 10$."
+        },
+        {
+          "id": "q_v12_c5_sa_005",
+          "type": "short-answer",
+          "difficulty": "hard",
+          "prompt": "Mặt phẳng $(P): x + 2y + 3z - m = 0$ đi qua điểm $M(6; 1; 1)$. Tìm $m$.",
+          "options": [],
+          "correctAnswer": "11",
+          "explanation": "$m = 6 + 2(1) + 3(1) = 11$."
+        }
+      ]
+    },
+    {
+      "lessonId": "les_math12_c6_b1",
+      "lessonTitle": "Bài 18: Xác suất có điều kiện",
+      "totalPublishedReady": 88,
+      "sampleCandidates": [
+        {
+          "id": "q_v12_c6_mc_002",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Cho $P(B) = \\frac{5}{10}$ và $P(A\\cap B) = \\frac{1}{10}$. Tính xác suất có điều kiện $P(A|B)$.",
+          "options": [
+            "$1/5$",
+            "$2/7$",
+            "$1/8$",
+            "$1/2$"
+          ],
+          "correctAnswer": "$1/5$",
+          "explanation": "Ta có $P(A|B) = \\frac{P(A\\cap B)}{P(B)} = \\frac{1}{5} = 1/5$."
+        },
+        {
+          "id": "q_v12_c6_mc_004",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Cho $P(B) = \\frac{3}{10}$ và $P(A\\cap B) = \\frac{1}{10}$. Tính xác suất có điều kiện $P(A|B)$.",
+          "options": [
+            "$1/3$",
+            "$2/5$",
+            "$1/6$",
+            "$3/10$"
+          ],
+          "correctAnswer": "$1/3$",
+          "explanation": "Ta có $P(A|B) = \\frac{P(A\\cap B)}{P(B)} = \\frac{1}{3} = 1/3$."
+        },
+        {
+          "id": "q_v12_c6_mc_006",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Cho $P(B) = \\frac{5}{10}$ và $P(A\\cap B) = \\frac{1}{10}$. Tính xác suất có điều kiện $P(A|B)$.",
+          "options": [
+            "$1/5$",
+            "$2/7$",
+            "$1/8$",
+            "$1/2$"
+          ],
+          "correctAnswer": "$1/5$",
+          "explanation": "Ta có $P(A|B) = \\frac{P(A\\cap B)}{P(B)} = \\frac{1}{5} = 1/5$."
+        },
+        {
+          "id": "q_v12_c6_mc_008",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Cho $P(B) = \\frac{3}{10}$ và $P(A\\cap B) = \\frac{1}{10}$. Tính xác suất có điều kiện $P(A|B)$.",
+          "options": [
+            "$1/3$",
+            "$2/5$",
+            "$1/6$",
+            "$3/10$"
+          ],
+          "correctAnswer": "$1/3$",
+          "explanation": "Ta có $P(A|B) = \\frac{P(A\\cap B)}{P(B)} = \\frac{1}{3} = 1/3$."
+        },
+        {
+          "id": "q_v12_c6_mc_010",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Cho $P(B) = \\frac{5}{10}$ và $P(A\\cap B) = \\frac{1}{10}$. Tính xác suất có điều kiện $P(A|B)$.",
+          "options": [
+            "$1/5$",
+            "$2/7$",
+            "$1/8$",
+            "$1/2$"
+          ],
+          "correctAnswer": "$1/5$",
+          "explanation": "Ta có $P(A|B) = \\frac{P(A\\cap B)}{P(B)} = \\frac{1}{5} = 1/5$."
+        }
+      ]
+    },
+    {
+      "lessonId": "les_math12_c6_b2",
+      "lessonTitle": "Bài 19: Công thức xác suất toàn phần và công thức Bayes",
+      "totalPublishedReady": 45,
+      "sampleCandidates": [
+        {
+          "id": "q_v12_c6_mc_001",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Cho $P(B) = \\frac{4}{10}$ và $P(A\\cap B) = \\frac{2}{10}$. Tính xác suất có điều kiện $P(A|B)$.",
+          "options": [
+            "$1/2$",
+            "$9/14$",
+            "$11/14$",
+            "$13/14$"
+          ],
+          "correctAnswer": "$1/2$",
+          "explanation": "Ta có $P(A|B) = \\frac{P(A\\cap B)}{P(B)} = \\frac{2}{4} = 1/2$."
+        },
+        {
+          "id": "q_v12_c6_mc_003",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Cho $P(B) = \\frac{6}{10}$ và $P(A\\cap B) = \\frac{2}{10}$. Tính xác suất có điều kiện $P(A|B)$.",
+          "options": [
+            "$1/3$",
+            "$3/8$",
+            "$2/9$",
+            "$3/5$"
+          ],
+          "correctAnswer": "$1/3$",
+          "explanation": "Ta có $P(A|B) = \\frac{P(A\\cap B)}{P(B)} = \\frac{2}{6} = 1/3$."
+        },
+        {
+          "id": "q_v12_c6_mc_005",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Cho $P(B) = \\frac{4}{10}$ và $P(A\\cap B) = \\frac{2}{10}$. Tính xác suất có điều kiện $P(A|B)$.",
+          "options": [
+            "$1/2$",
+            "$9/14$",
+            "$11/14$",
+            "$13/14$"
+          ],
+          "correctAnswer": "$1/2$",
+          "explanation": "Ta có $P(A|B) = \\frac{P(A\\cap B)}{P(B)} = \\frac{2}{4} = 1/2$."
+        },
+        {
+          "id": "q_v12_c6_mc_007",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Cho $P(B) = \\frac{6}{10}$ và $P(A\\cap B) = \\frac{2}{10}$. Tính xác suất có điều kiện $P(A|B)$.",
+          "options": [
+            "$1/3$",
+            "$3/8$",
+            "$2/9$",
+            "$3/5$"
+          ],
+          "correctAnswer": "$1/3$",
+          "explanation": "Ta có $P(A|B) = \\frac{P(A\\cap B)}{P(B)} = \\frac{2}{6} = 1/3$."
+        },
+        {
+          "id": "q_v12_c6_mc_009",
+          "type": "multiple-choice",
+          "difficulty": "easy",
+          "prompt": "Cho $P(B) = \\frac{4}{10}$ và $P(A\\cap B) = \\frac{2}{10}$. Tính xác suất có điều kiện $P(A|B)$.",
+          "options": [
+            "$1/2$",
+            "$9/14$",
+            "$11/14$",
+            "$13/14$"
+          ],
+          "correctAnswer": "$1/2$",
+          "explanation": "Ta có $P(A|B) = \\frac{P(A\\cap B)}{P(B)} = \\frac{2}{4} = 1/2$."
+        }
+      ]
+    }
+  ],
+  "proposedReplacementAssessments": [
+    {
+      "lessonId": "les_math12_c1_b1",
+      "lessonTitle": "Bài 1: Tính đơn điệu của hàm số",
+      "proposedTitle": "[R02 Đề xuất] Kiểm tra Bài 1: Tính đơn điệu của hàm số",
+      "questionCount": 5,
+      "questionIds": [
+        "q_m12_c1_exp_mc_01",
+        "q_v12_c1_mc_003",
+        "q_v12_c1_mc_006",
+        "q_v12_c1_mc_009",
+        "q_v12_c1_mc_012"
+      ],
+      "status": "pending_human_review"
+    },
+    {
+      "lessonId": "les_math12_c2_b1",
+      "lessonTitle": "Bài 6: Vectơ trong không gian",
+      "proposedTitle": "[R02 Đề xuất] Kiểm tra Bài 6: Vectơ trong không gian",
+      "questionCount": 5,
+      "questionIds": [
+        "q_v12_c2_mc_003",
+        "q_v12_c2_mc_006",
+        "q_v12_c2_mc_009",
+        "q_v12_c2_mc_012",
+        "q_v12_c2_mc_015"
+      ],
+      "status": "pending_human_review"
+    },
+    {
+      "lessonId": "les_math12_c4_b1",
+      "lessonTitle": "Bài 11: Nguyên hàm",
+      "proposedTitle": "[R02 Đề xuất] Kiểm tra Bài 11: Nguyên hàm",
+      "questionCount": 5,
+      "questionIds": [
+        "q_v12_c4_mc_003",
+        "q_v12_c4_mc_006",
+        "q_v12_c4_mc_009",
+        "q_v12_c4_mc_012",
+        "q_v12_c4_mc_015"
+      ],
+      "status": "pending_human_review"
+    },
+    {
+      "lessonId": "les_math12_c5_b1",
+      "lessonTitle": "Bài 14: Phương trình mặt phẳng",
+      "proposedTitle": "[R02 Đề xuất] Kiểm tra Bài 14: Phương trình mặt phẳng",
+      "questionCount": 5,
+      "questionIds": [
+        "q_v12_c5_sa_001",
+        "q_v12_c5_sa_002",
+        "q_v12_c5_sa_003",
+        "q_v12_c5_sa_004",
+        "q_v12_c5_sa_005"
+      ],
+      "status": "pending_human_review"
+    },
+    {
+      "lessonId": "les_math12_c6_b1",
+      "lessonTitle": "Bài 18: Xác suất có điều kiện",
+      "proposedTitle": "[R02 Đề xuất] Kiểm tra Bài 18: Xác suất có điều kiện",
+      "questionCount": 5,
+      "questionIds": [
+        "q_v12_c6_mc_002",
+        "q_v12_c6_mc_004",
+        "q_v12_c6_mc_006",
+        "q_v12_c6_mc_008",
+        "q_v12_c6_mc_010"
+      ],
+      "status": "pending_human_review"
+    }
+  ]
+}

@@ -106,9 +106,9 @@ export default function ContentOverviewPage({ onNavigate }: { onNavigate: (view:
             <p className="content-inline-state">Chưa có dữ liệu câu hỏi theo chương.</p>
           ) : (
             <div className="content-chapter-bars" role="list" aria-label="Số câu hỏi theo chương">
-              {chapterStats.map(ch => {
+              {chapterStats.map((ch, index) => {
                 const max = Math.max(1, ...chapterStats.map(item => item.questionCount))
-                return <div className="content-chapter-bar" role="listitem" key={ch.chapterCode}><div className="content-chapter-bar-label"><strong>{ch.chapterTitle}</strong><span>{number(ch.questionCount)} câu hỏi · {number(ch.lessonCount)} bài học</span></div><div className="content-chapter-track"><span style={{ width: `${ch.questionCount / max * 100}%` }} /></div></div>
+                return <div className="content-chapter-bar" role="listitem" key={`${ch.chapterCode}-${ch.chapterTitle}-${index}`}><div className="content-chapter-bar-label"><strong>{ch.chapterTitle}</strong><span>{number(ch.questionCount)} câu hỏi · {number(ch.lessonCount)} bài học</span></div><div className="content-chapter-track"><span style={{ width: `${ch.questionCount / max * 100}%` }} /></div></div>
               })}
             </div>
           )}
@@ -140,8 +140,8 @@ export default function ContentOverviewPage({ onNavigate }: { onNavigate: (view:
                   </tr>
                 </thead>
                 <tbody>
-                  {activityItems.map(item => (
-                    <tr key={item.id}>
+                  {activityItems.map((item, index) => (
+                    <tr key={`${item.id}-${item.action}-${item.timestamp}-${index}`}>
                       <td>{item.title || item.id}<small className="content-activity-actor">{item.actor}</small></td>
                       <td>{item.entityType}</td>
                       <td><span>{item.action}</span><small className="content-activity-actor">{item.timestamp ? new Date(item.timestamp).toLocaleString('vi-VN') : ''}</small></td>
