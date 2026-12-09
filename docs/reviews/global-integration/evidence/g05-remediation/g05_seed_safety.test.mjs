@@ -6,6 +6,7 @@ function makeMockFetch(status, body) {
   return async () => ({
     ok: status >= 200 && status < 300,
     status,
+    url: 'http://127.0.0.1:8000/api/v1/admin/system/testing-runtime-verification',
     json: async () => body,
   });
 }
@@ -23,6 +24,17 @@ test('Testing + valid StudyAIDb_Clean_{GUID} succeeds', async () => {
   );
   assert.equal(res.verified, true);
   assert.equal(res.environment, 'Testing');
+});
+
+test('redirected or wrong verification response endpoint is rejected', async () => {
+  for (const url of ['http://127.0.0.1:9999/api/v1/admin/system/testing-runtime-verification', 'http://127.0.0.1:8000/other']) {
+    let redirectMode;
+    await assert.rejects(verifyTestingServerTarget('http://127.0.0.1:8000', 'admin-jwt', async (_url, options) => {
+      redirectMode = options.redirect;
+      return { ok: true, status: 200, url, redirected: true, json: async () => ({}) };
+    }), /unexpected endpoint/);
+    assert.equal(redirectMode, 'error');
+  }
 });
 
 test('Development server is rejected before mutation', async () => {

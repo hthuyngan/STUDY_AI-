@@ -2,14 +2,16 @@ import { writeFileSync } from 'node:fs';
 import { validateAllowedApiOrigin, verifyTestingServerTarget } from './g04_seed_safety.mjs';
 
 const API = validateAllowedApiOrigin(process.env.AI_TUTOR_API_ORIGIN || 'http://127.0.0.1:8000');
-const ADMIN_PASS = process.env.G04_ADMIN_PASS || 'Admin@123456';
 const CONTENT_PASS = process.env.G04_CONTENT_PASS || 'Content@123456';
 const TEACHER_PASS = process.env.G04_TEACHER_PASS || 'Teacher@123456';
 const LEARNER_PASS = process.env.G04_LEARNER_PASS || 'Learner@123456';
 
 async function api(path, { method = 'GET', token, body, headers = {} } = {}) {
-  const res = await fetch(`${API}${path}`, {
+  const target = new URL(path, API);
+  if (target.origin !== API || !path.startsWith('/api/')) throw new Error('Seeder blocked: mutation target differs from verified API origin.');
+  const res = await fetch(target, {
     method,
+    redirect: 'error',
     headers: {
       ...(body ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -17,6 +19,7 @@ async function api(path, { method = 'GET', token, body, headers = {} } = {}) {
     },
     body: body ? JSON.stringify(body) : undefined,
   });
+  if (res.redirected || res.url !== target.href) throw new Error('Seeder blocked: unexpected response endpoint.');
   const text = await res.text();
   let json = null;
   try { json = text ? JSON.parse(text) : null; } catch {}
@@ -50,7 +53,7 @@ function itemsOf(res) {
   return Array.isArray(res.json) ? res.json : (res.json?.items || []);
 }
 
-const adminAuth = await login('admin@studyai.internal', ADMIN_PASS);
+const adminAuth = { accessToken: process.env.G04_ADMIN_TOKEN };
 const verifiedTarget = await verifyTestingServerTarget(API, adminAuth.accessToken);
 console.log(`[Seeder] Verified server target: env=${verifiedTarget.environment}, db=${verifiedTarget.databaseName}`);
 

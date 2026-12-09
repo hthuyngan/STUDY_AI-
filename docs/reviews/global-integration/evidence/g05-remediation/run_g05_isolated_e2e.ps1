@@ -1,4 +1,8 @@
 $ErrorActionPreference = 'Stop'
+if ([string]::IsNullOrWhiteSpace($env:G04_ADMIN_TOKEN)) { throw 'G04_ADMIN_TOKEN is required for safety verification before login.' }
+foreach ($port in @(5173,8000,8011,2525)) {
+  if (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue) { throw "Required port $port is already in use." }
+}
 $guid = [guid]::NewGuid().ToString('N')
 $db = "StudyAIDb_Clean_$guid"
 $outDir = 'docs/reviews/global-integration/evidence/g05-remediation'
@@ -62,11 +66,5 @@ try {
       Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
     }
   }
-  # Also clean up any child node/vite processes listening on 5173/8011/2525
-  Get-NetTCPConnection -LocalPort 5173,8000,8011,2525 -ErrorAction SilentlyContinue | ForEach-Object {
-    Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue
-  }
-  try {
-    sqlcmd -S ".\SQLEXPRESS" -C -Q "IF DB_ID('$db') IS NOT NULL BEGIN ALTER DATABASE [$db] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [$db]; END" | Out-Null
-  } catch {}
+  # Preserve the isolated database and do not terminate processes we did not start.
 }

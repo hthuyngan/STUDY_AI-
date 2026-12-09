@@ -53,6 +53,7 @@ public sealed class TestingAiMockIsolationTests
     [InlineData("ftp://127.0.0.1:8011")]
     [InlineData("file:///C:/mock")]
     [InlineData("http://user:pass@127.0.0.1:8011")]
+    [InlineData("http://127.0.0.1:8011/?key=secret")]
     public async Task TestingEnvironment_MissingOrInvalidMockConfig_FailsClosed(string? mockBaseUrl)
     {
         using var handler = TestingAiMockHandlerFactory.CreatePrimaryHandler(
@@ -80,6 +81,21 @@ public sealed class TestingAiMockIsolationTests
         var rewriteHandler = Assert.IsType<TestingLoopbackRewriteHandler>(handler);
         Assert.False(rewriteHandler.AllowAutoRedirect);
         Assert.False(rewriteHandler.UseCookies);
+        Assert.False(rewriteHandler.UseProxy);
+        Assert.False(rewriteHandler.UseDefaultCredentials);
+    }
+
+    [Theory]
+    [InlineData("https://api.openai.com/v1/models?key=secret", false)]
+    [InlineData("https://user:secret@api.openai.com/v1/models", false)]
+    [InlineData("https://api.openai.com/v1/models", true)]
+    public async Task TestingEnvironment_UnexpectedCredentialChannels_AreRejected(string url, bool customHeader)
+    {
+        using var handler = TestingAiMockHandlerFactory.CreatePrimaryHandler(new TestHostEnvironment("Testing"), BuildConfig("http://127.0.0.1:1"));
+        using var client = new HttpClient(handler);
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        if (customHeader) request.Headers.Add("x-api-key", "secret");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => client.SendAsync(request));
     }
 
     [Fact]

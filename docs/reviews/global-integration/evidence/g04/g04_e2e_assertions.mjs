@@ -32,14 +32,15 @@ export function assertWorkflowA({
     ? progressAfterReload.find(p => p.lessonId === lessonId && (!p.userId || p.userId === learnerId))
     : progressAfterReload;
 
-  const prevPct = prevProg?.overallProgress ?? 0;
-  const nextPct = nextProg?.overallProgress ?? 0;
+  const prevPct = prevProg?.contentProgress ?? 0;
+  const nextPct = nextProg?.contentProgress ?? 0;
 
   if (!nextProg || nextProg.lessonId !== lessonId || (nextProg.userId && nextProg.userId !== learnerId)) {
     reasons.push('lesson progress record missing or mismatched lessonId/learnerId');
   } else if (!(nextPct > prevPct && nextPct >= 100)) {
     reasons.push(`lesson progress did not advance to 100 (before=${prevPct}, after=${nextPct})`);
   }
+  if (nextProg?.assessmentStatus !== (prevProg?.assessmentStatus ?? 'not-attempted')) reasons.push('assessment state changed without an attempt');
   if (!uiCompletedAfterReload) reasons.push('completed UI state not persisted after reload');
 
   return { pass: reasons.length === 0, reasons };
@@ -155,7 +156,8 @@ export function assertWorkflowF({
   runMarker,
   expectedReplyBody,
   adminReplyOk,
-  ticketDetailText,
+  ticketDetail,
+  ticketCode,
   studentUiTextAfterReload,
   smtpMessages,
 }) {
@@ -164,8 +166,8 @@ export function assertWorkflowF({
   if (!messageId) reasons.push('missing messageId');
   if (!runMarker) reasons.push('missing runMarker');
   if (!adminReplyOk) reasons.push('admin reply API failed');
-  if (!ticketDetailText || !ticketDetailText.includes(expectedReplyBody)) {
-    reasons.push('ticket detail API missing expected reply body');
+  if (!ticketCode || ticketDetail?.id !== ticketId || ticketDetail?.ticketCode !== ticketCode || !ticketDetail?.messages?.some(m => m.id === messageId && m.ticketId === ticketId && m.senderRole === 'admin' && m.body === expectedReplyBody && m.body.includes(runMarker))) {
+    reasons.push('persisted admin message does not match ticket, message, and marker');
   }
   if (!studentUiTextAfterReload || !studentUiTextAfterReload.includes(expectedReplyBody)) {
     reasons.push('student support UI missing reply body after reload');
@@ -173,7 +175,7 @@ export function assertWorkflowF({
 
   const matchingEmails = (Array.isArray(smtpMessages) ? smtpMessages : []).filter(msg => {
     const decoded = decodeSmtpRaw(msg?.raw || '');
-    return decoded.includes(runMarker) && decoded.includes(expectedReplyBody);
+    return Boolean(ticketCode && runMarker && expectedReplyBody) && decoded.includes(ticketCode) && decoded.includes(runMarker) && decoded.includes(expectedReplyBody);
   });
   if (matchingEmails.length === 0) {
     reasons.push(`no SMTP email matched runMarker=${runMarker} and expectedReplyBody`);

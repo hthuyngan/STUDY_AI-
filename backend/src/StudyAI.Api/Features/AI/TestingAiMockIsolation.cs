@@ -53,9 +53,9 @@ public static class TestingAiMockHandlerFactory
             return false;
         }
 
-        if (!string.IsNullOrEmpty(parsed.UserInfo))
+        if (!string.IsNullOrEmpty(parsed.UserInfo) || !string.IsNullOrEmpty(parsed.Query) || !string.IsNullOrEmpty(parsed.Fragment))
         {
-            failureReason = "AiProviders:MockBaseUrl must not contain embedded userinfo credentials.";
+            failureReason = "AiProviders:MockBaseUrl must not contain userinfo, query, or fragment.";
             return false;
         }
 
@@ -109,6 +109,8 @@ public sealed class TestingLoopbackRewriteHandler : HttpClientHandler
         _qaCredential = qaCredential;
         AllowAutoRedirect = false;
         UseCookies = false;
+        UseProxy = false;
+        UseDefaultCredentials = false;
     }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -124,6 +126,10 @@ public sealed class TestingLoopbackRewriteHandler : HttpClientHandler
             throw new InvalidOperationException($"Testing AI mock blocked unsupported request scheme '{request.RequestUri.Scheme}'.");
         }
 
+        if (!string.IsNullOrEmpty(request.RequestUri.UserInfo) || !string.IsNullOrEmpty(request.RequestUri.Query) || !string.IsNullOrEmpty(request.RequestUri.Fragment))
+        {
+            throw new InvalidOperationException("Testing AI mock blocked URI credentials, query, or fragment.");
+        }
         EnforceAndSanitizeCredentials(request);
 
         var rewritten = new UriBuilder(request.RequestUri)
@@ -158,6 +164,12 @@ public sealed class TestingLoopbackRewriteHandler : HttpClientHandler
 
     private void EnforceAndSanitizeCredentials(HttpRequestMessage request)
     {
+        string[] allowedHeaders = ["Authorization", "x-goog-api-key"];
+        if (request.Headers.Any(header => !allowedHeaders.Contains(header.Key, StringComparer.OrdinalIgnoreCase)) ||
+            (request.Content is not null && request.Content.Headers.Any(header => !string.Equals(header.Key, "Content-Type", StringComparison.OrdinalIgnoreCase) && !string.Equals(header.Key, "Content-Length", StringComparison.OrdinalIgnoreCase))))
+        {
+            throw new InvalidOperationException("Testing AI mock blocked an unexpected request header.");
+        }
         var hasAuthorization = request.Headers.Authorization is not null;
         var hasGoogleKey = request.Headers.TryGetValues("x-goog-api-key", out var googleKeyValues);
 

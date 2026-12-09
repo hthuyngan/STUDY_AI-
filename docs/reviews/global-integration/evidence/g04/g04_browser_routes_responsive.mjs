@@ -3,9 +3,9 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import {
   checkRouteMarkers,
   evaluateHarnessExit,
-  shouldExempt401,
   shouldExemptConsoleError,
   shouldExemptFailedRequest,
+  isUnexpectedResponse,
 } from './g04_harness_checks.mjs';
 
 const require = createRequire('D:/TN/package.json');
@@ -40,7 +40,7 @@ function attachListeners(page, label, state) {
   page.on('console', msg => {
     if (msg.type() === 'error') {
       const text = msg.text();
-      if (shouldExemptConsoleError({ text, isLoggedIn: state.isLoggedIn, expectNegativeLogin401: state.expectNegativeLogin401 })) return;
+      if (shouldExemptConsoleError({ text, url: msg.location().url, isLoggedIn: state.isLoggedIn, expectNegativeLogin401: state.expectNegativeLogin401 })) return;
       consoleErrors.push({ context: label, text });
     }
   });
@@ -57,10 +57,7 @@ function attachListeners(page, label, state) {
   page.on('response', res => {
     const status = res.status();
     const url = res.url();
-    if (status >= 500) {
-      httpErrors.push({ context: label, status, url });
-    } else if (status === 401 || status === 403 || status === 404) {
-      if (shouldExempt401({ status, url, isLoggedIn: state.isLoggedIn, expectNegativeLogin401: state.expectNegativeLogin401 })) return;
+    if (isUnexpectedResponse({ status, url, isLoggedIn: state.isLoggedIn, expectNegativeLogin401: state.expectNegativeLogin401 })) {
       httpErrors.push({ context: label, status, url });
     }
   });

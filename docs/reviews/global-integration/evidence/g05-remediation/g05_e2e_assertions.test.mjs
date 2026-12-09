@@ -11,7 +11,7 @@ test('Workflow A passes when bookmark and progress are created via UI and persis
     bookmarksBefore: [],
     bookmarksAfterReload: [{ lessonId: 'les_1', userId: 'usr_1', sectionId: 'lesson' }],
     progressBefore: [],
-    progressAfterReload: [{ lessonId: 'les_1', userId: 'usr_1', overallProgress: 100 }],
+    progressAfterReload: [{ lessonId: 'les_1', userId: 'usr_1', contentProgress: 100, assessmentStatus: 'not-attempted' }],
     katexCount: 2,
     uiBookmarkedAfterReload: true,
     uiCompletedAfterReload: true,
@@ -28,7 +28,7 @@ test('Workflow A negative controls: fails when buttons missing or bookmark/progr
     bookmarksBefore: [],
     bookmarksAfterReload: [{ lessonId: 'les_1', userId: 'usr_1' }],
     progressBefore: [],
-    progressAfterReload: [{ lessonId: 'les_1', userId: 'usr_1', overallProgress: 100 }],
+    progressAfterReload: [{ lessonId: 'les_1', userId: 'usr_1', contentProgress: 100, assessmentStatus: 'not-attempted' }],
     katexCount: 2,
     uiBookmarkedAfterReload: true,
     uiCompletedAfterReload: true,
@@ -43,7 +43,7 @@ test('Workflow A negative controls: fails when buttons missing or bookmark/progr
     bookmarksBefore: [],
     bookmarksAfterReload: [],
     progressBefore: [],
-    progressAfterReload: [{ lessonId: 'les_1', userId: 'usr_1', overallProgress: 0 }],
+    progressAfterReload: [{ lessonId: 'les_1', userId: 'usr_1', contentProgress: 0, assessmentStatus: 'not-attempted' }],
     katexCount: 2,
     uiBookmarkedAfterReload: false,
     uiCompletedAfterReload: false,
@@ -124,9 +124,9 @@ test('Workflow F negative control: fails when SMTP sink only has unrelated histo
     runMarker: 'g05-e2e-999',
     expectedReplyBody: 'Phản hồi G04 qua SMTP local sink (g05-e2e-999)',
     adminReplyOk: true,
-    ticketDetailText: 'Phản hồi G04 qua SMTP local sink (g05-e2e-999)',
+    ticketCode: 'TK-1', ticketDetail: { id: 'tkt_1', ticketCode: 'TK-1', messages: [{ id: 'msg_1', ticketId: 'tkt_1', senderRole: 'admin', body: 'Phản hồi G04 qua SMTP local sink (g05-e2e-999)' }] },
     studentUiTextAfterReload: 'Phản hồi G04 qua SMTP local sink (g05-e2e-999)',
-    smtpMessages: [{ raw: 'Subject: Update\nBody: Phản hồi G04 qua SMTP local sink (g05-e2e-999)' }],
+    smtpMessages: [{ raw: 'Subject: TK-1 Update\nBody: Phản hồi G04 qua SMTP local sink (g05-e2e-999)' }],
   });
   assert.equal(pass.pass, true);
 
@@ -136,7 +136,7 @@ test('Workflow F negative control: fails when SMTP sink only has unrelated histo
     runMarker: 'g05-e2e-999',
     expectedReplyBody: 'Phản hồi G04 qua SMTP local sink (g05-e2e-999)',
     adminReplyOk: true,
-    ticketDetailText: 'Phản hồi G04 qua SMTP local sink (g05-e2e-999)',
+    ticketCode: 'TK-1', ticketDetail: { id: 'tkt_1', ticketCode: 'TK-1', messages: [{ id: 'msg_1', ticketId: 'tkt_1', senderRole: 'admin', body: 'Phản hồi G04 qua SMTP local sink (g05-e2e-999)' }] },
     studentUiTextAfterReload: 'Phản hồi G04 qua SMTP local sink (g05-e2e-999)',
     smtpMessages: [{ raw: 'Subject: Old run\nBody: Phản hồi G04 qua SMTP local sink (old-run-111)' }],
   });

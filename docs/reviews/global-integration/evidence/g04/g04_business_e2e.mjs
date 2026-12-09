@@ -353,7 +353,7 @@ try {
     token: adminTok,
     body: { body: expectedReplyBody, nextStatus: 'WAITING_FOR_USER', clientMessageId: `g04-msg-${runMarker}` },
   });
-  const messageId = adminReply.json?.id || `g04-msg-${runMarker}`;
+  const messageId = adminReply.json?.messages?.find(m => m.ticketId === ticketId && m.senderRole === 'admin' && m.body === expectedReplyBody)?.id;
   await student.page.reload({ waitUntil: 'networkidle' });
   await student.page.waitForTimeout(600);
   const ticketRow = student.page.locator(`.student-ticket-row:has-text("${runMarker}"), tr:has-text("${runMarker}"), button:has-text("${runMarker}")`).first();
@@ -370,7 +370,8 @@ try {
     runMarker,
     expectedReplyBody,
     adminReplyOk: adminReply.ok,
-    ticketDetailText: tktDetail.text,
+    ticketDetail: tktDetail.json,
+    ticketCode: adminReply.json?.ticketCode,
     studentUiTextAfterReload: stuSupportText,
     smtpMessages: mockState.smtpMessages,
   });

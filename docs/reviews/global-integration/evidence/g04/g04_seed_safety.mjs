@@ -34,6 +34,7 @@ export async function verifyTestingServerTarget(apiOrigin, adminToken, fetchImpl
   try {
     res = await fetchImpl(`${origin}/api/v1/admin/system/testing-runtime-verification`, {
       method: 'GET',
+      redirect: 'error',
       headers: { Authorization: `Bearer ${adminToken}` },
     });
   } catch (err) {
@@ -42,6 +43,9 @@ export async function verifyTestingServerTarget(apiOrigin, adminToken, fetchImpl
 
   if (!res || !res.ok) {
     throw new Error(`Seeder blocked: server-side Testing verification failed with HTTP ${res?.status ?? 'unknown'}.`);
+  }
+  if (res.redirected || res.url !== `${origin}/api/v1/admin/system/testing-runtime-verification`) {
+    throw new Error('Seeder blocked: verification response came from an unexpected endpoint.');
   }
 
   let payload;

@@ -67,6 +67,11 @@ public class StudentProgressService : ILearnerProgressService
         var progress = await _db.LessonProgresses
             .FirstOrDefaultAsync(p => p.UserId == targetUserId && p.LessonId == lessonId, cancellationToken);
 
+        // Assessment state is server-derived, never accepted from the progress payload.
+        var attempt = await _db.AssessmentAttempts.AsNoTracking()
+            .Where(a => a.UserId == targetUserId && a.LessonId == lessonId && a.IsFinalized && a.CompletionStatus == "completed")
+            .OrderByDescending(a => a.FinalizedAt)
+            .FirstOrDefaultAsync(cancellationToken);
         var now = _clock.UtcNow;
 
         if (progress == null)
@@ -76,11 +81,9 @@ public class StudentProgressService : ILearnerProgressService
                 UserId = targetUserId,
                 LessonId = lessonId,
                 SubjectId = dto.SubjectId,
-                ContentProgress = dto.ContentProgress,
-                OverallProgress = dto.OverallProgress,
-                AssessmentStatus = dto.AssessmentStatus,
-                AssessmentAttemptId = dto.AssessmentAttemptId,
-                AssessmentScore = dto.AssessmentScore,
+                ContentProgress = Math.Clamp(dto.ContentProgress, 0, 100),
+                OverallProgress = 0,
+                AssessmentStatus = "not-attempted",
                 CompletedSectionIdsJson = JsonSerializer.Serialize(dto.CompletedSectionIds ?? new List<string>()),
                 UpdatedAt = now
             };
@@ -89,13 +92,18 @@ public class StudentProgressService : ILearnerProgressService
         else
         {
             progress.SubjectId = string.IsNullOrEmpty(dto.SubjectId) ? progress.SubjectId : dto.SubjectId;
-            progress.ContentProgress = dto.ContentProgress;
-            progress.OverallProgress = dto.OverallProgress;
-            progress.AssessmentStatus = dto.AssessmentStatus;
-            progress.AssessmentAttemptId = dto.AssessmentAttemptId;
-            progress.AssessmentScore = dto.AssessmentScore;
-            progress.CompletedSectionIdsJson = JsonSerializer.Serialize(dto.CompletedSectionIds ?? new List<string>());
+            progress.ContentProgress = Math.Max(progress.ContentProgress, Math.Clamp(dto.ContentProgress, 0, 100));
+            var previousSections = JsonSerializer.Deserialize<List<string>>(progress.CompletedSectionIdsJson) ?? new List<string>();
+            progress.CompletedSectionIdsJson = JsonSerializer.Serialize(previousSections.Union(dto.CompletedSectionIds ?? new List<string>()));
             progress.UpdatedAt = now;
+        }
+
+        if (attempt is not null)
+        {
+            progress.AssessmentStatus = "completed";
+            progress.AssessmentAttemptId = attempt.Id;
+            progress.AssessmentScore = attempt.ScoreScaled;
+            if (progress.ContentProgress == 100) progress.OverallProgress = 100;
         }
 
         await _db.SaveChangesAsync(cancellationToken);

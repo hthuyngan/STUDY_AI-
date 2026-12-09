@@ -1,18 +1,23 @@
 export function shouldExempt401({ status, url, isLoggedIn, expectNegativeLogin401 }) {
   if (status !== 401) return false;
-  if (!isLoggedIn && url.includes('/api/v1/auth/refresh')) return true;
-  if (expectNegativeLogin401 && url.includes('/api/v1/auth/login')) return true;
+  let path;
+  try { path = new URL(url).pathname; } catch { return false; }
+  if (!isLoggedIn && path === '/api/v1/auth/refresh') return true;
+  if (!isLoggedIn && expectNegativeLogin401 && path === '/api/v1/auth/login') return true;
   return false;
 }
 
-export function shouldExemptConsoleError({ text, isLoggedIn, expectNegativeLogin401 }) {
+export function shouldExemptConsoleError({ text, url, isLoggedIn, expectNegativeLogin401 }) {
   if (!text.includes('status of 401 (Unauthorized)')) return false;
-  // Only exempt 401 console noise during pre-login bootstrap (/auth/refresh) or intentional negative login test
-  return !isLoggedIn || expectNegativeLogin401;
+  return shouldExempt401({ status: 401, url, isLoggedIn, expectNegativeLogin401 });
+}
+
+export function isUnexpectedResponse({ status, url, isLoggedIn, expectNegativeLogin401 }) {
+  return status >= 400 && !shouldExempt401({ status, url, isLoggedIn, expectNegativeLogin401 });
 }
 
 export function shouldExemptFailedRequest(errorText) {
-  return errorText === 'net::ERR_ABORTED';
+  return false;
 }
 
 export function checkRouteMarkers(bodyText, expectedMarkers = []) {

@@ -6,6 +6,7 @@ import {
   shouldExempt401,
   shouldExemptConsoleError,
   shouldExemptFailedRequest,
+  isUnexpectedResponse,
 } from '../g04/g04_harness_checks.mjs';
 
 test('401 exemption applies only to pre-login refresh and intentional negative login', () => {
@@ -19,11 +20,16 @@ test('401 exemption applies only to pre-login refresh and intentional negative l
 test('Console 401 is not blanket-suppressed after login', () => {
   assert.equal(shouldExemptConsoleError({ text: 'Failed to load resource: the server responded with a status of 401 (Unauthorized)', isLoggedIn: true, expectNegativeLogin401: false }), false);
   assert.equal(shouldExemptConsoleError({ text: 'Uncaught TypeError: boom', isLoggedIn: false, expectNegativeLogin401: false }), false);
-  assert.equal(shouldExemptConsoleError({ text: 'status of 401 (Unauthorized)', isLoggedIn: false, expectNegativeLogin401: false }), true);
+  assert.equal(shouldExemptConsoleError({ text: 'status of 401 (Unauthorized)', url: 'http://localhost/api/v1/auth/refresh', isLoggedIn: false, expectNegativeLogin401: false }), true);
+  assert.equal(shouldExemptConsoleError({ text: 'status of 401 (Unauthorized)', url: 'http://localhost/api/v1/private', isLoggedIn: false, expectNegativeLogin401: false }), false);
 });
 
-test('Non-abort failed requests are not exempted', () => {
-  assert.equal(shouldExemptFailedRequest('net::ERR_ABORTED'), true);
+test('response handling fails for all unexpected client errors', () => {
+  for (const status of [400, 409, 422, 429]) assert.equal(isUnexpectedResponse({ status, url: 'http://localhost/api/v1/example', isLoggedIn: true }), true);
+});
+
+test('Failed requests are not blanket-exempted', () => {
+  assert.equal(shouldExemptFailedRequest('net::ERR_ABORTED'), false);
   assert.equal(shouldExemptFailedRequest('net::ERR_CONNECTION_REFUSED'), false);
 });
 
