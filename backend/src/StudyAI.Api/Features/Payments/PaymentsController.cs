@@ -97,40 +97,6 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
     public async Task<IActionResult> LateTransfers(CancellationToken ct) =>
         Ok(await queries.GetLateTransfersAsync(ct));
 
-    [HttpPost("admin/orders/{id}/late-transfer")]
-    [Authorize(Roles = "admin")]
-    public async Task<IActionResult> RecordLateTransfer(string id, LateTransferRequest body, CancellationToken ct)
-    {
-        try { return Ok(await financial.RecordLateTransferAsync(UserId, id, body.BankTransactionReference, body.AmountVnd, body.Evidence, ct)); }
-        catch (KeyNotFoundException) { return NotFound(); }
-        catch (ArgumentException ex) { return BadRequest(new { detail = ex.Message }); }
-        catch (DbUpdateException) { return Conflict(new { detail = "Bank reference has already been used." }); }
-        catch (InvalidOperationException ex) { return Conflict(new { detail = ex.Message }); }
-    }
-
-    [HttpPost("admin/orders/{id}/late-transfer/resolve")]
-    [Authorize(Roles = "admin")]
-    public async Task<IActionResult> ResolveLateTransfer(string id, ResolveLateTransferRequest body, CancellationToken ct)
-    {
-        try { return Ok(await financial.ResolveLateTransferAsync(UserId, id, body.Resolution, body.Note, ct)); }
-        catch (KeyNotFoundException) { return NotFound(); }
-        catch (ArgumentException ex) { return BadRequest(new { detail = ex.Message }); }
-        catch (DbUpdateException) { return Conflict(new { detail = "Financial reference has already been used." }); }
-        catch (InvalidOperationException ex) { return Conflict(new { detail = ex.Message }); }
-    }
-
-    [HttpPost("admin/orders/{id}/review")]
-    [Authorize(Roles = "admin")]
-    public async Task<IActionResult> Review(string id, ReviewPaymentRequest body, CancellationToken ct)
-    {
-        try { return Ok(await financial.ReviewAsync(UserId, id, body.Confirm, body.BankTransactionReference, body.ReceivedAmountVnd, body.Note, ct)); }
-        catch (KeyNotFoundException) { return NotFound(); }
-        catch (ArgumentException ex) { return BadRequest(new { detail = ex.Message }); }
-        catch (DbUpdateConcurrencyException) { return Conflict(new { detail = "Order changed concurrently. Reload before reviewing." }); }
-        catch (DbUpdateException) { return Conflict(new { detail = "Bank reference or financial reference has already been used." }); }
-        catch (InvalidOperationException ex) { return Conflict(new { detail = ex.Message }); }
-    }
-
     [HttpGet("admin/audit")]
     [Authorize(Roles = "admin")]
     public async Task<IActionResult> Audit([FromQuery] string? entityId, CancellationToken ct) =>
@@ -141,25 +107,10 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
     public async Task<IActionResult> BankAccount(CancellationToken ct) =>
         Ok(await queries.GetBankAccountAsync(ct));
 
-    [HttpPut("admin/bank-account")]
-    [Authorize(Roles = "admin")]
-    public async Task<IActionResult> BankAccount(UpdateBankAccountRequest body, CancellationToken ct)
-    {
-        if (string.IsNullOrWhiteSpace(body.BankBin) || body.BankBin.Length > 16 ||
-            string.IsNullOrWhiteSpace(body.AccountNumber) || body.AccountNumber.Length > 32 ||
-            string.IsNullOrWhiteSpace(body.AccountHolder) || body.AccountHolder.Length > 128)
-            return BadRequest(new { detail = "Thông tin tài khoản ngân hàng không hợp lệ." });
-        return Ok(await queries.UpdateBankAccountAsync(UserId, body.BankBin, body.AccountNumber, body.AccountHolder, body.IsActive, ct));
-    }
-
     [HttpGet("admin/reconciliation")]
     [Authorize(Roles = "admin")]
     public Task<object> Reconcile(CancellationToken ct) => financial.ReconcileAsync(ct);
 
     public sealed record CreateOrderRequest(string Purpose, decimal AmountVnd, string? PlanId);
     public sealed record BuySubscriptionRequest(string PlanId);
-    public sealed record LateTransferRequest(string BankTransactionReference, decimal AmountVnd, string Evidence);
-    public sealed record ResolveLateTransferRequest(string Resolution, string Note);
-    public sealed record ReviewPaymentRequest(bool Confirm, string? BankTransactionReference, decimal? ReceivedAmountVnd, string? Note);
-    public sealed record UpdateBankAccountRequest(string BankBin, string AccountNumber, string AccountHolder, bool IsActive);
 }

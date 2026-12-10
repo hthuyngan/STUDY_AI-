@@ -20,21 +20,12 @@ public sealed class PaymentsQueryService(StudyAIDbContext db) : IPaymentsQuerySe
 {
     public async Task<List<PaymentOrder>> GetMyOrdersAsync(string userId, CancellationToken ct)
     {
-        var now = DateTimeOffset.UtcNow;
-        await db.PaymentOrders.Where(x => x.UserId == userId && x.Status == "pending_payment" && x.ExpiresAt <= now)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "expired"), ct);
         return await db.PaymentOrders.AsNoTracking().Where(x => x.UserId == userId).OrderByDescending(x => x.CreatedAt).Take(100).ToListAsync(ct);
     }
 
     public async Task<PaymentOrder?> GetMyOrderByIdAsync(string userId, string id, CancellationToken ct)
     {
-        var order = await db.PaymentOrders.SingleOrDefaultAsync(x => x.Id == id && x.UserId == userId, ct);
-        if (order?.Status == "pending_payment" && order.ExpiresAt <= DateTimeOffset.UtcNow)
-        {
-            order.Status = "expired";
-            await db.SaveChangesAsync(ct);
-        }
-        return order;
+        return await db.PaymentOrders.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id && x.UserId == userId, ct);
     }
 
     public Task<PaymentOrder?> GetMyOrderForVietQrAsync(string userId, string id, CancellationToken ct) =>
@@ -42,9 +33,6 @@ public sealed class PaymentsQueryService(StudyAIDbContext db) : IPaymentsQuerySe
 
     public async Task<(List<PaymentOrder> Items, int Total)> GetAdminOrdersAsync(string? status, string? q, int page, int pageSize, CancellationToken ct)
     {
-        var now = DateTimeOffset.UtcNow;
-        await db.PaymentOrders.Where(x => x.Status == "pending_payment" && x.ExpiresAt <= now)
-            .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "expired"), ct);
         var query = db.PaymentOrders.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(x => x.Status == status);
         if (!string.IsNullOrWhiteSpace(q)) query = query.Where(x => x.Id.Contains(q) || x.UserId.Contains(q) || x.TransferReference.Contains(q));

@@ -370,6 +370,7 @@ public class ControllerRouteDiscoveryTests
             "POST api/v1/teacher/courses",
             "PUT api/v1/teacher/courses/{param}",
             "POST api/v1/teacher/courses/{param}/submit",
+            "POST api/v1/teacher/courses/{param}/publish",
             "GET api/v1/student/courses",
             "GET api/v1/student/courses/{param}",
             "POST api/v1/content/curriculum/math12/production-import",
@@ -408,12 +409,8 @@ public class ControllerRouteDiscoveryTests
             "POST api/v1/payments/orders/{param}/cancel",
             "GET api/v1/payments/admin/orders",
             "GET api/v1/payments/admin/late-transfers",
-            "POST api/v1/payments/admin/orders/{param}/late-transfer",
-            "POST api/v1/payments/admin/orders/{param}/late-transfer/resolve",
-            "POST api/v1/payments/admin/orders/{param}/review",
             "GET api/v1/payments/admin/audit",
             "GET api/v1/payments/admin/bank-account",
-            "PUT api/v1/payments/admin/bank-account",
             "GET api/v1/payments/admin/reconciliation",
             "POST api/v1/refunds",
             "GET api/v1/refunds",
@@ -422,7 +419,7 @@ public class ControllerRouteDiscoveryTests
             "POST api/v1/auth/change-password"
         };
 
-        // Verify total registered count is exactly 237 baseline + approved extensions
+        // Admin financial routes are read-only; write endpoints are intentionally absent.
         Assert.True(actionDescriptors.Count == 237 + approvedExtensions.Count,
             $"Expected {237 + approvedExtensions.Count} registered routes, found {actionDescriptors.Count}. Unlisted routes: " +
             string.Join(", ", registeredEndpoints.Where(r => !baselineEndpoints.ContainsKey(r) && !approvedExtensions.Contains(r))));
