@@ -13,7 +13,6 @@ public interface IPaymentsQueryService
     Task<List<PaymentOrder>> GetLateTransfersAsync(CancellationToken ct);
     Task<List<FinancialAuditLog>> GetAuditLogsAsync(string? entityId, CancellationToken ct);
     Task<BankAccountConfig?> GetBankAccountAsync(CancellationToken ct);
-    Task<object> UpdateBankAccountAsync(string actorId, string bankBin, string accountNumber, string accountHolder, bool isActive, CancellationToken ct);
 }
 
 public sealed class PaymentsQueryService(StudyAIDbContext db) : IPaymentsQueryService
@@ -54,17 +53,4 @@ public sealed class PaymentsQueryService(StudyAIDbContext db) : IPaymentsQuerySe
     public Task<BankAccountConfig?> GetBankAccountAsync(CancellationToken ct) =>
         db.BankAccountConfigs.AsNoTracking().SingleOrDefaultAsync(x => x.Id == 1, ct);
 
-    public async Task<object> UpdateBankAccountAsync(string actorId, string bankBin, string accountNumber, string accountHolder, bool isActive, CancellationToken ct)
-    {
-        var row = await db.BankAccountConfigs.SingleOrDefaultAsync(x => x.Id == 1, ct);
-        if (row == null) { row = new BankAccountConfig { Id = 1 }; db.BankAccountConfigs.Add(row); }
-        row.BankBin = bankBin.Trim();
-        row.AccountNumber = accountNumber.Trim();
-        row.AccountHolder = accountHolder.Trim().ToUpperInvariant();
-        row.IsActive = isActive;
-        row.UpdatedAt = DateTimeOffset.UtcNow;
-        db.FinancialAuditLogs.Add(new FinancialAuditLog { ActorId = actorId, Action = "bank_account.update", EntityId = "bank:1", CreatedAt = row.UpdatedAt });
-        await db.SaveChangesAsync(ct);
-        return new { row.Id, row.BankBin, row.AccountNumber, row.AccountHolder, row.IsActive, row.UpdatedAt };
-    }
 }
