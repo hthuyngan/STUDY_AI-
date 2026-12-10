@@ -15,9 +15,8 @@
 4. **D04 Production Migration (`StudyAIDb`):** `DEPLOYED` / `PASS` — Applied `20261210040523_AddCourseEnrollmentHeldTuition`, `20261210041251_AddWalletWithdrawals`, `20261210063055_AddFinancialHardeningConstraints`, `20261210065038_AddTeacherCourseClassroomLink`; 0 model drift, `DBCC CHECKDB` & `CHECKCONSTRAINTS` passed, 100% row counts & balances preserved.
 5. **D05 Website Startup:** `PASS` — Running in `Development` against `StudyAIDb` with `/api/v1/health` returning `200 OK`.
 6. **D06 AI Runtime Verification:** `PASS` — `Google Gemini · gemini-3.5-flash-lite` responded to Student Toán 12 prompt (`tokensUsed: 830`) and decremented daily quota (`10/10` → `9/10`); Popup V2 verified.
-7. **D07 Live Smoke Test:** `PARTIAL` — Admin (`PASS`), Content Manager (`PASS`), Student (`PASS`); Teacher (`PARTIAL` on `StudyAIDb` due to unknown password for existing test teacher account; full Teacher flow verified in `FIX-03` on isolated Clean DB).
+7. **D07 Live Smoke Test:** `PASS` — All 4 roles verified read-only on `StudyAIDb`: Admin (`PASS`), Content Manager (`PASS`), Teacher (`PASS` as `Hoàng Thúy Ngân`: `/teacher/overview`, `/teacher/classrooms`, `/teacher/courses`, `/teacher/assessment`, `/teacher/wallet`), Student (`PASS`).
 8. **D08 Payment Status:** `LIVE NOT VERIFIED` — Demo endpoints strictly disabled on `StudyAIDb` (`mode: "live"`, `withdrawalsEnabled: false`, `livePayoutEnabled: false`, `liveTopUpConfirmation: false`).
 
 ## Remaining Blockers / Limitations
 - **LIVE Payment Confirmation & Payout:** `LIVE NOT VERIFIED` — No real-money payment provider webhook/payout credentials are configured.
-- **Teacher Login on `StudyAIDb`:** Password for existing seeded/test teacher accounts in `StudyAIDb` was not available for read-only smoke login (no accounts were modified on `StudyAIDb`).
