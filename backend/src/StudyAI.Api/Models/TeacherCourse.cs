@@ -30,6 +30,9 @@ public class TeacherCourse
     [Column(TypeName = "decimal(18,0)")]
     public decimal PriceVnd { get; set; }
 
+    [MaxLength(64)]
+    public string? ClassroomId { get; set; }
+
     /// <summary>draft | pending | approved | rejected</summary>
     [Required]
     [MaxLength(32)]

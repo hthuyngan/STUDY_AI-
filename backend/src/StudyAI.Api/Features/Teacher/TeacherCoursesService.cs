@@ -21,7 +21,7 @@ public interface ITeacherCoursesService
     Task<CourseWorkflowResult<TeacherCourse>> RejectAsync(string reviewerId, string id, string reason, CancellationToken cancellationToken);
 }
 
-public sealed record SaveCourseRequest(string Title, string? Description, string? Subject, string? Grade, decimal PriceVnd);
+public sealed record SaveCourseRequest(string Title, string? Description, string? Subject, string? Grade, decimal PriceVnd, string? ClassroomId = null);
 public sealed record RejectCourseRequest(string Reason);
 public sealed record AdminCourseDetail(TeacherCourse Course, object? Teacher);
 public sealed record CourseWorkflowResult<T>(T? Value, CourseWorkflowStatus Status, string? Detail = null)
@@ -45,13 +45,16 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
     {
         var validation = Validate(request);
         if (validation is not null) return CourseWorkflowResult<TeacherCourse>.Invalid(validation);
+        var classroomError = await ValidateClassroomAsync(teacherId, request.ClassroomId, cancellationToken);
+        if (classroomError is not null) return classroomError;
         var now = DateTime.UtcNow;
         var course = new TeacherCourse
         {
             Id = $"crs_{Guid.NewGuid():N}", TeacherId = teacherId, Title = request.Title.Trim(),
             Description = (request.Description ?? "").Trim(), Subject = (request.Subject ?? "").Trim(),
-            Grade = (request.Grade ?? "").Trim(), PriceVnd = request.PriceVnd, Status = "draft",
-            CreatedAt = now, UpdatedAt = now
+            Grade = (request.Grade ?? "").Trim(), PriceVnd = request.PriceVnd,
+            ClassroomId = string.IsNullOrWhiteSpace(request.ClassroomId) ? null : request.ClassroomId.Trim(),
+            Status = "draft", CreatedAt = now, UpdatedAt = now
         };
         db.TeacherCourses.Add(course);
         await db.SaveChangesAsync(cancellationToken);
@@ -66,6 +69,8 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
         if (course.Status is not ("draft" or "rejected")) return CourseWorkflowResult<TeacherCourse>.Conflict("Chỉ có thể chỉnh sửa khóa học ở trạng thái nháp hoặc bị từ chối.");
         var validation = Validate(request);
         if (validation is not null) return CourseWorkflowResult<TeacherCourse>.Invalid(validation);
+        var classroomError = await ValidateClassroomAsync(teacherId, request.ClassroomId, cancellationToken);
+        if (classroomError is not null) return classroomError;
         Apply(course, request);
         course.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
@@ -93,8 +98,10 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
         if (course.TeacherId != teacherId) return CourseWorkflowResult<TeacherCourse>.Forbidden();
         if (course.Status is not ("draft" or "rejected"))
             return CourseWorkflowResult<TeacherCourse>.Conflict("Chỉ có thể xuất bản khóa học ở trạng thái nháp hoặc bị từ chối.");
-        var validation = Validate(new SaveCourseRequest(course.Title, course.Description, course.Subject, course.Grade, course.PriceVnd));
+        var validation = Validate(new SaveCourseRequest(course.Title, course.Description, course.Subject, course.Grade, course.PriceVnd, course.ClassroomId));
         if (validation is not null) return CourseWorkflowResult<TeacherCourse>.Invalid(validation);
+        var classroomError = await ValidateClassroomAsync(teacherId, course.ClassroomId, cancellationToken);
+        if (classroomError is not null) return classroomError;
 
         var now = DateTime.UtcNow;
         var previous = course.Status;
@@ -185,5 +192,16 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
         course.Title = request.Title.Trim(); course.Description = (request.Description ?? "").Trim();
         course.Subject = (request.Subject ?? "").Trim(); course.Grade = (request.Grade ?? "").Trim();
         course.PriceVnd = request.PriceVnd;
+        course.ClassroomId = string.IsNullOrWhiteSpace(request.ClassroomId) ? null : request.ClassroomId.Trim();
+    }
+
+    private async Task<CourseWorkflowResult<TeacherCourse>?> ValidateClassroomAsync(string teacherId, string? classroomId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(classroomId)) return null;
+        var cls = await db.Classrooms.AsNoTracking().FirstOrDefaultAsync(c => c.Id == classroomId.Trim(), ct);
+        if (cls is null) return CourseWorkflowResult<TeacherCourse>.Invalid("Lớp học liên kết không tồn tại.");
+        if (cls.TeacherId != teacherId) return CourseWorkflowResult<TeacherCourse>.Forbidden();
+        if (cls.Status != "active") return CourseWorkflowResult<TeacherCourse>.Invalid("Chỉ có thể liên kết với lớp học đang hoạt động.");
+        return null;
     }
 }

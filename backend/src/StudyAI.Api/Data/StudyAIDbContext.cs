@@ -1159,7 +1159,9 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.TeacherId);
             entity.HasIndex(e => e.Status);
+            entity.HasIndex(e => e.ClassroomId);
             entity.Property(e => e.RowVersion).IsRowVersion();
+            entity.HasOne<Classroom>().WithMany().HasForeignKey(e => e.ClassroomId).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<Classroom>(entity =>
         {

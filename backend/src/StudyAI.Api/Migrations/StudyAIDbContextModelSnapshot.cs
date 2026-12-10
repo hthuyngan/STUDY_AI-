@@ -3519,6 +3519,10 @@ namespace StudyAI.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<string>("ClassroomId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -3582,6 +3586,8 @@ namespace StudyAI.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ClassroomId");
 
                     b.HasIndex("Status");
 
@@ -4755,6 +4761,14 @@ namespace StudyAI.Migrations
                     b.Navigation("SenderUser");
 
                     b.Navigation("Ticket");
+                });
+
+            modelBuilder.Entity("StudyAI.Models.TeacherCourse", b =>
+                {
+                    b.HasOne("StudyAI.Models.Classroom", null)
+                        .WithMany()
+                        .HasForeignKey("ClassroomId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("StudyAI.Models.TeacherExam", b =>

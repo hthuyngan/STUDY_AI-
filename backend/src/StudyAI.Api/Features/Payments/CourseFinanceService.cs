@@ -27,6 +27,21 @@ public sealed class CourseFinanceService(StudyAIDbContext db)
             TuitionVnd = course.PriceVnd, Status = "active", EnrolledAt = DateTimeOffset.UtcNow
         };
         db.CourseEnrollments.Add(enrollment);
+        if (!string.IsNullOrWhiteSpace(course.ClassroomId))
+        {
+            var alreadyMember = db.ClassroomStudents.Local.Any(cs => cs.ClassroomId == course.ClassroomId && cs.StudentId == studentId)
+                || await db.ClassroomStudents.AnyAsync(cs => cs.ClassroomId == course.ClassroomId && cs.StudentId == studentId, ct);
+            if (!alreadyMember)
+            {
+                db.ClassroomStudents.Add(new ClassroomStudent
+                {
+                    Id = $"cs-{Guid.NewGuid():N}",
+                    ClassroomId = course.ClassroomId,
+                    StudentId = studentId,
+                    EnrolledAt = DateTimeOffset.UtcNow
+                });
+            }
+        }
         db.FinancialAuditLogs.Add(new FinancialAuditLog { ActorId = studentId, Action = "course.enrollment.created", EntityId = courseId, Detail = $"student={studentId};tuition={course.PriceVnd};held=true", CreatedAt = DateTimeOffset.UtcNow });
         return enrollment;
     }, ct);
@@ -72,6 +87,19 @@ public sealed class CourseFinanceService(StudyAIDbContext db)
                 await MoveWalletAsync(enrollment.StudentId, enrollment.TuitionVnd, $"course:{courseId}:{enrollment.StudentId}:refund", "Course cancelled before settlement", true, ct);
             enrollment.Status = "refunded";
             enrollment.ResolvedAt = DateTimeOffset.UtcNow;
+            if (!string.IsNullOrWhiteSpace(course.ClassroomId))
+            {
+                var hasOtherCourseAccess = await db.CourseEnrollments.AnyAsync(e =>
+                    e.StudentId == enrollment.StudentId &&
+                    e.CourseId != courseId &&
+                    (e.Status == "active" || e.Status == "settled") &&
+                    db.TeacherCourses.Any(c => c.Id == e.CourseId && c.ClassroomId == course.ClassroomId), ct);
+                if (!hasOtherCourseAccess)
+                {
+                    var membership = await db.ClassroomStudents.FirstOrDefaultAsync(cs => cs.ClassroomId == course.ClassroomId && cs.StudentId == enrollment.StudentId, ct);
+                    if (membership is not null) db.ClassroomStudents.Remove(membership);
+                }
+            }
             db.FinancialAuditLogs.Add(new FinancialAuditLog { ActorId = teacherId, Action = "course.tuition.refunded", EntityId = courseId, Detail = $"enrollment={enrollment.Id};amount={enrollment.TuitionVnd}", CreatedAt = DateTimeOffset.UtcNow });
         }
         course.Status = "cancelled";

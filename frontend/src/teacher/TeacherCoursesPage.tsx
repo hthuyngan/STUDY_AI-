@@ -11,6 +11,7 @@ type Course = {
   subject: string
   grade: string
   priceVnd: number
+  classroomId?: string | null
   status: string
   rejectionReason?: string | null
   submittedAt?: string | null
@@ -18,12 +19,15 @@ type Course = {
   updatedAt: string
 }
 
+type ClassroomOption = { id: string; name: string; status: string }
+
 type CourseForm = {
   title: string
   description: string
   subject: string
   grade: string
   priceVnd: string
+  classroomId: string
 }
 type Enrollment = { id: number; studentId: string; tuitionVnd: number; status: string; enrolledAt: string }
 
@@ -33,6 +37,7 @@ const blankForm: CourseForm = {
   subject: 'Toán học',
   grade: '12',
   priceVnd: '0',
+  classroomId: '',
 }
 
 const formatPrice = (value: number) => `${new Intl.NumberFormat('vi-VN').format(value)} ₫`
@@ -43,6 +48,7 @@ const formatDate = (value?: string | null) =>
 
 export default function TeacherCoursesPage() {
   const [items, setItems] = useState<Course[]>([])
+  const [classrooms, setClassrooms] = useState<ClassroomOption[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -66,8 +72,13 @@ export default function TeacherCoursesPage() {
     setLoading(true)
     setError(null)
     try {
-      const result = await contentRequest<{ items: Course[] }>('/api/v1/teacher/courses', { signal })
+      const [result, clsRes] = await Promise.all([
+        contentRequest<{ items: Course[] }>('/api/v1/teacher/courses', { signal }),
+        contentRequest<{ items?: ClassroomOption[] } | ClassroomOption[]>('/api/v1/classrooms', { signal }).catch(() => []),
+      ])
       setItems(Array.isArray(result?.items) ? result.items : [])
+      const clsList = Array.isArray(clsRes) ? clsRes : Array.isArray(clsRes?.items) ? clsRes.items : []
+      setClassrooms(clsList.filter(c => c.status === 'active'))
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
       setError(err instanceof Error ? err.message : 'Không tải được danh sách khóa học.')
@@ -97,6 +108,7 @@ export default function TeacherCoursesPage() {
       subject: course.subject || 'Toán học',
       grade: course.grade || '12',
       priceVnd: String(course.priceVnd ?? 0),
+      classroomId: course.classroomId ?? '',
     })
     setError(null)
     setModalOpen(true)
@@ -122,6 +134,7 @@ export default function TeacherCoursesPage() {
       subject: form.subject.trim() || 'Toán học',
       grade: form.grade.trim() || '12',
       priceVnd: price,
+      classroomId: form.classroomId || null,
     }
 
     setBusy(true)
@@ -454,6 +467,21 @@ export default function TeacherCoursesPage() {
                 />
               </div>
               <div className="cm-form-group">
+                <label htmlFor="course-classroom">Lớp học liên kết (cấp quyền tự động khi đăng ký)</label>
+                <select
+                  id="course-classroom"
+                  className="cm-select"
+                  value={form.classroomId}
+                  onChange={event => setForm(c => ({ ...c, classroomId: event.target.value }))}
+                  disabled={busy}
+                >
+                  <option value="">Không liên kết lớp học</option>
+                  {classrooms.map(c => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="cm-form-group">
                 <label htmlFor="course-description">Mô tả khóa học</label>
                 <textarea
                   id="course-description"
@@ -465,7 +493,7 @@ export default function TeacherCoursesPage() {
                   disabled={busy}
                 />
               </div>
-              <p className="teacher-inline-note">Khóa học sau khi tạo sẽ ở trạng thái Bản nháp và cần Quản trị viên phê duyệt trước khi hiển thị cho học viên.</p>
+              <p className="teacher-inline-note">Khóa học sau khi tạo sẽ ở trạng thái Bản nháp; bạn có thể kiểm tra lại thông tin và tự xuất bản để hiển thị cho học viên.</p>
               <footer className="teacher-modal-footer">
                 <button
                   type="button"

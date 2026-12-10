@@ -6,17 +6,10 @@
 
 | ID | Task | Status | Notes |
 |---|---|---|---|
-| V4-F01 | Financial foundation hardening | DONE | `CK_wallet_transactions_Type_Allowed`, `IX_wallet_withdrawals_ProviderReference`, `ReloadIfPersistedAsync`, local tracker lookup |
-| V4-F02 | Demo payment & VietQR boundary | DONE | `EvaluateExpiry` on Demo confirm; `Demo` + `Testing` Clean-DB guard reconciliation |
-| V4-F03 | VIP entitlement | DONE | Atomic wallet debit + entitlement verified |
-| V4-F04 | Paid course enrollment | DONE | Atomic debit + enrollment + FE balance/dialog state fix |
-| V4-F05 | Settlement & refund | DONE | Owner-only completion/cancel, one-time credit/refund verified |
-| V4-F06 | Withdrawal | DONE | Demo hold/succeeded/failed/unknown verified; LIVE disabled |
-| V4-F07 | Financial UI across roles | DONE | Added Teacher `Ví của tôi` tab; fixed Demo QR img guard; Admin read-only |
-| V4-C01 | Content parity | DONE | Direct publish parity with validation, copyright, snapshot & audit |
-| V4-T01 | Teacher exam/results | DONE | Immediate open + auto-result choice + `TeacherExamWorkflowTests` |
-| V4-A01 | AI runtime | DONE | Provider readiness verified |
-| V4-Q01 | Migration rehearsal | DONE | Clean GUID DB rehearsal + `DBCC CHECKDB` / `CHECKCONSTRAINTS` passed |
-| V4-Q02 | Financial regression | DONE | 9/9 SQL integration tests + 459/459 unit tests passed |
-| V4-Q03 | Browser QA & UAT | DONE | 1440/768/375 + Student/Admin UAT passed |
-| V4-D01 | Final delivery | DONE | `FINAL_ACCEPTANCE_REPORT.md` & `EXECUTION_STATUS.md` updated; exact-path commit & push |
+| V4-F01–F07 | Financial foundation, Demo/VietQR, VIP, course enrollment, settlement/refund, withdrawal, role UIs | DONE | Hardened constraints, local tracker lookup, Teacher `Ví của tôi`, Admin read-only |
+| V4-C01/T01/A01 | Content parity, Teacher exam/results, AI runtime | DONE | Verified self-publish parity, exam result ownership, safe AI fallback |
+| FIX-01 | Course–Classroom linkage & access | DONE | `TeacherCourse.ClassroomId`, atomic `ClassroomStudent` grant/revoke, `/api/v1/classrooms` in FE |
+| FIX-02 | Expanded financial integration coverage | DONE | 9/9 SQL integration tests passed on `StudyAIDb_Clean_42629fc268054af68f8bb788764fea45` |
+| FIX-03 | Full 4-role Browser UAT & 1440/768/375 QA | DONE | Admin, Content Manager, Teacher, Student end-to-end verified in live browser |
+| FIX-04 | Upgrade & rollback migration rehearsal | DONE | Restored `StudyAIDb_remediation_20261209_215359.bak` to `StudyAIDb_Clean_b14d25d5c0204b679e640b7d57465541`; `DBCC CHECKDB`/`CHECKCONSTRAINTS` & rollback/reapply passed |
+| FIX-05 | Demo isolation & startup script | DONE | `scripts/start-demo.ps1` with `StudyAIDb_Clean_{GUID}` guard + health checks |
