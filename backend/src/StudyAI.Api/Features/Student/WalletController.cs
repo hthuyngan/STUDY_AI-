@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace StudyAI.Features.Student;
 
-[ApiController, Route("api/v1/wallet"), Authorize(Roles = "learner")]
+[ApiController, Route("api/v1/wallet"), Authorize(Roles = "learner,teacher")]
 public sealed class WalletController(IWalletQueryService walletQueryService) : ControllerBase
 {
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub") ?? "";

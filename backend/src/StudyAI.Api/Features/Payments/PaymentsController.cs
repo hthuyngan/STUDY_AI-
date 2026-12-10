@@ -12,7 +12,7 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub") ?? "";
 
     [HttpPost("orders")]
-    [Authorize(Roles = "learner")]
+    [Authorize(Roles = "learner,teacher")]
     public async Task<IActionResult> CreateOrder(CreateOrderRequest body, CancellationToken ct)
     {
         try
@@ -33,7 +33,7 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
     }
 
     [HttpPost("subscriptions/wallet")]
-    [Authorize(Roles = "learner")]
+    [Authorize(Roles = "learner,teacher")]
     public async Task<IActionResult> BuySubscription(BuySubscriptionRequest body, CancellationToken ct)
     {
         if (!Request.Headers.TryGetValue("Idempotency-Key", out var key)) return BadRequest(new { detail = "Idempotency-Key header is required." });
@@ -43,12 +43,12 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
     }
 
     [HttpGet("orders")]
-    [Authorize(Roles = "learner")]
+    [Authorize(Roles = "learner,teacher")]
     public async Task<IActionResult> Mine(CancellationToken ct) =>
         Ok(await queries.GetMyOrdersAsync(UserId, ct));
 
     [HttpGet("orders/{id}")]
-    [Authorize(Roles = "learner")]
+    [Authorize(Roles = "learner,teacher")]
     public async Task<IActionResult> MineById(string id, CancellationToken ct)
     {
         var order = await queries.GetMyOrderByIdAsync(UserId, id, ct);
@@ -56,7 +56,7 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
     }
 
     [HttpGet("orders/{id}/vietqr")]
-    [Authorize(Roles = "learner")]
+    [Authorize(Roles = "learner,teacher")]
     public async Task<IActionResult> VietQr(string id, CancellationToken ct)
     {
         var order = await queries.GetMyOrderForVietQrAsync(UserId, id, ct);
@@ -66,7 +66,7 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
     }
 
     [HttpPost("orders/{id}/report-transfer")]
-    [Authorize(Roles = "learner")]
+    [Authorize(Roles = "learner,teacher")]
     public async Task<IActionResult> Report(string id, CancellationToken ct)
     {
         try { return Ok(await financial.ReportTransferAsync(UserId, id, ct)); }
@@ -75,7 +75,7 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
     }
 
     [HttpPost("orders/{id}/cancel")]
-    [Authorize(Roles = "learner")]
+    [Authorize(Roles = "learner,teacher")]
     public async Task<IActionResult> Cancel(string id, CancellationToken ct)
     {
         try { return Ok(await financial.CancelAsync(UserId, id, ct)); }
