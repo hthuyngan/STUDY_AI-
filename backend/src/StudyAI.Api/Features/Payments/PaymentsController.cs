@@ -20,10 +20,16 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
             if (!Request.Headers.TryGetValue("Idempotency-Key", out var key)) return BadRequest(new { detail = "Idempotency-Key header is required." });
             if (body.Purpose == "subscription")
             {
+                if (IsDemoEnvironment()) return Conflict(new { code = "demo_wallet_purchase_required", detail = "Trong Demo, hãy mua gói bằng số dư ví mô phỏng." });
                 if (string.IsNullOrWhiteSpace(body.PlanId)) return BadRequest(new { detail = "planId is required." });
                 return Ok(await financial.CreateSubscriptionOrderAsync(UserId, body.PlanId, key.ToString(), ct));
             }
             if (body.Purpose != "wallet_topup") return BadRequest(new { detail = "Purpose is invalid." });
+            if (IsDemoEnvironment())
+            {
+                if (!IsDemoDatabase()) return NotFound();
+                return Ok(await financial.CreateDemoTopUpAsync(UserId, body.AmountVnd, key.ToString(), ct));
+            }
             return Ok(await financial.CreateTopUpAsync(UserId, body.AmountVnd, key.ToString(), ct));
         }
         catch (ArgumentOutOfRangeException ex) { return BadRequest(new { detail = ex.Message }); }
@@ -61,8 +67,86 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
     {
         var order = await queries.GetMyOrderForVietQrAsync(UserId, id, ct);
         if (order == null) return NotFound();
-        var payload = $"https://img.vietqr.io/image/{Uri.EscapeDataString(order.BankBinSnapshot)}-{Uri.EscapeDataString(order.AccountNumberSnapshot)}-compact2.png?amount={order.AmountVnd:0}&addInfo={Uri.EscapeDataString(order.TransferReference)}&accountName={Uri.EscapeDataString(order.AccountHolderSnapshot)}";
-        return Ok(new { order.Id, order.AmountVnd, order.TransferReference, order.ExpiresAt, bankBin = order.BankBinSnapshot, accountNumber = order.AccountNumberSnapshot, accountHolder = order.AccountHolderSnapshot, qrImageUrl = payload });
+        try { return Ok(PaymentProviderAdapterFactory.For(order).CreateInstructions(order)); }
+        catch (InvalidOperationException ex) { return Conflict(new { detail = ex.Message }); }
+    }
+
+    [HttpPost("orders/{id}/demo-confirm")]
+    [Authorize(Roles = "learner,teacher")]
+    public async Task<IActionResult> ConfirmDemo(string id, CancellationToken ct)
+    {
+        if (!IsDemoEnvironment() || !IsDemoDatabase()) return NotFound();
+        try
+        {
+            return Ok(await financial.ConfirmDemoTopUpAsync(UserId, id, ct));
+        }
+        catch (KeyNotFoundException) { return NotFound(); }
+        catch (InvalidOperationException ex) { return Conflict(new { detail = ex.Message }); }
+    }
+
+    [HttpGet("withdrawals")]
+    [Authorize(Roles = "learner,teacher")]
+    public async Task<IActionResult> MyWithdrawals(CancellationToken ct)
+    {
+        if (!IsDemoEnvironment() || !IsDemoDatabase()) return StatusCode(StatusCodes.Status503ServiceUnavailable, new { code = "demo_only", detail = "Rút tiền mô phỏng chỉ khả dụng trên Demo." });
+        return Ok(await financial.GetMyWithdrawalsAsync(UserId, ct));
+    }
+
+    [HttpGet("mode")]
+    [Authorize(Roles = "learner,teacher")]
+    public IActionResult Mode() => Ok(new { mode = IsDemoEnvironment() && IsDemoDatabase() ? "demo" : "live", withdrawalsEnabled = IsDemoEnvironment() && IsDemoDatabase(), livePayoutEnabled = false, liveTopUpConfirmation = false });
+
+    [HttpPost("withdrawals")]
+    [Authorize(Roles = "learner,teacher")]
+    public async Task<IActionResult> RequestWithdrawal(WithdrawalRequest body, CancellationToken ct)
+    {
+        if (!Request.Headers.TryGetValue("Idempotency-Key", out var key)) return BadRequest(new { detail = "Idempotency-Key header is required." });
+        if (!IsDemoEnvironment() || !IsDemoDatabase()) return StatusCode(StatusCodes.Status503ServiceUnavailable, new { code = "live_payout_unavailable", detail = "Rút tiền đang tắt ngoài Demo; chưa có nhà cung cấp chi trả LIVE." });
+        try { return Ok(await financial.RequestDemoWithdrawalAsync(UserId, body.AmountVnd, body.BankName, body.AccountNumber, body.AccountHolder, key.ToString(), ct)); }
+        catch (ArgumentOutOfRangeException ex) { return BadRequest(new { detail = ex.Message }); }
+        catch (ArgumentException ex) { return BadRequest(new { detail = ex.Message }); }
+        catch (InvalidOperationException ex) { return Conflict(new { detail = ex.Message }); }
+    }
+
+    [HttpPost("withdrawals/{id}/demo-outcome")]
+    [Authorize(Roles = "learner,teacher")]
+    public async Task<IActionResult> ResolveDemoWithdrawal(string id, DemoPayoutResolution body, CancellationToken ct)
+    {
+        if (!IsDemoEnvironment() || !IsDemoDatabase()) return NotFound();
+        try { return Ok(await financial.ResolveDemoWithdrawalAsync(UserId, id, body.Outcome, ct)); }
+        catch (KeyNotFoundException) { return NotFound(); }
+        catch (ArgumentException ex) { return BadRequest(new { detail = ex.Message }); }
+        catch (InvalidOperationException ex) { return Conflict(new { detail = ex.Message }); }
+    }
+
+    private bool IsDemoEnvironment()
+    {
+        var env = HttpContext.RequestServices.GetService<IHostEnvironment>();
+        return env?.IsEnvironment("Demo") == true || env?.IsEnvironment("Testing") == true;
+    }
+
+    private bool IsDemoDatabase()
+    {
+        var env = HttpContext.RequestServices.GetService<IHostEnvironment>();
+        var configuration = HttpContext.RequestServices.GetService<IConfiguration>();
+        var conn = configuration?.GetConnectionString("DefaultConnection");
+        try
+        {
+            if (env?.IsEnvironment("Demo") == true)
+            {
+                var database = StudyAI.Data.DatabaseSafetyGuard.EnsureSafeDatabaseForEnvironment(
+                    conn, "Demo", "Demo Payment Endpoint");
+                return string.Equals(database, StudyAI.Data.DatabaseSafetyGuard.DemoDatabaseName, StringComparison.OrdinalIgnoreCase);
+            }
+            if (env?.IsEnvironment("Testing") == true)
+            {
+                var database = StudyAI.Data.DatabaseSafetyGuard.EnsureSafeDatabaseForEnvironment(
+                    conn, "Testing", "Testing Demo Payment Endpoint");
+                return StudyAI.Data.DatabaseSafetyGuard.IsAuthorizedTestDatabase(database);
+            }
+            return false;
+        }
+        catch (InvalidOperationException) { return false; }
     }
 
     [HttpPost("orders/{id}/report-transfer")]
@@ -113,4 +197,6 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
 
     public sealed record CreateOrderRequest(string Purpose, decimal AmountVnd, string? PlanId);
     public sealed record BuySubscriptionRequest(string PlanId);
+    public sealed record WithdrawalRequest(decimal AmountVnd, string BankName, string AccountNumber, string AccountHolder);
+    public sealed record DemoPayoutResolution(string Outcome);
 }

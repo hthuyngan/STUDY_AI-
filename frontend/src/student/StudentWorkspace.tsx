@@ -85,7 +85,7 @@ export default function StudentWorkspace({ view, tab, onTabChange, user, navigat
   }
   if (view === 'subscription') {
     const selected = tab ?? defaultTab
-    return <div className="student-page"><WorkspaceTabs label="Gói học tập và ví" tabs={[{ id: 'plans', label: 'Gói học tập' }, { id: 'wallet', label: 'Ví' }]} selected={selected} onChange={onTabChange} />{selected === 'wallet' ? <StudentWalletPage /> : <StudentSubscriptionPage />}</div>
+    return <div className="student-page"><WorkspaceTabs label="Gói học tập và ví" tabs={[{ id: 'plans', label: 'Gói học tập' }, { id: 'wallet', label: 'Ví' }]} selected={selected} onChange={onTabChange} />{selected === 'wallet' ? <StudentWalletPage /> : <StudentSubscriptionPage openWallet={() => onTabChange('wallet')} />}</div>
   }
   return <Support user={user} />
 }

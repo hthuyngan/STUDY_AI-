@@ -54,6 +54,7 @@ builder.Services.AddDbContext<StudyAIDbContext>((sp, options) =>
 
 builder.Services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<StudyAIDbContext>());
 builder.Services.AddScoped<FinancialService>();
+builder.Services.AddScoped<CourseFinanceService>();
 builder.Services.AddScoped<RefundService>();
 builder.Services.AddHostedService<PaymentExpiryWorker>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();

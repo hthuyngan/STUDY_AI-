@@ -19,7 +19,7 @@ export function StudentSettingsPage({ navigate }: { navigate: (view: StudentView
   const ai = useResource(signal => getAiStatus(signal))
   let priorLocalPreferences: 'found' | 'invalid' | 'none' = 'none'
   try { const raw = window.localStorage.getItem('study_ai_settings'); if (raw) { const value: unknown = JSON.parse(raw); priorLocalPreferences = value && typeof value === 'object' && !Array.isArray(value) ? 'found' : 'invalid' } } catch { priorLocalPreferences = 'invalid' }
-  const aiText = ai.state.kind === 'loading' ? 'Đang kiểm tra trạng thái dịch vụ…' : ai.state.kind === 'error' ? 'Chưa xác minh được trạng thái dịch vụ.' : ai.state.data.provider === 'fake' ? 'Nhà cung cấp đang ở chế độ mô phỏng; gửi câu hỏi bị khóa.' : ai.state.data.isReady ? `Đang sẵn sàng · ${ai.state.data.displayName}` : `Chưa sẵn sàng · ${ai.state.data.displayName}`
+  const aiText = ai.state.kind === 'loading' ? 'Đang kiểm tra trạng thái dịch vụ…' : ai.state.kind === 'error' ? 'Chưa xác minh được trạng thái dịch vụ.' : ai.state.data.provider === 'fake' ? 'Nhà cung cấp đang ở chế độ mô phỏng; gửi câu hỏi bị khóa.' : ai.state.data.isReady ? ai.state.data.displayName : `Chưa sẵn sàng · ${ai.state.data.displayName}`
   return <div className="student-page"><PageHeader eyebrow="TÀI KHOẢN" title="Cài đặt và quyền truy cập" description="Trạng thái các dịch vụ và tùy chọn tài khoản có thật trong không gian học tập này." />
     <ChangePasswordForm />
     <section className="student-surface student-settings-card"><h2>Gia sư AI</h2><p>{aiText}</p>{ai.state.kind === 'error' && <button className="cm-btn cm-btn-sm" onClick={ai.reload}>Kiểm tra lại</button>}<button className="cm-btn cm-btn-sm" onClick={() => navigate('ai-tutor')}>Mở gia sư AI <ArrowRight size={14} /></button></section>

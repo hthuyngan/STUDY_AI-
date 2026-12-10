@@ -24,13 +24,20 @@ export default function StudentCoursesPage() {
   const [error, setError] = useState('')
   const [selected, setSelected] = useState<Course | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
+  const [enrolling, setEnrolling] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [walletBalance, setWalletBalance] = useState<number | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
-      const result = await contentRequest<{ items: Course[] }>('/api/v1/student/courses')
+      const [result, wallet] = await Promise.all([
+        contentRequest<{ items: Course[] }>('/api/v1/student/courses'),
+        contentRequest<{ balanceVnd: number }>('/api/v1/wallet').catch(() => null),
+      ])
       setItems(result.items)
+      if (wallet) setWalletBalance(wallet.balanceVnd)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Không tải được khóa học.')
     } finally {
@@ -43,13 +50,35 @@ export default function StudentCoursesPage() {
   const openDetail = async (id: string) => {
     setDetailLoading(true)
     setError('')
+    setNotice('')
     try {
-      const detail = await contentRequest<Course>(`/api/v1/student/courses/${encodeURIComponent(id)}`)
+      const [detail, wallet] = await Promise.all([
+        contentRequest<Course>(`/api/v1/student/courses/${encodeURIComponent(id)}`),
+        contentRequest<{ balanceVnd: number }>('/api/v1/wallet').catch(() => null),
+      ])
       setSelected(detail)
+      if (wallet) setWalletBalance(wallet.balanceVnd)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Không tải được chi tiết khóa học.')
     } finally {
       setDetailLoading(false)
+    }
+  }
+
+  const enroll = async () => {
+    if (!selected || enrolling) return
+    setEnrolling(true)
+    setError('')
+    setNotice('')
+    try {
+      await contentRequest(`/api/v1/student/courses/${encodeURIComponent(selected.id)}/enroll`, { method: 'POST' })
+      setNotice('Đăng ký thành công. Học phí được giữ an toàn đến khi khóa học hoàn thành.')
+      const wallet = await contentRequest<{ balanceVnd: number }>('/api/v1/wallet').catch(() => null)
+      if (wallet) setWalletBalance(wallet.balanceVnd)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Không thể đăng ký khóa học. Hãy kiểm tra số dư ví.')
+    } finally {
+      setEnrolling(false)
     }
   }
 
@@ -115,7 +144,12 @@ export default function StudentCoursesPage() {
               </button>
             </header>
             <p style={{ whiteSpace: 'pre-wrap' }}>{selected.description || 'Chưa có mô tả chi tiết.'}</p>
-            <p><strong>Học phí:</strong> {new Intl.NumberFormat('vi-VN').format(selected.priceVnd)} ₫</p>
+            <p><strong>Học phí:</strong> {new Intl.NumberFormat('vi-VN').format(selected.priceVnd)} ₫{walletBalance !== null ? ` · Số dư ví: ${new Intl.NumberFormat('vi-VN').format(walletBalance)} ₫` : ''}</p>
+            {notice && <p role="status" className="cm-alert cm-alert-success">{notice}</p>}
+            {error && <p role="alert" className="cm-alert cm-alert-error">{error}</p>}
+            <button type="button" className="cm-btn cm-btn-primary" disabled={enrolling || !!notice} onClick={() => void enroll()}>
+              {enrolling ? 'Đang đăng ký…' : selected.priceVnd > 0 ? 'Đăng ký và thanh toán bằng ví' : 'Đăng ký miễn phí'}
+            </button>
           </section>
         </div>
       )}

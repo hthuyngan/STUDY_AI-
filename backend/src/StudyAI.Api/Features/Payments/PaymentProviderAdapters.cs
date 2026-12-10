@@ -1,0 +1,61 @@
+using StudyAI.Models;
+
+namespace StudyAI.Features.Payments;
+
+public interface IPaymentProviderAdapter
+{
+    string Mode { get; }
+    PaymentInstructions CreateInstructions(PaymentOrder order);
+}
+
+public sealed record PaymentInstructions(
+    string OrderId,
+    decimal AmountVnd,
+    string TransferReference,
+    DateTimeOffset ExpiresAt,
+    string Mode,
+    bool Simulated,
+    string? BankBin = null,
+    string? AccountNumber = null,
+    string? AccountHolder = null,
+    string? QrImageUrl = null,
+    string? Instructions = null);
+
+public sealed class DemoPaymentProviderAdapter : IPaymentProviderAdapter
+{
+    public string Mode => "demo";
+
+    public PaymentInstructions CreateInstructions(PaymentOrder order)
+    {
+        if (order.PaymentSnapshot != "{\"mode\":\"demo\"}")
+            throw new InvalidOperationException("This order is not a simulated Demo payment.");
+
+        return new(order.Id, order.AmountVnd, order.TransferReference, order.ExpiresAt,
+            Mode, true, Instructions: "Đây là thanh toán mô phỏng. Không chuyển tiền thật.");
+    }
+}
+
+public sealed class VietQrPaymentProviderAdapter : IPaymentProviderAdapter
+{
+    public string Mode => "live";
+
+    public PaymentInstructions CreateInstructions(PaymentOrder order)
+    {
+        if (order.PaymentSnapshot == "{\"mode\":\"demo\"}")
+            throw new InvalidOperationException("A Demo order cannot be sent to the LIVE payment provider.");
+
+        var payload = $"https://img.vietqr.io/image/{Uri.EscapeDataString(order.BankBinSnapshot)}-{Uri.EscapeDataString(order.AccountNumberSnapshot)}-compact2.png?amount={order.AmountVnd:0}&addInfo={Uri.EscapeDataString(order.TransferReference)}&accountName={Uri.EscapeDataString(order.AccountHolderSnapshot)}";
+        return new(order.Id, order.AmountVnd, order.TransferReference, order.ExpiresAt,
+            Mode, false, order.BankBinSnapshot, order.AccountNumberSnapshot,
+            order.AccountHolderSnapshot, payload);
+    }
+}
+
+public static class PaymentProviderAdapterFactory
+{
+    private static readonly IPaymentProviderAdapter Demo = new DemoPaymentProviderAdapter();
+    private static readonly IPaymentProviderAdapter Live = new VietQrPaymentProviderAdapter();
+
+    public static IPaymentProviderAdapter For(PaymentOrder order) =>
+        order.PaymentSnapshot == "{\"mode\":\"demo\"}" ? Demo : Live;
+}

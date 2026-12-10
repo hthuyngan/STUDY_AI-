@@ -2,7 +2,7 @@ export function teacherStatusLabel(status?: string | null): string {
   if (!status) return 'Chưa xác định'
   const labels: Record<string, string> = {
     active: 'Đang hoạt động',
-    approved: 'Đã duyệt',
+    approved: 'Đã xuất bản',
     archived: 'Đã lưu trữ',
     assigned: 'Đã giao',
     closed: 'Đã đóng',

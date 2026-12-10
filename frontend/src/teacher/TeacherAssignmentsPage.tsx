@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Check, Edit3, Eye, Plus, RefreshCw, X } from 'lucide-react'
-import { contentRequest, expectArray } from '../content/contentApi'
+import { contentRequest, expectArray, expectObject } from '../content/contentApi'
 import MathEditor from '../content/MathEditor'
 import MathRenderer from '../content/MathRenderer'
 import { teacherStatusClass, teacherStatusLabel } from './teacherStatus'
@@ -53,9 +53,8 @@ export default function TeacherAssignmentsPage() {
   const [maxScore, setMaxScore] = useState('10')
   const [sourceAssessmentId, setSourceAssessmentId] = useState('')
   const [durationMinutes, setDurationMinutes] = useState('45')
-  const [openAt, setOpenAt] = useState('')
-  const [closeAt, setCloseAt] = useState('')
   const [shuffleQuestions, setShuffleQuestions] = useState(true)
+  const [publishResultsOnCreate, setPublishResultsOnCreate] = useState(false)
   useTeacherModalLock(formOpen || preview !== null)
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -97,9 +96,8 @@ export default function TeacherAssignmentsPage() {
     setMaxScore('10')
     setSourceAssessmentId('')
     setDurationMinutes('45')
-    setOpenAt('')
-    setCloseAt('')
     setShuffleQuestions(true)
+    setPublishResultsOnCreate(false)
     setFormOpen(false)
   }
 
@@ -111,9 +109,8 @@ export default function TeacherAssignmentsPage() {
       setTitle('')
       setSourceAssessmentId('')
       setDurationMinutes('45')
-      setOpenAt('')
-      setCloseAt('')
       setShuffleQuestions(true)
+      setPublishResultsOnCreate(false)
     } else if (assignment) {
       setEditing(assignment)
       setClassroomId(assignment.classroomId)
@@ -159,9 +156,21 @@ export default function TeacherAssignmentsPage() {
         if (!sourceAssessmentId) throw new Error('Chọn đề mẫu đã xuất bản có câu hỏi.')
         const duration = Number(durationMinutes)
         if (!Number.isInteger(duration) || duration < 5 || duration > 240) throw new Error('Thời lượng phải từ 5 đến 240 phút.')
-        if (openAt && closeAt && Date.parse(closeAt) <= Date.parse(openAt)) throw new Error('Thời điểm đóng phải sau thời điểm mở.')
-        await contentRequest('/api/v1/teacher/workspace/exams', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ classroomId, sourceAssessmentId, title: title.trim(), durationMinutes: duration, shuffleQuestions, openAt: toIso(openAt), closeAt: toIso(closeAt) }) })
-        setNotice('Đã tạo đề kiểm tra ở trạng thái bản nháp.')
+        const created = expectObject(await contentRequest<unknown>('/api/v1/teacher/workspace/exams', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ classroomId, sourceAssessmentId, title: title.trim(), durationMinutes: duration, shuffleQuestions }) }), 'đề kiểm tra mới') as unknown as ExamItem
+        if (!created.id) {
+          await load()
+          resetForm()
+          throw new Error('Đề đã được tạo nhưng máy chủ không trả mã đề để phát hành. Danh sách đã được tải lại; kiểm tra đề ở trạng thái nháp.')
+        }
+        try {
+          await contentRequest(`/api/v1/teacher/workspace/exams/${encodeURIComponent(created.id)}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: 'published', publishResults: publishResultsOnCreate }) })
+          setNotice(publishResultsOnCreate ? 'Đã mở đề kiểm tra và công bố điểm tự động.' : 'Đã mở đề kiểm tra ngay; điểm đang được giữ kín.')
+        } catch (publishError) {
+          await load()
+          resetForm()
+          const reason = publishError instanceof Error ? publishError.message : 'Lỗi không xác định.'
+          throw new Error(`Đề đã được tạo ở trạng thái nháp nhưng chưa mở được: ${reason}`, { cause: publishError })
+        }
       }
       resetForm()
       await load()
@@ -240,10 +249,11 @@ export default function TeacherAssignmentsPage() {
         <div className="cm-grid-2"><div className="cm-form-group"><label htmlFor="teacher-assignment-deadline">Hạn nộp <span aria-hidden="true">*</span></label><input id="teacher-assignment-deadline" className="cm-input" type="datetime-local" value={dueDate} onChange={event => setDueDate(event.target.value)} /></div><div className="cm-form-group"><label htmlFor="teacher-assignment-score">Điểm tối đa</label><input id="teacher-assignment-score" className="cm-input" type="number" min="0.25" step="0.25" value={maxScore} onChange={event => setMaxScore(event.target.value)} /></div></div>
       </> : <>
         <div className="cm-form-group"><label htmlFor="teacher-exam-source">Đề mẫu đã xuất bản <span aria-hidden="true">*</span></label><select id="teacher-exam-source" className="cm-select" value={sourceAssessmentId} onChange={event => setSourceAssessmentId(event.target.value)}><option value="">Chọn đề mẫu có câu hỏi</option>{sources.map(source => <option value={source.id} key={source.id}>{source.title} · {source.questionCount} câu</option>)}</select>{sources.length === 0 && <small className="teacher-muted">Chưa có đề mẫu đủ điều kiện. Đề nguồn phải được xuất bản và có câu hỏi.</small>}</div>
-        <div className="cm-grid-2"><div className="cm-form-group"><label htmlFor="teacher-exam-duration">Thời lượng (phút)</label><input id="teacher-exam-duration" className="cm-input" type="number" min="5" max="240" value={durationMinutes} onChange={event => setDurationMinutes(event.target.value)} /></div><label className="teacher-checkbox-field"><input type="checkbox" checked={shuffleQuestions} onChange={event => setShuffleQuestions(event.target.checked)} /> Trộn thứ tự câu hỏi</label><div className="cm-form-group"><label htmlFor="teacher-exam-open">Mở đề (tuỳ chọn)</label><input id="teacher-exam-open" className="cm-input" type="datetime-local" value={openAt} onChange={event => setOpenAt(event.target.value)} /></div><div className="cm-form-group"><label htmlFor="teacher-exam-close">Đóng đề (tuỳ chọn)</label><input id="teacher-exam-close" className="cm-input" type="datetime-local" value={closeAt} onChange={event => setCloseAt(event.target.value)} /></div></div>
-        <p className="teacher-inline-note">Đề được lưu ở trạng thái bản nháp. Phát hành chỉ khả dụng khi nguồn vẫn đáp ứng yêu cầu của máy chủ.</p>
+        <div className="cm-grid-2"><div className="cm-form-group"><label htmlFor="teacher-exam-duration">Thời lượng (phút)</label><input id="teacher-exam-duration" className="cm-input" type="number" min="5" max="240" value={durationMinutes} onChange={event => setDurationMinutes(event.target.value)} /></div><label className="teacher-checkbox-field"><input type="checkbox" checked={shuffleQuestions} onChange={event => setShuffleQuestions(event.target.checked)} /> Trộn thứ tự câu hỏi</label></div>
+        <label className="teacher-checkbox-field"><input type="checkbox" checked={publishResultsOnCreate} onChange={event => setPublishResultsOnCreate(event.target.checked)} /> Công bố điểm ngay khi học sinh hoàn thành</label>
+        <p className="teacher-inline-note">Đề sẽ mở ngay sau khi tạo. Máy chủ vẫn kiểm tra nguồn câu hỏi trước khi phát hành.</p>
       </>}
-      <div className="teacher-modal-actions"><button type="button" className="cm-btn" disabled={pending} onClick={resetForm}>Huỷ</button><button type="button" className="cm-btn cm-btn-primary" disabled={pending || !title.trim() || (tab === 'exams' && (!classroomId || !sourceAssessmentId))} onClick={() => void save()}>{pending ? 'Đang lưu…' : editing ? 'Lưu thay đổi' : tab === 'exams' ? 'Tạo bản nháp' : 'Giao bài'}</button></div>
+      <div className="teacher-modal-actions"><button type="button" className="cm-btn" disabled={pending} onClick={resetForm}>Huỷ</button><button type="button" className="cm-btn cm-btn-primary" disabled={pending || !title.trim() || (tab === 'exams' && (!classroomId || !sourceAssessmentId))} onClick={() => void save()}>{pending ? 'Đang lưu…' : editing ? 'Lưu thay đổi' : tab === 'exams' ? 'Tạo và mở đề' : 'Giao bài'}</button></div>
     </section></div>}
 
     {resultsExam && <section className="teacher-section"><h2>Kết quả · {resultsExam.title}</h2>

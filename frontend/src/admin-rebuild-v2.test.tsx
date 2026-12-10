@@ -108,28 +108,23 @@ describe('Admin V2 frontend API workflows', () => {
     expect(screen.queryByRole('button', { name: /chỉnh số dư/i })).toBeNull()
   })
 
-  it('lists pending policy-gated refund requests and only submits a rejection', async () => {
+  it('lists pending policy-gated refund requests as read-only', async () => {
     const refund = { id: 'ref1', userId: 'u1', paymentOrderId: 'ord1', amountVnd: 25000, destination: 'wallet', reason: 'Đã thanh toán nhầm', status: 'pending_policy_gate', reviewerId: null, reviewNote: null, bankRefundEvidenceRef: null, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z' }
     apiMocks.listAdminRefunds.mockResolvedValue([refund])
-    apiMocks.rejectAdminRefund.mockResolvedValue({ ...refund, status: 'rejected', reviewerId: 'admin', reviewNote: 'Không đủ điều kiện' })
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     render(<RefundRequestsPanel />)
     expect(await screen.findByText('Chờ chính sách xử lý')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Chi tiết' }))
     expect(screen.getByText(/pending_policy_gate/)).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /thực hiện hoàn tiền/i })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Từ chối yêu cầu' }))
-    fireEvent.change(screen.getByLabelText('Lý do từ chối'), { target: { value: 'Không đủ điều kiện' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận từ chối' }))
-    await waitFor(() => expect(apiMocks.rejectAdminRefund).toHaveBeenCalledWith('ref1', 'Không đủ điều kiện'))
-    expect(window.confirm).toHaveBeenCalled()
+    expect(screen.getByText(/trạng thái và số dư không thể thay đổi/i)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /từ chối yêu cầu/i })).toBeNull()
+    expect(apiMocks.rejectAdminRefund).not.toHaveBeenCalled()
   })
 
   it('consumes the V3 learner purchase page envelope and advances with API page metadata', async () => {
     const current = { plan: { id: 'free', name: 'Free', priceVndMonthly: 0, dailyAiRequestLimit: 5, benefitsJson: '[]', isActive: true }, used: 0, remaining: 5, subscription: null, requests: { items: [], page: 1, pageSize: 10, total: 0, totalPages: 0 }, history: { items: [], page: 1, pageSize: 10, total: 0, totalPages: 0 } }
     subscriptionMocks.subscriptionRequest.mockImplementation((path: string) => path.startsWith('me?') ? Promise.resolve(current) : path === 'plans' ? Promise.resolve([]) : path.startsWith('purchases?') ? Promise.resolve({ items: [], page: Number(new URLSearchParams(path.split('?')[1]).get('page')), pageSize: 10, total: 11, totalPages: 2 }) : Promise.resolve({}))
     authMocks.authenticatedFetch.mockImplementation(async (url: string) => new Response(JSON.stringify(url.endsWith('/wallet') ? { balanceVnd: 0 } : []), { status: 200, headers: { 'Content-Type': 'application/json' } }))
-    render(<StudentSubscriptionPage />)
+    render(<StudentSubscriptionPage openWallet={() => undefined} />)
     expect(await screen.findByText('Trang 1/2 · 11 giao dịch')).toBeTruthy()
     fireEvent.click(within(screen.getByLabelText('Phân trang lịch sử mua gói')).getByRole('button', { name: 'Tiếp' }))
     await waitFor(() => expect(subscriptionMocks.subscriptionRequest).toHaveBeenCalledWith('purchases?page=2&pageSize=10', expect.any(AbortSignal)))
@@ -163,7 +158,7 @@ describe('Admin V2 frontend API workflows', () => {
     await waitFor(() => expect(subscriptionMocks.subscriptionRequest).toHaveBeenCalledWith('admin?page=2&pageSize=20', expect.any(AbortSignal)))
   })
 
-  it('requires a bank reference and confirms before reviewing a VietQR order', async () => {
+  it('keeps Admin finance views read-only', async () => {
     const calls: { url: string; init?: RequestInit }[] = []
     authMocks.authenticatedFetch.mockImplementation(async (url: string, _signal: AbortSignal, init?: RequestInit) => {
       calls.push({ url, init })
@@ -173,19 +168,18 @@ describe('Admin V2 frontend API workflows', () => {
             : url.includes('reconciliation') ? { count: 0, discrepancies: [] } : { ok: true }
       return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
     })
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
     render(<PaymentsManagement />)
     fireEvent.click(screen.getByRole('button', { name: 'Giao dịch' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Đối soát' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Ghi nhận quyết định' }))
-    expect(await screen.findByText(/Nhập mã giao dịch ngân hàng/)).toBeTruthy()
-    expect(calls.some(x => x.url.includes('/orders/ord1/review'))).toBe(false)
-    fireEvent.change(screen.getByLabelText('Mã giao dịch ngân hàng'), { target: { value: 'BANK-123' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Ghi nhận quyết định' }))
-    await waitFor(() => expect(calls.some(x => x.url.includes('/payments/admin/orders/ord1/review') && x.init?.method === 'POST')).toBe(true))
-    const call = calls.find(x => x.url.includes('/payments/admin/orders/ord1/review'))
-    expect(JSON.parse(String(call?.init?.body))).toMatchObject({ confirm: true, bankTransactionReference: 'BANK-123', receivedAmountVnd: 50000 })
-    expect(window.confirm).toHaveBeenCalled()
+    expect(await screen.findByText('ord1')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Đối soát' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Ghi nhận quyết định' })).toBeNull()
+    expect(calls.every(x => !x.init?.method || x.init.method === 'GET')).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Nạp VietQR' }))
+    expect(await screen.findByText(/không thể thực hiện thủ công tại đây/i)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tiền' }))
+    expect(await screen.findByText(/Thông tin chỉ đọc/i)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Từ chối yêu cầu' })).toBeNull()
+    expect(calls.every(x => !x.init?.method || x.init.method === 'GET')).toBe(true)
   })
 
   it('posts approval only for a pending teacher course and refreshes the API list', async () => {

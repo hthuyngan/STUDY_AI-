@@ -7,13 +7,78 @@ namespace StudyAI.Features.Payments;
 
 public sealed class FinancialService(StudyAIDbContext db)
 {
+    public Task<List<WalletWithdrawal>> GetMyWithdrawalsAsync(string userId, CancellationToken ct) =>
+        db.WalletWithdrawals.AsNoTracking().Where(x => x.UserId == userId).OrderByDescending(x => x.CreatedAt).Take(100).ToListAsync(ct);
+
+    public async Task<WalletWithdrawal> RequestDemoWithdrawalAsync(string userId, decimal amount, string bankName, string accountNumber, string accountHolder, string idempotencyKey, CancellationToken ct)
+    {
+        ValidateAmount(amount);
+        ValidateIdempotencyKey(idempotencyKey);
+        if (string.IsNullOrWhiteSpace(bankName) || bankName.Length > 80 || string.IsNullOrWhiteSpace(accountNumber) || accountNumber.Length > 40 || string.IsNullOrWhiteSpace(accountHolder) || accountHolder.Length > 120)
+            throw new ArgumentException("Bank, account number, and account holder are required.");
+        return await InTransactionAsync(async () =>
+        {
+            var existing = await db.WalletWithdrawals.SingleOrDefaultAsync(x => x.UserId == userId && x.IdempotencyKey == idempotencyKey, ct);
+            if (existing is not null)
+            {
+                if (existing.AmountVnd != amount || existing.BankName != bankName || existing.AccountNumber != accountNumber || existing.AccountHolder != accountHolder)
+                    throw new InvalidOperationException("The idempotency key was already used for a different withdrawal.");
+                return existing;
+            }
+            var wallet = await GetOrCreateWalletAsync(userId, ct);
+            await ReloadIfPersistedAsync(wallet, ct);
+            if (wallet.BalanceVnd < amount) throw new InvalidOperationException("Insufficient wallet balance.");
+            var now = DateTimeOffset.UtcNow;
+            var withdrawal = new WalletWithdrawal { Id = $"wd_{Guid.NewGuid():N}", UserId = userId, AmountVnd = amount, BankName = bankName.Trim(), AccountNumber = accountNumber.Trim(), AccountHolder = accountHolder.Trim(), Status = "processing", IdempotencyKey = idempotencyKey, ProviderReference = $"DEMO-{Guid.NewGuid():N}", CreatedAt = now };
+            wallet.BalanceVnd -= amount;
+            wallet.TotalSpentVnd += amount;
+            wallet.UpdatedAt = now;
+            db.WalletTransactions.Add(new WalletTransaction { WalletId = wallet.Id, UserId = userId, Type = "debit", AmountVnd = amount, BalanceAfterVnd = wallet.BalanceVnd, Reference = $"{withdrawal.Id}:hold", Description = "Demo withdrawal funds held", CreatedAt = now });
+            db.WalletWithdrawals.Add(withdrawal);
+            db.FinancialAuditLogs.Add(new FinancialAuditLog { ActorId = userId, Action = "withdrawal.demo_requested", EntityId = withdrawal.Id, Detail = "simulation=true; payout status processing", CreatedAt = now });
+            return withdrawal;
+        }, ct);
+    }
+
+    public async Task<WalletWithdrawal> ResolveDemoWithdrawalAsync(string userId, string id, string outcome, CancellationToken ct) =>
+        await InTransactionAsync(async () =>
+        {
+            if (outcome is not ("succeeded" or "failed" or "unknown")) throw new ArgumentException("Outcome must be succeeded, failed, or unknown.");
+            var withdrawal = await db.WalletWithdrawals.SingleOrDefaultAsync(x => x.Id == id && x.UserId == userId, ct) ?? throw new KeyNotFoundException();
+            if (withdrawal.Status == outcome) return withdrawal;
+            if (withdrawal.Status is not ("processing" or "unknown")) throw new InvalidOperationException("A resolved withdrawal cannot be changed.");
+            var now = DateTimeOffset.UtcNow;
+            withdrawal.Status = outcome;
+            withdrawal.ResolvedAt = outcome == "unknown" ? null : now;
+            withdrawal.ResolutionNote = outcome == "unknown" ? "Payout result is not confirmed; reserved funds remain held." : "Simulated Demo payout outcome.";
+            if (outcome == "failed")
+            {
+                var wallet = await GetOrCreateWalletAsync(withdrawal.UserId, ct);
+                await ReloadIfPersistedAsync(wallet, ct);
+                wallet.BalanceVnd += withdrawal.AmountVnd;
+                wallet.TotalSpentVnd -= withdrawal.AmountVnd;
+                wallet.UpdatedAt = now;
+                db.WalletTransactions.Add(new WalletTransaction { WalletId = wallet.Id, UserId = wallet.UserId, Type = "credit", AmountVnd = withdrawal.AmountVnd, BalanceAfterVnd = wallet.BalanceVnd, Reference = $"{withdrawal.Id}:refund", Description = "Demo withdrawal failed; held funds released", CreatedAt = now });
+            }
+            db.FinancialAuditLogs.Add(new FinancialAuditLog { ActorId = userId, Action = $"withdrawal.demo_{outcome}", EntityId = id, Detail = "simulation=true", CreatedAt = now });
+            return withdrawal;
+        }, ct);
+
     public async Task<Wallet> GetOrCreateWalletAsync(string userId, CancellationToken ct)
     {
+        var local = db.Wallets.Local.FirstOrDefault(x => x.UserId == userId);
+        if (local != null) return local;
         var wallet = await db.Wallets.SingleOrDefaultAsync(x => x.UserId == userId, ct);
         if (wallet != null) return wallet;
         wallet = new Wallet { Id = $"wal_{Guid.NewGuid():N}", UserId = userId, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow };
         db.Wallets.Add(wallet);
         return wallet;
+    }
+
+    private async Task ReloadIfPersistedAsync(Wallet wallet, CancellationToken ct)
+    {
+        if (db.Entry(wallet).State == EntityState.Unchanged && db.Database.IsRelational())
+            await db.Entry(wallet).ReloadAsync(ct);
     }
 
     public async Task<PaymentOrder> CreateTopUpAsync(string userId, decimal amount, string idempotencyKey, CancellationToken ct)
@@ -46,6 +111,57 @@ public sealed class FinancialService(StudyAIDbContext db)
             return order;
         }, ct);
     }
+
+    public async Task<PaymentOrder> CreateDemoTopUpAsync(string userId, decimal amount, string idempotencyKey, CancellationToken ct)
+    {
+        ValidateAmount(amount);
+        ValidateIdempotencyKey(idempotencyKey);
+        return await InTransactionAsync(async () =>
+        {
+            var existing = await db.PaymentOrders.SingleOrDefaultAsync(x => x.UserId == userId && x.IdempotencyKey == idempotencyKey, ct);
+            if (existing is not null)
+            {
+                if (existing.Purpose != "wallet_topup" || existing.AmountVnd != amount || existing.PaymentSnapshot != "{\"mode\":\"demo\"}")
+                    throw new InvalidOperationException("The idempotency key was already used for a different request.");
+                return existing;
+            }
+            var now = DateTimeOffset.UtcNow;
+            var order = new PaymentOrder
+            {
+                Id = $"pay_{Guid.NewGuid():N}", UserId = userId, Purpose = "wallet_topup", AmountVnd = amount,
+                IdempotencyKey = idempotencyKey, TransferReference = $"DM{Guid.NewGuid():N}"[..18].ToUpperInvariant(),
+                Status = "pending_payment", ExpiresAt = now.AddMinutes(30), CreatedAt = now,
+                BankBinSnapshot = "DEMO", AccountNumberSnapshot = "00000000", AccountHolderSnapshot = "AITUTOR DEMO",
+                PaymentSnapshot = "{\"mode\":\"demo\"}"
+            };
+            db.PaymentOrders.Add(order);
+            db.FinancialAuditLogs.Add(new FinancialAuditLog { ActorId = userId, Action = "payment.demo_order.created", EntityId = order.Id, Detail = $"amount={amount};simulation=true", CreatedAt = now });
+            return order;
+        }, ct);
+    }
+
+    public async Task<PaymentOrder> ConfirmDemoTopUpAsync(string userId, string id, CancellationToken ct) =>
+        await InTransactionAsync(async () =>
+        {
+            var order = await db.PaymentOrders.SingleOrDefaultAsync(x => x.Id == id && x.UserId == userId, ct) ?? throw new KeyNotFoundException();
+            if (order.Purpose != "wallet_topup" || order.PaymentSnapshot != "{\"mode\":\"demo\"}")
+                throw new InvalidOperationException("This order is not a simulated Demo payment.");
+            if (order.Status == "confirmed") return order;
+            EvaluateExpiry(order);
+            if (order.Status != "pending_payment") throw new InvalidOperationException("This order cannot be simulated as paid.");
+            var now = DateTimeOffset.UtcNow;
+            var wallet = await GetOrCreateWalletAsync(userId, ct);
+            await ReloadIfPersistedAsync(wallet, ct);
+            wallet.BalanceVnd += order.AmountVnd;
+            wallet.TotalDepositedVnd += order.AmountVnd;
+            wallet.UpdatedAt = now;
+            order.Status = "confirmed";
+            order.BankTransactionReference = $"DEMO-{order.Id}";
+            order.ReviewedAt = now;
+            db.WalletTransactions.Add(new WalletTransaction { WalletId = wallet.Id, UserId = userId, Type = "credit", AmountVnd = order.AmountVnd, BalanceAfterVnd = wallet.BalanceVnd, Reference = order.Id, Description = "Simulated Demo wallet top-up", CreatedAt = now });
+            db.FinancialAuditLogs.Add(new FinancialAuditLog { ActorId = userId, Action = "payment.demo_order.confirmed", EntityId = order.Id, Detail = "simulation=true;no bank interaction", CreatedAt = now });
+            return order;
+        }, ct);
 
     public async Task<PaymentOrder> CreateSubscriptionOrderAsync(string userId, string planId, string idempotencyKey, CancellationToken ct)
     {
@@ -91,7 +207,8 @@ public sealed class FinancialService(StudyAIDbContext db)
         if (string.IsNullOrWhiteSpace(reference) || reference.Length > 96) throw new ArgumentException("A unique ledger reference is required.");
         return await InTransactionAsync(async () =>
         {
-            var prior = await db.WalletTransactions.SingleOrDefaultAsync(x => x.Reference == reference, ct);
+            var prior = db.WalletTransactions.Local.FirstOrDefault(x => x.Reference == reference)
+                ?? await db.WalletTransactions.SingleOrDefaultAsync(x => x.Reference == reference, ct);
             if (prior != null)
             {
                 if (prior.UserId != userId || prior.AmountVnd != amount || prior.Type != (credit ? "credit" : "debit"))
@@ -99,7 +216,7 @@ public sealed class FinancialService(StudyAIDbContext db)
                 return prior;
             }
             var wallet = await GetOrCreateWalletAsync(userId, ct);
-            await db.Entry(wallet).ReloadAsync(ct);
+            await ReloadIfPersistedAsync(wallet, ct);
             if (!credit && wallet.BalanceVnd < amount) throw new InvalidOperationException("Insufficient wallet balance.");
             wallet.BalanceVnd += credit ? amount : -amount;
             if (credit) wallet.TotalDepositedVnd += amount; else wallet.TotalSpentVnd += amount;
@@ -129,7 +246,7 @@ public sealed class FinancialService(StudyAIDbContext db)
             if (plan.PriceVndMonthly <= 0) throw new InvalidOperationException("Package has no configured price.");
             if (await HasActiveSubscriptionAsync(userId, ct)) throw new InvalidOperationException("An active subscription exists. Renewal or plan changes require an explicit policy.");
             var wallet = await GetOrCreateWalletAsync(userId, ct);
-            await db.Entry(wallet).ReloadAsync(ct);
+            await ReloadIfPersistedAsync(wallet, ct);
             if (wallet.BalanceVnd < plan.PriceVndMonthly) throw new InvalidOperationException("Insufficient wallet balance.");
             var now = DateTimeOffset.UtcNow;
             var purchaseId = $"purchase_{Guid.NewGuid():N}";
@@ -205,7 +322,7 @@ public sealed class FinancialService(StudyAIDbContext db)
                 if (order.Purpose == "wallet_topup")
                 {
                     var wallet = await GetOrCreateWalletAsync(order.UserId, ct);
-                    await db.Entry(wallet).ReloadAsync(ct);
+                    await ReloadIfPersistedAsync(wallet, ct);
                     wallet.BalanceVnd += order.AmountVnd;
                     wallet.TotalDepositedVnd += order.AmountVnd;
                     wallet.UpdatedAt = now;
@@ -272,7 +389,7 @@ public sealed class FinancialService(StudyAIDbContext db)
                 if (amount != order.AmountVnd)
                     throw new InvalidOperationException("Transfer amount differs from the order amount. Resolve as manual_refund_required or reject.");
                 var wallet = await GetOrCreateWalletAsync(order.UserId, ct);
-                await db.Entry(wallet).ReloadAsync(ct);
+                await ReloadIfPersistedAsync(wallet, ct);
                 wallet.BalanceVnd += amount;
                 wallet.TotalDepositedVnd += amount;
                 wallet.UpdatedAt = now;

@@ -123,6 +123,8 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
     public DbSet<BankAccountConfig> BankAccountConfigs => Set<BankAccountConfig>();
     public DbSet<FinancialAuditLog> FinancialAuditLogs => Set<FinancialAuditLog>();
     public DbSet<SubscriptionPurchase> SubscriptionPurchases => Set<SubscriptionPurchase>();
+    public DbSet<CourseEnrollment> CourseEnrollments => Set<CourseEnrollment>();
+    public DbSet<WalletWithdrawal> WalletWithdrawals => Set<WalletWithdrawal>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -150,7 +152,11 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
         });
         modelBuilder.Entity<WalletTransaction>(entity =>
         {
-            entity.ToTable("wallet_transactions", table => table.HasCheckConstraint("CK_wallet_transactions_AmountVnd_Positive", "[AmountVnd] > 0"));
+            entity.ToTable("wallet_transactions", table =>
+            {
+                table.HasCheckConstraint("CK_wallet_transactions_AmountVnd_Positive", "[AmountVnd] > 0");
+                table.HasCheckConstraint("CK_wallet_transactions_Type_Allowed", "[Type] IN ('credit','debit')");
+            });
             entity.HasKey(x => x.Id);
             entity.Property(x => x.WalletId).HasMaxLength(64);
             entity.Property(x => x.UserId).HasMaxLength(64);
@@ -253,6 +259,48 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
             entity.HasIndex(x => new { x.UserId, x.PurchasedAt });
             entity.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<SubscriptionPlan>().WithMany().HasForeignKey(x => x.PlanId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<CourseEnrollment>(entity =>
+        {
+            entity.ToTable("course_enrollments", table =>
+            {
+                table.HasCheckConstraint("CK_course_enrollments_TuitionVnd_NonNegative", "[TuitionVnd] >= 0");
+                table.HasCheckConstraint("CK_course_enrollments_Status_Allowed", "[Status] IN ('active','settled','refunded')");
+            });
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.CourseId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.StudentId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.TeacherId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.TuitionVnd).HasColumnType("decimal(19,0)");
+            entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.HasIndex(x => new { x.CourseId, x.StudentId }).IsUnique();
+            entity.HasIndex(x => new { x.TeacherId, x.Status });
+            entity.HasOne<TeacherCourse>().WithMany().HasForeignKey(x => x.CourseId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(x => x.TeacherId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<WalletWithdrawal>(entity =>
+        {
+            entity.ToTable("wallet_withdrawals", table =>
+            {
+                table.HasCheckConstraint("CK_wallet_withdrawals_AmountVnd_Positive", "[AmountVnd] > 0");
+                table.HasCheckConstraint("CK_wallet_withdrawals_Status_Allowed", "[Status] IN ('processing','succeeded','failed','unknown')");
+            });
+            entity.HasKey(x => x.Id);
+            entity.Property(x => x.Id).HasMaxLength(64);
+            entity.Property(x => x.UserId).HasMaxLength(64).IsRequired();
+            entity.Property(x => x.AmountVnd).HasColumnType("decimal(19,0)");
+            entity.Property(x => x.BankName).HasMaxLength(80).IsRequired();
+            entity.Property(x => x.AccountNumber).HasMaxLength(40).IsRequired();
+            entity.Property(x => x.AccountHolder).HasMaxLength(120).IsRequired();
+            entity.Property(x => x.Status).HasMaxLength(24).IsRequired();
+            entity.Property(x => x.IdempotencyKey).HasMaxLength(128).IsRequired();
+            entity.Property(x => x.ProviderReference).HasMaxLength(96);
+            entity.Property(x => x.ResolutionNote).HasMaxLength(500);
+            entity.HasIndex(x => new { x.UserId, x.IdempotencyKey }).IsUnique();
+            entity.HasIndex(x => x.ProviderReference).IsUnique().HasFilter("[ProviderReference] IS NOT NULL AND [ProviderReference] <> ''");
+            entity.HasIndex(x => new { x.UserId, x.CreatedAt });
+            entity.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         });
         modelBuilder.Entity<SubscriptionPlan>(entity =>
         {

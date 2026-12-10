@@ -90,3 +90,33 @@ public sealed class FinancialAuditLog
     public string? Detail { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
+
+/// <summary>Student enrollment and immutable tuition snapshot. Tuition remains held until settlement or refund.</summary>
+public sealed class CourseEnrollment
+{
+    public long Id { get; set; }
+    public string CourseId { get; set; } = string.Empty;
+    public string StudentId { get; set; } = string.Empty;
+    public string TeacherId { get; set; } = string.Empty;
+    public decimal TuitionVnd { get; set; }
+    public string Status { get; set; } = "active"; // active | settled | refunded
+    public DateTimeOffset EnrolledAt { get; set; }
+    public DateTimeOffset? ResolvedAt { get; set; }
+}
+
+/// <summary>Withdrawal request reserves funds until a payout has a definitive outcome.</summary>
+public sealed class WalletWithdrawal
+{
+    public string Id { get; set; } = string.Empty;
+    public string UserId { get; set; } = string.Empty;
+    public decimal AmountVnd { get; set; }
+    public string BankName { get; set; } = string.Empty;
+    public string AccountNumber { get; set; } = string.Empty;
+    public string AccountHolder { get; set; } = string.Empty;
+    public string Status { get; set; } = "processing"; // processing | succeeded | failed | unknown
+    public string IdempotencyKey { get; set; } = string.Empty;
+    public string ProviderReference { get; set; } = string.Empty;
+    public string? ResolutionNote { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? ResolvedAt { get; set; }
+}

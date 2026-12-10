@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import {
   BarChart3, BookOpen, Bot, CalendarDays, ChevronDown, ChevronRight, ClipboardCheck,
   FolderOpen, GraduationCap, LayoutDashboard, LifeBuoy, LogOut, Menu, School,
-  ShieldCheck, UserRound, X, type LucideIcon,
+  ShieldCheck, UserRound, Wallet, X, type LucideIcon,
 } from 'lucide-react'
 import type { AuthUser } from '../auth'
 import TeacherOverviewPage from './TeacherOverviewPage'
@@ -15,11 +15,13 @@ import TeacherAiAssistantPage from './TeacherAiAssistantPage'
 import TeacherSupportPage from './TeacherSupportPage'
 import TeacherProfilePage from './TeacherProfilePage'
 import TeacherCoursesPage from './TeacherCoursesPage'
+import StudentWalletPage from '../student/StudentWalletPage'
+import '../student/student.css'
 import '../content/content.css'
 import './teacher.css'
 
 export type TeacherView =
-  | 'overview' | 'schedule' | 'classrooms' | 'courses' | 'assignments' | 'materials'
+  | 'overview' | 'schedule' | 'classrooms' | 'courses' | 'wallet' | 'assignments' | 'materials'
   | 'grading' | 'analytics' | 'ai-assistant' | 'support' | 'question-bank' | 'profile' | 'assessment'
 
 export const TEACHER_VIEW_LABELS: Record<TeacherView, string> = {
@@ -27,6 +29,7 @@ export const TEACHER_VIEW_LABELS: Record<TeacherView, string> = {
   schedule: 'Lịch giảng dạy',
   classrooms: 'Lớp học',
   courses: 'Khóa học của tôi',
+  wallet: 'Ví của tôi',
   assessment: 'Bài tập và kiểm tra',
   assignments: 'Bài tập và kiểm tra',
   materials: 'Học liệu',
@@ -44,6 +47,7 @@ const NAV_GROUPS: { label: string; items: { view: TeacherView; label: string; ic
     { view: 'schedule', label: 'Lịch giảng dạy', icon: CalendarDays },
     { view: 'classrooms', label: 'Lớp học', icon: School },
     { view: 'courses', label: 'Khóa học của tôi', icon: BookOpen },
+    { view: 'wallet', label: 'Ví của tôi', icon: Wallet },
   ] },
   { label: 'HỌC LIỆU & ĐÁNH GIÁ', items: [
     { view: 'materials', label: 'Học liệu', icon: FolderOpen },
@@ -158,6 +162,7 @@ export default function TeacherShell({ user, onLogout }: { user: AuthUser; onLog
         {activeView === 'schedule' && <TeacherSchedulePage />}
         {activeView === 'classrooms' && <TeacherClassroomsPage />}
         {activeView === 'courses' && <TeacherCoursesPage />}
+        {activeView === 'wallet' && <StudentWalletPage />}
         {activeView === 'assessment' && <TeacherAssessmentWorkspace />}
         {activeView === 'materials' && <TeacherMaterialsPage />}
         {activeView === 'analytics' && <TeacherAnalyticsPage />}

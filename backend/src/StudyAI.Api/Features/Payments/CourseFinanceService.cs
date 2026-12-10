@@ -1,0 +1,129 @@
+using Microsoft.EntityFrameworkCore;
+using StudyAI.Data;
+using StudyAI.Models;
+
+namespace StudyAI.Features.Payments;
+
+/// <summary>Wallet-funded course enrollment with held tuition, idempotent settlement, and cancellation refunds.</summary>
+public sealed class CourseFinanceService(StudyAIDbContext db)
+{
+    public Task<CourseEnrollment> EnrollAsync(string studentId, string courseId, CancellationToken ct) => InTransactionAsync(async () =>
+    {
+        var prior = await db.CourseEnrollments.SingleOrDefaultAsync(x => x.CourseId == courseId && x.StudentId == studentId, ct);
+        if (prior is not null)
+        {
+            if (prior.Status == "active" || prior.Status == "settled") return prior;
+            throw new InvalidOperationException("This enrollment was refunded and cannot be charged again.");
+        }
+        var course = await db.TeacherCourses.SingleOrDefaultAsync(x => x.Id == courseId && x.Status == "approved", ct)
+            ?? throw new KeyNotFoundException("Published course not found.");
+        if (course.TeacherId == studentId) throw new InvalidOperationException("A teacher cannot enroll in their own course.");
+
+        if (course.PriceVnd > 0)
+            await MoveWalletAsync(studentId, course.PriceVnd, $"course:{courseId}:{studentId}:enroll", "Course tuition held", false, ct);
+        var enrollment = new CourseEnrollment
+        {
+            CourseId = course.Id, StudentId = studentId, TeacherId = course.TeacherId,
+            TuitionVnd = course.PriceVnd, Status = "active", EnrolledAt = DateTimeOffset.UtcNow
+        };
+        db.CourseEnrollments.Add(enrollment);
+        db.FinancialAuditLogs.Add(new FinancialAuditLog { ActorId = studentId, Action = "course.enrollment.created", EntityId = courseId, Detail = $"student={studentId};tuition={course.PriceVnd};held=true", CreatedAt = DateTimeOffset.UtcNow });
+        return enrollment;
+    }, ct);
+
+    public async Task<IReadOnlyList<CourseEnrollment>> ListForTeacherAsync(string teacherId, string courseId, CancellationToken ct)
+    {
+        var ownsCourse = await db.TeacherCourses.AnyAsync(x => x.Id == courseId && x.TeacherId == teacherId, ct);
+        if (!ownsCourse) throw new UnauthorizedAccessException();
+        return await db.CourseEnrollments.AsNoTracking().Where(x => x.TeacherId == teacherId && x.CourseId == courseId)
+            .OrderBy(x => x.EnrolledAt).ToListAsync(ct);
+    }
+
+    public Task CompleteCourseAsync(string teacherId, string courseId, CancellationToken ct) => InTransactionAsync(async () =>
+    {
+        var course = await db.TeacherCourses.SingleOrDefaultAsync(x => x.Id == courseId, ct) ?? throw new KeyNotFoundException();
+        if (course.TeacherId != teacherId) throw new UnauthorizedAccessException();
+        if (course.Status == "completed") return true;
+        if (course.Status != "approved") throw new InvalidOperationException("Only a published course can be completed.");
+        var enrollments = await db.CourseEnrollments.Where(x => x.CourseId == courseId && x.Status == "active").OrderBy(x => x.Id).ToListAsync(ct);
+        foreach (var enrollment in enrollments)
+        {
+            if (enrollment.TuitionVnd > 0)
+                await MoveWalletAsync(teacherId, enrollment.TuitionVnd, $"course:{courseId}:{enrollment.StudentId}:settle", "Completed course tuition", true, ct);
+            enrollment.Status = "settled";
+            enrollment.ResolvedAt = DateTimeOffset.UtcNow;
+            db.FinancialAuditLogs.Add(new FinancialAuditLog { ActorId = teacherId, Action = "course.tuition.settled", EntityId = courseId, Detail = $"enrollment={enrollment.Id};amount={enrollment.TuitionVnd}", CreatedAt = DateTimeOffset.UtcNow });
+        }
+        course.Status = "completed";
+        course.UpdatedAt = DateTime.UtcNow;
+        return true;
+    }, ct);
+
+    public Task CancelCourseAsync(string teacherId, string courseId, CancellationToken ct) => InTransactionAsync(async () =>
+    {
+        var course = await db.TeacherCourses.SingleOrDefaultAsync(x => x.Id == courseId, ct) ?? throw new KeyNotFoundException();
+        if (course.TeacherId != teacherId) throw new UnauthorizedAccessException();
+        if (course.Status == "cancelled") return true;
+        if (course.Status != "approved") throw new InvalidOperationException("Only a published course can be cancelled.");
+        var enrollments = await db.CourseEnrollments.Where(x => x.CourseId == courseId && x.Status == "active").OrderBy(x => x.Id).ToListAsync(ct);
+        foreach (var enrollment in enrollments)
+        {
+            if (enrollment.TuitionVnd > 0)
+                await MoveWalletAsync(enrollment.StudentId, enrollment.TuitionVnd, $"course:{courseId}:{enrollment.StudentId}:refund", "Course cancelled before settlement", true, ct);
+            enrollment.Status = "refunded";
+            enrollment.ResolvedAt = DateTimeOffset.UtcNow;
+            db.FinancialAuditLogs.Add(new FinancialAuditLog { ActorId = teacherId, Action = "course.tuition.refunded", EntityId = courseId, Detail = $"enrollment={enrollment.Id};amount={enrollment.TuitionVnd}", CreatedAt = DateTimeOffset.UtcNow });
+        }
+        course.Status = "cancelled";
+        course.UpdatedAt = DateTime.UtcNow;
+        return true;
+    }, ct);
+
+    private async Task<WalletTransaction> MoveWalletAsync(string userId, decimal amount, string reference, string description, bool credit, CancellationToken ct)
+    {
+        var prior = db.WalletTransactions.Local.SingleOrDefault(x => x.Reference == reference)
+            ?? await db.WalletTransactions.SingleOrDefaultAsync(x => x.Reference == reference, ct);
+        if (prior is not null) return prior;
+        var wallet = db.Wallets.Local.SingleOrDefault(x => x.UserId == userId)
+            ?? await db.Wallets.SingleOrDefaultAsync(x => x.UserId == userId, ct);
+        if (wallet is null)
+        {
+            wallet = new Wallet { Id = $"wal_{Guid.NewGuid():N}", UserId = userId, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow };
+            db.Wallets.Add(wallet);
+        }
+        else if (db.Entry(wallet).State != EntityState.Added && db.Database.IsRelational())
+        {
+            // Keep tracked changes within the same transaction if already modified in this unit of work
+            if (db.Entry(wallet).State == EntityState.Unchanged)
+                await db.Entry(wallet).ReloadAsync(ct);
+        }
+        if (!credit && wallet.BalanceVnd < amount) throw new InvalidOperationException("Insufficient wallet balance.");
+        wallet.BalanceVnd += credit ? amount : -amount;
+        if (!credit) wallet.TotalSpentVnd += amount;
+        wallet.UpdatedAt = DateTimeOffset.UtcNow;
+        var entry = new WalletTransaction { WalletId = wallet.Id, UserId = userId, Type = credit ? "credit" : "debit", AmountVnd = amount, BalanceAfterVnd = wallet.BalanceVnd, Reference = reference, Description = description, CreatedAt = wallet.UpdatedAt };
+        db.WalletTransactions.Add(entry);
+        return entry;
+    }
+
+    private async Task<T> InTransactionAsync<T>(Func<Task<T>> action, CancellationToken ct)
+    {
+        if (!db.Database.IsRelational())
+        {
+            db.ChangeTracker.Clear();
+            var result = await action();
+            await db.SaveChangesAsync(ct);
+            return result;
+        }
+        var strategy = db.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            db.ChangeTracker.Clear();
+            await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+            var value = await action();
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return value;
+        });
+    }
+}

@@ -12,6 +12,7 @@ public interface ITeacherCoursesService
     Task<CourseWorkflowResult<TeacherCourse>> CreateAsync(string teacherId, SaveCourseRequest request, CancellationToken cancellationToken);
     Task<CourseWorkflowResult<TeacherCourse>> UpdateAsync(string teacherId, string id, SaveCourseRequest request, CancellationToken cancellationToken);
     Task<CourseWorkflowResult<TeacherCourse>> SubmitAsync(string teacherId, string id, CancellationToken cancellationToken);
+    Task<CourseWorkflowResult<TeacherCourse>> PublishAsync(string teacherId, string id, CancellationToken cancellationToken);
     Task<IReadOnlyList<TeacherCourse>> ListPublishedAsync(CancellationToken cancellationToken);
     Task<TeacherCourse?> GetPublishedByIdAsync(string id, CancellationToken cancellationToken);
     Task<(IReadOnlyList<TeacherCourse> Items, int TotalCount)> ListForAdminAsync(string? status, int page, int pageSize, CancellationToken cancellationToken);
@@ -82,6 +83,31 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
         course.SubmittedAt = DateTime.UtcNow;
         course.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
+        return CourseWorkflowResult<TeacherCourse>.Success(course);
+    }
+
+    public async Task<CourseWorkflowResult<TeacherCourse>> PublishAsync(string teacherId, string id, CancellationToken cancellationToken)
+    {
+        var course = await db.TeacherCourses.FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+        if (course is null) return CourseWorkflowResult<TeacherCourse>.NotFound();
+        if (course.TeacherId != teacherId) return CourseWorkflowResult<TeacherCourse>.Forbidden();
+        if (course.Status is not ("draft" or "rejected"))
+            return CourseWorkflowResult<TeacherCourse>.Conflict("Chỉ có thể xuất bản khóa học ở trạng thái nháp hoặc bị từ chối.");
+        var validation = Validate(new SaveCourseRequest(course.Title, course.Description, course.Subject, course.Grade, course.PriceVnd));
+        if (validation is not null) return CourseWorkflowResult<TeacherCourse>.Invalid(validation);
+
+        var now = DateTime.UtcNow;
+        var previous = course.Status;
+        course.Status = "approved";
+        course.RejectionReason = null;
+        course.SubmittedAt = now;
+        course.PublishedAt = now;
+        course.UpdatedAt = now;
+        try { await db.SaveChangesAsync(cancellationToken); }
+        catch (DbUpdateConcurrencyException) { return CourseWorkflowResult<TeacherCourse>.Conflict("Khóa học đã bị thay đổi đồng thời. Vui lòng tải lại."); }
+        await auditWriter.WriteStaffAuditAsync("teacher_publish_course", "teacher_course", course.Id,
+            JsonSerializer.Serialize(new { status = previous }),
+            JsonSerializer.Serialize(new { actorUserId = teacherId, status = "approved", publishedAt = now }), cancellationToken);
         return CourseWorkflowResult<TeacherCourse>.Success(course);
     }
 

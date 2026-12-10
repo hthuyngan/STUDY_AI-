@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { authenticatedFetch } from '../auth'
+import QRCode from 'qrcode'
 import { ErrorState, PageHeader, errorText, fmt, fmtDate } from './studentShared'
 
 type Wallet = { id: string; balanceVnd: number; totalDepositedVnd: number; totalSpentVnd: number; currency: string }
 type Transaction = { id: number; type: string; amountVnd: number; balanceAfterVnd: number; reference: string; description?: string | null; createdAt: string }
 type Order = { id: string; amountVnd: number; status: string; expiresAt: string; transferReference: string }
-type Qr = { orderId: string; amountVnd: number; transferReference: string; expiresAt: string; bankBin: string; accountNumber: string; accountHolder: string; qrImageUrl: string }
+type Qr = { orderId: string; amountVnd: number; transferReference: string; expiresAt: string; bankBin?: string; accountNumber?: string; accountHolder?: string; qrImageUrl?: string; mode?: 'demo' | 'live'; simulated?: boolean; instructions?: string }
+type Withdrawal = { id: string; amountVnd: number; bankName: string; accountNumber: string; accountHolder: string; status: 'processing' | 'succeeded' | 'failed' | 'unknown'; createdAt: string }
+type PaymentMode = { mode: 'demo' | 'live'; withdrawalsEnabled: boolean; livePayoutEnabled: boolean; liveTopUpConfirmation: boolean }
 
 async function request<T>(path: string, signal?: AbortSignal, init?: RequestInit): Promise<T> {
   const response = await authenticatedFetch(`/api/v1/${path}`, signal ?? AbortSignal.timeout(15000), init)
@@ -31,19 +34,33 @@ export default function StudentWalletPage() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [copied, setCopied] = useState(false)
+  const [bankName, setBankName] = useState('Demo Bank')
+  const [accountNumber, setAccountNumber] = useState('0000000000')
+  const [accountHolder, setAccountHolder] = useState('NGUYEN VAN A')
+  const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([])
+  const [demoQrDataUrl, setDemoQrDataUrl] = useState('')
+  const [paymentMode, setPaymentMode] = useState<PaymentMode | null>(null)
+  const activeOrderId = order?.id
+  const activeOrderStatus = order?.status
 
   const reload = useCallback(async () => {
     setLoading(true); setError('')
     try {
-      const [summary, ledger] = await Promise.all([
+      const [summary, ledger, withdrawalRows] = await Promise.all([
         request<Wallet>('wallet'),
         request<{ items: Transaction[] }>('wallet/transactions?page=1&pageSize=20'),
+        request<Withdrawal[]>('payments/withdrawals').catch(() => []),
       ])
-      setWallet(summary); setTransactions(ledger.items)
+      setWallet(summary); setTransactions(ledger.items); setWithdrawals(withdrawalRows)
     } catch (reason) { setError(errorText(reason)) }
     finally { setLoading(false) }
   }, [])
   useEffect(() => { void reload() }, [reload])
+  useEffect(() => { void request<PaymentMode>('payments/mode').then(setPaymentMode).catch(() => setPaymentMode({ mode: 'live', withdrawalsEnabled: false, livePayoutEnabled: false, liveTopUpConfirmation: false })) }, [])
+  useEffect(() => {
+    if (qr?.mode !== 'demo' || !activeOrderId) { setDemoQrDataUrl(''); return }
+    void QRCode.toDataURL(`AITUTOR-DEMO|${activeOrderId}|${qr.amountVnd}|${qr.transferReference}`, { width: 240, margin: 2, errorCorrectionLevel: 'M' }).then(setDemoQrDataUrl).catch(() => setDemoQrDataUrl(''))
+  }, [qr?.mode, qr?.amountVnd, qr?.transferReference, activeOrderId])
 
   async function createTopup() {
     const value = Number(amount)
@@ -81,6 +98,27 @@ export default function StudentWalletPage() {
     finally { setBusy(false) }
   }
 
+  async function confirmDemoTopup() {
+    if (!order || qr?.mode !== 'demo') return
+    setBusy(true); setError('')
+    try { const updated = await request<Order>(`payments/orders/${encodeURIComponent(order.id)}/demo-confirm`, undefined, { method: 'POST' }); setOrder(updated); setNotice('Nạp tiền mô phỏng thành công. Không có giao dịch ngân hàng thật.'); setIdempotencyKey(''); setIdempotencyScope(''); await reload() }
+    catch (reason) { setError(errorText(reason)) } finally { setBusy(false) }
+  }
+
+  async function requestWithdrawal() {
+    const value = Number(amount)
+    if (!Number.isSafeInteger(value) || value <= 0) { setError('Nhập số tiền nguyên dương bằng VND.'); return }
+    setBusy(true); setError('')
+    try { await request<Withdrawal>('payments/withdrawals', undefined, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() }, body: JSON.stringify({ amountVnd: value, bankName, accountNumber, accountHolder }) }); setNotice('Yêu cầu rút tiền Demo đã được tạo; tiền đang được giữ cho đến khi có kết quả chi trả xác định.'); await reload() }
+    catch (reason) { setError(errorText(reason)) } finally { setBusy(false) }
+  }
+
+  async function simulatePayout(id: string, outcome: 'succeeded' | 'failed' | 'unknown') {
+    setBusy(true); setError('')
+    try { await request<Withdrawal>(`payments/withdrawals/${encodeURIComponent(id)}/demo-outcome`, undefined, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ outcome }) }); setNotice(outcome === 'unknown' ? 'Kết quả chưa xác định; tiền vẫn bị giữ.' : outcome === 'failed' ? 'Payout mô phỏng thất bại; tiền đã được trả lại ví.' : 'Payout mô phỏng thành công.'); await reload() }
+    catch (reason) { setError(errorText(reason)) } finally { setBusy(false) }
+  }
+
   async function copyReference() {
     if (!qr) return
     try { await navigator.clipboard.writeText(qr.transferReference); setCopied(true); window.setTimeout(() => setCopied(false), 1800) }
@@ -88,16 +126,16 @@ export default function StudentWalletPage() {
   }
 
   useEffect(() => {
-    if (!order || !['pending_payment', 'awaiting_verification'].includes(order.status)) return
+    if (!activeOrderId || !['pending_payment', 'awaiting_verification'].includes(activeOrderStatus ?? '')) return
     const timer = window.setInterval(() => {
-      void request<Order>(`payments/orders/${encodeURIComponent(order.id)}`).then(next => {
+      void request<Order>(`payments/orders/${encodeURIComponent(activeOrderId)}`).then(next => {
         setOrder(next)
         if (['confirmed', 'expired', 'cancelled', 'rejected'].includes(next.status)) { setIdempotencyKey(''); setIdempotencyScope('') }
         if (next.status === 'confirmed') { setNotice('Thanh toán đã được xác nhận.'); void reload() }
       }).catch(() => undefined)
     }, 8000)
     return () => window.clearInterval(timer)
-  }, [order?.id, order?.status, reload])
+  }, [activeOrderId, activeOrderStatus, reload])
 
   return <div className="student-page">
     <PageHeader title="Ví học tập" description="Theo dõi số dư và các giao dịch của bạn." />
@@ -110,23 +148,35 @@ export default function StudentWalletPage() {
         <div className="student-metric"><span className="student-metric-label">Đã nạp</span><strong>{vnd(wallet.totalDepositedVnd)}</strong></div>
         <div className="student-metric"><span className="student-metric-label">Đã sử dụng</span><strong>{vnd(wallet.totalSpentVnd)}</strong></div>
       </section>
-      <section className="student-surface student-settings-card">
-        <h2>Nạp tiền qua VietQR</h2>
-        <p>Khoản nạp sẽ được cộng vào ví sau khi quản trị viên đối soát giao dịch.</p>
+      {paymentMode?.withdrawalsEnabled && <section className="student-surface student-settings-card">
+        <h2>Nạp tiền</h2>
+        <p>Trong Demo, mã tham chiếu và xác nhận đều mô phỏng; không chuyển tiền thật.</p>
         <label className="student-field">Số tiền (VND)<input inputMode="numeric" type="number" min="1" step="1000" value={amount} onChange={event => setAmount(event.target.value)} /></label>
         <button type="button" className="cm-btn cm-btn-primary" disabled={busy} onClick={() => void createTopup()}>{busy ? 'Đang tạo yêu cầu…' : 'Tạo yêu cầu nạp tiền'}</button>
         {qr && order && <div className="student-wallet-qr" aria-live="polite">
-          <h3>Chuyển khoản theo thông tin đơn hàng</h3>
+          <h3>{qr.mode === 'demo' ? 'Mã nạp tiền Demo' : 'Chuyển khoản theo thông tin đơn hàng'}</h3>
+          {qr.mode === 'demo' && <>{demoQrDataUrl && <img src={demoQrDataUrl} alt={`QR mô phỏng cho đơn Demo ${order.id}`} width="240" height="240" />}<small>Mã này chỉ chứa dữ liệu mô phỏng của AITutor; không gửi đến ngân hàng.</small></>}
           <p>Trạng thái: <strong>{order.status === 'confirmed' ? 'Đã xác nhận' : order.status === 'awaiting_verification' ? 'Đang chờ kiểm tra' : order.status === 'expired' ? 'Đã hết hạn' : order.status === 'cancelled' ? 'Đã hủy' : 'Chờ thanh toán'}</strong></p>
           <p>Số tiền chính xác: <strong>{vnd(qr.amountVnd)}</strong></p>
-          <p>Ngân hàng: {qr.bankBin} · Tài khoản: {qr.accountNumber} · {qr.accountHolder}</p>
+          {qr.mode !== 'demo' && <p>Ngân hàng: {qr.bankBin} · Tài khoản: {qr.accountNumber} · {qr.accountHolder}</p>}
           <p>Nội dung chuyển khoản: <strong>{qr.transferReference}</strong> <button type="button" className="cm-btn" onClick={() => void copyReference()}>{copied ? 'Đã sao chép' : 'Sao chép'}</button></p>
           <p>Hạn thanh toán: {fmtDate(qr.expiresAt)}</p>
-          <img src={qr.qrImageUrl} alt={`Mã VietQR cho đơn hàng ${order.id}`} width="240" height="240" />
-          {order.status === 'pending_payment' && <button type="button" className="cm-btn" disabled={busy} onClick={() => void reportTransfer()}>Tôi đã chuyển khoản</button>}
+          {qr.qrImageUrl && <img src={qr.qrImageUrl} alt={`Mã VietQR cho đơn hàng ${order.id}`} width="240" height="240" />}
+          {order.status === 'pending_payment' && qr.mode === 'demo' && <button type="button" className="cm-btn cm-btn-primary" disabled={busy} onClick={() => void confirmDemoTopup()}>Xác nhận thanh toán mô phỏng</button>}
+          {order.status === 'pending_payment' && qr.mode !== 'demo' && <button type="button" className="cm-btn" disabled={busy} onClick={() => void reportTransfer()}>Tôi đã chuyển khoản</button>}
           {order.status === 'pending_payment' && <button type="button" className="cm-btn" disabled={busy} onClick={() => void cancelOrder()}>Hủy yêu cầu</button>}
           {order.status === 'awaiting_verification' && <p role="status">Đang chờ quản trị viên đối soát. Chưa cộng tiền vào ví.</p>}
         </div>}
+      </section>}
+      <section className="student-surface student-settings-card">
+        <h2>Rút tiền {withdrawals.some(x => x.id.startsWith('wd_')) ? 'Demo' : ''}</h2>
+        <p>Demo chỉ ghi nhận trạng thái mô phỏng. LIVE payout chưa được kích hoạt.</p>
+        <label className="student-field">Ngân hàng<input value={bankName} onChange={e => setBankName(e.target.value)} maxLength={80} /></label>
+        <label className="student-field">Số tài khoản<input value={accountNumber} onChange={e => setAccountNumber(e.target.value)} maxLength={40} /></label>
+        <label className="student-field">Chủ tài khoản<input value={accountHolder} onChange={e => setAccountHolder(e.target.value)} maxLength={120} /></label>
+        <label className="student-field">Số tiền (VND)<input inputMode="numeric" type="number" min="1" step="1000" value={amount} onChange={event => setAmount(event.target.value)} /></label>
+        <button type="button" className="cm-btn" disabled={busy} onClick={() => void requestWithdrawal()}>Tạo yêu cầu rút tiền</button>
+        <ul>{withdrawals.map(w => <li key={w.id}>{vnd(w.amountVnd)} · {w.bankName} · {w.status === 'unknown' || w.status === 'processing' ? 'Đang xử lý, tiền vẫn được giữ' : w.status === 'succeeded' ? 'Thành công (Demo)' : 'Thất bại (Demo)'}{(w.status === 'processing' || w.status === 'unknown') && <div><button type="button" disabled={busy} onClick={() => void simulatePayout(w.id, 'succeeded')}>Mô phỏng thành công</button><button type="button" disabled={busy} onClick={() => void simulatePayout(w.id, 'failed')}>Mô phỏng thất bại</button><button type="button" disabled={busy} onClick={() => void simulatePayout(w.id, 'unknown')}>Chưa rõ kết quả</button></div>}</li>)}</ul>
       </section>
       <section className="student-surface">
         <div className="student-section-head"><div><div><h2>Lịch sử giao dịch</h2><p>20 giao dịch gần nhất</p></div></div><button type="button" className="cm-btn" onClick={() => void reload()}>Làm mới</button></div>

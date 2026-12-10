@@ -54,6 +54,111 @@ public sealed class FinancialServiceTests
     }
 
     [Fact]
+    public async Task CourseEnrollmentChargesOnceAndSettlementCreditsTeacherOnce()
+    {
+        await using var db = CreateDb();
+        db.Users.AddRange(new User { Id = "student-course", Role = "learner" }, new User { Id = "teacher-course", Role = "teacher" });
+        db.TeacherCourses.Add(new TeacherCourse { Id = "course-paid", TeacherId = "teacher-course", Title = "Paid", PriceVnd = 250, Status = "approved" });
+        db.Wallets.Add(new Wallet { Id = "wallet-course", UserId = "student-course", BalanceVnd = 500 });
+        await db.SaveChangesAsync();
+        var service = new CourseFinanceService(db);
+
+        var enrollment = await service.EnrollAsync("student-course", "course-paid", default);
+        var retry = await service.EnrollAsync("student-course", "course-paid", default);
+        Assert.Equal(enrollment.Id, retry.Id);
+        Assert.Equal(250m, enrollment.TuitionVnd);
+        Assert.Equal(250m, (await db.Wallets.SingleAsync(x => x.UserId == "student-course")).BalanceVnd);
+        Assert.Single(await db.WalletTransactions.ToListAsync());
+
+        await service.CompleteCourseAsync("teacher-course", "course-paid", default);
+        await service.CompleteCourseAsync("teacher-course", "course-paid", default);
+        Assert.Equal("settled", (await db.CourseEnrollments.SingleAsync()).Status);
+        Assert.Equal(250m, (await db.Wallets.SingleAsync(x => x.UserId == "teacher-course")).BalanceVnd);
+        Assert.Equal(2, await db.WalletTransactions.CountAsync());
+    }
+
+    [Fact]
+    public async Task CourseCompletionCreditsTeacherOnceAcrossMultipleEnrollmentsWithoutPriorWallet()
+    {
+        await using var db = CreateDb();
+        db.Users.AddRange(
+            new User { Id = "s1", Role = "learner" },
+            new User { Id = "s2", Role = "learner" },
+            new User { Id = "t1", Role = "teacher" });
+        db.TeacherCourses.Add(new TeacherCourse { Id = "c-multi", TeacherId = "t1", Title = "Multi", PriceVnd = 150, Status = "approved" });
+        db.Wallets.AddRange(
+            new Wallet { Id = "ws1", UserId = "s1", BalanceVnd = 200 },
+            new Wallet { Id = "ws2", UserId = "s2", BalanceVnd = 200 });
+        await db.SaveChangesAsync();
+        var service = new CourseFinanceService(db);
+
+        await service.EnrollAsync("s1", "c-multi", default);
+        await service.EnrollAsync("s2", "c-multi", default);
+        await service.CompleteCourseAsync("t1", "c-multi", default);
+
+        var teacherWallet = await db.Wallets.SingleAsync(x => x.UserId == "t1");
+        Assert.Equal(300m, teacherWallet.BalanceVnd);
+        Assert.Equal(2, await db.CourseEnrollments.CountAsync(x => x.Status == "settled"));
+        Assert.Equal(4, await db.WalletTransactions.CountAsync());
+    }
+
+    [Fact]
+    public async Task CourseCancellationRefundsStudentAndPreventsReEnrollment()
+    {
+        await using var db = CreateDb();
+        db.Users.AddRange(new User { Id = "student-refund", Role = "learner" }, new User { Id = "teacher-refund", Role = "teacher" });
+        db.TeacherCourses.Add(new TeacherCourse { Id = "course-refund", TeacherId = "teacher-refund", Title = "Refund", PriceVnd = 100, Status = "approved" });
+        db.Wallets.Add(new Wallet { Id = "wallet-refund", UserId = "student-refund", BalanceVnd = 100 });
+        await db.SaveChangesAsync();
+        var service = new CourseFinanceService(db);
+        await service.EnrollAsync("student-refund", "course-refund", default);
+        await service.CancelCourseAsync("teacher-refund", "course-refund", default);
+        await service.CancelCourseAsync("teacher-refund", "course-refund", default);
+        Assert.Equal(100m, (await db.Wallets.SingleAsync(x => x.UserId == "student-refund")).BalanceVnd);
+        Assert.Equal("refunded", (await db.CourseEnrollments.SingleAsync()).Status);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.EnrollAsync("student-refund", "course-refund", default));
+        Assert.Equal(2, await db.WalletTransactions.CountAsync());
+    }
+
+    [Fact]
+    public async Task DemoTopUpConfirmationCreditsExactlyOnceAndKeepsDemoMarker()
+    {
+        await using var db = CreateDb();
+        db.Users.Add(new User { Id = "u-demo", Role = "learner" });
+        await db.SaveChangesAsync();
+        var service = new FinancialService(db);
+        var order = await service.CreateDemoTopUpAsync("u-demo", 9000, "demo-key-1", default);
+        var retry = await service.CreateDemoTopUpAsync("u-demo", 9000, "demo-key-1", default);
+        Assert.Equal(order.Id, retry.Id);
+        Assert.Equal("{\"mode\":\"demo\"}", order.PaymentSnapshot);
+        await service.ConfirmDemoTopUpAsync("u-demo", order.Id, default);
+        await service.ConfirmDemoTopUpAsync("u-demo", order.Id, default);
+        Assert.Equal(9000m, (await db.Wallets.SingleAsync()).BalanceVnd);
+        Assert.Single(await db.WalletTransactions.ToListAsync());
+    }
+
+    [Fact]
+    public async Task DemoWithdrawalFailureReturnsHeldFundsAndUnknownKeepsThemReserved()
+    {
+        await using var db = CreateDb();
+        db.Users.Add(new User { Id = "u-withdraw", Role = "learner" });
+        db.Wallets.Add(new Wallet { Id = "w-withdraw", UserId = "u-withdraw", BalanceVnd = 1000 });
+        await db.SaveChangesAsync();
+        var service = new FinancialService(db);
+
+        var failed = await service.RequestDemoWithdrawalAsync("u-withdraw", 300, "Demo Bank", "12345", "NGUYEN VAN A", "withdraw-1", default);
+        await service.ResolveDemoWithdrawalAsync("u-withdraw", failed.Id, "failed", default);
+        Assert.Equal(1000m, (await db.Wallets.SingleAsync()).BalanceVnd);
+        Assert.Equal(2, await db.WalletTransactions.CountAsync());
+
+        var unknown = await service.RequestDemoWithdrawalAsync("u-withdraw", 200, "Demo Bank", "12345", "NGUYEN VAN A", "withdraw-2", default);
+        await service.ResolveDemoWithdrawalAsync("u-withdraw", unknown.Id, "unknown", default);
+        Assert.Equal("unknown", (await db.WalletWithdrawals.SingleAsync(x => x.Id == unknown.Id)).Status);
+        Assert.Equal(800m, (await db.Wallets.SingleAsync()).BalanceVnd);
+        Assert.Equal(3, await db.WalletTransactions.CountAsync());
+    }
+
+    [Fact]
     public async Task WalletSubscriptionPurchaseActivatesExactlyOnce()
     {
         await using var db = CreateDb();

@@ -25,6 +25,7 @@ type CourseForm = {
   grade: string
   priceVnd: string
 }
+type Enrollment = { id: number; studentId: string; tuitionVnd: number; status: string; enrolledAt: string }
 
 const blankForm: CourseForm = {
   title: '',
@@ -52,6 +53,7 @@ export default function TeacherCoursesPage() {
   const [editing, setEditing] = useState<Course | null>(null)
   const [form, setForm] = useState<CourseForm>(blankForm)
   const [confirmSubmitId, setConfirmSubmitId] = useState<string | null>(null)
+  const [roster, setRoster] = useState<{ course: Course; items: Enrollment[] } | null>(null)
 
   useTeacherModalLock(modalOpen, () => {
     if (!busy) {
@@ -151,23 +153,41 @@ export default function TeacherCoursesPage() {
     }
   }
 
-  const submitForApproval = async (course: Course) => {
+  const publishCourse = async (course: Course) => {
     if (busy) return
     setBusy(true)
     setError(null)
     setNotice(null)
     try {
-      await contentRequest(`/api/v1/teacher/courses/${encodeURIComponent(course.id)}/submit`, {
+      await contentRequest(`/api/v1/teacher/courses/${encodeURIComponent(course.id)}/publish`, {
         method: 'POST',
       })
       setConfirmSubmitId(null)
-      setNotice(`Đã gửi khóa học “${course.title}” đến quản trị viên để duyệt.`)
+      setNotice(`Đã xuất bản khóa học “${course.title}”. Học viên có thể xem khóa học này.`)
       await load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể gửi duyệt khóa học.')
+      setError(err instanceof Error ? err.message : 'Không thể xuất bản khóa học.')
     } finally {
       setBusy(false)
     }
+  }
+
+  const manageCourse = async (course: Course, action: 'enrollments' | 'complete' | 'cancel') => {
+    if (busy) return
+    setBusy(true); setError(null); setNotice(null)
+    try {
+      if (action === 'enrollments') {
+        const result = await contentRequest<{ items: Enrollment[] }>(`/api/v1/teacher/courses/${encodeURIComponent(course.id)}/enrollments`)
+        setRoster({ course, items: result.items })
+      } else {
+        await contentRequest(`/api/v1/teacher/courses/${encodeURIComponent(course.id)}/${action}`, { method: 'POST' })
+        setNotice(action === 'complete' ? 'Đã hoàn thành khóa học và quyết toán học phí đang giữ.' : 'Đã hủy khóa học và hoàn học phí chưa quyết toán.')
+        setRoster(null)
+        await load()
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể hoàn tất thao tác.')
+    } finally { setBusy(false) }
   }
 
   const filtered = useMemo(() => {
@@ -183,7 +203,7 @@ export default function TeacherCoursesPage() {
       <header className="cm-header">
         <div>
           <h1>Khóa học của tôi</h1>
-          <p>Tạo khóa học Toán 12 và gửi quản trị viên duyệt. Học viên chỉ thấy khóa đã được duyệt.</p>
+          <p>Tạo khóa học Toán 12; sau khi kiểm tra thông tin, bạn có thể tự xuất bản để học viên xem.</p>
         </div>
         <div className="cm-actions">
           <button type="button" className="cm-btn" onClick={() => void load()} disabled={loading}>
@@ -230,8 +250,10 @@ export default function TeacherCoursesPage() {
           <option value="all">Tất cả trạng thái</option>
           <option value="draft">Bản nháp</option>
           <option value="pending">Chờ duyệt</option>
-          <option value="approved">Đã duyệt</option>
+          <option value="approved">Đã xuất bản</option>
           <option value="rejected">Cần chỉnh sửa</option>
+          <option value="completed">Đã hoàn thành</option>
+          <option value="cancelled">Đã hủy</option>
         </select>
         <span className="teacher-result-count">
           {loading ? 'Đang tải…' : `${filtered.length} / ${items.length} khóa học`}
@@ -301,9 +323,9 @@ export default function TeacherCoursesPage() {
                                     type="button"
                                     className="cm-btn cm-btn-sm cm-btn-primary"
                                     disabled={busy}
-                                    onClick={() => void submitForApproval(course)}
+                                    onClick={() => void publishCourse(course)}
                                   >
-                                    Xác nhận gửi
+                                    Xác nhận xuất bản
                                   </button>
                                   <button
                                     type="button"
@@ -321,9 +343,15 @@ export default function TeacherCoursesPage() {
                                   disabled={busy}
                                   onClick={() => setConfirmSubmitId(course.id)}
                                 >
-                                  <Send size={14} /> Gửi duyệt
+                                  <Send size={14} /> Xuất bản
                                 </button>
                               )}
+                            </>
+                          ) : course.status === 'approved' ? (
+                            <>
+                              <button type="button" className="cm-btn cm-btn-sm" disabled={busy} onClick={() => void manageCourse(course, 'enrollments')}>Học viên và học phí</button>
+                              <button type="button" className="cm-btn cm-btn-sm cm-btn-primary" disabled={busy} onClick={() => void manageCourse(course, 'complete')}>Hoàn thành</button>
+                              <button type="button" className="cm-btn cm-btn-sm" disabled={busy} onClick={() => void manageCourse(course, 'cancel')}>Hủy và hoàn tiền</button>
                             </>
                           ) : (
                             <span className="teacher-muted">
@@ -340,6 +368,11 @@ export default function TeacherCoursesPage() {
           </table>
         </div>
       </section>
+
+      {roster && <section className="cm-card" aria-label="Danh sách học viên khóa học">
+        <header className="cm-header"><div><h2>{roster.course.title}: học viên và học phí giữ</h2><p>Số tiền chỉ được quyết toán khi hoàn thành khóa học.</p></div><button type="button" className="cm-btn" onClick={() => setRoster(null)}>Đóng</button></header>
+        {roster.items.length ? <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Học viên</th><th>Học phí</th><th>Trạng thái</th><th>Ngày đăng ký</th></tr></thead><tbody>{roster.items.map(item => <tr key={item.id}><td>{item.studentId}</td><td>{formatPrice(item.tuitionVnd)}</td><td>{item.status}</td><td>{formatDate(item.enrolledAt)}</td></tr>)}</tbody></table></div> : <p>Chưa có học viên đăng ký.</p>}
+      </section>}
 
       {modalOpen && (
         <div

@@ -71,6 +71,8 @@ public interface IApplicationDbContext
     DbSet<FinancialAuditLog> FinancialAuditLogs { get; }
     DbSet<SubscriptionPurchase> SubscriptionPurchases { get; }
     DbSet<TeacherCourse> TeacherCourses { get; }
+    DbSet<CourseEnrollment> CourseEnrollments { get; }
+    DbSet<WalletWithdrawal> WalletWithdrawals { get; }
 
     EntityEntry<TEntity> Entry<TEntity>(TEntity entity) where TEntity : class;
 

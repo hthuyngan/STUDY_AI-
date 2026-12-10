@@ -2045,6 +2045,60 @@ namespace StudyAI.Migrations
                     b.ToTable("content_topics", (string)null);
                 });
 
+            modelBuilder.Entity("StudyAI.Models.CourseEnrollment", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("CourseId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTimeOffset>("EnrolledAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<string>("StudentId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("TeacherId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<decimal>("TuitionVnd")
+                        .HasColumnType("decimal(19,0)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("CourseId", "StudentId")
+                        .IsUnique();
+
+                    b.HasIndex("TeacherId", "Status");
+
+                    b.ToTable("course_enrollments", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_course_enrollments_Status_Allowed", "[Status] IN ('active','settled','refunded')");
+
+                            t.HasCheckConstraint("CK_course_enrollments_TuitionVnd_NonNegative", "[TuitionVnd] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("StudyAI.Models.Curriculum", b =>
                 {
                     b.Property<string>("Id")
@@ -3968,6 +4022,81 @@ namespace StudyAI.Migrations
                     b.ToTable("wallet_transactions", null, t =>
                         {
                             t.HasCheckConstraint("CK_wallet_transactions_AmountVnd_Positive", "[AmountVnd] > 0");
+
+                            t.HasCheckConstraint("CK_wallet_transactions_Type_Allowed", "[Type] IN ('credit','debit')");
+                        });
+                });
+
+            modelBuilder.Entity("StudyAI.Models.WalletWithdrawal", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("AccountHolder")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("AccountNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<decimal>("AmountVnd")
+                        .HasColumnType("decimal(19,0)");
+
+                    b.Property<string>("BankName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("IdempotencyKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("ProviderReference")
+                        .IsRequired()
+                        .HasMaxLength(96)
+                        .HasColumnType("nvarchar(96)");
+
+                    b.Property<string>("ResolutionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("nvarchar(24)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProviderReference")
+                        .IsUnique()
+                        .HasFilter("[ProviderReference] IS NOT NULL AND [ProviderReference] <> ''");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.HasIndex("UserId", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.ToTable("wallet_withdrawals", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_wallet_withdrawals_AmountVnd_Positive", "[AmountVnd] > 0");
+
+                            t.HasCheckConstraint("CK_wallet_withdrawals_Status_Allowed", "[Status] IN ('processing','succeeded','failed','unknown')");
                         });
                 });
 
@@ -4316,6 +4445,27 @@ namespace StudyAI.Migrations
                         .IsRequired();
 
                     b.Navigation("Chapter");
+                });
+
+            modelBuilder.Entity("StudyAI.Models.CourseEnrollment", b =>
+                {
+                    b.HasOne("StudyAI.Models.TeacherCourse", null)
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("StudyAI.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("StudyAI.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("StudyAI.Models.Curriculum", b =>
@@ -4686,6 +4836,15 @@ namespace StudyAI.Migrations
                     b.HasOne("StudyAI.Models.Wallet", null)
                         .WithMany()
                         .HasForeignKey("WalletId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("StudyAI.Models.WalletWithdrawal", b =>
+                {
+                    b.HasOne("StudyAI.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

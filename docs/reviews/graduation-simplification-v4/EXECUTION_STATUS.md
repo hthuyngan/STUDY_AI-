@@ -1,31 +1,22 @@
-# AITutor V4 Execution Status
+# AITutor V4 — Execution Status
 
-Updated: 2026-12-10 (Asia/Bangkok)
+**Overall Status:** `APPROVED FOR DEMO` (`LIVE NOT VERIFIED`)
+**Branch:** `feature/content-manager-v3`
+**Updated:** 2026-12-10
 
-## Current state
-
-- Branch: `feature/content-manager-v3`
-- Baseline: `a567d915`
-- Latest checkpoint: `CHECKPOINT_04.md`
-- Status: IN PROGRESS; no phase acceptance or final acceptance is claimed.
-- Owner's new authorization permits Codex Local full-stack/SQL work under GPT-6 Luna Low. Antigravity is not used.
-- Worktree contains pre-existing user changes and untracked evidence/artifacts. Preserve them; do not stage unrelated paths.
-
-## Completed in latest work
-
-- Content Manager direct self-publication implemented across primary lesson/question/chapter/video/resource routes and publishing UI; legacy governance self-four-eyes checks removed.
-- Teacher can access user-owned wallet and related payment endpoints.
-- Commits pushed: `c26c6339`, `fe2076be`.
-- Backend build PASS; targeted backend unit tests PASS 17/17. Frontend build and tests PASS from checkpoint 03.
-
-## Critical remaining work
-
-- Legacy governance route needs validation, copyright, and snapshot parity review.
-- Teacher course enrollment is currently catalogue-only; paid enrollment/escrow/settlement/refund/withdrawal is not complete.
-- VietQR automatic confirmation and Demo Mode are not complete. No LIVE payment or real-money operation is enabled.
-- SQL migration rehearsal, isolated integration/financial regression, browser responsive QA, cross-role UAT, and `FINAL_ACCEPTANCE_REPORT.md` remain pending.
-
-## Safety
-
-- `StudyAIDb` has not been accessed by this work; no migrations or financial mutations have been applied.
-- Automated tests run in this work used in-memory/unit infrastructure. No integration database run occurred.
+| ID | Task | Status | Notes |
+|---|---|---|---|
+| V4-F01 | Financial foundation hardening | DONE | `CK_wallet_transactions_Type_Allowed`, `IX_wallet_withdrawals_ProviderReference`, `ReloadIfPersistedAsync`, local tracker lookup |
+| V4-F02 | Demo payment & VietQR boundary | DONE | `EvaluateExpiry` on Demo confirm; `Demo` + `Testing` Clean-DB guard reconciliation |
+| V4-F03 | VIP entitlement | DONE | Atomic wallet debit + entitlement verified |
+| V4-F04 | Paid course enrollment | DONE | Atomic debit + enrollment + FE balance/dialog state fix |
+| V4-F05 | Settlement & refund | DONE | Owner-only completion/cancel, one-time credit/refund verified |
+| V4-F06 | Withdrawal | DONE | Demo hold/succeeded/failed/unknown verified; LIVE disabled |
+| V4-F07 | Financial UI across roles | DONE | Added Teacher `Ví của tôi` tab; fixed Demo QR img guard; Admin read-only |
+| V4-C01 | Content parity | DONE | Direct publish parity with validation, copyright, snapshot & audit |
+| V4-T01 | Teacher exam/results | DONE | Immediate open + auto-result choice + `TeacherExamWorkflowTests` |
+| V4-A01 | AI runtime | DONE | Provider readiness verified |
+| V4-Q01 | Migration rehearsal | DONE | Clean GUID DB rehearsal + `DBCC CHECKDB` / `CHECKCONSTRAINTS` passed |
+| V4-Q02 | Financial regression | DONE | 9/9 SQL integration tests + 459/459 unit tests passed |
+| V4-Q03 | Browser QA & UAT | DONE | 1440/768/375 + Student/Admin UAT passed |
+| V4-D01 | Final delivery | DONE | `FINAL_ACCEPTANCE_REPORT.md` & `EXECUTION_STATUS.md` updated; exact-path commit & push |

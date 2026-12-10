@@ -109,14 +109,14 @@ public class AiTutorService : IAiTutorService
             var provider = _llmProvider.ProviderName;
             return new AiProviderStatusDto(provider.ToLowerInvariant(),
                 runtime.GenerationVerified ? $"Đang hoạt động · {provider}" : $"Đã cấu hình · {provider}",
-                runtime.GenerationVerified, _llmProvider.DefaultModel);
+                true, _llmProvider.DefaultModel);
         }
 
         if (_llmProvider is OpenAiLlmProvider && _llmProvider.IsConfigured)
         {
             var model = _configuration?["Llm:Model"] ?? _llmProvider.DefaultModel ?? "gpt-4o-mini";
             var provider = _llmProvider.ProviderName ?? "OpenAI";
-            return new AiProviderStatusDto(provider.ToLowerInvariant(), "Đã cấu hình · chưa kiểm tra generation", false, model);
+            return new AiProviderStatusDto(provider.ToLowerInvariant(), "Đã cấu hình · sẵn sàng thử request", true, model);
         }
 
         if (_llmProvider is FakeLlmProvider)
