@@ -1,7 +1,8 @@
 # AGENTS.md — STUDY_AI Contract
 
 ## 1. Quy trình phát triển (Single-Writer)
-- **Codex Local — GPT-6 Luna Low**: Được trực tiếp thực hiện toàn bộ AITUTOR V4, bao gồm UI/UX, kiến trúc, Frontend, Backend, API, SQL, EF Core migrations, tests, browser QA, security/financial review, build, commit và push. Không sử dụng Antigravity cho AITUTOR V4.
+- **Codex Local — GPT-6 Luna Low**: Technical Planner / Solution Architect cho AITUTOR V4; phân tích source, thiết kế kiến trúc/nghiệp vụ, lập kế hoạch và handoff. Không trực tiếp triển khai application source trong phạm vi bàn giao hiện tại.
+- **Antigravity**: Implementation Agent cho các hạng mục được giao, gồm Frontend, Backend, API, SQL, EF Core migrations, tests, browser QA, security/financial review, build, commit và push; tuân thủ handoff và chỉ một agent sửa source tại một thời điểm.
 - **Nguyên tắc**: Chỉ 1 Agent sửa code tại một thời điểm; phát triển theo từng luồng end-to-end; kiểm thử chức năng thực sự bị ảnh hưởng và tuân thủ toàn bộ Database Guard, bảo mật và Git discipline bên dưới.
 - **Bỏ quy trình cũ**: Không dùng Dual-Agent V5.2, Agent Guard, Worker Lock, `TASK.json`, Master Agent cũ, MCP Bridge auto-call, `gpt-5.6-sol`, hay phân loại `LEVEL 0–3` cho FE.
 
