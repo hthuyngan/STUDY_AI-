@@ -176,7 +176,7 @@ public sealed class G03VerificationIntegrationTests : IClassFixture<StudyAIApiFi
         var learnerA = await CreateFreshLearnerAsync("g03_lrna");
         var learnerB = await CreateFreshLearnerAsync("g03_lrnb");
 
-        // Ensure active bank account exists
+        // Admin bank-account write API is removed (read-only Admin) -> 405 MethodNotAllowed
         var bankResp = await SendAsync(HttpMethod.Put, "/api/v1/payments/admin/bank-account", adminToken, new
         {
             bankBin = "970436",
@@ -184,7 +184,7 @@ public sealed class G03VerificationIntegrationTests : IClassFixture<StudyAIApiFi
             accountHolder = "CONG TY STUDY AI",
             isActive = true
         });
-        Assert.Equal(HttpStatusCode.OK, bankResp.StatusCode);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, bankResp.StatusCode);
 
         // Create active plan
         var planId = $"g03plan_{Guid.NewGuid():N}"[..20];

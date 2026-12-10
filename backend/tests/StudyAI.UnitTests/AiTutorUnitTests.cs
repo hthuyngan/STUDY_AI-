@@ -173,8 +173,8 @@ public class AiTutorUnitTests
         var openAiService = new AiTutorService(null!, openAiProvider, NullLogger<AiTutorService>.Instance, openAiConfig);
         var openAiStatus = openAiService.GetProviderStatus();
         Assert.Equal("openai", openAiStatus.Provider);
-        Assert.Equal("Đã cấu hình · chưa kiểm tra generation", openAiStatus.DisplayName);
-        Assert.False(openAiStatus.IsReady);
+        Assert.Equal("Đã cấu hình · sẵn sàng thử request", openAiStatus.DisplayName);
+        Assert.True(openAiStatus.IsReady);
         Assert.Equal("gpt-4o-mini", openAiStatus.Model);
 
         // 3. Unconfigured Provider
