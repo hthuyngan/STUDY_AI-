@@ -304,13 +304,23 @@ export default function TeacherClassroomsPage() {
     }
   }
 
+  const requestDeleteClassroom = (cls: ClassroomItem) => {
+    setError(null)
+    setNotice(null)
+    if (cls.studentCount > 0) {
+      setError('Lớp học đã có học sinh tham gia nên không thể xóa.')
+      return
+    }
+    setDeleteTarget(cls)
+  }
+
   const confirmDeleteClassroom = async () => {
     if (pending || !deleteTarget) return
     setPending(true)
     setError(null)
     setNotice(null)
     try {
-      await contentRequest(`/api/v1/teacher/classrooms/${encodeURIComponent(deleteTarget.id)}`, { method: 'DELETE' })
+      await contentRequest(`/api/v1/classrooms/${encodeURIComponent(deleteTarget.id)}`, { method: 'DELETE' })
       setNotice('Xóa lớp học thành công')
       setDeleteTarget(null)
       await load()
@@ -347,7 +357,7 @@ export default function TeacherClassroomsPage() {
     {!selected ? <>
       <div className="teacher-filter-row"><label className="teacher-search cm-search-field"><Search size={16} /><input aria-label="Tìm lớp học" placeholder="Tìm theo tên lớp, mã hoặc môn học…" value={query} onChange={event => setQuery(event.target.value)} /></label><select className="cm-select" aria-label="Lọc trạng thái lớp" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">Tất cả trạng thái</option><option value="active">Đang hoạt động</option><option value="archived">Đã lưu trữ</option></select><span className="teacher-result-count">{loading ? 'Đang tải…' : `${filteredClassrooms.length} / ${classrooms.length} lớp`}</span></div>
       <div className="cm-table-wrap"><table className="cm-table teacher-class-table"><thead><tr><th>Lớp học</th><th>Môn / khối</th><th>Phòng</th><th>Học sinh</th><th>Bài tập</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>
-        {loading ? <tr><td colSpan={7}>Đang tải danh sách lớp…</td></tr> : filteredClassrooms.length === 0 ? <tr><td colSpan={7}>{classrooms.length ? 'Không có lớp khớp bộ lọc.' : 'Chưa có lớp học nào được phân công.'}</td></tr> : filteredClassrooms.map(cls => <tr key={cls.id}><td><strong>{cls.name}</strong><small className="teacher-muted">{cls.code || cls.id}</small></td><td>{[cls.subject, cls.grade].filter(Boolean).join(' · ') || '—'}</td><td>{cls.room || '—'}</td><td>{cls.studentCount}</td><td>{cls.assignmentCount}</td><td><span className={`cm-badge ${teacherStatusClass(cls.status)}`}>{teacherStatusLabel(cls.status)}</span></td><td><div className="cm-actions"><button type="button" className="cm-btn cm-btn-sm" onClick={() => void openClassroom(cls)}>Mở lớp</button>{cls.studentCount === 0 && <button type="button" className="cm-btn cm-btn-sm cm-btn-danger" disabled={pending} aria-label={`Xóa lớp học ${cls.name}`} onClick={() => setDeleteTarget(cls)}><Trash2 size={14} /> Xóa lớp học</button>}</div></td></tr>)}
+        {loading ? <tr><td colSpan={7}>Đang tải danh sách lớp…</td></tr> : filteredClassrooms.length === 0 ? <tr><td colSpan={7}>{classrooms.length ? 'Không có lớp khớp bộ lọc.' : 'Chưa có lớp học nào được phân công.'}</td></tr> : filteredClassrooms.map(cls => <tr key={cls.id}><td><strong>{cls.name}</strong><small className="teacher-muted">{cls.code || cls.id}</small></td><td>{[cls.subject, cls.grade].filter(Boolean).join(' · ') || '—'}</td><td>{cls.room || '—'}</td><td>{cls.studentCount}</td><td>{cls.assignmentCount}</td><td><span className={`cm-badge ${teacherStatusClass(cls.status)}`}>{teacherStatusLabel(cls.status)}</span></td><td><div className="cm-actions"><button type="button" className="cm-btn cm-btn-sm" onClick={() => void openClassroom(cls)}>Mở lớp</button><button type="button" className="cm-btn cm-btn-sm cm-btn-danger" disabled={pending} aria-label={`Xóa lớp học ${cls.name}`} onClick={() => requestDeleteClassroom(cls)}><Trash2 size={14} /> Xóa lớp học</button></div></td></tr>)}
       </tbody></table></div>
     </> : <>
       <div className="teacher-detail-grid teacher-class-summary"><div className="teacher-detail-stat"><span>Mã lớp</span><strong>{selected.code || '—'}</strong></div><div className="teacher-detail-stat"><span>Sĩ số hiện tại</span><strong>{detailsLoading ? '—' : students.length}</strong></div><div className="teacher-detail-stat"><span>Bài tập</span><strong>{detailsLoading ? '—' : assignments.length}</strong></div><div className="teacher-detail-stat"><span>Môn học</span><strong>{selected.subject || '—'}</strong></div><div className="teacher-detail-stat"><span>Năm học</span><strong>{selected.academicYear || '—'}</strong></div><div className="teacher-detail-stat"><span>Trạng thái</span><strong><span className={`cm-badge ${teacherStatusClass(selected.status)}`}>{teacherStatusLabel(selected.status)}</span></strong></div></div>
@@ -462,7 +472,7 @@ export default function TeacherClassroomsPage() {
             <button type="button" className="cm-btn cm-btn-sm" aria-label="Đóng" disabled={pending} onClick={() => setDeleteTarget(null)}><X size={16} /></button>
           </div>
           <div className="teacher-modal-body">
-            <p>Bạn có chắc chắn muốn xóa lớp học này không? Hành động này không thể hoàn tác.</p>
+            <p>Bạn có chắc chắn muốn xóa lớp học này không? Toàn bộ bài tập, bài kiểm tra và dữ liệu liên quan thuộc lớp sẽ bị xóa. Hành động này không thể hoàn tác.</p>
             <p className="teacher-muted">Lớp học: <strong>{deleteTarget.name}</strong></p>
           </div>
           <footer className="teacher-modal-footer">

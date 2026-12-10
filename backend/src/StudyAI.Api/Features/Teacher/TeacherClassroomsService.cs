@@ -282,8 +282,6 @@ public class TeacherClassroomsService : ITeacherClassroomsService
         if (string.IsNullOrEmpty(userId)) throw new UnauthorizedException();
 
         var classroom = await _db.Classrooms
-            .Include(c => c.Students)
-            .Include(c => c.Assignments)
             .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
 
         if (classroom == null)
@@ -296,44 +294,62 @@ public class TeacherClassroomsService : ITeacherClassroomsService
             throw new ForbiddenException("Bạn không có quyền xóa lớp học này.");
         }
 
-        var studentCount = await _db.ClassroomStudents.CountAsync(cs => cs.ClassroomId == id, cancellationToken);
-        if (studentCount > 0)
+        async Task ExecuteDeleteCoreAsync()
         {
-            throw new ConflictException("Lớp học đã có học sinh tham gia nên không thể xóa.");
+            var studentCount = await _db.ClassroomStudents.CountAsync(cs => cs.ClassroomId == id, cancellationToken);
+            if (studentCount > 0)
+            {
+                throw new ConflictException("Lớp học đã có học sinh tham gia nên không thể xóa.");
+            }
+
+            var hasSubmissions = await _db.AssignmentSubmissions
+                .AnyAsync(s => s.Assignment != null && s.Assignment.ClassroomId == id, cancellationToken);
+            if (hasSubmissions)
+            {
+                throw new ConflictException("Lớp học đã có lịch sử bài nộp hoặc điểm số của học sinh nên không thể xóa.");
+            }
+
+            var alerts = await _db.ClassroomAlerts.Where(a => a.ClassroomId == id).ToListAsync(cancellationToken);
+            if (alerts.Count > 0) _db.ClassroomAlerts.RemoveRange(alerts);
+
+            var announcements = await _db.ClassroomAnnouncements.Where(a => a.ClassroomId == id).ToListAsync(cancellationToken);
+            if (announcements.Count > 0) _db.ClassroomAnnouncements.RemoveRange(announcements);
+
+            var materials = await _db.ClassroomMaterials.Where(m => m.ClassroomId == id).ToListAsync(cancellationToken);
+            if (materials.Count > 0) _db.ClassroomMaterials.RemoveRange(materials);
+
+            var exams = await _db.TeacherExams.Where(e => e.ClassroomId == id).ToListAsync(cancellationToken);
+            if (exams.Count > 0) _db.TeacherExams.RemoveRange(exams);
+
+            var assignments = await _db.Assignments.Where(a => a.ClassroomId == id).ToListAsync(cancellationToken);
+            if (assignments.Count > 0) _db.Assignments.RemoveRange(assignments);
+
+            var linkedCourses = await _db.TeacherCourses.Where(c => c.ClassroomId == id).ToListAsync(cancellationToken);
+            foreach (var course in linkedCourses)
+            {
+                course.ClassroomId = null;
+                course.UpdatedAt = _clock.UtcNow.UtcDateTime;
+            }
+
+            _db.Classrooms.Remove(classroom);
+            await _db.SaveChangesAsync(cancellationToken);
         }
 
-        var hasAssignments = await _db.Assignments.AnyAsync(a => a.ClassroomId == id, cancellationToken);
-        if (hasAssignments)
+        if (_db.Database.IsRelational())
         {
-            throw new ConflictException("Lớp này đang có bài tập tham chiếu liên quan. Vui lòng xóa các bài tập liên quan trước khi xóa lớp học.");
+            var strategy = _db.Database.CreateExecutionStrategy();
+            await strategy.ExecuteAsync(async () =>
+            {
+                await using var tx = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+                await ExecuteDeleteCoreAsync();
+                await tx.CommitAsync(cancellationToken);
+            });
+        }
+        else
+        {
+            await ExecuteDeleteCoreAsync();
         }
 
-        var hasExams = await _db.TeacherExams.AnyAsync(e => e.ClassroomId == id, cancellationToken);
-        if (hasExams)
-        {
-            throw new ConflictException("Lớp này đang có bài kiểm tra tham chiếu liên quan. Vui lòng xóa các bài kiểm tra liên quan trước khi xóa lớp học.");
-        }
-
-        var hasMaterials = await _db.ClassroomMaterials.AnyAsync(m => m.ClassroomId == id, cancellationToken);
-        if (hasMaterials)
-        {
-            throw new ConflictException("Lớp này đang có học liệu tham chiếu liên quan. Vui lòng xóa các học liệu liên quan trước khi xóa lớp học.");
-        }
-
-        var hasAnnouncements = await _db.ClassroomAnnouncements.AnyAsync(a => a.ClassroomId == id, cancellationToken);
-        if (hasAnnouncements)
-        {
-            throw new ConflictException("Lớp này đang có thông báo tham chiếu liên quan. Vui lòng xóa các thông báo liên quan trước khi xóa lớp học.");
-        }
-
-        var hasAlerts = await _db.ClassroomAlerts.AnyAsync(a => a.ClassroomId == id, cancellationToken);
-        if (hasAlerts)
-        {
-            throw new ConflictException("Lớp này đang có cảnh báo học tập tham chiếu liên quan nên không thể xóa.");
-        }
-
-        _db.Classrooms.Remove(classroom);
-        await _db.SaveChangesAsync(cancellationToken);
         return new DeleteClassroomResultDto(false, null);
     }
 
