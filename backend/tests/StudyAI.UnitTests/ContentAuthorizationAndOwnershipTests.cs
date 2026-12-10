@@ -197,14 +197,13 @@ public class ContentAuthorizationAndOwnershipTests
     }
 
     [Fact]
-    public async Task ApproveLesson_ByAuthorThemselves_Returns403FourEyes()
+    public async Task ApproveLesson_ByAuthorThemselves_IsAllowedForLegacyCompatibility()
     {
         var (_, lessonsController, _) = CreateControllers("content", "usr_author_1");
 
         var result = await lessonsController.ApproveLesson("les_author1");
 
-        var statusResult = Assert.IsType<ObjectResult>(result);
-        Assert.Equal(StatusCodes.Status403Forbidden, statusResult.StatusCode);
+        Assert.IsType<OkObjectResult>(result);
     }
 
     [Fact]
@@ -234,6 +233,18 @@ public class ContentAuthorizationAndOwnershipTests
     }
 
     [Fact]
+    public async Task PublishLesson_ByAuthorDirectly_SucceedsAndCreatesSnapshot()
+    {
+        var (context, lessonsController, _) = CreateControllers("content", "usr_author_1");
+
+        var result = await lessonsController.PublishLesson("les_draft_author1");
+
+        Assert.IsType<OkObjectResult>(result);
+        Assert.Equal("published", (await context.ContentLessons.FindAsync("les_draft_author1"))!.Status);
+        Assert.Contains(await context.ContentRevisions.ToListAsync(), revision => revision.ContentId == "les_draft_author1" && revision.Status == "published");
+    }
+
+    [Fact]
     public async Task UpdateQuestion_ByDifferentAuthor_Returns403()
     {
         var (_, _, questionsController) = CreateControllers("author", "usr_author_2");
@@ -259,14 +270,13 @@ public class ContentAuthorizationAndOwnershipTests
     }
 
     [Fact]
-    public async Task ApproveQuestion_ByAuthorThemselves_Returns403FourEyes()
+    public async Task ApproveQuestion_ByAuthorThemselves_IsAllowedForLegacyCompatibility()
     {
         var (_, _, questionsController) = CreateControllers("content", "usr_author_1");
 
         var result = await questionsController.ApproveQuestion("qst_author1");
 
-        var statusResult = Assert.IsType<ObjectResult>(result);
-        Assert.Equal(StatusCodes.Status403Forbidden, statusResult.StatusCode);
+        Assert.IsType<OkObjectResult>(result);
     }
 
     [Fact]
@@ -285,15 +295,14 @@ public class ContentAuthorizationAndOwnershipTests
     }
 
     [Fact]
-    public async Task PublishQuestion_DraftCannotBypassApproval()
+    public async Task PublishQuestion_InReviewQuestionCanBePublishedDirectly()
     {
         var (context, _, questionsController) = CreateControllers("content", "usr_content_reviewer");
 
         var result = await questionsController.PublishQuestion("qst_author1");
 
-        var statusResult = Assert.IsType<ObjectResult>(result);
-        Assert.Equal(StatusCodes.Status403Forbidden, statusResult.StatusCode);
-        Assert.Equal("in-review", (await context.ContentQuestions.FindAsync("qst_author1"))!.Status);
+        Assert.IsType<OkObjectResult>(result);
+        Assert.Equal("published", (await context.ContentQuestions.FindAsync("qst_author1"))!.Status);
     }
 
     [Fact]

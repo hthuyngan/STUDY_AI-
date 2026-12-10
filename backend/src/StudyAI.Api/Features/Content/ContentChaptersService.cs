@@ -99,7 +99,7 @@ public class ContentChaptersService(IApplicationDbContext db, IAuditWriter audit
 
     public Task<ContentChapterItemDto> SubmitReviewAsync(string id, ContentStatusActionDto? a, string actor, CancellationToken ct = default) => Transition(id, a, actor, ["draft", "changes-requested"], "in-review", false, ct);
     public Task<ContentChapterItemDto> ApproveAsync(string id, ContentStatusActionDto? a, string actor, CancellationToken ct = default) => Transition(id, a, actor, ["in-review"], "approved", true, ct);
-    public Task<ContentChapterItemDto> PublishAsync(string id, ContentStatusActionDto? a, string actor, CancellationToken ct = default) => Transition(id, a, actor, ["approved"], "published", true, ct);
+    public Task<ContentChapterItemDto> PublishAsync(string id, ContentStatusActionDto? a, string actor, CancellationToken ct = default) => Transition(id, a, actor, ["draft", "changes-requested", "in-review", "approved", "published"], "published", true, ct);
     public Task<ContentChapterItemDto> UnpublishAsync(string id, ContentStatusActionDto? a, string actor, CancellationToken ct = default) => Transition(id, a, actor, ["published"], "approved", false, ct);
     public Task<ContentChapterItemDto> RequestChangesAsync(string id, ContentStatusActionDto? a, string actor, CancellationToken ct = default) => Transition(id, a, actor, ["in-review", "approved", "published"], "changes-requested", true, ct);
     public Task<ContentChapterItemDto> ArchiveAsync(string id, ContentStatusActionDto? a, string actor, CancellationToken ct = default) => Transition(id, a, actor, AllStatuses.Where(x => x != "archived").ToArray(), "archived", false, ct);
@@ -109,7 +109,7 @@ public class ContentChaptersService(IApplicationDbContext db, IAuditWriter audit
     {
         var e = await Query().FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Chương học không tồn tại."); CheckVersion(e, a?.RowVersion);
         if (!from.Contains(e.Status)) throw new ValidationException("Status", $"Không thể chuyển từ '{e.Status}' sang '{to}'.");
-        if (reviewer) { var author = await db.StaffAuditLogs.AsNoTracking().Where(x => x.TargetId == id && (x.Action == "chapter_created" || x.Action == "chapter_updated" || x.Action == "chapter_submitted")).OrderByDescending(x => x.CreatedAt).Select(x => x.ActorUserId).FirstOrDefaultAsync(ct); if (author == actor) throw new ForbiddenException("Quy tắc four-eyes: người biên soạn không được tự kiểm duyệt."); }
+        if (to == "published" && string.IsNullOrWhiteSpace(e.Title)) throw new ValidationException("Title", "Chương cần có tiêu đề trước khi xuất bản.");
         if (to == "published" && e.CurriculumEditionId != null && (e.CurriculumEdition?.Status != "published" || e.CurriculumEdition.Curriculum?.Status != "published")) throw new ValidationException("CurriculumEditionId", "Giáo trình và phiên bản phải được xuất bản trước chương.");
         if (to == "draft" && e.CurriculumEditionId != null && !string.IsNullOrWhiteSpace(e.Code) && await db.ContentChapters.AnyAsync(x => x.Id != e.Id && x.CurriculumEditionId == e.CurriculumEditionId && x.Code == e.Code && x.Status != "archived", ct)) throw new ConflictException("Mã chương đã tồn tại trong cùng phiên bản giáo trình.");
         e.Status = to; e.IsActive = to != "archived"; e.UpdatedAt = clock.UtcNow; await SaveWithAuditAsync(() => WriteAudit($"chapter_{to.Replace('-', '_')}", e, actor, a?.Reason, ct), ct); return Map(e);

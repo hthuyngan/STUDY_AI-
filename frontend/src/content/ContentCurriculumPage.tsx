@@ -119,7 +119,7 @@ export default function ContentCurriculumPage({
     }
   }
 
-  const handleLifecycle = async (chapter: CatalogNode, action: 'submit-review' | 'approve' | 'publish') => {
+  const handleLifecycle = async (chapter: CatalogNode, action: 'publish') => {
     if (pending || tab !== 'chapters') return
     setPending(true)
     setError(null)
@@ -258,13 +258,7 @@ export default function ContentCurriculumPage({
               </dl>
               {tab === 'chapters' && (
                 <div className="cm-actions">
-                  {canManageCatalog && (selected.status === 'draft' || selected.status === 'changes-requested') && (
-                    <button type="button" className="cm-btn" disabled={pending} onClick={() => void handleLifecycle(selected, 'submit-review')}>Gửi duyệt</button>
-                  )}
-                  {canPublish && selected.status === 'in-review' && (
-                    <button type="button" className="cm-btn" disabled={pending} onClick={() => void handleLifecycle(selected, 'approve')}>Phê duyệt</button>
-                  )}
-                  {canPublish && selected.status === 'approved' && (
+                  {canPublish && selected.status !== 'published' && selected.status !== 'archived' && (
                     <button type="button" className="cm-btn cm-btn-primary" disabled={pending} onClick={() => void handleLifecycle(selected, 'publish')}>Xuất bản</button>
                   )}
                 </div>

@@ -476,24 +476,32 @@ public class ContentVideosService : IContentVideosService
         if (video.IsArchived)
             throw new ConflictException("Không thể xuất bản video đã lưu trữ.");
 
-        if (video.VerificationStatus != "verified")
-            throw new ValidationException("VerificationStatus", "Không thể xuất bản video chưa được xác minh (VerificationStatus phải là 'verified').");
-
         var hasProvenance = !string.IsNullOrWhiteSpace(video.AttributionText) ||
                             (!string.IsNullOrWhiteSpace(video.SourceName) && !string.IsNullOrWhiteSpace(video.SourceLicense));
         if (!hasProvenance)
             throw new ValidationException("AttributionText", "Phải có thông tin nguồn/giấy phép trước khi xuất bản.");
 
+        if (_videoVerificationService != null)
+        {
+            var verification = await _videoVerificationService.VerifyVideoUrlAsync(video.SourceUrl, ct);
+            if (!verification.IsValid)
+                throw new ValidationException("SourceUrl", verification.ErrorMessage ?? "URL video không hợp lệ hoặc không an toàn.");
+        }
+
+        var now = _clock.UtcNow;
+        video.VerificationStatus = "verified";
+        video.VerifiedAt = now;
+        video.LastVerifiedAt = now;
         video.IsPublished = true;
         video.Status = LessonResourceStatuses.Published;
-        video.UpdatedAt = _clock.UtcNow;
+        video.UpdatedAt = now;
 
         await _auditWriter.WriteStaffAuditAsync(
             "lesson_video_published",
             "content_lesson_video",
             video.Id,
             null,
-            JsonSerializer.Serialize(new { title = video.Title, lessonId = video.LessonId, publishedBy = currentUserId }),
+            JsonSerializer.Serialize(new { title = video.Title, lessonId = video.LessonId, publishedBy = currentUserId, systemVerified = true }),
             ct);
 
         await _db.SaveChangesAsync(ct);

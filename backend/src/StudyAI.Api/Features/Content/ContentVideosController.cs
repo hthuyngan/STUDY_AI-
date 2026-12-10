@@ -25,6 +25,8 @@ public class ContentVideosController : ControllerBase
         User.HasClaim("permission", "content.approve") ||
         User.HasClaim("reviewer", "true");
 
+    private bool CanManageContent => User.IsInRole("content") || User.IsInRole("content_admin") || User.IsInRole("admin");
+
     [HttpGet("lessons/{lessonId}/videos")]
     public async Task<IActionResult> ListLessonVideos(string lessonId, CancellationToken ct = default)
     {
@@ -63,7 +65,7 @@ public class ContentVideosController : ControllerBase
     [HttpPost("videos/{videoId}/publish")]
     public async Task<IActionResult> PublishLessonVideo(string videoId, CancellationToken ct = default)
     {
-        var result = await _videosService.PublishLessonVideoAsync(videoId, CurrentUserId, IsAuthorizedReviewer, ct);
+        var result = await _videosService.PublishLessonVideoAsync(videoId, CurrentUserId, CanManageContent, ct);
         return Ok(result);
     }
 

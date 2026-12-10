@@ -10,7 +10,6 @@ import {
   Plus,
   RefreshCw,
   Save,
-  Send,
   Trash2,
 } from 'lucide-react'
 import { contentRequest, expectArray, expectObject, expectPaged, listContentChapters } from './contentApi'
@@ -446,9 +445,6 @@ export default function ContentLessonsPage() {
           <div className="cm-actions">
             <button type="button" className="cm-btn" onClick={() => setEditing(false)}>
               Quay lại danh sách
-            </button>
-            <button type="button" className="cm-btn" disabled={pending} onClick={() => void handleLessonLifecycle('submit-review')}>
-              <Send size={15} /> Gửi duyệt
             </button>
             <button type="button" className="cm-btn" disabled={pending} onClick={() => void handleLessonLifecycle('publish')}>
               Xuất bản

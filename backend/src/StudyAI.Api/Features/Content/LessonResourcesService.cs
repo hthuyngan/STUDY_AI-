@@ -494,8 +494,20 @@ public class LessonResourcesService : ILessonResourcesService
 
             case "publish":
                 EnsureProvenance(entity);
-                if (entity.VerificationStatus != "verified")
-                    throw new ValidationException("VerificationStatus", "Chỉ có thể xuất bản tài nguyên đã được xác minh.");
+                LessonResourceValidator.ValidateAndNormalize(
+                    entity.ResourceType,
+                    entity.SourceUrl,
+                    entity.Provider,
+                    entity.EmbedUrl,
+                    entity.YouTubeVideoId,
+                    entity.ThumbnailUrl,
+                    entity.MimeType,
+                    entity.StorageKey,
+                    entity.EmbedAllowed,
+                    resolveDns: false);
+                entity.VerificationStatus = "verified";
+                entity.VerifiedAt = now;
+                entity.LastVerifiedAt = now;
                 entity.IsPublished = true;
                 entity.Status = LessonResourceStatuses.Published;
                 auditAction = "lesson_resource_published";

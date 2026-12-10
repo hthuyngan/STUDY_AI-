@@ -575,11 +575,6 @@ public class ContentLessonsService : IContentLessonsService
             throw new NotFoundException("Bài học không tồn tại.");
         ApplyExpectedRowVersion(les, action?.RowVersion);
 
-        if (!string.IsNullOrEmpty(les.AuthorId) && les.AuthorId == currentUserId)
-        {
-            throw new ForbiddenException("Quy tắc kiểm duyệt độc lập (four-eyes): Người biên soạn không được tự phê duyệt bài học của chính mình.");
-        }
-
         if (les.Status != "in-review")
             throw new ValidationException("Status", $"Chỉ có bài học đang chờ duyệt ('in-review') mới có thể phê duyệt. Trạng thái hiện tại: {les.Status}");
 
@@ -613,13 +608,19 @@ public class ContentLessonsService : IContentLessonsService
         var les = await _db.ContentLessons.Include(l => l.Author).Include(l => l.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).FirstOrDefaultAsync(l => l.Id == lessonId, ct)
             ?? throw new NotFoundException("Bài học không tồn tại.");
         ApplyExpectedRowVersion(les, action?.RowVersion);
-        if (les.Status != "approved") throw new ValidationException("Status", "Chỉ bài học đã được phê duyệt mới có thể xuất bản.");
+        if (les.Status is not ("draft" or "changes-requested" or "in-review" or "approved" or "published"))
+            throw new ValidationException("Status", $"Trạng thái '{les.Status}' không thể xuất bản.");
+        if (string.IsNullOrWhiteSpace(les.Title)) throw new ValidationException("Title", "Bài học cần có tiêu đề trước khi xuất bản.");
+        if (les.Title.Contains("VNHSGE", StringComparison.OrdinalIgnoreCase) ||
+            les.Introduction?.Contains("VNHSGE", StringComparison.OrdinalIgnoreCase) == true)
+            throw new ForbiddenException("Nội dung bài học có dấu hiệu chứa tài liệu kỳ thi tốt nghiệp THPT Quốc gia (VNHSGE) chưa được cấp phép.");
         if (les.Chapter?.CurriculumEditionId != null && (les.Chapter.Status != "published" || les.Chapter.CurriculumEdition?.Status != "published" || les.Chapter.CurriculumEdition.Curriculum?.Status != "published"))
             throw new ValidationException("ChapterId", "Toàn bộ chuỗi giáo trình, phiên bản và chương phải được xuất bản trước bài học.");
         les.Status = "published"; les.UpdatedAt = _clock.UtcNow;
         await SyncLessonBlockStatusesAsync(les.Id, "published", les.UpdatedAt, ct);
-        await _auditWriter.WriteStaffAuditAsync("lesson_published", "content_lesson", les.Id, null, JsonSerializer.Serialize(new { actorUserId = currentUserId, action?.Reason }), ct);
-        await SaveWithConcurrencyAsync(ct); return FormatLesson(les, les.Author);
+        var revision = await CreateLessonRevisionAsync(les, currentUserId, "Xuất bản bài học", null, ct);
+        await _auditWriter.WriteStaffAuditAsync("lesson_published", "content_lesson", les.Id, null, JsonSerializer.Serialize(new { actorUserId = currentUserId, action?.Reason, revisionId = revision.Id }), ct);
+        await SaveChangesWithRevisionRetryAsync(revision, ct); return FormatLesson(les, les.Author);
     }
 
     public async Task<ContentLessonDetailDto> UnpublishLessonAsync(string lessonId, ContentStatusActionDto? action, string currentUserId, bool isAuthorizedReviewer, CancellationToken ct = default)
@@ -661,11 +662,6 @@ public class ContentLessonsService : IContentLessonsService
             throw new NotFoundException("Bài học không tồn tại.");
         var rowVersion = body?["rowVersion"]?.ToString() ?? body?["RowVersion"]?.ToString();
         ApplyExpectedRowVersion(les, rowVersion);
-
-        if (!string.IsNullOrEmpty(les.AuthorId) && les.AuthorId == currentUserId)
-        {
-            throw new ForbiddenException("Quy tắc kiểm duyệt độc lập (four-eyes): Người biên soạn không được tự yêu cầu sửa bài học của chính mình.");
-        }
 
         if (les.Status != "in-review" && les.Status != "approved" && les.Status != "published")
             throw new ValidationException("Status", $"Chỉ có bài học đang chờ duyệt ('in-review'), đã duyệt ('approved') hoặc đã xuất bản ('published') mới có thể yêu cầu chỉnh sửa. Trạng thái hiện tại: {les.Status}");

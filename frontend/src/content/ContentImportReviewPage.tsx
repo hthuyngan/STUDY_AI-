@@ -78,7 +78,7 @@ export default function ContentImportReviewPage({
     }
   }, [tab, canReview])
 
-  const handleReviewAction = async (item: ReviewItem, action: 'approve' | 'reject' | 'publish') => {
+  const handleReviewAction = async (item: ReviewItem, action: 'reject' | 'publish') => {
     if (pending) return
     const reason = action === 'reject' ? window.prompt('Nhập lý do từ chối:')?.trim() : undefined
     if (action === 'reject' && !reason) return
@@ -93,7 +93,6 @@ export default function ContentImportReviewPage({
         body: JSON.stringify({ reason, rowVersion: item.rowVersion }),
       })
       const messages = {
-        approve: 'Đã phê duyệt mục nội dung.',
         reject: 'Đã từ chối mục nội dung.',
         publish: 'Đã xuất bản nội dung.',
       }
@@ -287,16 +286,13 @@ export default function ContentImportReviewPage({
                       {canPublish && (
                         <td>
                           <div className="cm-actions">
-                            {(r.status === 'pending' || r.status === 'in-review') && (
+                            {(r.status === 'pending' || r.status === 'in-review' || r.status === 'approved' || r.status === 'draft' || r.status === 'changes-requested') && (
                               <>
                                 {(r.contentType === 'lesson' || canPublishQuestions) && (
-                                  <button type="button" className="cm-btn cm-btn-primary" disabled={pending} onClick={() => void handleReviewAction(r, 'approve')}>Phê duyệt</button>
+                                  <button type="button" className="cm-btn cm-btn-primary" disabled={pending} onClick={() => void handleReviewAction(r, 'publish')}>Xuất bản</button>
                                 )}
                                 <button type="button" className="cm-btn" disabled={pending} onClick={() => void handleReviewAction(r, 'reject')}>Từ chối</button>
                               </>
-                            )}
-                            {r.status === 'approved' && (r.contentType === 'lesson' || canPublishQuestions) && (
-                              <button type="button" className="cm-btn cm-btn-primary" disabled={pending} onClick={() => void handleReviewAction(r, 'publish')}>Xuất bản</button>
                             )}
                           </div>
                         </td>

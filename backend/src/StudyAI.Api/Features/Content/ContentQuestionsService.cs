@@ -828,11 +828,6 @@ public class ContentQuestionsService : IContentQuestionsService
         if (question == null)
             throw new NotFoundException("Câu hỏi không tồn tại.");
 
-        if (!string.IsNullOrEmpty(question.AuthorId) && question.AuthorId == currentUserId)
-        {
-            throw new ForbiddenException("Quy tắc kiểm duyệt độc lập (four-eyes): Người biên soạn không được tự phê duyệt câu hỏi của chính mình.");
-        }
-
         question.Status = "approved";
         question.ReviewedBy = currentUserId;
         question.RejectionReason = null;
@@ -866,11 +861,6 @@ public class ContentQuestionsService : IContentQuestionsService
 
         if (question == null)
             throw new NotFoundException("Câu hỏi không tồn tại.");
-
-        if (!string.IsNullOrEmpty(question.AuthorId) && question.AuthorId == currentUserId)
-        {
-            throw new ForbiddenException("Quy tắc kiểm duyệt độc lập (four-eyes): Người biên soạn không thể tự từ chối câu hỏi của chính mình.");
-        }
 
         var reason = !string.IsNullOrWhiteSpace(body?.Reason)
             ? body.Reason.Trim()
@@ -909,11 +899,6 @@ public class ContentQuestionsService : IContentQuestionsService
 
         if (question == null)
             throw new NotFoundException("Câu hỏi không tồn tại.");
-
-        if (!string.IsNullOrEmpty(question.AuthorId) && question.AuthorId == currentUserId)
-        {
-            throw new ForbiddenException("Quy tắc kiểm duyệt độc lập (four-eyes): Người biên soạn không thể tự yêu cầu chỉnh sửa câu hỏi của chính mình.");
-        }
 
         var feedback = body?["feedback"]?.ToString() ?? body?["reason"]?.ToString();
         var reason = !string.IsNullOrWhiteSpace(feedback)
@@ -954,18 +939,26 @@ public class ContentQuestionsService : IContentQuestionsService
         if (question == null)
             throw new NotFoundException("Câu hỏi không tồn tại.");
 
-        if (!string.IsNullOrEmpty(question.AuthorId) && question.AuthorId == currentUserId)
+        if (question.IsDeleted) throw new ValidationException("Status", "Không thể xuất bản câu hỏi đã xóa.");
+        if (question.Status is not ("draft" or "in-review" or "approved" or "published"))
+            throw new ValidationException("Status", $"Trạng thái '{question.Status}' không thể xuất bản.");
+        if (string.IsNullOrWhiteSpace(question.Prompt)) throw new ValidationException("Prompt", "Câu hỏi cần có nội dung trước khi xuất bản.");
+        if (question.Type is "multiple-choice" or "single-choice" or "multiple-select")
         {
-            throw new ForbiddenException("Quy tắc kiểm duyệt độc lập (four-eyes): Người biên soạn không được tự xuất bản câu hỏi của chính mình.");
+            var options = JsonSerializer.Deserialize<List<string>>(question.OptionsJson) ?? new List<string>();
+            if (options.Count < 2) throw new ValidationException("Options", "Câu hỏi trắc nghiệm phải có ít nhất 2 phương án.");
+            if (string.IsNullOrWhiteSpace(question.CorrectAnswer)) throw new ValidationException("CorrectAnswer", "Câu hỏi cần có đáp án đúng.");
+            if (question.Type is "multiple-choice" or "single-choice" && !options.Contains(question.CorrectAnswer))
+                throw new ValidationException("CorrectAnswer", "Đáp án đúng phải nằm trong danh sách phương án.");
         }
-
-        if (question.Status != "approved")
-        {
-            throw new ForbiddenException("Chỉ câu hỏi đã qua bước phê duyệt độc lập mới được xuất bản.");
-        }
+        else if (question.Type == "true-false" && string.IsNullOrWhiteSpace(question.CorrectAnswer) && string.IsNullOrWhiteSpace(question.MetadataJson))
+            throw new ValidationException("CorrectAnswer", "Câu hỏi đúng/sai cần có đáp án.");
+        else if (question.Type == "short-answer" && string.IsNullOrWhiteSpace(question.CorrectAnswer))
+            throw new ValidationException("CorrectAnswer", "Câu hỏi trả lời ngắn cần có đáp án chuẩn.");
+        if (question.CopyrightStatus is "pending_verification" or "pending_proof")
+            throw new ForbiddenException("Câu hỏi chưa xác minh bản quyền nên không thể xuất bản.");
 
         question.Status = "published";
-        question.ReviewedBy = currentUserId;
         question.RejectionReason = null;
         question.UpdatedAt = _clock.UtcNow;
 

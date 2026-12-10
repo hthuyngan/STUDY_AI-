@@ -25,6 +25,8 @@ public class LessonResourcesController : ControllerBase
         User.HasClaim("permission", "content.approve") ||
         User.HasClaim("reviewer", "true");
 
+    private bool CanManageContent => User.IsInRole("content") || User.IsInRole("content_admin") || User.IsInRole("admin");
+
     [HttpGet("lessons/{lessonId}/resources")]
     public async Task<IActionResult> ListLessonResources(string lessonId, [FromQuery] bool includeArchived = false, CancellationToken ct = default)
     {
@@ -77,7 +79,7 @@ public class LessonResourcesController : ControllerBase
     [HttpPost("resources/{resourceId}/publish")]
     public async Task<IActionResult> PublishLessonResource(string resourceId, [FromBody] LessonResourceActionRequestDto req, CancellationToken ct = default)
     {
-        var result = await _resourcesService.PublishLessonResourceAsync(resourceId, req, CurrentUserId, IsAuthorizedReviewer, ct);
+        var result = await _resourcesService.PublishLessonResourceAsync(resourceId, req, CurrentUserId, CanManageContent, ct);
         return Ok(result);
     }
 

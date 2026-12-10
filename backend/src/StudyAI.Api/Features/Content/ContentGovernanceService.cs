@@ -31,7 +31,7 @@ public class ContentGovernanceService : IContentGovernanceService
         CancellationToken cancellationToken = default)
     {
         var isAdmin = string.Equals(actorRole, "admin", StringComparison.OrdinalIgnoreCase);
-        var isContentStaff = isAdmin || string.Equals(actorRole, "content", StringComparison.OrdinalIgnoreCase) || string.Equals(actorRole, "teacher", StringComparison.OrdinalIgnoreCase);
+        var isContentStaff = isAdmin || string.Equals(actorRole, "content", StringComparison.OrdinalIgnoreCase) || string.Equals(actorRole, "content_admin", StringComparison.OrdinalIgnoreCase);
 
         if (!isContentStaff)
         {
@@ -71,11 +71,6 @@ public class ContentGovernanceService : IContentGovernanceService
                     {
                         throw new InvalidOperationException($"Chỉ có thể phê duyệt bài học đang ở trạng thái 'in-review' (Trạng thái hiện tại: '{previousStatus}').");
                     }
-                    // Separation of duties rule: creator cannot self-approve unless Admin
-                    if (!isAdmin && !string.IsNullOrEmpty(lesson.AuthorId) && lesson.AuthorId == actorUserId)
-                    {
-                        throw new InvalidOperationException("Quy trình kiểm định yêu cầu người phê duyệt độc lập (Tác giả không thể tự phê duyệt bài học của mình).");
-                    }
                     lesson.Status = "approved";
                     lesson.ReviewedBy = actorUserId;
                     lesson.UpdatedAt = DateTimeOffset.UtcNow;
@@ -94,9 +89,9 @@ public class ContentGovernanceService : IContentGovernanceService
                     break;
 
                 case "publish":
-                    if (previousStatus != "approved")
+                    if (previousStatus is not ("draft" or "changes-requested" or "in-review" or "approved" or "published"))
                     {
-                        throw new InvalidOperationException($"Nội dung chưa được phê duyệt (Trạng thái hiện tại: '{previousStatus}'). Chỉ bài học ở trạng thái 'approved' mới được phép xuất bản.");
+                        throw new InvalidOperationException($"Không thể xuất bản nội dung ở trạng thái '{previousStatus}'.");
                     }
                     lesson.Status = "published";
                     lesson.UpdatedAt = DateTimeOffset.UtcNow;
@@ -148,10 +143,6 @@ public class ContentGovernanceService : IContentGovernanceService
                     {
                         throw new InvalidOperationException($"Chỉ có thể phê duyệt câu hỏi đang ở trạng thái 'in-review' (Trạng thái hiện tại: '{previousStatus}').");
                     }
-                    if (!isAdmin && !string.IsNullOrEmpty(question.AuthorId) && question.AuthorId == actorUserId)
-                    {
-                        throw new InvalidOperationException("Quy trình kiểm định yêu cầu người phê duyệt độc lập (Tác giả không thể tự phê duyệt câu hỏi của mình).");
-                    }
                     question.Status = "approved";
                     question.ReviewedBy = actorUserId;
                     question.UpdatedAt = DateTimeOffset.UtcNow;
@@ -171,9 +162,9 @@ public class ContentGovernanceService : IContentGovernanceService
                     break;
 
                 case "publish":
-                    if (previousStatus != "approved")
+                    if (previousStatus is not ("draft" or "changes-requested" or "in-review" or "approved" or "published"))
                     {
-                        throw new InvalidOperationException($"Nội dung chưa được phê duyệt (Trạng thái hiện tại: '{previousStatus}'). Chỉ những câu hỏi đã được phê duyệt ('approved') mới có thể xuất bản vào ngân hàng đề thi.");
+                        throw new InvalidOperationException($"Không thể xuất bản nội dung ở trạng thái '{previousStatus}'.");
                     }
                     question.Status = "published";
                     question.UpdatedAt = DateTimeOffset.UtcNow;

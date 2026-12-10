@@ -28,14 +28,7 @@ public class LessonCompositionController : ControllerBase
         return true;
     }
 
-    private bool IsAuthorizedReviewer =>
-        !User.HasClaim("reviewer", "false") &&
-        (User.IsInRole("content") ||
-         User.IsInRole("admin") ||
-         User.IsInRole("content_admin") ||
-         User.IsInRole("reviewer") ||
-         User.HasClaim("permission", "content.approve") ||
-         User.HasClaim("reviewer", "true"));
+    private bool CanManageContent => User.IsInRole("content") || User.IsInRole("admin") || User.IsInRole("content_admin");
 
     [HttpGet("lessons/{lessonId}/composition")]
     public async Task<IActionResult> GetComposition(string lessonId, CancellationToken ct = default)
@@ -149,7 +142,7 @@ public class LessonCompositionController : ControllerBase
     public async Task<IActionResult> PublishCurriculumNode(string curriculumId, string nodeType, string nodeId, CancellationToken ct = default)
     {
         if (!TryGetCurrentUserId(out var reviewerId)) return Unauthorized(new { detail = "Thiếu định danh người dùng xác thực." });
-        if (!IsAuthorizedReviewer) return StatusCode(StatusCodes.Status403Forbidden, new { detail = "Chỉ Người kiểm duyệt nội dung (Content) hoặc Quản trị viên mới có quyền xuất bản." });
+        if (!CanManageContent) return StatusCode(StatusCodes.Status403Forbidden, new { detail = "Chỉ Content Manager hoặc Quản trị viên mới có quyền xuất bản." });
         try { return Ok(await _compositionService.PublishCurriculumNodeAsync(curriculumId, nodeType, nodeId, reviewerId, ct)); }
         catch (NotFoundException ex) { return NotFound(new { detail = ex.Message }); }
         catch (ValidationException ex) { return BadRequest(new { detail = ex.Message }); }

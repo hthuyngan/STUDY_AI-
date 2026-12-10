@@ -176,6 +176,22 @@ export default function ContentQuestionsPage() {
     }
   }
 
+  const publishQuestion = async (id: string) => {
+    if (pending) return
+    setPending(true)
+    setError(null)
+    setNotice(null)
+    try {
+      await contentRequest(`/api/v1/content/questions/${encodeURIComponent(id)}/publish`, { method: 'POST' })
+      setNotice('Câu hỏi đã được kiểm tra và xuất bản.')
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể xuất bản câu hỏi.')
+    } finally {
+      setPending(false)
+    }
+  }
+
   if (editing) {
     return (
       <div className="content-question-editor">
@@ -338,6 +354,11 @@ export default function ContentQuestionsPage() {
                       <button type="button" className="cm-btn cm-btn-sm" onClick={() => void openEditor(q)}>
                         <Edit3 size={14} /> Sửa
                       </button>
+                      {q.status !== 'published' && (
+                        <button type="button" className="cm-btn cm-btn-sm cm-btn-primary" disabled={pending} onClick={() => void publishQuestion(q.id)}>
+                          Xuất bản
+                        </button>
+                      )}
                       <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void flagForReview(q.id)}>
                         <Flag size={14} /> Đánh dấu kiểm duyệt
                       </button>

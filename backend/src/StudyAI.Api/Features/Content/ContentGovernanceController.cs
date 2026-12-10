@@ -6,7 +6,7 @@ namespace StudyAI.Features.Content;
 
 [ApiController]
 [Route("api/v1/content/governance")]
-[Authorize(Roles = "admin,content,teacher")]
+[Authorize(Roles = "admin,content,content_admin")]
 public class ContentGovernanceController : ControllerBase
 {
     private readonly IContentGovernanceService _contentGovernanceService;

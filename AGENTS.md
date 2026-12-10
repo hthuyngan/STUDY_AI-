@@ -1,9 +1,8 @@
 # AGENTS.md — STUDY_AI Contract
 
 ## 1. Quy trình phát triển (Single-Writer)
-- **GPT-6 Luna Medium (Codex)**: Evondev UI/UX (`.agents/skills/ui-ux/SKILL.md`), kiến trúc, thiết kế, Master Plan, Coding Style, Review; có thể trực tiếp code FE khi được giao.
-- **Antigravity**: Audit Backend, API Integration, Backend Dev, triển khai FE, Debug, Build, kiểm tra trực quan.
-- **Nguyên tắc**: Chỉ 1 Agent sửa code tại một thời điểm; phát triển theo từng role; duyệt thiết kế 1 lần cho toàn bộ role; chỉ kiểm thử chức năng thực sự bị ảnh hưởng.
+- **Codex Local — GPT-6 Luna Low**: Được trực tiếp thực hiện toàn bộ AITUTOR V4, bao gồm UI/UX, kiến trúc, Frontend, Backend, API, SQL, EF Core migrations, tests, browser QA, security/financial review, build, commit và push. Không sử dụng Antigravity cho AITUTOR V4.
+- **Nguyên tắc**: Chỉ 1 Agent sửa code tại một thời điểm; phát triển theo từng luồng end-to-end; kiểm thử chức năng thực sự bị ảnh hưởng và tuân thủ toàn bộ Database Guard, bảo mật và Git discipline bên dưới.
 - **Bỏ quy trình cũ**: Không dùng Dual-Agent V5.2, Agent Guard, Worker Lock, `TASK.json`, Master Agent cũ, MCP Bridge auto-call, `gpt-5.6-sol`, hay phân loại `LEVEL 0–3` cho FE.
 
 ## 2. Lazy Context

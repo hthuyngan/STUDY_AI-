@@ -144,13 +144,13 @@ public class ContentLessonsController : ControllerBase
     [HttpPost("{lessonId}/publish")]
     public async Task<IActionResult> PublishLesson(string lessonId, [FromBody] ContentStatusActionDto? action = null, CancellationToken ct = default)
     {
-        if (!IsAuthorizedReviewer)
+        if (!IsContentStaffOrAdmin)
         {
-            return StatusCode(403, new { detail = "Chỉ Người kiểm duyệt nội dung (Content) hoặc Quản trị viên mới có quyền xuất bản bài học." });
+            return StatusCode(403, new { detail = "Bạn không có quyền xuất bản bài học." });
         }
         try
         {
-            var result = await _lessonsService.PublishLessonAsync(lessonId, action, CurrentUserId, IsAuthorizedReviewer, ct);
+            var result = await _lessonsService.PublishLessonAsync(lessonId, action, CurrentUserId, IsContentStaffOrAdmin, ct);
             return Ok(result);
         }
         catch (NotFoundException ex) { return NotFound(new { detail = ex.Message }); }
