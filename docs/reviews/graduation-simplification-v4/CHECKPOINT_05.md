@@ -29,3 +29,11 @@ Branch: `feature/content-manager-v3`
 - Remaining Admin/Teacher/Student/global simplification, AI runtime, performance, SQL migration rehearsal, isolated integration/financial regression, browser QA at 1440/768/375, and cross-role UAT remain pending.
 - `StudyAIDb` was not accessed. No isolated GUID database was positively identified for integration tests; database-backed checks remain unrun.
 - No final acceptance is claimed. Continue from these items without repeating completed self-publish authorization or Admin read-only changes.
+
+## Frontend verification follow-up (Checkpoint 05)
+
+- `npm test -- --run`: PASS, 19/19.
+- `npm run typecheck`: PASS.
+- `npm run lint`: PASS, 0 errors and 6 warnings (existing hook dependency warnings plus one unused `useRef` import in the currently edited subscription page).
+- `npm run build`: PASS; Vite reports existing large-chunk advisory for the main and MathLive bundles.
+- No browser visual QA or viewport capture was performed.
