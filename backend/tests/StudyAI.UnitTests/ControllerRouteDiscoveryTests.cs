@@ -416,7 +416,16 @@ public class ControllerRouteDiscoveryTests
             "GET api/v1/refunds",
             "GET api/v1/content/assessments/{param}/readiness",
             "PUT api/v1/auth/me",
-            "POST api/v1/auth/change-password"
+            "POST api/v1/auth/change-password",
+            "GET api/v1/teacher/courses/{param}/enrollments",
+            "POST api/v1/teacher/courses/{param}/complete",
+            "POST api/v1/teacher/courses/{param}/cancel",
+            "POST api/v1/student/courses/{param}/enroll",
+            "POST api/v1/payments/orders/{param}/demo-confirm",
+            "GET api/v1/payments/withdrawals",
+            "GET api/v1/payments/mode",
+            "POST api/v1/payments/withdrawals",
+            "POST api/v1/payments/withdrawals/{param}/demo-outcome"
         };
 
         // Admin financial routes are read-only; write endpoints are intentionally absent.
