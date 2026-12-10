@@ -55,6 +55,7 @@ public class TeacherClassroomsController : ControllerBase
         catch (UnauthorizedException) { return Unauthorized(); }
         catch (NotFoundException ex) { return NotFound(new { message = ex.Message }); }
         catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message }); }
+        catch (ConflictException ex) { return Conflict(new { message = ex.Message }); }
         catch (ValidationException ex) { return BadRequest(new { message = ex.Message }); }
     }
 
@@ -70,6 +71,7 @@ public class TeacherClassroomsController : ControllerBase
         catch (UnauthorizedException) { return Unauthorized(); }
         catch (NotFoundException ex) { return NotFound(new { message = ex.Message }); }
         catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message }); }
+        catch (ConflictException ex) { return Conflict(new { message = ex.Message }); }
         catch (ValidationException ex) { return BadRequest(new { message = ex.Message }); }
     }
 
@@ -89,6 +91,7 @@ public class TeacherClassroomsController : ControllerBase
         catch (UnauthorizedException) { return Unauthorized(); }
         catch (NotFoundException ex) { return NotFound(new { message = ex.Message }); }
         catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message }); }
+        catch (ConflictException ex) { return Conflict(new { message = ex.Message }); }
         catch (ValidationException ex) { return BadRequest(new { message = ex.Message }); }
     }
 

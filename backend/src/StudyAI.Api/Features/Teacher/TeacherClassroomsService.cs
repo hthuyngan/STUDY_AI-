@@ -299,16 +299,37 @@ public class TeacherClassroomsService : ITeacherClassroomsService
         var studentCount = await _db.ClassroomStudents.CountAsync(cs => cs.ClassroomId == id, cancellationToken);
         if (studentCount > 0)
         {
-            throw new ValidationException($"Không thể xóa lớp đang có {studentCount} học viên. Vui lòng chuyển hoặc xóa học viên trước.");
+            throw new ConflictException("Lớp học đã có học sinh tham gia nên không thể xóa.");
         }
 
-        var assignmentCount = await _db.Assignments.CountAsync(a => a.ClassroomId == id, cancellationToken);
-        if (assignmentCount > 0)
+        var hasAssignments = await _db.Assignments.AnyAsync(a => a.ClassroomId == id, cancellationToken);
+        if (hasAssignments)
         {
-            classroom.Status = "archived";
-            classroom.UpdatedAt = _clock.UtcNow;
-            await _db.SaveChangesAsync(cancellationToken);
-            return new DeleteClassroomResultDto(true, "Lớp học đã có bài tập nên được chuyển sang trạng thái lưu trữ");
+            throw new ConflictException("Lớp này đang có bài tập tham chiếu liên quan. Vui lòng xóa các bài tập liên quan trước khi xóa lớp học.");
+        }
+
+        var hasExams = await _db.TeacherExams.AnyAsync(e => e.ClassroomId == id, cancellationToken);
+        if (hasExams)
+        {
+            throw new ConflictException("Lớp này đang có bài kiểm tra tham chiếu liên quan. Vui lòng xóa các bài kiểm tra liên quan trước khi xóa lớp học.");
+        }
+
+        var hasMaterials = await _db.ClassroomMaterials.AnyAsync(m => m.ClassroomId == id, cancellationToken);
+        if (hasMaterials)
+        {
+            throw new ConflictException("Lớp này đang có học liệu tham chiếu liên quan. Vui lòng xóa các học liệu liên quan trước khi xóa lớp học.");
+        }
+
+        var hasAnnouncements = await _db.ClassroomAnnouncements.AnyAsync(a => a.ClassroomId == id, cancellationToken);
+        if (hasAnnouncements)
+        {
+            throw new ConflictException("Lớp này đang có thông báo tham chiếu liên quan. Vui lòng xóa các thông báo liên quan trước khi xóa lớp học.");
+        }
+
+        var hasAlerts = await _db.ClassroomAlerts.AnyAsync(a => a.ClassroomId == id, cancellationToken);
+        if (hasAlerts)
+        {
+            throw new ConflictException("Lớp này đang có cảnh báo học tập tham chiếu liên quan nên không thể xóa.");
         }
 
         _db.Classrooms.Remove(classroom);
