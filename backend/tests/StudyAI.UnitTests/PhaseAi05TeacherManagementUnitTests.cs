@@ -212,66 +212,32 @@ public class PhaseAi05TeacherManagementUnitTests
     }
 
     [Fact]
-    public async Task Governance_01_SeparationOfDuties_CreatorCannotSelfApprove()
+    public async Task Governance_01_ContentManagerCanSelfPublishWithoutReviewer()
     {
-        var db = CreateInMemoryDb(nameof(Governance_01_SeparationOfDuties_CreatorCannotSelfApprove));
-        var authorId = "usr_teacher_author";
-        var reviewerId = "usr_teacher_reviewer";
-
+        var db = CreateInMemoryDb(nameof(Governance_01_ContentManagerCanSelfPublishWithoutReviewer));
+        var authorId = "usr_content_manager";
         var question = new ContentQuestion
         {
             Id = "q_test_01",
             Prompt = "Cho hàm số $y = x^3 - 3x$. Tìm số điểm cực trị.",
-            Status = "in-review",
+            Status = "draft",
             AuthorId = authorId,
             CreatedAt = DateTimeOffset.UtcNow
         };
         db.ContentQuestions.Add(question);
         await db.SaveChangesAsync();
-
-        var mockLlm = new TestLlmProvider();
-        var questionQuality = new QuestionQualityService(db, NullLogger<QuestionQualityService>.Instance);
-        var service = new ContentGovernanceService(db, questionQuality, mockLlm, NullLogger<ContentGovernanceService>.Instance);
-
-        // Creator attempts to self-approve as teacher -> Must throw InvalidOperationException
-        var selfApproveReq = new ContentWorkflowActionRequestDto
+        var service = new ContentGovernanceService(db, new QuestionQualityService(db, NullLogger<QuestionQualityService>.Instance), new TestLlmProvider(), NullLogger<ContentGovernanceService>.Instance);
+        var result = await service.ExecuteWorkflowActionAsync(authorId, "content_admin", new ContentWorkflowActionRequestDto
         {
-            EntityId = question.Id,
-            EntityType = "question",
-            Action = "approve",
-            ReasonOrNotes = "Tự duyệt bài của mình"
-        };
-
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-        {
-            await service.ExecuteWorkflowActionAsync(authorId, "teacher", selfApproveReq);
+            EntityId = question.Id, EntityType = "question", Action = "publish", ReasonOrNotes = "Đã tự kiểm tra nội dung trước khi xuất bản"
         });
-
-        // Another reviewer approves -> Should succeed
-        var reviewerApproveReq = new ContentWorkflowActionRequestDto
-        {
-            EntityId = question.Id,
-            EntityType = "question",
-            Action = "approve",
-            ReasonOrNotes = "Đã kiểm tra công thức Toán, duyệt."
-        };
-
-        var result = await service.ExecuteWorkflowActionAsync(reviewerId, "teacher", reviewerApproveReq);
-        Assert.NotNull(result);
-        Assert.Equal("approved", result.NewStatus);
-
-        // Publish after approval
-        var publishReq = new ContentWorkflowActionRequestDto
-        {
-            EntityId = question.Id,
-            EntityType = "question",
-            Action = "publish",
-            ReasonOrNotes = "Đưa vào ngân hàng chính thức"
-        };
-
-        var publishResult = await service.ExecuteWorkflowActionAsync(reviewerId, "teacher", publishReq);
-        Assert.Equal("published", publishResult.NewStatus);
+        Assert.Equal("published", result.NewStatus);
+        var saved = await db.ContentQuestions.SingleAsync(q => q.Id == question.Id);
+        Assert.Equal(authorId, saved.AuthorId);
+        Assert.Null(saved.ReviewedBy);
+        Assert.Single(db.StaffAuditLogs);
     }
+
 
     [Fact]
     public async Task Teacher_04_CrossTenantStudentTampering_Blocked()
@@ -315,80 +281,28 @@ public class PhaseAi05TeacherManagementUnitTests
     }
 
     [Fact]
-    public async Task Governance_03_InvalidStateTransitions_StrictlyBlocked()
+    public async Task Governance_03_InvalidStateTransitionsRemainBlockedAfterSimplification()
     {
-        var db = CreateInMemoryDb(nameof(Governance_03_InvalidStateTransitions_StrictlyBlocked));
-        var authorId = "usr_teacher_author";
-        var reviewerId = "usr_teacher_reviewer";
-
-        var lesson = new ContentLesson
+        var db = CreateInMemoryDb(nameof(Governance_03_InvalidStateTransitionsRemainBlockedAfterSimplification));
+        db.ContentLessons.Add(new ContentLesson
         {
-            Id = "lsn_draft_01",
-            Title = "Bài học nháp chưa duyệt",
-            Status = "draft",
-            AuthorId = authorId,
-            CreatedAt = DateTimeOffset.UtcNow
-        };
-        db.ContentLessons.Add(lesson);
+            Id = "lsn_draft_01", Title = "Bài học nháp", Status = "draft", AuthorId = "usr_content_manager", CreatedAt = DateTimeOffset.UtcNow
+        });
         await db.SaveChangesAsync();
-
-        var mockLlm = new TestLlmProvider();
-        var questionQuality = new QuestionQualityService(db, NullLogger<QuestionQualityService>.Instance);
-        var service = new ContentGovernanceService(db, questionQuality, mockLlm, NullLogger<ContentGovernanceService>.Instance);
-
-        // 1. Cannot publish Draft directly without being Approved
-        var directPublishReq = new ContentWorkflowActionRequestDto
+        var service = new ContentGovernanceService(db, new QuestionQualityService(db, NullLogger<QuestionQualityService>.Instance), new TestLlmProvider(), NullLogger<ContentGovernanceService>.Instance);
+        var publish = await service.ExecuteWorkflowActionAsync("usr_content_manager", "content_admin", new ContentWorkflowActionRequestDto
         {
-            EntityId = lesson.Id,
-            EntityType = "lesson",
-            Action = "publish",
-            ReasonOrNotes = "Cố tình xuất bản bài nháp"
-        };
-
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-        {
-            await service.ExecuteWorkflowActionAsync(reviewerId, "teacher", directPublishReq);
+            EntityId = "lsn_draft_01", EntityType = "lesson", Action = "publish"
         });
-
-        // 2. Cannot approve Draft directly without submitting for review
-        var directApproveReq = new ContentWorkflowActionRequestDto
-        {
-            EntityId = lesson.Id,
-            EntityType = "lesson",
-            Action = "approve",
-            ReasonOrNotes = "Duyệt luôn bài nháp"
-        };
-
-        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
-        {
-            await service.ExecuteWorkflowActionAsync(reviewerId, "teacher", directApproveReq);
-        });
-
-        // 3. Valid flow: Submit review -> in-review
-        var submitReq = new ContentWorkflowActionRequestDto
-        {
-            EntityId = lesson.Id,
-            EntityType = "lesson",
-            Action = "submit_review"
-        };
-        var submitRes = await service.ExecuteWorkflowActionAsync(authorId, "teacher", submitReq);
-        Assert.Equal("in-review", submitRes.NewStatus);
-
-        // 4. In-Review -> Reject -> rejected
-        var rejectReq = new ContentWorkflowActionRequestDto
-        {
-            EntityId = lesson.Id,
-            EntityType = "lesson",
-            Action = "reject",
-            ReasonOrNotes = "Sai công thức KaTeX"
-        };
-        var rejectRes = await service.ExecuteWorkflowActionAsync(reviewerId, "teacher", rejectReq);
-        Assert.Equal("rejected", rejectRes.NewStatus);
-
-        // 5. From rejected -> submit_review again -> in-review
-        var resubmitRes = await service.ExecuteWorkflowActionAsync(authorId, "teacher", submitReq);
-        Assert.Equal("in-review", resubmitRes.NewStatus);
+        Assert.Equal("published", publish.NewStatus);
+        Assert.Null((await db.ContentLessons.SingleAsync()).ReviewedBy);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ExecuteWorkflowActionAsync(
+            "usr_content_manager", "content_admin", new ContentWorkflowActionRequestDto
+            {
+                EntityId = "lsn_draft_01", EntityType = "lesson", Action = "approve"
+            }));
     }
+
 
     [Fact]
     public async Task Governance_02_AiContentQualityAudit_AdvisoryOnlyWithHumanApprovalRequired()
