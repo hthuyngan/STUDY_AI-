@@ -205,4 +205,119 @@ public class AssessmentTemplateSeparationTests
         Assert.NotNull(reloaded);
         Assert.Equal("archived", reloaded!.Status);
     }
+
+    [Fact]
+    public async Task EndToEnd_TeacherCreateAndPublishAllThreeTemplateScopes_StudentTakesExam()
+    {
+        await using var db = CreateDb();
+        var (chap1, _, les1, _, q1, q2) = await SeedCatalogAsync(db);
+        db.Users.AddRange(
+            new User { Id = "t_1", Role = "teacher", Status = "active" },
+            new User { Id = "s_in", Role = "learner", Status = "active" },
+            new User { Id = "s_out", Role = "learner", Status = "active" });
+        db.Classrooms.Add(new Classroom { Id = "cls_1", Name = "12A1", TeacherId = "t_1", Status = "active" });
+        db.ClassroomStudents.Add(new ClassroomStudent { Id = "cs_1", ClassroomId = "cls_1", StudentId = "s_in" });
+        await db.SaveChangesAsync();
+
+        var clock = new FixedClock();
+        var ids = new SeqIdGenerator();
+        var audit = new NoopAuditWriter();
+        var contentSvc = new ContentAssessmentsService(db, audit, clock, ids);
+        var teacherSvc = new TeacherWorkspaceService(db, null!);
+
+        // 1. Content Manager creates and publishes 3 templates (lesson, chapter, curriculum)
+        var tLesson = await contentSvc.CreateAssessmentAsync(new CreateAssessmentRequestDto
+        {
+            AssessmentPurpose = AssessmentPurposes.ExamTemplate,
+            TemplateScope = TemplateScopes.Lesson,
+            LessonId = les1.Id,
+            Title = "Mẫu Bài 1"
+        }, "content_1");
+        await contentSvc.ComposeAssessmentQuestionsAsync(tLesson.Id, new ComposeAssessmentQuestionsRequestDto
+        {
+            Items = new List<ComposeAssessmentQuestionsItemDto> { new() { QuestionId = q1.Id, Points = 1 } }
+        }, "content_1");
+        await contentSvc.UpdateAssessmentStatusAsync(tLesson.Id, new System.Text.Json.Nodes.JsonObject { ["status"] = "published" }, "content_1");
+
+        var tChapter = await contentSvc.CreateAssessmentAsync(new CreateAssessmentRequestDto
+        {
+            AssessmentPurpose = AssessmentPurposes.ExamTemplate,
+            TemplateScope = TemplateScopes.Chapter,
+            ChapterId = chap1.Id,
+            Title = "Mẫu Chương 1"
+        }, "content_1");
+        await contentSvc.ComposeAssessmentQuestionsAsync(tChapter.Id, new ComposeAssessmentQuestionsRequestDto
+        {
+            Items = new List<ComposeAssessmentQuestionsItemDto> { new() { QuestionId = q1.Id, Points = 1 } }
+        }, "content_1");
+        await contentSvc.UpdateAssessmentStatusAsync(tChapter.Id, new System.Text.Json.Nodes.JsonObject { ["status"] = "published" }, "content_1");
+
+        var tCur = await contentSvc.CreateAssessmentAsync(new CreateAssessmentRequestDto
+        {
+            AssessmentPurpose = AssessmentPurposes.ExamTemplate,
+            TemplateScope = TemplateScopes.Curriculum,
+            Title = "Mẫu Tổng Hợp"
+        }, "content_1");
+        await contentSvc.ComposeAssessmentQuestionsAsync(tCur.Id, new ComposeAssessmentQuestionsRequestDto
+        {
+            Items = new List<ComposeAssessmentQuestionsItemDto>
+            {
+                new() { QuestionId = q1.Id, Points = 1 },
+                new() { QuestionId = q2.Id, Points = 1 }
+            }
+        }, "content_1");
+        await contentSvc.UpdateAssessmentStatusAsync(tCur.Id, new System.Text.Json.Nodes.JsonObject { ["status"] = "published" }, "content_1");
+
+        // 2. Teacher lists all 3 sources, creates exams, and publishes all 3 without errors
+        var sources = await teacherSvc.GetPublishedAssessmentSourcesAsync();
+        Assert.Equal(3, sources.Count);
+
+        var createdExams = new List<TeacherExamDto>();
+        foreach (var src in new[] { tLesson, tChapter, tCur })
+        {
+            var draft = await teacherSvc.CreateExamAsync(new CreateTeacherExamRequestDto
+            {
+                ClassroomId = "cls_1",
+                SourceAssessmentId = src.Id,
+                Title = $"Đề {src.Title}",
+                DurationMinutes = 30
+            }, "t_1", isAdmin: false);
+            Assert.Equal("draft", draft.Status);
+
+            var pub = await teacherSvc.UpdateExamStatusAsync(draft.Id, new UpdateTeacherExamStatusRequestDto
+            {
+                Status = "published",
+                PublishResults = true
+            }, "t_1", isAdmin: false);
+            Assert.Equal("published", pub.Status);
+            Assert.True(pub.PublishResults);
+            createdExams.Add(pub);
+        }
+
+        // 3. Student outside classroom is blocked from starting or submitting exam template
+        var studentAsmSvc = new StudentAssessmentService(db, clock, ids);
+        await Assert.ThrowsAsync<ForbiddenException>(() => studentAsmSvc.CreateAttemptAsync("s_out", "s_out", false, new AssessmentAttemptCreateDto
+        {
+            AssessmentId = tChapter.Id,
+            SubjectId = ProductScope.SubjectId
+        }));
+
+        // 4. Enrolled student starts, submits, and gets graded without altering lesson progress
+        var started = await studentAsmSvc.CreateAttemptAsync("s_in", "s_in", false, new AssessmentAttemptCreateDto
+        {
+            AssessmentId = tChapter.Id,
+            SubjectId = ProductScope.SubjectId
+        });
+        var finalized = await studentAsmSvc.FinalizeAttemptAsync("s_in", "s_in", started.Id, new FinalizeAssessmentAttemptDto
+        {
+            Answers = new Dictionary<string, List<string>>
+            {
+                [q1.Id] = new() { "A" }
+            },
+            SessionTimeMs = 5000
+        });
+        Assert.Equal("completed", finalized.CompletionStatus);
+        Assert.Equal(1.0, finalized.ScoreScaled);
+        Assert.Empty(await db.LessonProgresses.ToListAsync());
+    }
 }

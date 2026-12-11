@@ -222,6 +222,8 @@ public class StudentPracticeService : ILearnerPracticeService
     private async Task<PracticeSessionResponseDto> CreatePublishedAssessmentSessionInternalAsync(string userId, string assessmentId, TeacherExam? exam, CancellationToken cancellationToken)
     {
         var assessment = await _db.ContentAssessments.AsNoTracking()
+            .Include(a => a.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
+            .Include(a => a.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum)
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
@@ -229,13 +231,15 @@ public class StudentPracticeService : ILearnerPracticeService
             .Include(a => a.Questions)
             .FirstOrDefaultAsync(a => a.Id == assessmentId, cancellationToken)
             ?? throw new NotFoundException("Không tìm thấy bài đánh giá.");
-        var chapter = assessment.Lesson?.Chapter;
-        if (assessment.Status != "published" || assessment.Lesson?.Status != "published" || chapter == null || !chapter.IsActive || chapter.Status != "published" || !IsPublishedAssessmentScope(assessment))
-            throw new ConflictException("Bài đánh giá, bài học hoặc chương liên kết chưa được xuất bản.");
+        var isTemplate = string.Equals(assessment.AssessmentPurpose, StudyAI.Models.AssessmentPurposes.ExamTemplate, StringComparison.OrdinalIgnoreCase);
+        if (exam == null && isTemplate)
+            throw new ForbiddenException("Đề kiểm tra mẫu chỉ được làm khi giáo viên phát hành cho lớp học của bạn.");
+        if (assessment.Status != "published")
+            throw new ConflictException("Bài đánh giá hoặc đề kiểm tra chưa được xuất bản.");
         var readinessIssues = Features.Content.AssessmentPublicationReadiness.Evaluate(assessment);
         if (readinessIssues.Count > 0)
             throw new ConflictException("Bài đánh giá hiện chưa khả dụng. Content cần xử lý điều kiện xuất bản trước khi học sinh có thể bắt đầu.");
-        var subjectId = ResolveAssessmentSubjectId(chapter);
+        var subjectId = Features.Content.AssessmentPublicationReadiness.ResolveAssessmentSubjectId(assessment) ?? ProductScope.SubjectId;
         ProductScope.EnforceScope(subjectId, "12");
         var linked = assessment.AssessmentQuestions.OrderBy(aq => aq.OrderIndex).ToList();
         var selected = new List<(ContentQuestion Question, double Points, string QuestionType)>();

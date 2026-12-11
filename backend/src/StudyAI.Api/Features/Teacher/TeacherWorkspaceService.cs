@@ -63,16 +63,19 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         return cls;
     }
 
-    public async Task<List<TeacherAssessmentSourceDto>> GetPublishedAssessmentSourcesAsync(CancellationToken ct = default)
-    {
-        var assessments = await _db.ContentAssessments.AsNoTracking()
+    private IQueryable<ContentAssessment> QueryAssessmentsWithFullGraph() =>
+        _db.ContentAssessments.AsNoTracking()
             .Include(a => a.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
             .Include(a => a.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum)
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
             .Include(a => a.AssessmentQuestions).ThenInclude(link => link.Question)
-            .Include(a => a.Questions)
+            .Include(a => a.Questions);
+
+    public async Task<List<TeacherAssessmentSourceDto>> GetPublishedAssessmentSourcesAsync(CancellationToken ct = default)
+    {
+        var assessments = await QueryAssessmentsWithFullGraph()
             .Where(a => a.Status == "published" && a.AssessmentPurpose == StudyAI.Models.AssessmentPurposes.ExamTemplate)
             .OrderBy(a => a.Title)
             .ThenBy(a => a.Id)
@@ -120,14 +123,7 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             throw new ValidationException("SourceAssessmentId", "Đề kiểm tra bắt buộc phải gắn với một đề mẫu Content đã xuất bản.");
 
         var sourceId = req.SourceAssessmentId.Trim();
-        var src = await _db.ContentAssessments.AsNoTracking()
-            .Include(a => a.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
-            .Include(a => a.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
-            .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum)
-            .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
-            .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
-            .Include(a => a.AssessmentQuestions).ThenInclude(link => link.Question)
-            .Include(a => a.Questions)
+        var src = await QueryAssessmentsWithFullGraph()
             .FirstOrDefaultAsync(a => a.Id == sourceId, ct)
             ?? throw new NotFoundException("Không tìm thấy đề mẫu Content.");
         if (src.Status != "published")
@@ -181,12 +177,7 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         {
             if (string.IsNullOrWhiteSpace(entity.SourceAssessmentId))
                 throw new ValidationException("SourceAssessmentId", "Không thể phát hành đề kiểm tra khi chưa gắn đề mẫu có câu hỏi.");
-            var src = await _db.ContentAssessments.AsNoTracking()
-                .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum)
-                .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
-                .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
-                .Include(a => a.AssessmentQuestions).ThenInclude(link => link.Question)
-                .Include(a => a.Questions)
+            var src = await QueryAssessmentsWithFullGraph()
                 .FirstOrDefaultAsync(a => a.Id == entity.SourceAssessmentId, ct);
             if (src == null || src.Status != "published")
                 throw new ValidationException("SourceAssessmentId", "Đề mẫu nguồn chưa được xuất bản.");
