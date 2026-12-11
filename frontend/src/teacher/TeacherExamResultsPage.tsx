@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, Check, Eye, RefreshCw } from 'lucide-react'
-import { contentRequest, expectArray } from '../content/contentApi'
+import { contentRequest, expectArray, expectPaged } from '../content/contentApi'
 import { teacherStatusClass, teacherStatusLabel } from './teacherStatus'
 
 interface ExamItem {
@@ -33,10 +33,10 @@ export default function TeacherExamResultsPage() {
     setError(null)
     try {
       const [examResponse, classroomResponse] = await Promise.all([
-        contentRequest<unknown>('/api/v1/teacher/workspace/exams'),
+        contentRequest<unknown>('/api/v1/teacher/workspace/exams?page=1&pageSize=100'),
         contentRequest<unknown>('/api/v1/teacher/classrooms'),
       ])
-      setExams(expectArray<ExamItem>(examResponse, 'đề kiểm tra'))
+      setExams(expectPaged<ExamItem>(examResponse, 'đề kiểm tra').items)
       setClassrooms(expectArray<ClassroomRef>(classroomResponse, 'lớp giảng dạy'))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không tải được danh sách kết quả đề kiểm tra.')

@@ -97,76 +97,91 @@ public class StudentCurriculumService : ILearnerCurriculumService
             throw new NotFoundException($"Môn học '{subjectId}' nằm ngoài phạm vi hỗ trợ (hệ thống chỉ hỗ trợ môn Toán lớp 12 GDPT 2018).");
 
         var canonicalSubjectId = ProductScope.ResolveSubjectId(subjectId);
+        var subjectLower = subjectId.ToLower();
         var subject = await _db.ContentSubjects
-            .Include(s => s.Chapters)
-                .ThenInclude(c => c.Topics)
-            .Include(s => s.Chapters)
-                .ThenInclude(c => c.Lessons)
-                    .ThenInclude(l => l.Topic)
-            .Include(s => s.Chapters)
-                .ThenInclude(c => c.Lessons)
-                    .ThenInclude(l => l.Videos)
             .AsNoTracking()
-            .FirstOrDefaultAsync(s => (s.Id == canonicalSubjectId || s.Id == subjectId || s.Code == subjectId || s.Code.ToLower() == subjectId.ToLower()) && s.IsActive, ct);
+            .Where(s => (s.Id == canonicalSubjectId || s.Id == subjectId || s.Code == subjectId || s.Code.ToLower() == subjectLower) && s.IsActive)
+            .Select(s => new
+            {
+                s.Id,
+                s.Name,
+                s.Code,
+                s.Grade,
+                Description = s.Description ?? string.Empty,
+                s.OrderIndex,
+                Chapters = s.Chapters
+                    .Where(c => c.IsActive)
+                    .OrderBy(c => c.OrderIndex)
+                    .Select(c => new
+                    {
+                        c.Id,
+                        c.SubjectId,
+                        c.Title,
+                        Description = c.Description ?? string.Empty,
+                        c.OrderIndex,
+                        c.Status,
+                        c.SourceName,
+                        c.SourceUrl,
+                        Topics = c.Topics
+                            .Where(t => t.IsActive)
+                            .OrderBy(t => t.OrderIndex)
+                            .Select(t => new
+                            {
+                                t.Id,
+                                t.ChapterId,
+                                t.Title,
+                                Description = t.Description ?? string.Empty,
+                                t.OrderIndex
+                            })
+                            .ToList(),
+                        Lessons = c.Lessons
+                            .Where(l => l.Status == "published")
+                            .OrderBy(l => l.OrderIndex)
+                            .Select(l => new LearnerLessonSummaryDto
+                            {
+                                Id = l.Id,
+                                TopicId = l.TopicId,
+                                TopicTitle = l.Topic != null ? l.Topic.Title : null,
+                                Title = l.Title,
+                                Slug = l.Slug,
+                                OrderIndex = l.OrderIndex,
+                                Status = l.Status,
+                                ContentType = "video",
+                                HasVideo = l.Videos.Any(v => v.IsPublished),
+                                VideoProvider = l.Videos.Where(v => v.IsPublished && v.EmbedAllowed).Select(v => v.Provider).FirstOrDefault()
+                                    ?? (l.Videos.Any() ? "youtube" : null),
+                                YouTubeVideoId = l.Videos.Where(v => v.IsPublished && v.EmbedAllowed).Select(v => v.YouTubeVideoId).FirstOrDefault()
+                            })
+                            .ToList()
+                    })
+                    .ToList()
+            })
+            .FirstOrDefaultAsync(ct);
 
         if (subject == null)
             throw new NotFoundException($"Môn học '{subjectId}' không tồn tại hoặc đã ngừng kích hoạt.");
 
         var activeChapters = subject.Chapters
-            .Where(c => c.IsActive)
-            .OrderBy(c => c.OrderIndex)
-            .Select(c =>
+            .Select(c => new LearnerChapterDto
             {
-                var publishedLessons = c.Lessons
-                    .Where(l => l.Status == "published")
-                    .OrderBy(l => l.OrderIndex)
-                    .Select(l =>
-                    {
-                        var primaryVideo = l.Videos.FirstOrDefault(v => v.IsPublished && v.EmbedAllowed);
-                        return new LearnerLessonSummaryDto
-                        {
-                            Id = l.Id,
-                            TopicId = l.TopicId,
-                            TopicTitle = l.Topic?.Title,
-                            Title = l.Title,
-                            Slug = l.Slug,
-                            OrderIndex = l.OrderIndex,
-                            Status = l.Status,
-                            ContentType = "video",
-                            HasVideo = l.Videos.Any(v => v.IsPublished),
-                            VideoProvider = primaryVideo?.Provider ?? (l.Videos.Any() ? "youtube" : null),
-                            YouTubeVideoId = primaryVideo?.YouTubeVideoId
-                        };
-                    })
-                    .ToList();
-
-                var activeTopics = c.Topics
-                    .Where(t => t.IsActive)
-                    .OrderBy(t => t.OrderIndex)
-                    .Select(t => new LearnerTopicDto
-                    {
-                        Id = t.Id,
-                        ChapterId = t.ChapterId,
-                        Title = t.Title,
-                        Description = t.Description ?? string.Empty,
-                        OrderIndex = t.OrderIndex,
-                        Lessons = publishedLessons.Where(l => l.TopicId == t.Id).ToList()
-                    })
-                    .ToList();
-
-                return new LearnerChapterDto
+                Id = c.Id,
+                SubjectId = c.SubjectId,
+                Title = c.Title,
+                Description = c.Description,
+                OrderIndex = c.OrderIndex,
+                Status = c.Status,
+                SourceName = c.SourceName,
+                SourceUrl = c.SourceUrl,
+                Topics = c.Topics.Select(t => new LearnerTopicDto
                 {
-                    Id = c.Id,
-                    SubjectId = c.SubjectId,
-                    Title = c.Title,
-                    Description = c.Description ?? string.Empty,
-                    OrderIndex = c.OrderIndex,
-                    Status = c.Status,
-                    SourceName = c.SourceName,
-                    SourceUrl = c.SourceUrl,
-                    Topics = activeTopics,
-                    Lessons = publishedLessons
-                };
+                    Id = t.Id,
+                    ChapterId = t.ChapterId,
+                    Title = t.Title,
+                    Description = t.Description,
+                    OrderIndex = t.OrderIndex,
+                    Lessons = c.Lessons.Where(l => l.TopicId == t.Id).ToList()
+                }).ToList(),
+                Lessons = c.Lessons
             })
             .ToList();
 
@@ -178,7 +193,7 @@ public class StudentCurriculumService : ILearnerCurriculumService
             Name = subject.Name,
             Code = subject.Code,
             Grade = subject.Grade,
-            Description = subject.Description ?? string.Empty,
+            Description = subject.Description,
             OrderIndex = subject.OrderIndex,
             ChapterCount = activeChapters.Count,
             LessonCount = totalPublishedLessons,

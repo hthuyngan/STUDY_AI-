@@ -176,6 +176,14 @@ export default function ContentAssessmentsPage() {
 
       const res = await contentRequest<unknown>(`/api/v1/content/assessments?${params.toString()}`, { signal })
       const paged = expectPaged<AssessmentItem>(res, 'đề kiểm tra')
+      if (paged.items.length === 0 && listPage > 1) {
+        const lastValidPage = paged.total > 0 ? Math.max(1, Math.ceil(paged.total / listPageSize)) : 1
+        if (lastValidPage !== listPage) {
+          setListTotal(paged.total)
+          setListPage(lastValidPage)
+          return
+        }
+      }
       setItems(paged.items)
       setListTotal(paged.total)
     } catch (err) {

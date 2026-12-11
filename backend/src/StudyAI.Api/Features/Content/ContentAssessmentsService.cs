@@ -248,6 +248,7 @@ public class ContentAssessmentsService : IContentAssessmentsService
 
         var rows = await query
             .OrderByDescending(a => a.UpdatedAt)
+            .ThenBy(a => a.Id)
             .Skip((safePage - 1) * safePageSize)
             .Take(safePageSize)
             .Select(a => new

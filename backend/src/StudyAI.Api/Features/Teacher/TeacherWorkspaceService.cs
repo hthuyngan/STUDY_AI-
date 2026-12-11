@@ -76,24 +76,112 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
 
     public async Task<List<TeacherAssessmentSourceDto>> GetPublishedAssessmentSourcesAsync(CancellationToken ct = default)
     {
-        var assessments = await QueryAssessmentsWithFullGraph()
+        var rows = await _db.ContentAssessments.AsNoTracking()
             .Where(a => a.Status == "published" && a.AssessmentPurpose == StudyAI.Models.AssessmentPurposes.ExamTemplate)
             .OrderBy(a => a.Title)
             .ThenBy(a => a.Id)
+            .Select(a => new
+            {
+                a.Id,
+                a.Title,
+                a.AssessmentPurpose,
+                a.TemplateScope,
+                a.Status,
+                a.ChapterId,
+                a.LessonId,
+                a.DurationMinutes,
+                Chapter = a.Chapter == null ? null : new
+                {
+                    a.Chapter.Id,
+                    a.Chapter.Title,
+                    a.Chapter.IsActive,
+                    a.Chapter.Status,
+                    a.Chapter.SubjectId,
+                    EditionStatus = a.Chapter.CurriculumEdition != null ? a.Chapter.CurriculumEdition.Status : null,
+                    CurriculumStatus = a.Chapter.CurriculumEdition != null && a.Chapter.CurriculumEdition.Curriculum != null ? a.Chapter.CurriculumEdition.Curriculum.Status : null,
+                    GradeStatus = a.Chapter.CurriculumEdition != null && a.Chapter.CurriculumEdition.Curriculum != null && a.Chapter.CurriculumEdition.Curriculum.GradeLevel != null ? a.Chapter.CurriculumEdition.Curriculum.GradeLevel.Status : null,
+                    SubjectStatus = a.Chapter.CurriculumEdition != null && a.Chapter.CurriculumEdition.Curriculum != null && a.Chapter.CurriculumEdition.Curriculum.Subject != null ? a.Chapter.CurriculumEdition.Curriculum.Subject.Status : null,
+                },
+                Lesson = a.Lesson == null ? null : new
+                {
+                    a.Lesson.Id,
+                    a.Lesson.Title,
+                    a.Lesson.Status,
+                    a.Lesson.ChapterId,
+                    Chapter = a.Lesson.Chapter == null ? null : new
+                    {
+                        a.Lesson.Chapter.Id,
+                        a.Lesson.Chapter.Title,
+                        a.Lesson.Chapter.IsActive,
+                        a.Lesson.Chapter.Status,
+                        a.Lesson.Chapter.SubjectId,
+                        EditionStatus = a.Lesson.Chapter.CurriculumEdition != null ? a.Lesson.Chapter.CurriculumEdition.Status : null,
+                        CurriculumStatus = a.Lesson.Chapter.CurriculumEdition != null && a.Lesson.Chapter.CurriculumEdition.Curriculum != null ? a.Lesson.Chapter.CurriculumEdition.Curriculum.Status : null,
+                        GradeStatus = a.Lesson.Chapter.CurriculumEdition != null && a.Lesson.Chapter.CurriculumEdition.Curriculum != null && a.Lesson.Chapter.CurriculumEdition.Curriculum.GradeLevel != null ? a.Lesson.Chapter.CurriculumEdition.Curriculum.GradeLevel.Status : null,
+                        SubjectStatus = a.Lesson.Chapter.CurriculumEdition != null && a.Lesson.Chapter.CurriculumEdition.Curriculum != null && a.Lesson.Chapter.CurriculumEdition.Curriculum.Subject != null ? a.Lesson.Chapter.CurriculumEdition.Curriculum.Subject.Status : null,
+                    }
+                },
+                AssessmentQuestionCount = a.AssessmentQuestions.Count(),
+                LegacyQuestionCount = a.Questions.Count(q => !q.IsDeleted),
+                InvalidPinnedCount = a.AssessmentQuestions.Count(aq =>
+                    aq.Points <= 0 ||
+                    aq.Question == null ||
+                    aq.Question.IsDeleted ||
+                    aq.Question.Status != "published" ||
+                    aq.PinnedVersion != aq.Question.Version ||
+                    string.IsNullOrEmpty(aq.PinnedFingerprint) ||
+                    string.IsNullOrEmpty(aq.Question.ContentFingerprint) ||
+                    aq.PinnedFingerprint.ToLower() != aq.Question.ContentFingerprint.ToLower() ||
+                    string.IsNullOrEmpty(aq.PinnedQuestionType) ||
+                    string.IsNullOrEmpty(aq.PinnedOptionsJson) ||
+                    string.IsNullOrEmpty(aq.PinnedCorrectAnswer) ||
+                    aq.PinnedQuestionType.ToLower() != aq.Question.Type.ToLower() ||
+                    aq.PinnedOptionsJson != aq.Question.OptionsJson ||
+                    aq.PinnedCorrectAnswer != aq.Question.CorrectAnswer),
+                InvalidLegacyCount = a.Questions.Count(q => !q.IsDeleted && q.Status != "published")
+            })
             .ToListAsync(ct);
-        return assessments.Where(a => Features.Content.AssessmentPublicationReadiness.Evaluate(a).Count == 0)
-            .Select(a => new TeacherAssessmentSourceDto
-        {
-            Id = a.Id,
-            Title = string.IsNullOrWhiteSpace(a.Title) ? (string.IsNullOrWhiteSpace(a.Lesson?.Title) ? $"Đề {a.Id}" : a.Lesson?.Title ?? $"Đề {a.Id}") : a.Title,
-            AssessmentPurpose = a.AssessmentPurpose,
-            TemplateScope = a.TemplateScope,
-            LessonTitle = a.Lesson?.Title ?? (a.TemplateScope == StudyAI.Models.TemplateScopes.Curriculum ? "Tổng hợp Toán 12" : a.Chapter?.Title ?? string.Empty),
-            ChapterId = a.ChapterId ?? a.Lesson?.ChapterId,
-            ChapterName = a.Chapter?.Title ?? a.Lesson?.Chapter?.Title,
-            QuestionCount = a.AssessmentQuestions.Count > 0 ? a.AssessmentQuestions.Count : a.Questions.Count(q => !q.IsDeleted),
-            DurationMinutes = a.DurationMinutes,
-        }).ToList();
+
+        return rows
+            .Where(r =>
+            {
+                var scope = string.IsNullOrWhiteSpace(r.TemplateScope) ? StudyAI.Models.TemplateScopes.Lesson : r.TemplateScope.Trim().ToLowerInvariant();
+                if (scope == StudyAI.Models.TemplateScopes.Lesson)
+                {
+                    if (r.Lesson == null || r.Lesson.Status != "published") return false;
+                    if (r.Lesson.Chapter == null || !r.Lesson.Chapter.IsActive || r.Lesson.Chapter.Status != "published") return false;
+                    if (r.Lesson.Chapter.EditionStatus != null && (r.Lesson.Chapter.EditionStatus != "published" || r.Lesson.Chapter.CurriculumStatus != "published")) return false;
+                    if (r.Lesson.Chapter.GradeStatus == "archived" || r.Lesson.Chapter.SubjectStatus == "archived") return false;
+                }
+                else if (scope == StudyAI.Models.TemplateScopes.Chapter)
+                {
+                    var ch = r.Chapter ?? r.Lesson?.Chapter;
+                    if (ch == null || !ch.IsActive || ch.Status != "published") return false;
+                    if (ch.EditionStatus != null && (ch.EditionStatus != "published" || ch.CurriculumStatus != "published")) return false;
+                    if (ch.GradeStatus == "archived" || ch.SubjectStatus == "archived") return false;
+                }
+                if (r.AssessmentQuestionCount > 0)
+                {
+                    if (r.InvalidPinnedCount > 0) return false;
+                }
+                else if (r.LegacyQuestionCount == 0 || r.InvalidLegacyCount > 0)
+                {
+                    return false;
+                }
+                return true;
+            })
+            .Select(r => new TeacherAssessmentSourceDto
+            {
+                Id = r.Id,
+                Title = string.IsNullOrWhiteSpace(r.Title) ? (string.IsNullOrWhiteSpace(r.Lesson?.Title) ? $"Đề {r.Id}" : r.Lesson!.Title) : r.Title,
+                AssessmentPurpose = r.AssessmentPurpose,
+                TemplateScope = r.TemplateScope,
+                LessonTitle = r.Lesson?.Title ?? (r.TemplateScope == StudyAI.Models.TemplateScopes.Curriculum ? "Tổng hợp Toán 12" : r.Chapter?.Title ?? string.Empty),
+                ChapterId = r.ChapterId ?? r.Lesson?.ChapterId,
+                ChapterName = r.Chapter?.Title ?? r.Lesson?.Chapter?.Title,
+                QuestionCount = r.AssessmentQuestionCount > 0 ? r.AssessmentQuestionCount : r.LegacyQuestionCount,
+                DurationMinutes = r.DurationMinutes,
+            }).ToList();
     }
 
     public async Task<List<TeacherExamDto>> GetExamsAsync(string teacherUserId, bool isAdmin, string? classroomId = null, CancellationToken ct = default)

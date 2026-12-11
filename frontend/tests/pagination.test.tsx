@@ -1,0 +1,177 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+
+const contentMocks = vi.hoisted(() => ({
+  contentRequest: vi.fn(),
+}))
+
+vi.mock('../src/content/contentApi', async importOriginal => {
+  const actual = await importOriginal<typeof import('../src/content/contentApi')>()
+  return { ...actual, contentRequest: contentMocks.contentRequest }
+})
+
+const studentApiMocks = vi.hoisted(() => ({
+  getAssignmentsPaged: vi.fn(),
+  getAssignments: vi.fn(),
+  getBlueprints: vi.fn(),
+  getClassrooms: vi.fn(),
+  getMyTickets: vi.fn(),
+  getMyTicket: vi.fn(),
+  getMistakes: vi.fn(),
+  joinClassroom: vi.fn(),
+  resolveMistake: vi.fn(),
+  replyToMyTicket: vi.fn(),
+  studentGet: vi.fn(),
+  submitAssignment: vi.fn(),
+  getAssessmentAttempt: vi.fn(),
+}))
+
+vi.mock('../src/student/studentApi', () => ({ ...studentApiMocks }))
+vi.mock('../src/content/MathRenderer', () => ({ default: ({ content }: { content: string }) => <span>{content}</span> }))
+vi.mock('../src/content/MathEditor', () => ({ default: ({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) => <label>{label}<textarea value={value} onChange={e => onChange(e.target.value)} /></label> }))
+
+import ContentAssessmentsPage from '../src/content/ContentAssessmentsPage'
+import TeacherAssignmentsPage from '../src/teacher/TeacherAssignmentsPage'
+import { Assignments as StudentAssignmentsPage } from '../src/student/StudentSelfServicePages'
+
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+})
+
+describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
+  it('ContentAssessmentsPage sends paged params, resets to page 1 on filter change, and clamps empty page 2 after delete (21 -> 20)', async () => {
+    let totalCount = 21
+    contentMocks.contentRequest.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.startsWith('/api/v1/content/chapters')) return { items: [{ id: 'ch1', title: 'Chương 1' }], totalCount: 1 }
+      if (url.startsWith('/api/v1/content/lessons')) return { items: [{ id: 'les1', title: 'Bài 1', chapterId: 'ch1' }], totalCount: 1 }
+      if (init?.method === 'DELETE') {
+        totalCount = 20
+        return { archived: false }
+      }
+      if (url.startsWith('/api/v1/content/assessments')) {
+        const parsed = new URL(url, 'http://localhost')
+        const page = Number(parsed.searchParams.get('page') ?? '1')
+        if (page === 2 && totalCount === 20) {
+          return { items: [], totalCount: 20, page: 2, pageSize: 20 }
+        }
+        if (page === 2) {
+          return {
+            items: [{ id: 'asm-21', title: 'Đề số 21', assessmentPurpose: 'lesson_assessment', templateScope: 'lesson', status: 'draft', questionCount: 5, durationMinutes: 30, isUsed: false }],
+            totalCount: 21,
+            page: 2,
+            pageSize: 20,
+          }
+        }
+        return {
+          items: [{ id: 'asm-1', title: 'Đề số 1', assessmentPurpose: 'lesson_assessment', templateScope: 'lesson', status: 'draft', questionCount: 5, durationMinutes: 30, isUsed: false }],
+          totalCount,
+          page: 1,
+          pageSize: 20,
+        }
+      }
+      return {}
+    })
+
+    render(<ContentAssessmentsPage />)
+
+    await screen.findByText('Đề số 1')
+    expect(contentMocks.contentRequest).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/content/assessments?assessmentPurpose=lesson_assessment&page=1&pageSize=20'),
+      expect.anything(),
+    )
+
+    // Go to page 2 (item #21)
+    fireEvent.click(screen.getByRole('button', { name: /Trang sau/i }))
+    await screen.findByText('Đề số 21')
+
+    // Delete item #21 -> total becomes 20 -> page 2 returns empty -> clamps to page 1
+    fireEvent.click(screen.getByRole('button', { name: /^Xóa$/i }))
+    const confirmDeleteBtn = await screen.findByRole('button', { name: /Xác nhận xóa/i })
+    fireEvent.click(confirmDeleteBtn)
+
+    await screen.findByText('Đề số 1')
+    expect(screen.getByText(/20 đề phù hợp/i)).toBeTruthy()
+  })
+
+  it('TeacherAssignmentsPage uses server-side pagination for assignments & exams and passes filters to backend', async () => {
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/teacher/classrooms') return [{ id: 'cls1', name: 'Toán 12A1' }]
+      if (url === '/api/v1/teacher/workspace/assessment-sources') return []
+      if (url.startsWith('/api/v1/assignments')) {
+        const parsed = new URL(url, 'http://localhost')
+        const page = Number(parsed.searchParams.get('page') ?? '1')
+        return {
+          items: [{ id: `asg-${page}`, title: `Bài tập trang ${page}`, classroomId: 'cls1', classroomName: 'Toán 12A1', dueDate: '2026-12-30T10:00:00Z', maxScore: 10, status: 'active', submissionsCount: 2, totalStudents: 30 }],
+          totalCount: 25,
+          page,
+          pageSize: 20,
+        }
+      }
+      if (url.startsWith('/api/v1/teacher/workspace/exams')) {
+        return {
+          items: [{ id: 'ex1', classroomId: 'cls1', title: 'Đề kiểm tra 1', durationMinutes: 45, shuffleQuestions: true, publishResults: false, status: 'published' }],
+          totalCount: 22,
+          page: 1,
+          pageSize: 20,
+        }
+      }
+      return []
+    })
+
+    render(<TeacherAssignmentsPage />)
+
+    await screen.findByText('Bài tập trang 1')
+    expect(contentMocks.contentRequest).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/assignments?page=1&pageSize=20&status=non-archived'),
+      expect.anything(),
+    )
+    expect(contentMocks.contentRequest).toHaveBeenCalledWith(
+      expect.stringContaining('/api/v1/teacher/workspace/exams?page=1&pageSize=20'),
+      expect.anything(),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Trang sau/i }))
+    await screen.findByText('Bài tập trang 2')
+
+    fireEvent.change(screen.getByLabelText('Lọc lớp'), { target: { value: 'cls1' } })
+    await waitFor(() => {
+      expect(contentMocks.contentRequest).toHaveBeenCalledWith(
+        expect.stringContaining('page=1&pageSize=20&status=non-archived&classroomId=cls1'),
+        expect.anything(),
+      )
+    })
+  })
+
+  it('Student Assignments uses getAssignmentsPaged and renders pagination controls when totalCount > 20', async () => {
+    studentApiMocks.getAssignmentsPaged.mockImplementation(async ({ page }: { page: number; pageSize: number }) => ({
+      items: [
+        {
+          id: `st-asg-${page}`,
+          classroomId: 'cls1',
+          classroomName: '12A1',
+          createdByTeacherName: 'Thầy A',
+          title: `Bài tập HS ${page}`,
+          dueDate: '2026-12-30T10:00:00Z',
+          maxScore: 10,
+          status: 'active',
+          mySubmission: page === 1 ? { id: 'sub1', assignmentId: 'st-asg-1', status: 'graded', score: 9.5, feedback: 'Tốt' } : null,
+        },
+      ],
+      totalCount: 25,
+      page,
+      pageSize: 20,
+      totalPages: 2,
+    }))
+
+    render(<StudentAssignmentsPage />)
+
+    await screen.findByText('Bài tập HS 1')
+    expect(screen.getByText('Đã chấm')).toBeTruthy()
+    expect(studentApiMocks.getAssignmentsPaged).toHaveBeenCalledWith({ page: 1, pageSize: 20 }, expect.anything())
+
+    fireEvent.click(screen.getByRole('button', { name: /Trang sau/i }))
+    await screen.findByText('Bài tập HS 2')
+    expect(studentApiMocks.getAssignmentsPaged).toHaveBeenCalledWith({ page: 2, pageSize: 20 }, expect.anything())
+  })
+})

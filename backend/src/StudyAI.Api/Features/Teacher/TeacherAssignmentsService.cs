@@ -44,7 +44,10 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
 
         if (!string.IsNullOrWhiteSpace(status) && status != "all")
         {
-            query = query.Where(a => a.Status == status);
+            if (status == "non-archived")
+                query = query.Where(a => a.Status != "archived");
+            else
+                query = query.Where(a => a.Status == status);
         }
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -126,7 +129,8 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
         if (string.IsNullOrEmpty(userId)) throw new UnauthorizedException();
 
         var query = BuildAssignmentsQuery(userId, userRole, classroomId, null, null)
-            .OrderByDescending(a => a.CreatedAt);
+            .OrderByDescending(a => a.CreatedAt)
+            .ThenBy(a => a.Id);
 
         return await ProjectAssignments(query, userId, !IsTeacherRole(userRole))
             .ToListAsync(cancellationToken);
@@ -151,6 +155,7 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
         var total = await baseQuery.CountAsync(cancellationToken);
         var pagedQuery = baseQuery
             .OrderByDescending(a => a.CreatedAt)
+            .ThenBy(a => a.Id)
             .Skip((safePage - 1) * safePageSize)
             .Take(safePageSize);
 
@@ -431,7 +436,8 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
         var query = _db.Assignments
             .AsNoTracking()
             .Where(a => a.ClassroomId == classroomId && (canViewDrafts || a.Status != "draft"))
-            .OrderByDescending(a => a.CreatedAt);
+            .OrderByDescending(a => a.CreatedAt)
+            .ThenBy(a => a.Id);
 
         return await ProjectAssignments(query, userId, !canViewDrafts)
             .ToListAsync(cancellationToken);

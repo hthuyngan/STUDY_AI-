@@ -254,6 +254,7 @@ public class ContentQuestionsService : IContentQuestionsService
         var questions = await query
             .OrderBy(q => q.OrderIndex)
             .ThenByDescending(q => q.CreatedAt)
+            .ThenBy(q => q.Id)
             .Skip((Math.Max(1, page) - 1) * Math.Clamp(pageSize, 1, 100))
             .Take(Math.Clamp(pageSize, 1, 100))
             .ToListAsync(ct);

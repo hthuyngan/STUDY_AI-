@@ -1,0 +1,535 @@
+{
+  "timestamp": "2026-12-11T16:09:42.726Z",
+  "frontendUrl": "http://127.0.0.1:4173/",
+  "apiBase": "http://127.0.0.1:4173",
+  "roles": [
+    {
+      "role": "admin",
+      "loginReadyMs": 25054,
+      "steps": {
+        "dashboard": "Trung tâm quản trị",
+        "usersNav": true,
+        "teachersNav": true,
+        "financeNav": true,
+        "auditNav": true
+      },
+      "apiCallCount": 23,
+      "httpErrorCount": 1,
+      "httpErrors": [
+        {
+          "url": "/api/v1/auth/refresh",
+          "method": "POST",
+          "status": 401,
+          "bytes": 73
+        }
+      ],
+      "consoleErrorCount": 2,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pageErrorCount": 0,
+      "pageErrors": [],
+      "responsive": {
+        "desktop_1440": {
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "overflowX": false
+        },
+        "tablet_768": {
+          "scrollWidth": 768,
+          "innerWidth": 768,
+          "overflowX": false
+        },
+        "mobile_390": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflowX": false
+        }
+      },
+      "sampleApiCalls": [
+        {
+          "url": "/api/v1/auth/refresh",
+          "method": "POST",
+          "status": 401,
+          "bytes": 73
+        },
+        {
+          "url": "/api/v1/admin/dashboard?range=7d",
+          "method": "GET",
+          "status": 200,
+          "bytes": 6943
+        },
+        {
+          "url": "/api/v1/admin/analytics?range=7d",
+          "method": "GET",
+          "status": 200,
+          "bytes": 0
+        },
+        {
+          "url": "/api/v1/admin/users?includeDeleted=false&page=1&pageSize=10&sortBy=createdAt&sortOrder=desc",
+          "method": "GET",
+          "status": 200,
+          "bytes": 3007
+        },
+        {
+          "url": "/api/v1/admin/analytics?range=30d",
+          "method": "GET",
+          "status": 200,
+          "bytes": 6064
+        },
+        {
+          "url": "/api/v1/admin/support/tickets/stats",
+          "method": "GET",
+          "status": 200,
+          "bytes": 42
+        },
+        {
+          "url": "/api/v1/payments/admin/audit",
+          "method": "GET",
+          "status": 200,
+          "bytes": 2
+        },
+        {
+          "url": "/api/v1/payments/admin/late-transfers",
+          "method": "GET",
+          "status": 200,
+          "bytes": 2
+        },
+        {
+          "url": "/api/v1/payments/admin/reconciliation",
+          "method": "GET",
+          "status": 200,
+          "bytes": 30
+        },
+        {
+          "url": "/api/v1/payments/admin/orders?page=1&pageSize=1",
+          "method": "GET",
+          "status": 200,
+          "bytes": 44
+        },
+        {
+          "url": "/api/v1/payments/admin/orders?status=confirmed&page=1&pageSize=1",
+          "method": "GET",
+          "status": 200,
+          "bytes": 44
+        },
+        {
+          "url": "/api/v1/payments/admin/orders?page=1&pageSize=25",
+          "method": "GET",
+          "status": 200,
+          "bytes": 45
+        },
+        {
+          "url": "/api/v1/payments/admin/orders?status=awaiting_verification&page=1&pageSize=1",
+          "method": "GET",
+          "status": 200,
+          "bytes": 44
+        },
+        {
+          "url": "/api/v1/payments/admin/orders?status=rejected&page=1&pageSize=1",
+          "method": "GET",
+          "status": 200,
+          "bytes": 44
+        },
+        {
+          "url": "/api/v1/payments/admin/audit",
+          "method": "GET",
+          "status": 200,
+          "bytes": 2
+        },
+        {
+          "url": "/api/v1/payments/admin/late-transfers",
+          "method": "GET",
+          "status": 200,
+          "bytes": 2
+        },
+        {
+          "url": "/api/v1/payments/admin/reconciliation",
+          "method": "GET",
+          "status": 200,
+          "bytes": 30
+        },
+        {
+          "url": "/api/v1/payments/admin/orders?page=1&pageSize=25",
+          "method": "GET",
+          "status": 200,
+          "bytes": 45
+        },
+        {
+          "url": "/api/v1/payments/admin/orders?status=confirmed&page=1&pageSize=1",
+          "method": "GET",
+          "status": 200,
+          "bytes": 44
+        },
+        {
+          "url": "/api/v1/payments/admin/orders?page=1&pageSize=1",
+          "method": "GET",
+          "status": 200,
+          "bytes": 44
+        },
+        {
+          "url": "/api/v1/payments/admin/orders?status=awaiting_verification&page=1&pageSize=1",
+          "method": "GET",
+          "status": 200,
+          "bytes": 44
+        },
+        {
+          "url": "/api/v1/payments/admin/orders?status=rejected&page=1&pageSize=1",
+          "method": "GET",
+          "status": 200,
+          "bytes": 44
+        },
+        {
+          "url": "/api/v1/admin/audit-logs?page=1&pageSize=20",
+          "method": "GET",
+          "status": 200,
+          "bytes": 5831
+        }
+      ]
+    },
+    {
+      "role": "content",
+      "loginReadyMs": 1913,
+      "steps": {
+        "dashboard": "Tổng quan nội dung",
+        "questionsNav": true,
+        "assessmentsNav": true,
+        "templateTabClicked": true,
+        "templatePage2Clicked": true
+      },
+      "apiCallCount": 10,
+      "httpErrorCount": 2,
+      "httpErrors": [
+        {
+          "url": "/api/v1/auth/refresh",
+          "method": "POST",
+          "status": 401,
+          "bytes": 0
+        },
+        {
+          "url": "/api/v1/auth/refresh",
+          "method": "POST",
+          "status": 401,
+          "bytes": 73
+        }
+      ],
+      "consoleErrorCount": 2,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pageErrorCount": 0,
+      "pageErrors": [],
+      "responsive": {
+        "desktop_1440": {
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "overflowX": false
+        },
+        "tablet_768": {
+          "scrollWidth": 768,
+          "innerWidth": 768,
+          "overflowX": false
+        },
+        "mobile_390": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflowX": false
+        }
+      },
+      "sampleApiCalls": [
+        {
+          "url": "/api/v1/auth/refresh",
+          "method": "POST",
+          "status": 401,
+          "bytes": 0
+        },
+        {
+          "url": "/api/v1/auth/refresh",
+          "method": "POST",
+          "status": 401,
+          "bytes": 73
+        },
+        {
+          "url": "/api/v1/content/questions?page=1&pageSize=20",
+          "method": "GET",
+          "status": 200,
+          "bytes": 45510
+        },
+        {
+          "url": "/api/v1/content/assessments?assessmentPurpose=lesson_assessment&page=1&pageSize=20",
+          "method": "GET",
+          "status": 200,
+          "bytes": 3350
+        },
+        {
+          "url": "/api/v1/content/chapters?page=1&pageSize=100",
+          "method": "GET",
+          "status": 200,
+          "bytes": 3855
+        },
+        {
+          "url": "/api/v1/content/chapters?page=1&pageSize=100",
+          "method": "GET",
+          "status": 200,
+          "bytes": 3855
+        },
+        {
+          "url": "/api/v1/content/chapters?page=1&pageSize=100",
+          "method": "GET",
+          "status": 200,
+          "bytes": 3855
+        },
+        {
+          "url": "/api/v1/content/assessments?assessmentPurpose=exam_template&page=1&pageSize=20",
+          "method": "GET",
+          "status": 200,
+          "bytes": 12922
+        },
+        {
+          "url": "/api/v1/content/chapters?page=1&pageSize=100",
+          "method": "GET",
+          "status": 200,
+          "bytes": 3855
+        },
+        {
+          "url": "/api/v1/content/assessments?assessmentPurpose=exam_template&page=2&pageSize=20",
+          "method": "GET",
+          "status": 200,
+          "bytes": 9531
+        }
+      ]
+    },
+    {
+      "role": "teacher",
+      "loginReadyMs": 1868,
+      "steps": {
+        "dashboard": "Tổng quan giảng dạy",
+        "classroomsNav": true,
+        "assignmentsNav": true,
+        "examTabClicked": true
+      },
+      "apiCallCount": 11,
+      "httpErrorCount": 2,
+      "httpErrors": [
+        {
+          "url": "/api/v1/auth/refresh",
+          "method": "POST",
+          "status": 401,
+          "bytes": 0
+        },
+        {
+          "url": "/api/v1/auth/refresh",
+          "method": "POST",
+          "status": 401,
+          "bytes": 73
+        }
+      ],
+      "consoleErrorCount": 2,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pageErrorCount": 0,
+      "pageErrors": [],
+      "responsive": {
+        "desktop_1440": {
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "overflowX": false
+        },
+        "tablet_768": {
+          "scrollWidth": 768,
+          "innerWidth": 768,
+          "overflowX": false
+        },
+        "mobile_390": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflowX": false
+        }
+      },
+      "sampleApiCalls": [
+        {
+          "url": "/api/v1/auth/refresh",
+          "method": "POST",
+          "status": 401,
+          "bytes": 0
+        },
+        {
+          "url": "/api/v1/auth/refresh",
+          "method": "POST",
+          "status": 401,
+          "bytes": 73
+        },
+        {
+          "url": "/api/v1/teacher/classrooms",
+          "method": "GET",
+          "status": 200,
+          "bytes": 2
+        },
+        {
+          "url": "/api/v1/teacher/submissions",
+          "method": "GET",
+          "status": 200,
+          "bytes": 2
+        },
+        {
+          "url": "/api/v1/teacher/workspace/schedule",
+          "method": "GET",
+          "status": 200,
+          "bytes": 2
+        },
+        {
+          "url": "/api/v1/teacher/alerts",
+          "method": "GET",
+          "status": 200,
+          "bytes": 2
+        },
+        {
+          "url": "/api/v1/classrooms",
+          "method": "GET",
+          "status": 200,
+          "bytes": 2
+        },
+        {
+          "url": "/api/v1/teacher/classrooms",
+          "method": "GET",
+          "status": 200,
+          "bytes": 2
+        },
+        {
+          "url": "/api/v1/teacher/workspace/exams?page=1&pageSize=20",
+          "method": "GET",
+          "status": 200,
+          "bytes": 109
+        },
+        {
+          "url": "/api/v1/assignments?page=1&pageSize=20&status=non-archived",
+          "method": "GET",
+          "status": 200,
+          "bytes": 109
+        },
+        {
+          "url": "/api/v1/teacher/workspace/assessment-sources",
+          "method": "GET",
+          "status": 200,
+          "bytes": 2
+        }
+      ]
+    },
+    {
+      "role": "student",
+      "loginReadyMs": 2069,
+      "steps": {
+        "dashboard": "Chào Learner",
+        "curriculumNav": true,
+        "questionBankNav": false,
+        "assignmentsNav": true
+      },
+      "apiCallCount": 10,
+      "httpErrorCount": 2,
+      "httpErrors": [
+        {
+          "url": "/api/v1/auth/refresh",
+          "method": "POST",
+          "status": 401,
+          "bytes": 0
+        },
+        {
+          "url": "/api/v1/auth/refresh",
+          "method": "POST",
+          "status": 401,
+          "bytes": 73
+        }
+      ],
+      "consoleErrorCount": 2,
+      "consoleErrors": [
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+        "Failed to load resource: the server responded with a status of 401 (Unauthorized)"
+      ],
+      "pageErrorCount": 0,
+      "pageErrors": [],
+      "responsive": {
+        "desktop_1440": {
+          "scrollWidth": 1440,
+          "innerWidth": 1440,
+          "overflowX": false
+        },
+        "tablet_768": {
+          "scrollWidth": 768,
+          "innerWidth": 768,
+          "overflowX": false
+        },
+        "mobile_390": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflowX": false
+        }
+      },
+      "sampleApiCalls": [
+        {
+          "url": "/api/v1/auth/refresh",
+          "method": "POST",
+          "status": 401,
+          "bytes": 0
+        },
+        {
+          "url": "/api/v1/auth/refresh",
+          "method": "POST",
+          "status": 401,
+          "bytes": 73
+        },
+        {
+          "url": "/api/v1/curriculum/subjects?grade=12",
+          "method": "GET",
+          "status": 200,
+          "bytes": 226
+        },
+        {
+          "url": "/api/v1/ai/learning-path?subjectId=sub_math12",
+          "method": "GET",
+          "status": 200,
+          "bytes": 0
+        },
+        {
+          "url": "/api/v1/auth/refresh",
+          "method": "POST",
+          "status": 200,
+          "bytes": 807
+        },
+        {
+          "url": "/api/v1/curriculum/subjects?grade=12",
+          "method": "GET",
+          "status": 200,
+          "bytes": 226
+        },
+        {
+          "url": "/api/v1/practice/dashboard-stats",
+          "method": "GET",
+          "status": 200,
+          "bytes": 357
+        },
+        {
+          "url": "/api/v1/ai/learning-path?subjectId=sub_math12",
+          "method": "GET",
+          "status": 200,
+          "bytes": 2205
+        },
+        {
+          "url": "/api/v1/ai/knowledge-profile?subjectId=sub_math12",
+          "method": "GET",
+          "status": 200,
+          "bytes": 1515
+        },
+        {
+          "url": "/api/v1/assignments?page=1&pageSize=20",
+          "method": "GET",
+          "status": 200,
+          "bytes": 109
+        }
+      ]
+    }
+  ]
+}

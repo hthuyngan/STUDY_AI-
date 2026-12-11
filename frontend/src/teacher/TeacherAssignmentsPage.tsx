@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, Check, Edit3, Eye, Plus, RefreshCw, Trash2, X } from 'lucide-react'
-import { contentRequest, expectArray, expectObject } from '../content/contentApi'
+import { useCallback, useEffect, useState } from 'react'
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, Edit3, Eye, Plus, RefreshCw, Trash2, X } from 'lucide-react'
+import { contentRequest, expectArray, expectObject, expectPaged } from '../content/contentApi'
 import MathEditor from '../content/MathEditor'
 import MathRenderer from '../content/MathRenderer'
 import { teacherStatusClass, teacherStatusLabel } from './teacherStatus'
@@ -46,6 +46,12 @@ export default function TeacherAssignmentsPage() {
   const [classFilter, setClassFilter] = useState('all')
   const [statusFilter, setStatusFilter] = useState('all')
   const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [assignmentPage, setAssignmentPage] = useState(1)
+  const [assignmentTotal, setAssignmentTotal] = useState(0)
+  const [examPage, setExamPage] = useState(1)
+  const [examTotal, setExamTotal] = useState(0)
+  const pageSize = 20
   const [classroomId, setClassroomId] = useState('')
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -58,29 +64,92 @@ export default function TeacherAssignmentsPage() {
   const [publishResultsOnCreate, setPublishResultsOnCreate] = useState(false)
   useTeacherModalLock(formOpen || preview !== null || deleteTarget !== null)
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim())
+      setAssignmentPage(1)
+      setExamPage(1)
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [search])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void (async () => {
+      try {
+        const [classRes, sourceRes] = await Promise.all([
+          contentRequest<unknown>('/api/v1/teacher/classrooms', { signal: controller.signal }),
+          contentRequest<unknown>('/api/v1/teacher/workspace/assessment-sources', { signal: controller.signal }),
+        ])
+        const cls = expectArray<ClassroomRef>(classRes, 'lớp giảng dạy')
+        setClassrooms(cls)
+        setSources(expectArray<AssessmentSource>(sourceRes, 'đề mẫu đã xuất bản'))
+        if (cls[0]) setClassroomId(current => current || cls[0].id || cls[0].classroomId || '')
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return
+        setError(err instanceof Error ? err.message : 'Không tải được danh sách lớp và nguồn đề.')
+      }
+    })()
+    return () => controller.abort()
+  }, [])
+
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)
     setError(null)
     try {
-      const [classRes, assignmentRes, examRes, sourceRes] = await Promise.all([
-        contentRequest<unknown>('/api/v1/teacher/classrooms', { signal }),
-        contentRequest<unknown>('/api/v1/assignments', { signal }),
-        contentRequest<unknown>('/api/v1/teacher/workspace/exams', { signal }),
-        contentRequest<unknown>('/api/v1/teacher/workspace/assessment-sources', { signal }),
+      const aParams = new URLSearchParams({
+        page: String(assignmentPage),
+        pageSize: String(pageSize),
+        status: statusFilter === 'all' ? 'non-archived' : statusFilter,
+      })
+      if (classFilter !== 'all') aParams.set('classroomId', classFilter)
+      if (debouncedSearch) aParams.set('search', debouncedSearch)
+
+      const eParams = new URLSearchParams({
+        page: String(examPage),
+        pageSize: String(pageSize),
+      })
+      if (classFilter !== 'all') eParams.set('classroomId', classFilter)
+      if (statusFilter !== 'all') eParams.set('status', statusFilter)
+      if (debouncedSearch) eParams.set('search', debouncedSearch)
+
+      const [assignmentRes, examRes] = await Promise.all([
+        contentRequest<unknown>(`/api/v1/assignments?${aParams.toString()}`, { signal }),
+        contentRequest<unknown>(`/api/v1/teacher/workspace/exams?${eParams.toString()}`, { signal }),
       ])
-      const cls = expectArray<ClassroomRef>(classRes, 'lớp giảng dạy')
-      setClassrooms(cls)
-      setAssignments(expectArray<AssignmentItem>(assignmentRes, 'bài tập'))
-      setExams(expectArray<ExamItem>(examRes, 'đề kiểm tra'))
-      setSources(expectArray<AssessmentSource>(sourceRes, 'đề mẫu đã xuất bản'))
-      if (cls[0]) setClassroomId(current => current || cls[0].id || cls[0].classroomId || '')
+      const pagedAssignments = expectPaged<AssignmentItem>(assignmentRes, 'bài tập')
+      const pagedExams = expectPaged<ExamItem>(examRes, 'đề kiểm tra')
+
+      let clamped = false
+      if (pagedAssignments.items.length === 0 && assignmentPage > 1) {
+        const lastA = pagedAssignments.total > 0 ? Math.max(1, Math.ceil(pagedAssignments.total / pageSize)) : 1
+        if (lastA !== assignmentPage) {
+          setAssignmentTotal(pagedAssignments.total)
+          setAssignmentPage(lastA)
+          clamped = true
+        }
+      }
+      if (pagedExams.items.length === 0 && examPage > 1) {
+        const lastE = pagedExams.total > 0 ? Math.max(1, Math.ceil(pagedExams.total / pageSize)) : 1
+        if (lastE !== examPage) {
+          setExamTotal(pagedExams.total)
+          setExamPage(lastE)
+          clamped = true
+        }
+      }
+      if (clamped) return
+
+      setAssignments(pagedAssignments.items)
+      setAssignmentTotal(pagedAssignments.total)
+      setExams(pagedExams.items)
+      setExamTotal(pagedExams.total)
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
       setError(err instanceof Error ? err.message : 'Không tải được dữ liệu bài tập và đề kiểm tra.')
     } finally {
       if (!signal?.aborted) setLoading(false)
     }
-  }, [])
+  }, [assignmentPage, examPage, pageSize, classFilter, statusFilter, debouncedSearch])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -248,24 +317,18 @@ export default function TeacherAssignmentsPage() {
     }
   }
 
-  const filteredAssignments = useMemo(() => assignments.filter(item =>
-    (classFilter === 'all' || item.classroomId === classFilter) &&
-    (statusFilter === 'all' ? item.status !== 'archived' : item.status === statusFilter) &&
-    `${item.title} ${item.classroomName ?? ''}`.toLowerCase().includes(search.toLowerCase().trim())
-  ), [assignments, classFilter, statusFilter, search])
-  const filteredExams = useMemo(() => exams.filter(item =>
-    (classFilter === 'all' || item.classroomId === classFilter) && (statusFilter === 'all' || item.status === statusFilter) && item.title.toLowerCase().includes(search.toLowerCase().trim())
-  ), [exams, classFilter, statusFilter, search])
+  const assignmentTotalPages = Math.max(1, Math.ceil(assignmentTotal / pageSize))
+  const examTotalPages = Math.max(1, Math.ceil(examTotal / pageSize))
   const className = (id: string) => classrooms.find(cls => (cls.id ?? cls.classroomId) === id)?.name ?? 'Lớp không xác định'
 
   return <div className="teacher-page teacher-assignments">
     <header className="cm-header"><div><h2>Bài tập và kiểm tra</h2><p>Giao bài theo lớp, theo dõi tiến độ và phát hành đề từ nguồn câu hỏi đã duyệt.</p></div><div className="cm-actions"><button type="button" className="cm-btn" onClick={() => void load()} disabled={loading}><RefreshCw size={16} className={loading ? 'spin' : ''} /> Làm mới</button><button type="button" className="cm-btn cm-btn-primary" onClick={() => openAssignmentEditor(undefined, 'assignments')}><Plus size={16} /> Bài tập mới</button><button type="button" className="cm-btn cm-btn-primary" onClick={() => openAssignmentEditor(undefined, 'exams')}><Plus size={16} /> Kiểm tra mới</button></div></header>
     {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={18} /><div><strong>Không thể hoàn tất thao tác</strong><div>{error}</div></div></div>}
     {notice && <div className="cm-alert cm-alert-success" role="status"><Check size={18} /><div>{notice}</div></div>}
-    <div className="cm-tabs teacher-assignment-tabs" role="tablist" aria-label="Nội dung đánh giá"><button type="button" role="tab" aria-selected={tab === 'assignments'} className={`cm-tab ${tab === 'assignments' ? 'active' : ''}`} onClick={() => { setTab('assignments'); resetForm() }}>Bài tập ({assignments.length})</button><button type="button" role="tab" aria-selected={tab === 'exams'} className={`cm-tab ${tab === 'exams' ? 'active' : ''}`} onClick={() => { setTab('exams'); resetForm() }}>Đề kiểm tra ({exams.length})</button></div>
-    <div className="teacher-filter-row"><label className="teacher-search cm-search-field"><input aria-label="Tìm nội dung" placeholder="Tìm theo tiêu đề…" value={search} onChange={event => setSearch(event.target.value)} /></label><select className="cm-select" aria-label="Lọc lớp" value={classFilter} onChange={event => setClassFilter(event.target.value)}><option value="all">Tất cả lớp</option>{classrooms.map(cls => { const id = cls.id ?? cls.classroomId ?? ''; return <option value={id} key={id}>{cls.name}</option> })}</select><select className="cm-select" aria-label="Lọc trạng thái" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}><option value="all">Tất cả trạng thái</option><option value="draft">Bản nháp</option><option value="active">Đang giao</option><option value="published">Đã phát hành</option><option value="closed">Đã đóng</option><option value="archived">Đã lưu trữ</option></select></div>
+    <div className="cm-tabs teacher-assignment-tabs" role="tablist" aria-label="Nội dung đánh giá"><button type="button" role="tab" aria-selected={tab === 'assignments'} className={`cm-tab ${tab === 'assignments' ? 'active' : ''}`} onClick={() => { setTab('assignments'); resetForm() }}>Bài tập ({assignmentTotal})</button><button type="button" role="tab" aria-selected={tab === 'exams'} className={`cm-tab ${tab === 'exams' ? 'active' : ''}`} onClick={() => { setTab('exams'); resetForm() }}>Đề kiểm tra ({examTotal})</button></div>
+    <div className="teacher-filter-row"><label className="teacher-search cm-search-field"><input aria-label="Tìm nội dung" placeholder="Tìm theo tiêu đề…" value={search} onChange={event => setSearch(event.target.value)} /></label><select className="cm-select" aria-label="Lọc lớp" value={classFilter} onChange={event => { setClassFilter(event.target.value); setAssignmentPage(1); setExamPage(1) }}><option value="all">Tất cả lớp</option>{classrooms.map(cls => { const id = cls.id ?? cls.classroomId ?? ''; return <option value={id} key={id}>{cls.name}</option> })}</select><select className="cm-select" aria-label="Lọc trạng thái" value={statusFilter} onChange={event => { setStatusFilter(event.target.value); setAssignmentPage(1); setExamPage(1) }}><option value="all">Tất cả trạng thái</option><option value="draft">Bản nháp</option><option value="active">Đang giao</option><option value="published">Đã phát hành</option><option value="closed">Đã đóng</option><option value="archived">Đã lưu trữ</option></select></div>
 
-    {tab === 'assignments' ? <div className="cm-table-wrap"><table className="cm-table teacher-assignment-table"><thead><tr><th>Bài tập</th><th>Lớp</th><th>Hạn nộp</th><th>Bài nộp</th><th>Điểm tối đa</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{loading ? <tr><td colSpan={7}>Đang tải bài tập…</td></tr> : filteredAssignments.length === 0 ? <tr><td colSpan={7}>{assignments.length ? 'Không có bài tập khớp bộ lọc.' : 'Chưa có bài tập nào. Tạo bài đầu tiên để giao cho lớp.'}</td></tr> : filteredAssignments.map(item => <tr key={item.id}><td><strong>{item.title}</strong><small className="teacher-muted">{item.description ? 'Có nội dung hướng dẫn' : 'Chưa có mô tả'}</small></td><td>{item.classroomName || className(item.classroomId)}</td><td>{dateTime(item.dueDate)}</td><td>{item.submissionsCount} / {item.totalStudents}</td><td>{item.maxScore}</td><td><span className={`cm-badge ${teacherStatusClass(item.status)}`}>{teacherStatusLabel(item.status)}</span></td><td><div className="cm-actions"><button type="button" className="cm-btn cm-btn-sm" aria-label={`Xem ${item.title}`} onClick={() => setPreview(item)}><Eye size={14} /> Xem</button><button type="button" className="cm-btn cm-btn-sm" disabled={pending || item.status === 'archived'} onClick={() => openAssignmentEditor(item)}><Edit3 size={14} /> Sửa</button><button type="button" className="cm-btn cm-btn-sm" aria-label={`Xóa ${item.title}`} disabled={pending || item.status === 'archived'} onClick={() => setDeleteTarget(item)}><Trash2 size={14} /> Xóa</button></div></td></tr>)}</tbody></table></div> : <div className="cm-table-wrap"><table className="cm-table teacher-exam-table"><thead><tr><th>Đề kiểm tra</th><th>Lớp</th><th>Thời lượng</th><th>Thời gian mở / đóng</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{loading ? <tr><td colSpan={6}>Đang tải đề kiểm tra…</td></tr> : filteredExams.length === 0 ? <tr><td colSpan={6}>{exams.length ? 'Không có đề kiểm tra khớp bộ lọc.' : 'Chưa có đề kiểm tra nào.'}</td></tr> : filteredExams.map(exam => { const sourceAvailable = sources.some(source => source.id === exam.sourceAssessmentId); return <tr key={exam.id}><td><strong>{exam.title}</strong><small className="teacher-muted">{sources.find(source => source.id === exam.sourceAssessmentId)?.title || 'Không tìm thấy đề mẫu đã xuất bản'}</small></td><td>{className(exam.classroomId)}</td><td>{exam.durationMinutes} phút</td><td>{dateTime(exam.openAt)}<small className="teacher-muted">Đến {dateTime(exam.closeAt)}</small></td><td><span className={`cm-badge ${teacherStatusClass(exam.status)}`}>{teacherStatusLabel(exam.status)}</span></td><td><button type="button" className="cm-btn cm-btn-sm" onClick={() => void viewResults(exam)}>Kết quả</button><button type="button" className="cm-btn cm-btn-sm" disabled={pending || exam.status === 'draft'} onClick={() => void toggleResults(exam)}>{exam.publishResults ? 'Ẩn điểm' : 'Công bố điểm'}</button>{exam.status === 'closed' ? <span className="teacher-muted">Đề đã đóng</span> : <button type="button" className="cm-btn cm-btn-sm" disabled={pending || (exam.status !== 'published' && !sourceAvailable)} title={!sourceAvailable ? 'Đề mẫu không còn khả dụng để phát hành.' : undefined} onClick={() => void updateExamStatus(exam)}>{exam.status === 'published' ? 'Đóng đề' : sourceAvailable ? 'Phát hành' : 'Thiếu đề mẫu'}</button>}</td></tr> })}</tbody></table></div>}
+    {tab === 'assignments' ? <><div className="cm-table-wrap"><table className="cm-table teacher-assignment-table"><thead><tr><th>Bài tập</th><th>Lớp</th><th>Hạn nộp</th><th>Bài nộp</th><th>Điểm tối đa</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{loading ? <tr><td colSpan={7}>Đang tải bài tập…</td></tr> : assignments.length === 0 ? <tr><td colSpan={7}>{classFilter !== 'all' || statusFilter !== 'all' || debouncedSearch ? 'Không có bài tập khớp bộ lọc.' : 'Chưa có bài tập nào. Tạo bài đầu tiên để giao cho lớp.'}</td></tr> : assignments.map(item => <tr key={item.id}><td><strong>{item.title}</strong><small className="teacher-muted">{item.description ? 'Có nội dung hướng dẫn' : 'Chưa có mô tả'}</small></td><td>{item.classroomName || className(item.classroomId)}</td><td>{dateTime(item.dueDate)}</td><td>{item.submissionsCount} / {item.totalStudents}</td><td>{item.maxScore}</td><td><span className={`cm-badge ${teacherStatusClass(item.status)}`}>{teacherStatusLabel(item.status)}</span></td><td><div className="cm-actions"><button type="button" className="cm-btn cm-btn-sm" aria-label={`Xem ${item.title}`} onClick={() => setPreview(item)}><Eye size={14} /> Xem</button><button type="button" className="cm-btn cm-btn-sm" disabled={pending || item.status === 'archived'} onClick={() => openAssignmentEditor(item)}><Edit3 size={14} /> Sửa</button><button type="button" className="cm-btn cm-btn-sm" aria-label={`Xóa ${item.title}`} disabled={pending || item.status === 'archived'} onClick={() => setDeleteTarget(item)}><Trash2 size={14} /> Xóa</button></div></td></tr>)}</tbody></table></div>{assignmentTotal > pageSize && <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}><span style={{ fontSize: 13, opacity: 0.8 }}>Trang {assignmentPage} / {assignmentTotalPages} · {assignmentTotal} bài tập</span><div style={{ display: 'flex', gap: 8 }}><button type="button" className="cm-btn cm-btn-sm" disabled={assignmentPage <= 1 || loading} onClick={() => setAssignmentPage(p => Math.max(1, p - 1))}><ChevronLeft size={14} /> Trang trước</button><button type="button" className="cm-btn cm-btn-sm" disabled={assignmentPage >= assignmentTotalPages || loading} onClick={() => setAssignmentPage(p => Math.min(assignmentTotalPages, p + 1))}>Trang sau <ChevronRight size={14} /></button></div></div>}</> : <><div className="cm-table-wrap"><table className="cm-table teacher-exam-table"><thead><tr><th>Đề kiểm tra</th><th>Lớp</th><th>Thời lượng</th><th>Thời gian mở / đóng</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>{loading ? <tr><td colSpan={6}>Đang tải đề kiểm tra…</td></tr> : exams.length === 0 ? <tr><td colSpan={6}>{classFilter !== 'all' || statusFilter !== 'all' || debouncedSearch ? 'Không có đề kiểm tra khớp bộ lọc.' : 'Chưa có đề kiểm tra nào.'}</td></tr> : exams.map(exam => { const sourceAvailable = sources.some(source => source.id === exam.sourceAssessmentId); return <tr key={exam.id}><td><strong>{exam.title}</strong><small className="teacher-muted">{sources.find(source => source.id === exam.sourceAssessmentId)?.title || 'Không tìm thấy đề mẫu đã xuất bản'}</small></td><td>{className(exam.classroomId)}</td><td>{exam.durationMinutes} phút</td><td>{dateTime(exam.openAt)}<small className="teacher-muted">Đến {dateTime(exam.closeAt)}</small></td><td><span className={`cm-badge ${teacherStatusClass(exam.status)}`}>{teacherStatusLabel(exam.status)}</span></td><td><button type="button" className="cm-btn cm-btn-sm" onClick={() => void viewResults(exam)}>Kết quả</button><button type="button" className="cm-btn cm-btn-sm" disabled={pending || exam.status === 'draft'} onClick={() => void toggleResults(exam)}>{exam.publishResults ? 'Ẩn điểm' : 'Công bố điểm'}</button>{exam.status === 'closed' ? <span className="teacher-muted">Đề đã đóng</span> : <button type="button" className="cm-btn cm-btn-sm" disabled={pending || (exam.status !== 'published' && !sourceAvailable)} title={!sourceAvailable ? 'Đề mẫu không còn khả dụng để phát hành.' : undefined} onClick={() => void updateExamStatus(exam)}>{exam.status === 'published' ? 'Đóng đề' : sourceAvailable ? 'Phát hành' : 'Thiếu đề mẫu'}</button>}</td></tr> })}</tbody></table></div>{examTotal > pageSize && <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}><span style={{ fontSize: 13, opacity: 0.8 }}>Trang {examPage} / {examTotalPages} · {examTotal} đề kiểm tra</span><div style={{ display: 'flex', gap: 8 }}><button type="button" className="cm-btn cm-btn-sm" disabled={examPage <= 1 || loading} onClick={() => setExamPage(p => Math.max(1, p - 1))}><ChevronLeft size={14} /> Trang trước</button><button type="button" className="cm-btn cm-btn-sm" disabled={examPage >= examTotalPages || loading} onClick={() => setExamPage(p => Math.min(examTotalPages, p + 1))}>Trang sau <ChevronRight size={14} /></button></div></div>}</>}
 
     {formOpen && <div className="cm-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !pending) resetForm() }}><section className="cm-modal teacher-assignment-modal" role="dialog" aria-modal="true" aria-labelledby="teacher-assignment-form-title"><div className="cm-modal-header"><h2 id="teacher-assignment-form-title">{tab === 'exams' ? 'Tạo đề kiểm tra' : editing ? 'Chỉnh sửa bài tập' : 'Giao bài tập'}</h2><button type="button" className="cm-btn cm-btn-sm" aria-label="Đóng" disabled={pending} onClick={resetForm}><X size={16} /></button></div>
       <div className="cm-form-group"><label htmlFor="teacher-assignment-class">Lớp học <span aria-hidden="true">*</span></label><select id="teacher-assignment-class" className="cm-select" value={classroomId} disabled={Boolean(editing)} onChange={event => setClassroomId(event.target.value)}><option value="">Chọn lớp</option>{classrooms.map(cls => { const id = cls.id ?? cls.classroomId ?? ''; return <option value={id} key={id}>{cls.name}</option> })}</select></div>
