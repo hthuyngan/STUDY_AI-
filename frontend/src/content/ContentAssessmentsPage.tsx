@@ -734,29 +734,29 @@ export default function ContentAssessmentsPage() {
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
           <input
             className="cm-input"
-            style={{ minWidth: 220, flex: '1 1 220px' }}
+            style={{ minWidth: 200, flex: '1 1 220px', maxWidth: '100%' }}
             aria-label="Tìm theo tên đề"
             placeholder="Tìm theo tên đề, bài học hoặc chương…"
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
           />
           {activeTab === 'exam_template' && (
-            <select className="cm-select" aria-label="Lọc phạm vi" value={scopeFilter} onChange={e => setScopeFilter(e.target.value)}>
+            <select className="cm-select" style={{ maxWidth: 200, flex: '0 1 180px' }} aria-label="Lọc phạm vi" value={scopeFilter} onChange={e => setScopeFilter(e.target.value)}>
               <option value="all">Tất cả phạm vi</option>
               <option value="lesson">Theo bài học</option>
               <option value="chapter">Theo chương</option>
               <option value="curriculum">Tổng hợp Toán 12</option>
             </select>
           )}
-          <select className="cm-select" aria-label="Lọc theo chương" value={chapterFilter} onChange={e => setChapterFilter(e.target.value)}>
+          <select className="cm-select" style={{ maxWidth: 220, flex: '0 1 200px' }} aria-label="Lọc theo chương" value={chapterFilter} onChange={e => setChapterFilter(e.target.value)}>
             <option value="all">Tất cả chương</option>
             {chapters.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
           </select>
-          <select className="cm-select" aria-label="Lọc theo bài học" value={lessonFilter} onChange={e => setLessonFilter(e.target.value)}>
+          <select className="cm-select" style={{ maxWidth: 220, flex: '0 1 200px' }} aria-label="Lọc theo bài học" value={lessonFilter} onChange={e => setLessonFilter(e.target.value)}>
             <option value="all">Tất cả bài học</option>
             {lessons.map(l => <option key={l.id} value={l.id}>{l.title}</option>)}
           </select>
-          <select className="cm-select" aria-label="Lọc trạng thái" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+          <select className="cm-select" style={{ maxWidth: 180, flex: '0 1 160px' }} aria-label="Lọc trạng thái" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
             <option value="all">Tất cả trạng thái</option>
             <option value="draft">Bản nháp</option>
             <option value="published">Đã xuất bản</option>
