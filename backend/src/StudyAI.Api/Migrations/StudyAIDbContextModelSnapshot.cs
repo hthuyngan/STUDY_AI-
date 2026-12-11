@@ -1140,6 +1140,17 @@ namespace StudyAI.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<string>("AssessmentPurpose")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasDefaultValue("lesson_assessment");
+
+                    b.Property<string>("ChapterId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
@@ -1149,7 +1160,6 @@ namespace StudyAI.Migrations
                         .HasDefaultValue(15);
 
                     b.Property<string>("LessonId")
-                        .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
@@ -1169,6 +1179,13 @@ namespace StudyAI.Migrations
                         .HasColumnType("nvarchar(32)")
                         .HasDefaultValue("draft");
 
+                    b.Property<string>("TemplateScope")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasDefaultValue("lesson");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(255)
@@ -1179,9 +1196,16 @@ namespace StudyAI.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("LessonId");
+                    b.HasIndex("ChapterId");
+
+                    b.HasIndex("LessonId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_content_assessments_lesson_assessment_unique")
+                        .HasFilter("[AssessmentPurpose] = 'lesson_assessment' AND [LessonId] IS NOT NULL");
 
                     b.HasIndex("Status");
+
+                    b.HasIndex("AssessmentPurpose", "TemplateScope", "Status");
 
                     b.ToTable("content_assessments", (string)null);
                 });
@@ -4347,11 +4371,17 @@ namespace StudyAI.Migrations
 
             modelBuilder.Entity("StudyAI.Models.ContentAssessment", b =>
                 {
+                    b.HasOne("StudyAI.Models.ContentChapter", "Chapter")
+                        .WithMany()
+                        .HasForeignKey("ChapterId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("StudyAI.Models.ContentLesson", "Lesson")
                         .WithMany("Assessments")
                         .HasForeignKey("LessonId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Chapter");
 
                     b.Navigation("Lesson");
                 });

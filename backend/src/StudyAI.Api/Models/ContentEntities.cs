@@ -167,10 +167,26 @@ public static class LessonResourceStatuses
     public const string Archived = "archived";
 }
 
+public static class AssessmentPurposes
+{
+    public const string LessonAssessment = "lesson_assessment";
+    public const string ExamTemplate = "exam_template";
+}
+
+public static class TemplateScopes
+{
+    public const string Lesson = "lesson";
+    public const string Chapter = "chapter";
+    public const string Curriculum = "curriculum";
+}
+
 public class ContentAssessment
 {
     public string Id { get; set; } = string.Empty;
-    public string LessonId { get; set; } = string.Empty;
+    public string? LessonId { get; set; }
+    public string? ChapterId { get; set; }
+    public string AssessmentPurpose { get; set; } = AssessmentPurposes.LessonAssessment; // lesson_assessment | exam_template
+    public string TemplateScope { get; set; } = TemplateScopes.Lesson; // lesson | chapter | curriculum
     public string Title { get; set; } = string.Empty;
     public int PassScore { get; set; } = 80;
     public string Status { get; set; } = "draft"; // draft, in-review, published, archived
@@ -180,6 +196,7 @@ public class ContentAssessment
     public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 
     public ContentLesson? Lesson { get; set; }
+    public ContentChapter? Chapter { get; set; }
     public ICollection<ContentQuestion> Questions { get; set; } = new List<ContentQuestion>();
     public ICollection<AssessmentQuestion> AssessmentQuestions { get; set; } = new List<AssessmentQuestion>();
 }

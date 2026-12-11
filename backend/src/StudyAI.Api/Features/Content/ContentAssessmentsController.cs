@@ -27,9 +27,12 @@ public class ContentAssessmentsController : ControllerBase
         [FromQuery] string? lessonId = null,
         [FromQuery] string? status = null,
         [FromQuery] string? search = null,
+        [FromQuery] string? assessmentPurpose = null,
+        [FromQuery] string? templateScope = null,
+        [FromQuery] string? chapterId = null,
         CancellationToken ct = default)
     {
-        var result = await _assessmentsService.ListAssessmentsAsync(lessonId, status, search, ct);
+        var result = await _assessmentsService.ListAssessmentsAsync(lessonId, status, search, assessmentPurpose, templateScope, chapterId, ct);
         return Ok(result);
     }
 
@@ -76,10 +79,10 @@ public class ContentAssessmentsController : ControllerBase
     public async Task<IActionResult> DeleteAssessment(string id, CancellationToken ct = default)
     {
         if (!IsContentStaffOrAdmin)
-            return StatusCode(StatusCodes.Status403Forbidden, new { detail = "Chỉ Content staff hoặc quản trị viên được lưu trữ bài đánh giá." });
+            return StatusCode(StatusCodes.Status403Forbidden, new { detail = "Chỉ Content staff hoặc quản trị viên được xóa/lưu trữ đề." });
 
-        await _assessmentsService.DeleteAssessmentAsync(id, CurrentUserId, ct);
-        return Ok(new { success = true, detail = "Đã lưu trữ bài đánh giá thành công." });
+        var res = await _assessmentsService.DeleteAssessmentAsync(id, CurrentUserId, ct);
+        return Ok(new { success = true, archived = res.IsArchived, detail = res.Detail });
     }
 
     [HttpPut("{id}/status")]

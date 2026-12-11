@@ -68,9 +68,11 @@ public class StudentProgressService : ILearnerProgressService
         var progress = await _db.LessonProgresses
             .FirstOrDefaultAsync(p => p.UserId == targetUserId && p.LessonId == lessonId, cancellationToken);
 
-        // A published lesson assessment is required; drafts are not available to students.
+        // A published lesson assessment is required; drafts and exam templates are not used for lesson progress.
         var assessmentId = await _db.ContentAssessments.AsNoTracking()
-            .Where(a => a.LessonId == lessonId && a.Status == "published")
+            .Where(a => a.LessonId == lessonId &&
+                        a.AssessmentPurpose == StudyAI.Models.AssessmentPurposes.LessonAssessment &&
+                        a.Status == "published")
             .Select(a => a.Id).FirstOrDefaultAsync(cancellationToken);
         // Assessment state is server-derived, never accepted from the progress payload.
         var attempt = await _db.AssessmentAttempts.AsNoTracking()
@@ -130,7 +132,9 @@ public class StudentProgressService : ILearnerProgressService
     {
         if (!attempt.IsFinalized || attempt.CompletionStatus != "completed" || string.IsNullOrWhiteSpace(attempt.LessonId)) return;
         var assessmentId = await db.ContentAssessments.AsNoTracking()
-            .Where(a => a.LessonId == attempt.LessonId && a.Status == "published")
+            .Where(a => a.LessonId == attempt.LessonId &&
+                        a.AssessmentPurpose == StudyAI.Models.AssessmentPurposes.LessonAssessment &&
+                        a.Status == "published")
             .Select(a => a.Id).FirstOrDefaultAsync(ct);
         if (assessmentId == null || assessmentId != attempt.AssessmentId) return;
         var progress = await db.LessonProgresses.FirstOrDefaultAsync(p => p.UserId == attempt.UserId && p.LessonId == attempt.LessonId, ct);

@@ -4,7 +4,11 @@ public class TeacherAssessmentSourceDto
 {
     public string Id { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
+    public string AssessmentPurpose { get; set; } = "exam_template";
+    public string TemplateScope { get; set; } = "lesson";
     public string LessonTitle { get; set; } = string.Empty;
+    public string? ChapterId { get; set; }
+    public string? ChapterName { get; set; }
     public int QuestionCount { get; set; }
     public int DurationMinutes { get; set; }
 }

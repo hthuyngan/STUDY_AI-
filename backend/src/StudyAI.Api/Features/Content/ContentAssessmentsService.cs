@@ -65,24 +65,44 @@ public class ContentAssessmentsService : IContentAssessmentsService
         return result;
     }
 
-    private static ContentAssessmentItemDto FormatAssessmentSummary(ContentAssessment a)
+    private static string NormalizePurpose(string? purpose) =>
+        string.Equals(purpose?.Trim(), AssessmentPurposes.ExamTemplate, StringComparison.OrdinalIgnoreCase)
+            ? AssessmentPurposes.ExamTemplate
+            : AssessmentPurposes.LessonAssessment;
+
+    private async Task<bool> IsAssessmentUsedAsync(string assessmentId, CancellationToken ct)
+    {
+        return await _db.TeacherExams.AsNoTracking().AnyAsync(e => e.SourceAssessmentId == assessmentId, ct) ||
+               await _db.AssessmentAttempts.AsNoTracking().AnyAsync(a => a.AssessmentId == assessmentId, ct);
+    }
+
+    private static ContentAssessmentItemDto FormatAssessmentSummary(ContentAssessment a, bool isUsed = false)
     {
         var count = a.AssessmentQuestions.Count > 0
             ? a.AssessmentQuestions.Count
             : a.Questions.Count(q => !q.IsDeleted);
+        var chapter = a.Chapter ?? a.Lesson?.Chapter;
+        var subjectId = chapter?.SubjectId
+            ?? (a.TemplateScope == TemplateScopes.Curriculum ? StudyAI.Common.Utilities.ProductScope.SubjectId : "");
+        var subjectName = chapter?.Subject?.Name
+            ?? (a.TemplateScope == TemplateScopes.Curriculum ? "Toán 12" : "");
         return new ContentAssessmentItemDto
         {
             Id = a.Id,
+            Title = a.Title,
+            AssessmentPurpose = a.AssessmentPurpose,
+            TemplateScope = a.TemplateScope,
             LessonId = a.LessonId,
-            LessonTitle = a.Lesson?.Title ?? a.Title,
-            SubjectId = a.Lesson?.Chapter?.SubjectId ?? "",
-            SubjectName = a.Lesson?.Chapter?.Subject?.Name ?? "",
-            ChapterId = a.Lesson?.ChapterId,
-            ChapterName = a.Lesson?.Chapter?.Title,
+            LessonTitle = a.Lesson?.Title ?? (a.TemplateScope == TemplateScopes.Curriculum ? "Tổng hợp Toán 12" : a.Chapter?.Title ?? a.Title),
+            SubjectId = subjectId,
+            SubjectName = subjectName,
+            ChapterId = a.ChapterId ?? a.Lesson?.ChapterId,
+            ChapterName = chapter?.Title,
             QuestionCount = count,
             PassingScore = a.PassScore,
             DurationMinutes = a.DurationMinutes,
             Status = a.Status,
+            IsUsed = isUsed,
             RowVersion = a.RowVersion is { Length: > 0 } ? Convert.ToBase64String(a.RowVersion) : string.Empty,
             CreatedAt = a.CreatedAt.ToString("o"),
             UpdatedAt = a.UpdatedAt.ToString("o"),
@@ -90,7 +110,7 @@ public class ContentAssessmentsService : IContentAssessmentsService
         };
     }
 
-    private static ContentAssessmentItemDto FormatAssessmentDetail(ContentAssessment a)
+    private static ContentAssessmentItemDto FormatAssessmentDetail(ContentAssessment a, bool isUsed = false)
     {
         var composed = a.AssessmentQuestions
             .OrderBy(aq => aq.OrderIndex)
@@ -142,19 +162,29 @@ public class ContentAssessmentsService : IContentAssessmentsService
                     };
                 }).ToList();
 
+        var chapter = a.Chapter ?? a.Lesson?.Chapter;
+        var subjectId = chapter?.SubjectId
+            ?? (a.TemplateScope == TemplateScopes.Curriculum ? StudyAI.Common.Utilities.ProductScope.SubjectId : "");
+        var subjectName = chapter?.Subject?.Name
+            ?? (a.TemplateScope == TemplateScopes.Curriculum ? "Toán 12" : "");
+
         return new ContentAssessmentItemDto
         {
             Id = a.Id,
+            Title = a.Title,
+            AssessmentPurpose = a.AssessmentPurpose,
+            TemplateScope = a.TemplateScope,
             LessonId = a.LessonId,
-            LessonTitle = a.Lesson?.Title ?? a.Title,
-            SubjectId = a.Lesson?.Chapter?.SubjectId ?? "",
-            SubjectName = a.Lesson?.Chapter?.Subject?.Name ?? "",
-            ChapterId = a.Lesson?.ChapterId,
-            ChapterName = a.Lesson?.Chapter?.Title,
+            LessonTitle = a.Lesson?.Title ?? (a.TemplateScope == TemplateScopes.Curriculum ? "Tổng hợp Toán 12" : a.Chapter?.Title ?? a.Title),
+            SubjectId = subjectId,
+            SubjectName = subjectName,
+            ChapterId = a.ChapterId ?? a.Lesson?.ChapterId,
+            ChapterName = chapter?.Title,
             QuestionCount = composed.Count > 0 ? composed.Count : questions.Count,
             PassingScore = a.PassScore,
             DurationMinutes = a.DurationMinutes,
             Status = a.Status,
+            IsUsed = isUsed,
             RowVersion = a.RowVersion is { Length: > 0 } ? Convert.ToBase64String(a.RowVersion) : string.Empty,
             CreatedAt = a.CreatedAt.ToString("o"),
             UpdatedAt = a.UpdatedAt.ToString("o"),
@@ -167,10 +197,15 @@ public class ContentAssessmentsService : IContentAssessmentsService
         string? lessonId = null,
         string? status = null,
         string? search = null,
+        string? assessmentPurpose = null,
+        string? templateScope = null,
+        string? chapterId = null,
         CancellationToken ct = default)
     {
         var query = _db.ContentAssessments
             .AsNoTracking()
+            .Include(x => x.Chapter)
+                .ThenInclude(c => c!.Subject)
             .Include(x => x.Lesson)
                 .ThenInclude(l => l!.Chapter)
                     .ThenInclude(c => c!.Subject)
@@ -179,7 +214,25 @@ public class ContentAssessmentsService : IContentAssessmentsService
                 .ThenInclude(aq => aq.Question)
             .AsQueryable();
 
-        if (!string.IsNullOrWhiteSpace(lessonId))
+        if (!string.IsNullOrWhiteSpace(assessmentPurpose) && assessmentPurpose != "all")
+        {
+            var normalizedPurpose = NormalizePurpose(assessmentPurpose);
+            query = query.Where(a => a.AssessmentPurpose == normalizedPurpose);
+        }
+
+        if (!string.IsNullOrWhiteSpace(templateScope) && templateScope != "all")
+        {
+            var normalizedScope = templateScope.Trim().ToLowerInvariant();
+            query = query.Where(a => a.TemplateScope == normalizedScope);
+        }
+
+        if (!string.IsNullOrWhiteSpace(chapterId) && chapterId != "all")
+        {
+            var cid = chapterId.Trim();
+            query = query.Where(a => a.ChapterId == cid || (a.Lesson != null && a.Lesson.ChapterId == cid));
+        }
+
+        if (!string.IsNullOrWhiteSpace(lessonId) && lessonId != "all")
             query = query.Where(a => a.LessonId == lessonId);
 
         if (!string.IsNullOrWhiteSpace(status) && status != "all")
@@ -188,17 +241,34 @@ public class ContentAssessmentsService : IContentAssessmentsService
         if (!string.IsNullOrWhiteSpace(search))
         {
             var q = search.Trim().ToLower();
-            query = query.Where(a => a.Title.ToLower().Contains(q) || (a.Lesson != null && a.Lesson.Title.ToLower().Contains(q)));
+            query = query.Where(a =>
+                a.Title.ToLower().Contains(q) ||
+                (a.Lesson != null && a.Lesson.Title.ToLower().Contains(q)) ||
+                (a.Chapter != null && a.Chapter.Title.ToLower().Contains(q)));
         }
 
         var list = await query.OrderByDescending(a => a.UpdatedAt).ToListAsync(ct);
-        return list.Select(FormatAssessmentSummary).ToList();
+        var ids = list.Select(x => x.Id).ToList();
+        var usedByExam = (await _db.TeacherExams.AsNoTracking()
+            .Where(e => e.SourceAssessmentId != null && ids.Contains(e.SourceAssessmentId))
+            .Select(e => e.SourceAssessmentId!)
+            .Distinct()
+            .ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
+        var usedByAttempt = (await _db.AssessmentAttempts.AsNoTracking()
+            .Where(at => ids.Contains(at.AssessmentId))
+            .Select(at => at.AssessmentId)
+            .Distinct()
+            .ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
+
+        return list.Select(a => FormatAssessmentSummary(a, usedByExam.Contains(a.Id) || usedByAttempt.Contains(a.Id))).ToList();
     }
 
     public async Task<ContentAssessmentItemDto> GetAssessmentDetailAsync(string id, CancellationToken ct = default)
     {
         var a = await _db.ContentAssessments
             .AsNoTracking()
+            .Include(x => x.Chapter)
+                .ThenInclude(c => c!.Subject)
             .Include(x => x.Lesson)
                 .ThenInclude(l => l!.Chapter)
                     .ThenInclude(c => c!.Subject)
@@ -210,12 +280,14 @@ public class ContentAssessmentsService : IContentAssessmentsService
         if (a == null)
             throw new NotFoundException("Bài kiểm tra / đánh giá không tồn tại.");
 
-        return FormatAssessmentDetail(a);
+        return FormatAssessmentDetail(a, await IsAssessmentUsedAsync(id, ct));
     }
 
     public async Task<AssessmentReadinessDto> GetAssessmentReadinessAsync(string id, CancellationToken ct = default)
     {
         var assessment = await _db.ContentAssessments.AsNoTracking()
+            .Include(a => a.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
+            .Include(a => a.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum)
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
@@ -229,8 +301,9 @@ public class ContentAssessmentsService : IContentAssessmentsService
 
     public async Task<ContentAssessmentItemDto> CreateAssessmentAsync(CreateAssessmentRequestDto req, string currentUserId, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(req.LessonId))
-            throw new ValidationException("LessonId", "Bài học (LessonId) không được để trống.");
+        var purpose = NormalizePurpose(req.AssessmentPurpose);
+        var scope = AssessmentPublicationReadiness.NormalizeScope(req.TemplateScope, purpose == AssessmentPurposes.ExamTemplate);
+
         if (req.PassingScore is < 0 or > 100)
             throw new ValidationException("PassingScore", "Điểm đạt phải nằm trong khoảng 0 đến 100.");
         if (req.DurationMinutes is <= 0 or > 480)
@@ -240,28 +313,80 @@ public class ContentAssessmentsService : IContentAssessmentsService
         if (string.Equals(req.Status?.Trim(), "published", StringComparison.OrdinalIgnoreCase))
             throw new ConflictException("Không thể tạo đề ở trạng thái đã xuất bản. Hãy tạo bản nháp, gắn câu hỏi và kiểm tra điều kiện trước khi xuất bản.");
 
-        var lesson = await _db.ContentLessons
-            .Include(l => l.Chapter)
-                .ThenInclude(c => c!.Subject)
-            .FirstOrDefaultAsync(l => l.Id == req.LessonId, ct);
+        ContentLesson? lesson = null;
+        ContentChapter? chapter = null;
+        string? resolvedLessonId = string.IsNullOrWhiteSpace(req.LessonId) ? null : req.LessonId.Trim();
+        string? resolvedChapterId = string.IsNullOrWhiteSpace(req.ChapterId) ? null : req.ChapterId.Trim();
 
-        if (lesson == null)
-            throw new NotFoundException("Bài học được liên kết không tồn tại.");
+        if (purpose == AssessmentPurposes.LessonAssessment || scope == TemplateScopes.Lesson)
+        {
+            if (string.IsNullOrWhiteSpace(resolvedLessonId))
+                throw new ValidationException("LessonId", "Bài học (LessonId) không được để trống.");
 
-        var existing = await _db.ContentAssessments.FirstOrDefaultAsync(a => a.LessonId == req.LessonId, ct);
-        if (existing != null)
-            throw new ConflictException("Bài học này đã có bài đánh giá. Vui lòng cập nhật bài đánh giá hiện có.");
+            lesson = await _db.ContentLessons
+                .Include(l => l.Chapter)
+                    .ThenInclude(c => c!.Subject)
+                .FirstOrDefaultAsync(l => l.Id == resolvedLessonId, ct);
 
-        var title = !string.IsNullOrWhiteSpace(req.Title) ? req.Title.Trim() : $"Bài kiểm tra: {lesson.Title}";
+            if (lesson == null)
+                throw new NotFoundException("Bài học được liên kết không tồn tại.");
+
+            resolvedChapterId ??= lesson.ChapterId;
+            chapter = lesson.Chapter;
+
+            if (purpose == AssessmentPurposes.LessonAssessment)
+            {
+                var existing = await _db.ContentAssessments
+                    .FirstOrDefaultAsync(a => a.LessonId == resolvedLessonId && a.AssessmentPurpose == AssessmentPurposes.LessonAssessment, ct);
+                if (existing != null)
+                    throw new ConflictException("Bài học này đã có bài đánh giá chính. Vui lòng cập nhật bài đánh giá hiện có hoặc tạo Đề kiểm tra mẫu.");
+            }
+        }
+        else if (scope == TemplateScopes.Chapter)
+        {
+            if (string.IsNullOrWhiteSpace(resolvedChapterId) && !string.IsNullOrWhiteSpace(resolvedLessonId))
+            {
+                lesson = await _db.ContentLessons.Include(l => l.Chapter).ThenInclude(c => c!.Subject)
+                    .FirstOrDefaultAsync(l => l.Id == resolvedLessonId, ct);
+                resolvedChapterId = lesson?.ChapterId;
+            }
+
+            if (string.IsNullOrWhiteSpace(resolvedChapterId))
+                throw new ValidationException("ChapterId", "Đề mẫu theo chương bắt buộc chọn chương liên kết.");
+
+            chapter = await _db.ContentChapters
+                .Include(c => c.Subject)
+                .FirstOrDefaultAsync(c => c.Id == resolvedChapterId, ct)
+                ?? throw new NotFoundException("Chương được liên kết không tồn tại.");
+            resolvedLessonId = null;
+        }
+        else
+        {
+            // TemplateScopes.Curriculum
+            if (string.IsNullOrWhiteSpace(req.Title))
+                throw new ValidationException("Title", "Tên đề mẫu tổng hợp không được để trống.");
+            resolvedLessonId = null;
+            resolvedChapterId = null;
+        }
+
+        var defaultTitle = lesson != null
+            ? $"Bài kiểm tra: {lesson.Title}"
+            : chapter != null
+                ? $"Đề mẫu chương: {chapter.Title}"
+                : "Đề kiểm tra tổng hợp Toán 12";
+        var title = !string.IsNullOrWhiteSpace(req.Title) ? req.Title.Trim() : defaultTitle;
         var now = _clock.UtcNow;
         var assessment = new ContentAssessment
         {
             Id = _idGenerator.NewId("asm"),
-            LessonId = req.LessonId,
+            LessonId = resolvedLessonId,
+            ChapterId = resolvedChapterId,
+            AssessmentPurpose = purpose,
+            TemplateScope = scope,
             Title = title,
             PassScore = req.PassingScore ?? 80,
             DurationMinutes = req.DurationMinutes ?? 15,
-            Status = !string.IsNullOrWhiteSpace(req.Status) ? req.Status : "draft",
+            Status = !string.IsNullOrWhiteSpace(req.Status) ? req.Status.Trim() : "draft",
             CreatedAt = now,
             UpdatedAt = now
         };
@@ -273,11 +398,12 @@ public class ContentAssessmentsService : IContentAssessmentsService
             "content_assessment",
             assessment.Id,
             null,
-            JsonSerializer.Serialize(new { assessment.Id, assessment.LessonId, assessment.Title }),
+            JsonSerializer.Serialize(new { assessment.Id, assessment.AssessmentPurpose, assessment.TemplateScope, assessment.LessonId, assessment.ChapterId, assessment.Title }),
             ct);
 
         await _db.SaveChangesAsync(ct);
         assessment.Lesson = lesson;
+        assessment.Chapter = chapter;
         return FormatAssessmentDetail(assessment);
     }
 
@@ -291,6 +417,8 @@ public class ContentAssessmentsService : IContentAssessmentsService
             throw new ValidationException("Status", "Trạng thái bài đánh giá không hợp lệ.");
 
         var assessment = await _db.ContentAssessments
+            .Include(a => a.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
+            .Include(a => a.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
             .Include(a => a.Lesson)
                 .ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum)
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
@@ -301,6 +429,20 @@ public class ContentAssessmentsService : IContentAssessmentsService
 
         if (assessment == null)
             throw new NotFoundException("Bài kiểm tra / đánh giá không tồn tại.");
+
+        var isUsed = await IsAssessmentUsedAsync(id, ct);
+        if (assessment.Status == "published" && isUsed)
+        {
+            var isOnlyStatusArchive = !string.IsNullOrWhiteSpace(req.Status) &&
+                string.IsNullOrWhiteSpace(req.Title) &&
+                !req.PassingScore.HasValue &&
+                !req.DurationMinutes.HasValue &&
+                req.LessonId == null &&
+                req.ChapterId == null &&
+                req.TemplateScope == null;
+            if (!isOnlyStatusArchive)
+                throw new ConflictException("Đề đã xuất bản và có lịch sử sử dụng; không thể chỉnh sửa nội dung làm ảnh hưởng kết quả lịch sử.");
+        }
 
         if (string.Equals(req.Status?.Trim(), "published", StringComparison.OrdinalIgnoreCase))
             EnsurePublicationReady(assessment);
@@ -328,20 +470,47 @@ public class ContentAssessmentsService : IContentAssessmentsService
             ct);
 
         await _db.SaveChangesAsync(ct);
-        return FormatAssessmentDetail(assessment);
+        return FormatAssessmentDetail(assessment, isUsed);
     }
 
-    public async Task<bool> DeleteAssessmentAsync(string id, string currentUserId, CancellationToken ct = default)
+    public async Task<DeleteAssessmentResultDto> DeleteAssessmentAsync(string id, string currentUserId, CancellationToken ct = default)
     {
-        var assessment = await _db.ContentAssessments.FirstOrDefaultAsync(a => a.Id == id, ct);
+        var assessment = await _db.ContentAssessments
+            .Include(a => a.AssessmentQuestions)
+            .FirstOrDefaultAsync(a => a.Id == id, ct);
         if (assessment == null)
             throw new NotFoundException("Bài kiểm tra / đánh giá không tồn tại.");
 
-        assessment.Status = "archived";
-        assessment.UpdatedAt = _clock.UtcNow;
+        var isUsed = await IsAssessmentUsedAsync(id, ct);
+        if (isUsed)
+        {
+            assessment.Status = "archived";
+            assessment.UpdatedAt = _clock.UtcNow;
+
+            await _auditWriter.WriteStaffAuditAsync(
+                "assessment_archived",
+                "content_assessment",
+                id,
+                null,
+                JsonSerializer.Serialize(new { assessment.Id, assessment.Title, reason = "referenced_by_exam_or_attempt" }),
+                ct);
+
+            await _db.SaveChangesAsync(ct);
+            return new DeleteAssessmentResultDto(true, "Đề đã có lịch sử sử dụng nên được chuyển sang trạng thái lưu trữ.");
+        }
+
+        if (assessment.AssessmentQuestions.Count > 0)
+            _db.AssessmentQuestions.RemoveRange(assessment.AssessmentQuestions);
+
+        // Detach any legacy inline questions instead of deleting bank questions
+        var legacyQuestions = await _db.ContentQuestions.Where(q => q.AssessmentId == id).ToListAsync(ct);
+        foreach (var lq in legacyQuestions)
+            lq.AssessmentId = null;
+
+        _db.ContentAssessments.Remove(assessment);
 
         await _auditWriter.WriteStaffAuditAsync(
-            "assessment_archived",
+            "assessment_deleted",
             "content_assessment",
             id,
             null,
@@ -349,7 +518,7 @@ public class ContentAssessmentsService : IContentAssessmentsService
             ct);
 
         await _db.SaveChangesAsync(ct);
-        return true;
+        return new DeleteAssessmentResultDto(false, "Đã xóa đề thành công.");
     }
 
     public async Task<ContentAssessmentItemDto> UpdateAssessmentStatusAsync(string id, JsonObject body, string currentUserId, CancellationToken ct = default)
@@ -361,6 +530,8 @@ public class ContentAssessmentsService : IContentAssessmentsService
             throw new ValidationException("status", "Trạng thái bài đánh giá không hợp lệ.");
 
         var assessment = await _db.ContentAssessments
+            .Include(a => a.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
+            .Include(a => a.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
             .Include(a => a.Lesson)
                 .ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum)
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
@@ -530,7 +701,6 @@ public class ContentAssessmentsService : IContentAssessmentsService
                 CreatedAt = now
             };
             _db.AssessmentQuestions.Add(link);
-            assessment.AssessmentQuestions.Add(link);
         }
 
         assessment.UpdatedAt = now;
@@ -555,10 +725,22 @@ public class ContentAssessmentsService : IContentAssessmentsService
         if (q.Status != "published" && q.Status != "approved")
             throw new ValidationException("Items", $"Câu hỏi '{questionId}' chưa được phê duyệt/xuất bản (trạng thái hiện tại: {q.Status}).");
 
-        if (!string.IsNullOrWhiteSpace(assessment.LessonId) &&
-            !string.Equals(q.LessonId, assessment.LessonId, StringComparison.Ordinal) &&
-            !string.Equals(q.AssessmentId, assessment.Id, StringComparison.Ordinal))
-            throw new ValidationException("Items", $"Câu hỏi '{questionId}' không thuộc bài học của bài đánh giá này.");
+        var isTemplate = string.Equals(assessment.AssessmentPurpose, AssessmentPurposes.ExamTemplate, StringComparison.OrdinalIgnoreCase);
+        var scope = AssessmentPublicationReadiness.NormalizeScope(assessment.TemplateScope, isTemplate);
+
+        if (scope == TemplateScopes.Lesson)
+        {
+            if (!string.IsNullOrWhiteSpace(assessment.LessonId) &&
+                !string.Equals(q.LessonId, assessment.LessonId, StringComparison.Ordinal) &&
+                !string.Equals(q.AssessmentId, assessment.Id, StringComparison.Ordinal))
+                throw new ValidationException("Items", $"Câu hỏi '{questionId}' không thuộc bài học của bài đánh giá này.");
+        }
+        else if (scope == TemplateScopes.Chapter)
+        {
+            var chapterId = assessment.ChapterId ?? assessment.Lesson?.ChapterId;
+            if (string.IsNullOrWhiteSpace(chapterId) || !string.Equals(q.ChapterId, chapterId, StringComparison.Ordinal))
+                throw new ValidationException("Items", $"Câu hỏi '{questionId}' không thuộc chương của đề kiểm tra mẫu này.");
+        }
 
         var assessmentSubjectId = AssessmentPublicationReadiness.ResolveAssessmentSubjectId(assessment);
         if (!string.IsNullOrWhiteSpace(assessmentSubjectId))

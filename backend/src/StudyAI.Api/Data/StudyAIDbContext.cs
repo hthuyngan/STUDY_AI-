@@ -935,7 +935,10 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
             entity.ToTable("content_assessments");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).HasMaxLength(64);
-            entity.Property(e => e.LessonId).HasMaxLength(64).IsRequired();
+            entity.Property(e => e.LessonId).HasMaxLength(64);
+            entity.Property(e => e.ChapterId).HasMaxLength(64);
+            entity.Property(e => e.AssessmentPurpose).HasMaxLength(32).HasDefaultValue("lesson_assessment").IsRequired();
+            entity.Property(e => e.TemplateScope).HasMaxLength(32).HasDefaultValue("lesson").IsRequired();
             entity.Property(e => e.Title).HasMaxLength(255).IsRequired();
             entity.Property(e => e.Status).HasMaxLength(32).HasDefaultValue("draft");
             entity.Property(e => e.DurationMinutes).HasDefaultValue(15);
@@ -944,7 +947,25 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
             entity.Property(e => e.RowVersion).IsRowVersion();
 
             entity.HasIndex(e => e.LessonId);
+            entity.HasIndex(e => e.ChapterId);
+            entity.HasIndex(e => new { e.AssessmentPurpose, e.TemplateScope, e.Status });
+            entity.HasIndex(e => e.LessonId)
+                .IsUnique()
+                .HasFilter("[AssessmentPurpose] = 'lesson_assessment' AND [LessonId] IS NOT NULL")
+                .HasDatabaseName("IX_content_assessments_lesson_assessment_unique");
             entity.HasIndex(e => e.Status);
+
+            entity.HasOne(e => e.Lesson)
+                .WithMany(l => l.Assessments)
+                .HasForeignKey(e => e.LessonId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(e => e.Chapter)
+                .WithMany()
+                .HasForeignKey(e => e.ChapterId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.NoAction);
 
             entity.HasMany(e => e.Questions)
                 .WithOne(q => q.Assessment)

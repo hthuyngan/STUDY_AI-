@@ -103,7 +103,9 @@ public class StudentPracticeService : ILearnerPracticeService
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
             .Include(a => a.AssessmentQuestions).ThenInclude(link => link.Question)
             .Include(a => a.Questions)
-            .Where(a => a.Status == "published" && a.Lesson != null && a.Lesson.Status == "published" &&
+            .Where(a => a.Status == "published" &&
+                        a.AssessmentPurpose == StudyAI.Models.AssessmentPurposes.LessonAssessment &&
+                        a.Lesson != null && a.Lesson.Status == "published" &&
                         a.Lesson.Chapter != null && a.Lesson.Chapter.IsActive && a.Lesson.Chapter.Status == "published")
             .OrderBy(a => a.Title)
             .ToListAsync(cancellationToken);

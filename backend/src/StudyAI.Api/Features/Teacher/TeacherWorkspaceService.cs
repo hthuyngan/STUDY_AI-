@@ -66,12 +66,14 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
     public async Task<List<TeacherAssessmentSourceDto>> GetPublishedAssessmentSourcesAsync(CancellationToken ct = default)
     {
         var assessments = await _db.ContentAssessments.AsNoTracking()
+            .Include(a => a.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
+            .Include(a => a.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum)
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
             .Include(a => a.AssessmentQuestions).ThenInclude(link => link.Question)
             .Include(a => a.Questions)
-            .Where(a => a.Status == "published")
+            .Where(a => a.Status == "published" && a.AssessmentPurpose == StudyAI.Models.AssessmentPurposes.ExamTemplate)
             .OrderBy(a => a.Title)
             .ThenBy(a => a.Id)
             .ToListAsync(ct);
@@ -80,7 +82,11 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         {
             Id = a.Id,
             Title = string.IsNullOrWhiteSpace(a.Title) ? (string.IsNullOrWhiteSpace(a.Lesson?.Title) ? $"Đề {a.Id}" : a.Lesson?.Title ?? $"Đề {a.Id}") : a.Title,
-            LessonTitle = a.Lesson?.Title ?? string.Empty,
+            AssessmentPurpose = a.AssessmentPurpose,
+            TemplateScope = a.TemplateScope,
+            LessonTitle = a.Lesson?.Title ?? (a.TemplateScope == StudyAI.Models.TemplateScopes.Curriculum ? "Tổng hợp Toán 12" : a.Chapter?.Title ?? string.Empty),
+            ChapterId = a.ChapterId ?? a.Lesson?.ChapterId,
+            ChapterName = a.Chapter?.Title ?? a.Lesson?.Chapter?.Title,
             QuestionCount = a.AssessmentQuestions.Count > 0 ? a.AssessmentQuestions.Count : a.Questions.Count(q => !q.IsDeleted),
             DurationMinutes = a.DurationMinutes,
         }).ToList();
@@ -115,6 +121,8 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
 
         var sourceId = req.SourceAssessmentId.Trim();
         var src = await _db.ContentAssessments.AsNoTracking()
+            .Include(a => a.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
+            .Include(a => a.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum)
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)

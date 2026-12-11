@@ -852,7 +852,10 @@ public class AssessmentQuestionDto
 public class ContentAssessmentItemDto
 {
     public string Id { get; set; } = string.Empty;
-    public string LessonId { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string AssessmentPurpose { get; set; } = AssessmentPurposes.LessonAssessment;
+    public string TemplateScope { get; set; } = TemplateScopes.Lesson;
+    public string? LessonId { get; set; }
     public string LessonTitle { get; set; } = string.Empty;
     public string SubjectId { get; set; } = string.Empty;
     public string SubjectName { get; set; } = string.Empty;
@@ -862,6 +865,7 @@ public class ContentAssessmentItemDto
     public int PassingScore { get; set; }
     public int DurationMinutes { get; set; }
     public string Status { get; set; } = "draft";
+    public bool IsUsed { get; set; }
     public string RowVersion { get; set; } = string.Empty;
     public string CreatedAt { get; set; } = string.Empty;
     public string UpdatedAt { get; set; } = string.Empty;
@@ -882,7 +886,10 @@ public class AssessmentComposedQuestionDto
 
 public class CreateAssessmentRequestDto
 {
-    public string LessonId { get; set; } = string.Empty;
+    public string? LessonId { get; set; }
+    public string? ChapterId { get; set; }
+    public string? AssessmentPurpose { get; set; }
+    public string? TemplateScope { get; set; }
     public string? Title { get; set; }
     public int? PassingScore { get; set; }
     public int? DurationMinutes { get; set; }
@@ -892,6 +899,9 @@ public class CreateAssessmentRequestDto
 public class UpdateAssessmentRequestDto
 {
     public string? Title { get; set; }
+    public string? LessonId { get; set; }
+    public string? ChapterId { get; set; }
+    public string? TemplateScope { get; set; }
     public int? PassingScore { get; set; }
     public int? DurationMinutes { get; set; }
     public string? Status { get; set; }

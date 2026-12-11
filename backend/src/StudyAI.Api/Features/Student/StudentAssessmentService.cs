@@ -159,6 +159,10 @@ public class StudentAssessmentService : ILearnerAssessmentService
             {
                 var assessmentEntity = await _db.ContentAssessments
                     .AsNoTracking()
+                    .Include(a => a.Chapter)
+                        .ThenInclude(c => c!.CurriculumEdition)
+                            .ThenInclude(e => e!.Curriculum)
+                                .ThenInclude(c => c!.Subject)
                     .Include(a => a.Lesson)
                         .ThenInclude(l => l!.Chapter)
                             .ThenInclude(c => c!.CurriculumEdition)
@@ -171,7 +175,34 @@ public class StudentAssessmentService : ILearnerAssessmentService
                 if (assessmentEntity == null)
                     throw new NotFoundException($"Không tìm thấy bài đánh giá '{dto.AssessmentId}'.");
 
-                if (!string.Equals(assessmentEntity.Status, "published", StringComparison.OrdinalIgnoreCase) ||
+                var isTemplate = string.Equals(assessmentEntity.AssessmentPurpose, StudyAI.Models.AssessmentPurposes.ExamTemplate, StringComparison.OrdinalIgnoreCase);
+                if (isTemplate)
+                {
+                    if (!string.Equals(assessmentEntity.Status, "published", StringComparison.OrdinalIgnoreCase))
+                        throw new ConflictException("Đề kiểm tra mẫu chưa được xuất bản.");
+
+                    var callerRole = await _db.Users.AsNoTracking()
+                        .Where(u => u.Id == userId)
+                        .Select(u => u.Role)
+                        .FirstOrDefaultAsync(cancellationToken);
+                    var isStaff = string.Equals(callerRole, "admin", StringComparison.OrdinalIgnoreCase) ||
+                                  string.Equals(callerRole, "teacher", StringComparison.OrdinalIgnoreCase);
+                    if (!isStaff)
+                    {
+                        var hasClassroomExamAccess = await (
+                            from exam in _db.TeacherExams.AsNoTracking()
+                            join cs in _db.ClassroomStudents.AsNoTracking() on exam.ClassroomId equals cs.ClassroomId
+                            where exam.SourceAssessmentId == assessmentEntity.Id &&
+                                  exam.Status == "published" &&
+                                  cs.StudentId == userId
+                            select exam.Id
+                        ).AnyAsync(cancellationToken);
+
+                        if (!hasClassroomExamAccess)
+                            throw new ForbiddenException("Bạn chưa được giao đề kiểm tra này trong lớp học.");
+                    }
+                }
+                else if (!string.Equals(assessmentEntity.Status, "published", StringComparison.OrdinalIgnoreCase) ||
                     assessmentEntity.Lesson == null ||
                     !string.Equals(assessmentEntity.Lesson.Status, "published", StringComparison.OrdinalIgnoreCase) ||
                     assessmentEntity.Lesson.Chapter == null ||
@@ -196,11 +227,12 @@ public class StudentAssessmentService : ILearnerAssessmentService
                     }
                 }
 
-                resolvedLessonId = assessmentEntity.LessonId;
+                resolvedLessonId = isTemplate ? (assessmentEntity.LessonId ?? dto.LessonId) : assessmentEntity.LessonId;
                 resolvedSubjectId = Features.Content.AssessmentPublicationReadiness.ResolveAssessmentSubjectId(assessmentEntity)
-                    ?? string.Empty;
+                    ?? StudyAI.Common.Utilities.ProductScope.SubjectId;
 
-                if (!string.IsNullOrWhiteSpace(dto.LessonId) &&
+                if (!isTemplate &&
+                    !string.IsNullOrWhiteSpace(dto.LessonId) &&
                     !string.Equals(dto.LessonId, resolvedLessonId, StringComparison.Ordinal))
                 {
                     throw new ValidationException("LessonId", "LessonId không khớp với bài đánh giá.");
@@ -716,6 +748,7 @@ public class StudentAssessmentService : ILearnerAssessmentService
         {
             assessmentEntity = await _db.ContentAssessments
                 .AsNoTracking()
+                .Include(a => a.Chapter)
                 .Include(a => a.Lesson)
                     .ThenInclude(l => l!.Chapter)
                 .FirstOrDefaultAsync(a => a.Id == attempt.AssessmentId, cancellationToken);
