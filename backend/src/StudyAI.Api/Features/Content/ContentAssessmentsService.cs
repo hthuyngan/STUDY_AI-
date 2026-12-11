@@ -193,25 +193,22 @@ public class ContentAssessmentsService : IContentAssessmentsService
         };
     }
 
-    public async Task<List<ContentAssessmentItemDto>> ListAssessmentsAsync(
+    public async Task<StudyAI.Common.Utilities.PagedResult<ContentAssessmentItemDto>> ListAssessmentsAsync(
         string? lessonId = null,
         string? status = null,
         string? search = null,
         string? assessmentPurpose = null,
         string? templateScope = null,
         string? chapterId = null,
+        int page = 1,
+        int pageSize = 20,
         CancellationToken ct = default)
     {
+        var safePage = Math.Max(1, page);
+        var safePageSize = Math.Clamp(pageSize, 1, 100);
+
         var query = _db.ContentAssessments
             .AsNoTracking()
-            .Include(x => x.Chapter)
-                .ThenInclude(c => c!.Subject)
-            .Include(x => x.Lesson)
-                .ThenInclude(l => l!.Chapter)
-                    .ThenInclude(c => c!.Subject)
-            .Include(x => x.Questions)
-            .Include(x => x.AssessmentQuestions)
-                .ThenInclude(aq => aq.Question)
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(assessmentPurpose) && assessmentPurpose != "all")
@@ -247,20 +244,69 @@ public class ContentAssessmentsService : IContentAssessmentsService
                 (a.Chapter != null && a.Chapter.Title.ToLower().Contains(q)));
         }
 
-        var list = await query.OrderByDescending(a => a.UpdatedAt).ToListAsync(ct);
-        var ids = list.Select(x => x.Id).ToList();
-        var usedByExam = (await _db.TeacherExams.AsNoTracking()
-            .Where(e => e.SourceAssessmentId != null && ids.Contains(e.SourceAssessmentId))
-            .Select(e => e.SourceAssessmentId!)
-            .Distinct()
-            .ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
-        var usedByAttempt = (await _db.AssessmentAttempts.AsNoTracking()
-            .Where(at => ids.Contains(at.AssessmentId))
-            .Select(at => at.AssessmentId)
-            .Distinct()
-            .ToListAsync(ct)).ToHashSet(StringComparer.Ordinal);
+        var total = await query.CountAsync(ct);
 
-        return list.Select(a => FormatAssessmentSummary(a, usedByExam.Contains(a.Id) || usedByAttempt.Contains(a.Id))).ToList();
+        var rows = await query
+            .OrderByDescending(a => a.UpdatedAt)
+            .Skip((safePage - 1) * safePageSize)
+            .Take(safePageSize)
+            .Select(a => new
+            {
+                a.Id,
+                a.Title,
+                a.AssessmentPurpose,
+                a.TemplateScope,
+                a.LessonId,
+                LessonTitle = a.Lesson != null
+                    ? a.Lesson.Title
+                    : (a.TemplateScope == TemplateScopes.Curriculum ? "Tổng hợp Toán 12" : (a.Chapter != null ? a.Chapter.Title : a.Title)),
+                ChapterId = a.ChapterId ?? (a.Lesson != null ? a.Lesson.ChapterId : null),
+                ChapterName = a.Chapter != null
+                    ? a.Chapter.Title
+                    : (a.Lesson != null && a.Lesson.Chapter != null ? a.Lesson.Chapter.Title : null),
+                SubjectId = (a.Chapter != null ? a.Chapter.SubjectId : (a.Lesson != null && a.Lesson.Chapter != null ? a.Lesson.Chapter.SubjectId : null))
+                    ?? (a.TemplateScope == TemplateScopes.Curriculum ? StudyAI.Common.Utilities.ProductScope.SubjectId : ""),
+                SubjectName = (a.Chapter != null && a.Chapter.Subject != null
+                        ? a.Chapter.Subject.Name
+                        : (a.Lesson != null && a.Lesson.Chapter != null && a.Lesson.Chapter.Subject != null ? a.Lesson.Chapter.Subject.Name : null))
+                    ?? (a.TemplateScope == TemplateScopes.Curriculum ? "Toán 12" : ""),
+                ComposedCount = a.AssessmentQuestions.Count(),
+                LegacyCount = a.Questions.Count(q => !q.IsDeleted),
+                a.PassScore,
+                a.DurationMinutes,
+                a.Status,
+                IsUsed = _db.TeacherExams.Any(e => e.SourceAssessmentId == a.Id) ||
+                         _db.AssessmentAttempts.Any(at => at.AssessmentId == a.Id),
+                a.RowVersion,
+                a.CreatedAt,
+                a.UpdatedAt
+            })
+            .ToListAsync(ct);
+
+        var items = rows.Select(r => new ContentAssessmentItemDto
+        {
+            Id = r.Id,
+            Title = r.Title,
+            AssessmentPurpose = r.AssessmentPurpose,
+            TemplateScope = r.TemplateScope,
+            LessonId = r.LessonId,
+            LessonTitle = r.LessonTitle,
+            SubjectId = r.SubjectId,
+            SubjectName = r.SubjectName,
+            ChapterId = r.ChapterId,
+            ChapterName = r.ChapterName,
+            QuestionCount = r.ComposedCount > 0 ? r.ComposedCount : r.LegacyCount,
+            PassingScore = r.PassScore,
+            DurationMinutes = r.DurationMinutes,
+            Status = r.Status,
+            IsUsed = r.IsUsed,
+            RowVersion = r.RowVersion is { Length: > 0 } ? Convert.ToBase64String(r.RowVersion) : string.Empty,
+            CreatedAt = r.CreatedAt.ToString("o"),
+            UpdatedAt = r.UpdatedAt.ToString("o"),
+            Questions = new List<AssessmentQuestionDto>()
+        }).ToList();
+
+        return new StudyAI.Common.Utilities.PagedResult<ContentAssessmentItemDto>(items, total, safePage, safePageSize);
     }
 
     public async Task<ContentAssessmentItemDto> GetAssessmentDetailAsync(string id, CancellationToken ct = default)

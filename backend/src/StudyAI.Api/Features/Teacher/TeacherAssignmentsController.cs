@@ -19,10 +19,24 @@ public class TeacherAssignmentsController : ControllerBase
     private string CurrentUserRole => User.FindFirstValue(ClaimTypes.Role) ?? "learner";
 
     [HttpGet("api/v1/assignments")]
-    public async Task<IActionResult> ListAssignments([FromQuery] string? classroomId = null, CancellationToken cancellationToken = default)
+    public async Task<IActionResult> ListAssignments(
+        [FromQuery] string? classroomId = null,
+        [FromQuery] string? status = null,
+        [FromQuery] string? search = null,
+        [FromQuery] int? page = null,
+        [FromQuery] int? pageSize = null,
+        CancellationToken cancellationToken = default)
     {
         try
         {
+            if (page.HasValue || pageSize.HasValue)
+            {
+                var paged = await _assignmentsService.ListAssignmentsPagedAsync(
+                    CurrentUserId, CurrentUserRole, classroomId, status, search,
+                    page ?? 1, pageSize ?? 20, cancellationToken);
+                return Ok(paged);
+            }
+
             var result = await _assignmentsService.ListAssignmentsAsync(CurrentUserId, CurrentUserRole, classroomId, cancellationToken);
             return Ok(result);
         }

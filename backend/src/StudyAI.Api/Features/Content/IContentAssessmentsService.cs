@@ -6,13 +6,15 @@ public record DeleteAssessmentResultDto(bool IsArchived, string Detail);
 
 public interface IContentAssessmentsService
 {
-    Task<List<ContentAssessmentItemDto>> ListAssessmentsAsync(
+    Task<StudyAI.Common.Utilities.PagedResult<ContentAssessmentItemDto>> ListAssessmentsAsync(
         string? lessonId = null,
         string? status = null,
         string? search = null,
         string? assessmentPurpose = null,
         string? templateScope = null,
         string? chapterId = null,
+        int page = 1,
+        int pageSize = 20,
         CancellationToken ct = default);
 
     Task<ContentAssessmentItemDto> GetAssessmentDetailAsync(string id, CancellationToken ct = default);

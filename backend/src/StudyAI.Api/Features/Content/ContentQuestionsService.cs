@@ -25,13 +25,15 @@ public class ContentQuestionsService : IContentQuestionsService
         _idGenerator = idGenerator;
     }
 
-    private static string ResolveSubjectName(ContentQuestion q)
+    private static string ResolveSubjectName(ContentQuestion q) =>
+        ResolveSubjectNameFromParts(q.Lesson?.Chapter?.Subject?.Name, q.Topic, q.SubjectId);
+
+    private static string ResolveSubjectNameFromParts(string? sName, string? topic, string? subjectId)
     {
-        var sName = q.Lesson?.Chapter?.Subject?.Name;
         if (!string.IsNullOrWhiteSpace(sName)) return sName;
-        if (!string.IsNullOrWhiteSpace(q.Topic))
+        if (!string.IsNullOrWhiteSpace(topic))
         {
-            var topicLower = q.Topic.Trim().ToLowerInvariant();
+            var topicLower = topic.Trim().ToLowerInvariant();
             if (topicLower == "mathematics" || topicLower == "toán") return "Toán 12";
             if (topicLower == "physics" || topicLower == "vật lý") return "Vật lý 12";
             if (topicLower == "chemistry" || topicLower == "hóa học") return "Hóa học 12";
@@ -42,9 +44,9 @@ public class ContentQuestionsService : IContentQuestionsService
             if (topicLower == "civiceducation" || topicLower == "giáo dục công dân") return "Giáo dục kinh tế và pháp luật 12";
             if (topicLower == "ngữ văn" || topicLower == "literature") return "Ngữ văn 12";
         }
-        if (!string.IsNullOrWhiteSpace(q.SubjectId))
+        if (!string.IsNullOrWhiteSpace(subjectId))
         {
-            var sLower = q.SubjectId.ToLowerInvariant();
+            var sLower = subjectId.ToLowerInvariant();
             if (sLower.Contains("math") || sLower.Contains("toan")) return "Toán 12";
             if (sLower.Contains("phys") || sLower.Contains("vatly")) return "Vật lý 12";
             if (sLower.Contains("chem") || sLower.Contains("hoahoc")) return "Hóa học 12";
@@ -54,9 +56,9 @@ public class ContentQuestionsService : IContentQuestionsService
             if (sLower.Contains("hist") || sLower.Contains("lichsu")) return "Lịch sử 12";
             if (sLower.Contains("geo") || sLower.Contains("dialy")) return "Địa lý 12";
             if (sLower.Contains("civic") || sLower.Contains("gdcd")) return "Giáo dục kinh tế và pháp luật 12";
-            return q.SubjectId;
+            return subjectId;
         }
-        return !string.IsNullOrWhiteSpace(q.Topic) ? q.Topic : "Chưa phân loại";
+        return !string.IsNullOrWhiteSpace(topic) ? topic : "Chưa phân loại";
     }
 
     private static ContentQuestionItemDto FormatQuestion(ContentQuestion q)
@@ -209,6 +211,8 @@ public class ContentQuestionsService : IContentQuestionsService
         CancellationToken ct = default)
     {
         var query = _db.ContentQuestions
+            .AsNoTracking()
+            .AsSplitQuery()
             .Include(q => q.Author)
             .Include(q => q.QuestionSkills)
             .Include(q => q.Lesson)
@@ -260,35 +264,58 @@ public class ContentQuestionsService : IContentQuestionsService
 
     public async Task<QuestionStatsDto> GetQuestionStatisticsAsync(CancellationToken ct = default)
     {
-        var allQuestions = await _db.ContentQuestions
-            .Include(q => q.Lesson)
-                .ThenInclude(l => l!.Chapter)
-                    .ThenInclude(c => c!.Subject)
+        var grouped = await _db.ContentQuestions
+            .AsNoTracking()
+            .GroupBy(q => new
+            {
+                q.IsDeleted,
+                q.Status,
+                q.Difficulty,
+                q.Type,
+                q.SourceType,
+                q.Topic,
+                q.SubjectId,
+                SubjectName = q.Lesson != null && q.Lesson.Chapter != null && q.Lesson.Chapter.Subject != null
+                    ? q.Lesson.Chapter.Subject.Name
+                    : null
+            })
+            .Select(g => new
+            {
+                g.Key.IsDeleted,
+                g.Key.Status,
+                g.Key.Difficulty,
+                g.Key.Type,
+                g.Key.SourceType,
+                g.Key.Topic,
+                g.Key.SubjectId,
+                g.Key.SubjectName,
+                Count = g.Count()
+            })
             .ToListAsync(ct);
 
-        var nonDeleted = allQuestions.Where(q => !q.IsDeleted).ToList();
+        var nonDeleted = grouped.Where(g => !g.IsDeleted).ToList();
 
         return new QuestionStatsDto
         {
-            TotalQuestions = nonDeleted.Count,
-            DraftCount = nonDeleted.Count(q => q.Status == "draft"),
-            InReviewCount = nonDeleted.Count(q => q.Status == "in-review"),
-            ApprovedCount = nonDeleted.Count(q => q.Status == "approved"),
-            PublishedCount = nonDeleted.Count(q => q.Status == "published"),
-            RejectedCount = nonDeleted.Count(q => q.Status == "rejected"),
-            DeletedCount = allQuestions.Count(q => q.IsDeleted),
+            TotalQuestions = nonDeleted.Sum(g => g.Count),
+            DraftCount = nonDeleted.Where(g => g.Status == "draft").Sum(g => g.Count),
+            InReviewCount = nonDeleted.Where(g => g.Status == "in-review").Sum(g => g.Count),
+            ApprovedCount = nonDeleted.Where(g => g.Status == "approved").Sum(g => g.Count),
+            PublishedCount = nonDeleted.Where(g => g.Status == "published").Sum(g => g.Count),
+            RejectedCount = nonDeleted.Where(g => g.Status == "rejected").Sum(g => g.Count),
+            DeletedCount = grouped.Where(g => g.IsDeleted).Sum(g => g.Count),
             ByDifficulty = nonDeleted
-                .GroupBy(q => string.IsNullOrWhiteSpace(q.Difficulty) ? "medium" : q.Difficulty)
-                .ToDictionary(g => g.Key, g => g.Count()),
+                .GroupBy(g => string.IsNullOrWhiteSpace(g.Difficulty) ? "medium" : g.Difficulty)
+                .ToDictionary(g => g.Key, g => g.Sum(x => x.Count)),
             ByType = nonDeleted
-                .GroupBy(q => string.IsNullOrWhiteSpace(q.Type) ? "multiple-choice" : q.Type)
-                .ToDictionary(g => g.Key, g => g.Count()),
+                .GroupBy(g => string.IsNullOrWhiteSpace(g.Type) ? "multiple-choice" : g.Type)
+                .ToDictionary(g => g.Key, g => g.Sum(x => x.Count)),
             BySubject = nonDeleted
-                .GroupBy(ResolveSubjectName)
-                .ToDictionary(g => g.Key, g => g.Count()),
+                .GroupBy(g => ResolveSubjectNameFromParts(g.SubjectName, g.Topic, g.SubjectId))
+                .ToDictionary(g => g.Key, g => g.Sum(x => x.Count)),
             BySource = nonDeleted
-                .GroupBy(q => string.IsNullOrWhiteSpace(q.SourceType) ? "manual" : q.SourceType)
-                .ToDictionary(g => g.Key, g => g.Count())
+                .GroupBy(g => string.IsNullOrWhiteSpace(g.SourceType) ? "manual" : g.SourceType)
+                .ToDictionary(g => g.Key, g => g.Sum(x => x.Count))
         };
     }
 

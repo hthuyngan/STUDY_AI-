@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, Archive, Check, ChevronLeft, ChevronRight, Edit3, Eye, Plus, RefreshCw, Search, Trash2, X } from 'lucide-react'
 import { contentRequest, expectObject, expectPaged } from './contentApi'
 import MathRenderer from './MathRenderer'
@@ -90,12 +90,16 @@ export default function ContentAssessmentsPage() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  // List filters
+  // List filters & pagination
   const [searchQuery, setSearchQuery] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [scopeFilter, setScopeFilter] = useState<string>('all')
   const [chapterFilter, setChapterFilter] = useState<string>('all')
   const [lessonFilter, setLessonFilter] = useState<string>('all')
   const [statusFilter, setStatusFilter] = useState<string>('all')
+  const [listPage, setListPage] = useState(1)
+  const [listTotal, setListTotal] = useState(0)
+  const listPageSize = 20
 
   // Create / Edit form
   const [formOpen, setFormOpen] = useState(false)
@@ -147,19 +151,40 @@ export default function ContentAssessmentsPage() {
     }
   }, [chapters.length, lessons.length, chapterId, lessonId])
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim())
+      setListPage(1)
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [searchQuery])
+
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)
     setError(null)
     try {
-      const res = await contentRequest<unknown>('/api/v1/content/assessments', { signal })
-      setItems(expectPaged<AssessmentItem>(res, 'đề kiểm tra').items)
+      const params = new URLSearchParams({
+        assessmentPurpose: activeTab,
+        page: String(listPage),
+        pageSize: String(listPageSize),
+      })
+      if (activeTab === 'exam_template' && scopeFilter !== 'all') params.set('templateScope', scopeFilter)
+      if (chapterFilter !== 'all') params.set('chapterId', chapterFilter)
+      if (lessonFilter !== 'all') params.set('lessonId', lessonFilter)
+      if (statusFilter !== 'all') params.set('status', statusFilter)
+      if (debouncedSearch) params.set('search', debouncedSearch)
+
+      const res = await contentRequest<unknown>(`/api/v1/content/assessments?${params.toString()}`, { signal })
+      const paged = expectPaged<AssessmentItem>(res, 'đề kiểm tra')
+      setItems(paged.items)
+      setListTotal(paged.total)
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
       setError(err instanceof Error ? err.message : 'Không tải được danh sách đề kiểm tra.')
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [activeTab, listPage, listPageSize, scopeFilter, chapterFilter, lessonFilter, statusFilter, debouncedSearch])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -411,25 +436,7 @@ export default function ContentAssessmentsPage() {
     }
   }
 
-  const filteredItems = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim()
-    return items.filter(item => {
-      const purpose = item.assessmentPurpose || 'lesson_assessment'
-      if (purpose !== activeTab) return false
-      if (activeTab === 'exam_template' && scopeFilter !== 'all' && item.templateScope !== scopeFilter) return false
-      if (chapterFilter !== 'all' && item.chapterId !== chapterFilter) return false
-      if (lessonFilter !== 'all' && item.lessonId !== lessonFilter) return false
-      if (statusFilter !== 'all' && item.status !== statusFilter) return false
-      if (q) {
-        const hay = `${item.title ?? ''} ${item.lessonTitle ?? ''} ${item.chapterName ?? ''}`.toLowerCase()
-        if (!hay.includes(q)) return false
-      }
-      return true
-    })
-  }, [items, activeTab, scopeFilter, chapterFilter, lessonFilter, statusFilter, searchQuery])
-
-  const lessonCount = useMemo(() => items.filter(i => (i.assessmentPurpose || 'lesson_assessment') === 'lesson_assessment').length, [items])
-  const templateCount = useMemo(() => items.filter(i => i.assessmentPurpose === 'exam_template').length, [items])
+  const listTotalPages = Math.max(1, Math.ceil(listTotal / listPageSize))
   const bankTotalPages = Math.max(1, Math.ceil(bankTotal / bankPageSize))
 
   if (editingAssessment) {
@@ -641,18 +648,18 @@ export default function ContentAssessmentsPage() {
           role="tab"
           aria-selected={activeTab === 'lesson_assessment'}
           className={`cm-tab ${activeTab === 'lesson_assessment' ? 'active' : ''}`}
-          onClick={() => { setActiveTab('lesson_assessment'); setFormOpen(false); setScopeFilter('all') }}
+          onClick={() => { setActiveTab('lesson_assessment'); setFormOpen(false); setScopeFilter('all'); setListPage(1) }}
         >
-          Bài đánh giá cuối bài ({lessonCount})
+          Bài đánh giá cuối bài{activeTab === 'lesson_assessment' ? ` (${listTotal})` : ''}
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={activeTab === 'exam_template'}
           className={`cm-tab ${activeTab === 'exam_template' ? 'active' : ''}`}
-          onClick={() => { setActiveTab('exam_template'); setFormOpen(false) }}
+          onClick={() => { setActiveTab('exam_template'); setFormOpen(false); setListPage(1) }}
         >
-          Đề kiểm tra mẫu ({templateCount})
+          Đề kiểm tra mẫu{activeTab === 'exam_template' ? ` (${listTotal})` : ''}
         </button>
       </div>
 
@@ -728,7 +735,7 @@ export default function ContentAssessmentsPage() {
       <section className="cm-card content-assessment-list">
         <header className="content-section-heading">
           <h2>{activeTab === 'exam_template' ? 'Danh sách đề kiểm tra mẫu' : 'Danh sách bài đánh giá cuối bài'}</h2>
-          <p>{loading ? 'Đang tải dữ liệu…' : `${filteredItems.length} đề phù hợp`}</p>
+          <p>{loading ? 'Đang tải dữ liệu…' : `${listTotal} đề phù hợp`}</p>
         </header>
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
@@ -741,22 +748,22 @@ export default function ContentAssessmentsPage() {
             onChange={e => setSearchQuery(e.target.value)}
           />
           {activeTab === 'exam_template' && (
-            <select className="cm-select" style={{ maxWidth: 200, flex: '0 1 180px' }} aria-label="Lọc phạm vi" value={scopeFilter} onChange={e => setScopeFilter(e.target.value)}>
+            <select className="cm-select" style={{ maxWidth: 200, flex: '0 1 180px' }} aria-label="Lọc phạm vi" value={scopeFilter} onChange={e => { setScopeFilter(e.target.value); setListPage(1) }}>
               <option value="all">Tất cả phạm vi</option>
               <option value="lesson">Theo bài học</option>
               <option value="chapter">Theo chương</option>
               <option value="curriculum">Tổng hợp Toán 12</option>
             </select>
           )}
-          <select className="cm-select" style={{ maxWidth: 220, flex: '0 1 200px' }} aria-label="Lọc theo chương" value={chapterFilter} onChange={e => setChapterFilter(e.target.value)}>
+          <select className="cm-select" style={{ maxWidth: 220, flex: '0 1 200px' }} aria-label="Lọc theo chương" value={chapterFilter} onChange={e => { setChapterFilter(e.target.value); setListPage(1) }}>
             <option value="all">Tất cả chương</option>
             {chapters.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
           </select>
-          <select className="cm-select" style={{ maxWidth: 220, flex: '0 1 200px' }} aria-label="Lọc theo bài học" value={lessonFilter} onChange={e => setLessonFilter(e.target.value)}>
+          <select className="cm-select" style={{ maxWidth: 220, flex: '0 1 200px' }} aria-label="Lọc theo bài học" value={lessonFilter} onChange={e => { setLessonFilter(e.target.value); setListPage(1) }}>
             <option value="all">Tất cả bài học</option>
             {lessons.map(l => <option key={l.id} value={l.id}>{l.title}</option>)}
           </select>
-          <select className="cm-select" style={{ maxWidth: 180, flex: '0 1 160px' }} aria-label="Lọc trạng thái" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+          <select className="cm-select" style={{ maxWidth: 180, flex: '0 1 160px' }} aria-label="Lọc trạng thái" value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setListPage(1) }}>
             <option value="all">Tất cả trạng thái</option>
             <option value="draft">Bản nháp</option>
             <option value="published">Đã xuất bản</option>
@@ -778,10 +785,10 @@ export default function ContentAssessmentsPage() {
           <tbody>
             {loading ? (
               <tr><td colSpan={6} className="cm-empty">Đang tải danh sách đề…</td></tr>
-            ) : !filteredItems.length ? (
+            ) : !items.length ? (
               <tr><td colSpan={6} className="cm-empty">Không có đề nào khớp bộ lọc.</td></tr>
             ) : (
-              filteredItems.map(item => {
+              items.map(item => {
                 const status = item.status || 'draft'
                 const scopeText = SCOPE_LABEL[item.templateScope || 'lesson'] ?? 'Theo bài học'
                 const linkText = item.templateScope === 'curriculum'
@@ -841,6 +848,31 @@ export default function ContentAssessmentsPage() {
             )}
           </tbody>
         </table></div>
+        {listTotal > listPageSize && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}>
+            <span style={{ fontSize: 13, opacity: 0.8 }}>
+              Trang {listPage} / {listTotalPages} · {listTotal} đề
+            </span>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                type="button"
+                className="cm-btn cm-btn-sm"
+                disabled={listPage <= 1 || loading}
+                onClick={() => setListPage(p => Math.max(1, p - 1))}
+              >
+                <ChevronLeft size={14} /> Trang trước
+              </button>
+              <button
+                type="button"
+                className="cm-btn cm-btn-sm"
+                disabled={listPage >= listTotalPages || loading}
+                onClick={() => setListPage(p => Math.min(listTotalPages, p + 1))}
+              >
+                Trang sau <ChevronRight size={14} />
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       {previewDetail && (

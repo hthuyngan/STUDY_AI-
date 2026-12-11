@@ -971,27 +971,31 @@ public class StudentCurriculumService : ILearnerCurriculumService
             query = query.Where(q => q.Grade == grade || (q.Lesson != null && q.Lesson.Chapter != null && q.Lesson.Chapter.Subject != null && q.Lesson.Chapter.Subject.Grade == grade));
         }
 
-        var allItems = await query.ToListAsync(ct);
+        var grouped = await query
+            .GroupBy(q => new { q.Status, q.Type, q.Difficulty })
+            .Select(g => new { g.Key.Status, g.Key.Type, g.Key.Difficulty, Count = g.Count() })
+            .ToListAsync(ct);
 
-        var total = allItems.Count(q => q.Status == "published" || q.Status == "approved");
+        var total = grouped.Where(g => g.Status == "published" || g.Status == "approved").Sum(g => g.Count);
         var approvedCount = total;
-        var needsReviewCount = allItems.Count(q => q.Status == "in-review");
-        var draftCount = allItems.Count(q => q.Status == "draft");
-        var rejectedCount = allItems.Count(q => q.Status == "rejected");
+        var needsReviewCount = grouped.Where(g => g.Status == "in-review").Sum(g => g.Count);
+        var draftCount = grouped.Where(g => g.Status == "draft").Sum(g => g.Count);
+        var rejectedCount = grouped.Where(g => g.Status == "rejected").Sum(g => g.Count);
 
+        var pub = grouped.Where(g => g.Status == "published" || g.Status == "approved").ToList();
         var byType = new Dictionary<string, int>
         {
-            ["multiple_choice"] = allItems.Count(q => (q.Status == "published" || q.Status == "approved") && (q.Type == "multiple_choice" || q.Type == "multiple-choice")),
-            ["true_false_group"] = allItems.Count(q => (q.Status == "published" || q.Status == "approved") && (q.Type == "true_false_group" || q.Type == "true-false-group")),
-            ["short_answer"] = allItems.Count(q => (q.Status == "published" || q.Status == "approved") && (q.Type == "short_answer" || q.Type == "short-answer"))
+            ["multiple_choice"] = pub.Where(g => g.Type == "multiple_choice" || g.Type == "multiple-choice").Sum(g => g.Count),
+            ["true_false_group"] = pub.Where(g => g.Type == "true_false_group" || g.Type == "true-false-group").Sum(g => g.Count),
+            ["short_answer"] = pub.Where(g => g.Type == "short_answer" || g.Type == "short-answer").Sum(g => g.Count)
         };
 
         var byCognitiveLevel = new Dictionary<string, int>
         {
-            ["recognition"] = allItems.Count(q => (q.Status == "published" || q.Status == "approved") && (q.Difficulty == "easy" || q.Difficulty == "nhan_biet")),
-            ["comprehension"] = allItems.Count(q => (q.Status == "published" || q.Status == "approved") && (q.Difficulty == "medium" || q.Difficulty == "thong_hieu")),
-            ["application"] = allItems.Count(q => (q.Status == "published" || q.Status == "approved") && (q.Difficulty == "hard" || q.Difficulty == "van_dung")),
-            ["high_application"] = allItems.Count(q => (q.Status == "published" || q.Status == "approved") && (q.Difficulty == "very_hard" || q.Difficulty == "van_dung_cao"))
+            ["recognition"] = pub.Where(g => g.Difficulty == "easy" || g.Difficulty == "nhan_biet").Sum(g => g.Count),
+            ["comprehension"] = pub.Where(g => g.Difficulty == "medium" || g.Difficulty == "thong_hieu").Sum(g => g.Count),
+            ["application"] = pub.Where(g => g.Difficulty == "hard" || g.Difficulty == "van_dung").Sum(g => g.Count),
+            ["high_application"] = pub.Where(g => g.Difficulty == "very_hard" || g.Difficulty == "van_dung_cao").Sum(g => g.Count)
         };
 
         return new

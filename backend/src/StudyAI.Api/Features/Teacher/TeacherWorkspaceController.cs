@@ -28,8 +28,20 @@ public class TeacherWorkspaceController : ControllerBase
 
     [HttpGet("exams")]
     [Authorize(Roles = "teacher,admin")]
-    public async Task<ActionResult<List<TeacherExamDto>>> GetExams([FromQuery] string? classroomId = null, CancellationToken ct = default)
-        => Ok(await _service.GetExamsAsync(CurrentUserId, IsAdmin, classroomId, ct));
+    public async Task<IActionResult> GetExams(
+        [FromQuery] string? classroomId = null,
+        [FromQuery] string? status = null,
+        [FromQuery] string? search = null,
+        [FromQuery] int? page = null,
+        [FromQuery] int? pageSize = null,
+        CancellationToken ct = default)
+    {
+        if (page.HasValue || pageSize.HasValue)
+        {
+            return Ok(await _service.GetExamsPagedAsync(CurrentUserId, IsAdmin, classroomId, status, search, page ?? 1, pageSize ?? 20, ct));
+        }
+        return Ok(await _service.GetExamsAsync(CurrentUserId, IsAdmin, classroomId, ct));
+    }
 
     [HttpPost("exams")]
     [Authorize(Roles = "teacher,admin")]

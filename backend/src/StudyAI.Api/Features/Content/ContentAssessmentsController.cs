@@ -30,9 +30,12 @@ public class ContentAssessmentsController : ControllerBase
         [FromQuery] string? assessmentPurpose = null,
         [FromQuery] string? templateScope = null,
         [FromQuery] string? chapterId = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
         CancellationToken ct = default)
     {
-        var result = await _assessmentsService.ListAssessmentsAsync(lessonId, status, search, assessmentPurpose, templateScope, chapterId, ct);
+        var result = await _assessmentsService.ListAssessmentsAsync(
+            lessonId, status, search, assessmentPurpose, templateScope, chapterId, page, pageSize, ct);
         return Ok(result);
     }
 

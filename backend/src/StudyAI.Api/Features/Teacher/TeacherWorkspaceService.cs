@@ -65,6 +65,7 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
 
     private IQueryable<ContentAssessment> QueryAssessmentsWithFullGraph() =>
         _db.ContentAssessments.AsNoTracking()
+            .AsSplitQuery()
             .Include(a => a.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.GradeLevel)
             .Include(a => a.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum).ThenInclude(c => c!.Subject)
             .Include(a => a.Lesson).ThenInclude(l => l!.Chapter).ThenInclude(c => c!.CurriculumEdition).ThenInclude(e => e!.Curriculum)
@@ -106,6 +107,43 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         return await query.OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id)
             .Select(e => ToDto(e))
             .ToListAsync(ct);
+    }
+
+    public async Task<StudyAI.Common.Utilities.PagedResult<TeacherExamDto>> GetExamsPagedAsync(
+        string teacherUserId,
+        bool isAdmin,
+        string? classroomId = null,
+        string? status = null,
+        string? search = null,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken ct = default)
+    {
+        var safePage = Math.Max(1, page);
+        var safePageSize = Math.Clamp(pageSize, 1, 100);
+
+        var query = _db.TeacherExams.AsNoTracking().AsQueryable();
+        if (!isAdmin)
+            query = query.Where(e => e.TeacherId == teacherUserId);
+        if (!string.IsNullOrWhiteSpace(classroomId) && classroomId != "all")
+            query = query.Where(e => e.ClassroomId == classroomId.Trim());
+        if (!string.IsNullOrWhiteSpace(status) && status != "all")
+            query = query.Where(e => e.Status == status.Trim());
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(e => e.Title.ToLower().Contains(term));
+        }
+
+        var total = await query.CountAsync(ct);
+        var items = await query
+            .OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id)
+            .Skip((safePage - 1) * safePageSize)
+            .Take(safePageSize)
+            .Select(e => ToDto(e))
+            .ToListAsync(ct);
+
+        return new StudyAI.Common.Utilities.PagedResult<TeacherExamDto>(items, total, safePage, safePageSize);
     }
 
     public async Task<TeacherExamDto> CreateExamAsync(CreateTeacherExamRequestDto req, string teacherUserId, bool isAdmin, CancellationToken ct = default)

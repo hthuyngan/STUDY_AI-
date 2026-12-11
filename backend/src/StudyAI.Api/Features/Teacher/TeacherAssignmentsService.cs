@@ -28,24 +28,31 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
         string.Equals(userRole, "teacher", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(userRole, "admin", StringComparison.OrdinalIgnoreCase);
 
-    public async Task<List<AssignmentDto>> ListAssignmentsAsync(
+    private IQueryable<Assignment> BuildAssignmentsQuery(
         string userId,
         string userRole,
-        string? classroomId = null,
-        CancellationToken cancellationToken = default)
+        string? classroomId,
+        string? status,
+        string? search)
     {
-        if (string.IsNullOrEmpty(userId)) throw new UnauthorizedException();
+        var query = _db.Assignments.AsNoTracking().AsQueryable();
 
-        var query = _db.Assignments
-            .Include(a => a.Classroom)
-                .ThenInclude(c => c!.Students)
-            .Include(a => a.CreatedByTeacher)
-            .Include(a => a.Submissions)
-            .AsNoTracking();
-
-        if (!string.IsNullOrWhiteSpace(classroomId))
+        if (!string.IsNullOrWhiteSpace(classroomId) && classroomId != "all")
         {
             query = query.Where(a => a.ClassroomId == classroomId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(status) && status != "all")
+        {
+            query = query.Where(a => a.Status == status);
+        }
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(a =>
+                a.Title.ToLower().Contains(term) ||
+                (a.Classroom != null && a.Classroom.Name.ToLower().Contains(term)));
         }
 
         if (IsAdminRole(userRole))
@@ -58,65 +65,99 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
         }
         else
         {
-            var enrolledClassIds = await _db.ClassroomStudents
-                .Where(cs => cs.StudentId == userId)
-                .Select(cs => cs.ClassroomId)
-                .ToListAsync(cancellationToken);
-
-            query = query.Where(a => a.Status != "draft" && enrolledClassIds.Contains(a.ClassroomId) && !_db.TeacherExams.Any(e => e.LinkedAssignmentId == a.Id));
+            query = query.Where(a =>
+                a.Status != "draft" &&
+                _db.ClassroomStudents.Any(cs => cs.StudentId == userId && cs.ClassroomId == a.ClassroomId) &&
+                !_db.TeacherExams.Any(e => e.LinkedAssignmentId == a.Id));
         }
 
-        var assignments = await query
+        return query;
+    }
+
+    private static IQueryable<AssignmentDto> ProjectAssignments(IQueryable<Assignment> query, string userId, bool includeMySubmission)
+    {
+        return query.Select(a => new AssignmentDto
+        {
+            Id = a.Id,
+            ClassroomId = a.ClassroomId,
+            ClassroomName = a.Classroom != null ? a.Classroom.Name : null,
+            Subject = a.Classroom != null ? a.Classroom.Subject : null,
+            Grade = a.Classroom != null ? a.Classroom.Grade : null,
+            Title = a.Title,
+            Description = a.Description,
+            Instructions = a.Instructions,
+            DueDate = a.DueDate,
+            MaxScore = a.MaxScore,
+            Status = a.Status,
+            CreatedByTeacherId = a.CreatedByTeacherId,
+            CreatedByTeacherName = a.CreatedByTeacher != null ? a.CreatedByTeacher.DisplayName : "Giáo viên",
+            SubmissionsCount = a.Submissions.Count(s => s.Status != "draft"),
+            TotalStudents = a.Classroom != null ? a.Classroom.Students.Count() : 0,
+            CreatedAt = a.CreatedAt,
+            UpdatedAt = a.UpdatedAt,
+            MySubmission = includeMySubmission
+                ? a.Submissions
+                    .Where(s => s.StudentId == userId)
+                    .Select(s => new SubmissionDto
+                    {
+                        Id = s.Id,
+                        AssignmentId = s.AssignmentId,
+                        AssignmentTitle = a.Title,
+                        StudentId = s.StudentId,
+                        Content = s.Content,
+                        SubmittedAt = s.SubmittedAt,
+                        Status = s.Status,
+                        Score = s.Score,
+                        Feedback = s.Feedback,
+                        GradedAt = s.GradedAt,
+                        GradedByTeacherId = s.GradedByTeacherId,
+                    })
+                    .FirstOrDefault()
+                : null,
+        });
+    }
+
+    public async Task<List<AssignmentDto>> ListAssignmentsAsync(
+        string userId,
+        string userRole,
+        string? classroomId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(userId)) throw new UnauthorizedException();
+
+        var query = BuildAssignmentsQuery(userId, userRole, classroomId, null, null)
+            .OrderByDescending(a => a.CreatedAt);
+
+        return await ProjectAssignments(query, userId, !IsTeacherRole(userRole))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<StudyAI.Common.Utilities.PagedResult<AssignmentDto>> ListAssignmentsPagedAsync(
+        string userId,
+        string userRole,
+        string? classroomId = null,
+        string? status = null,
+        string? search = null,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrEmpty(userId)) throw new UnauthorizedException();
+
+        var safePage = Math.Max(1, page);
+        var safePageSize = Math.Clamp(pageSize, 1, 100);
+
+        var baseQuery = BuildAssignmentsQuery(userId, userRole, classroomId, status, search);
+        var total = await baseQuery.CountAsync(cancellationToken);
+        var pagedQuery = baseQuery
             .OrderByDescending(a => a.CreatedAt)
+            .Skip((safePage - 1) * safePageSize)
+            .Take(safePageSize);
+
+        var items = await ProjectAssignments(pagedQuery, userId, !IsTeacherRole(userRole))
             .ToListAsync(cancellationToken);
 
-        return assignments.Select(a =>
-        {
-            SubmissionDto? mySubmissionDto = null;
-            if (!IsTeacherRole(userRole))
-            {
-                var mySub = a.Submissions.FirstOrDefault(s => s.StudentId == userId);
-                if (mySub != null)
-                {
-                    mySubmissionDto = new SubmissionDto
-                    {
-                        Id = mySub.Id,
-                        AssignmentId = mySub.AssignmentId,
-                        AssignmentTitle = a.Title,
-                        StudentId = mySub.StudentId,
-                        Content = mySub.Content,
-                        SubmittedAt = mySub.SubmittedAt,
-                        Status = mySub.Status,
-                        Score = mySub.Score,
-                        Feedback = mySub.Feedback,
-                        GradedAt = mySub.GradedAt,
-                        GradedByTeacherId = mySub.GradedByTeacherId,
-                    };
-                }
-            }
-
-            return new AssignmentDto
-            {
-                Id = a.Id,
-                ClassroomId = a.ClassroomId,
-                ClassroomName = a.Classroom?.Name,
-                Subject = a.Classroom?.Subject,
-                Grade = a.Classroom?.Grade,
-                Title = a.Title,
-                Description = a.Description,
-                Instructions = a.Instructions,
-                DueDate = a.DueDate,
-                MaxScore = a.MaxScore,
-                Status = a.Status,
-                CreatedByTeacherId = a.CreatedByTeacherId,
-                CreatedByTeacherName = a.CreatedByTeacher?.DisplayName ?? "Giáo viên",
-                SubmissionsCount = a.Submissions.Count(s => s.Status != "draft"),
-                TotalStudents = a.Classroom?.Students.Count ?? 0,
-                CreatedAt = a.CreatedAt,
-                UpdatedAt = a.UpdatedAt,
-                MySubmission = mySubmissionDto,
-            };
-        }).ToList();
+        return new StudyAI.Common.Utilities.PagedResult<AssignmentDto>(items, total, safePage, safePageSize);
     }
 
     public async Task<AssignmentDto> GetAssignmentAsync(
@@ -366,8 +407,15 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
         if (string.IsNullOrEmpty(userId)) throw new UnauthorizedException();
 
         var classroom = await _db.Classrooms
-            .Include(c => c.Students)
-            .FirstOrDefaultAsync(c => c.Id == classroomId, cancellationToken);
+            .AsNoTracking()
+            .Where(c => c.Id == classroomId)
+            .Select(c => new
+            {
+                c.Id,
+                c.TeacherId,
+                IsStudent = _db.ClassroomStudents.Any(cs => cs.ClassroomId == classroomId && cs.StudentId == userId),
+            })
+            .FirstOrDefaultAsync(cancellationToken);
 
         if (classroom == null) throw new NotFoundException("Không tìm thấy lớp học");
 
@@ -375,64 +423,17 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
         {
             if (IsTeacherRole(userRole) && classroom.TeacherId != userId)
                 throw new ForbiddenException("Bạn không có quyền xem bài tập của lớp học này.");
-            if (!IsTeacherRole(userRole) && !classroom.Students.Any(s => s.StudentId == userId))
+            if (!IsTeacherRole(userRole) && !classroom.IsStudent)
                 throw new ForbiddenException("Bạn không phải học sinh của lớp học này.");
         }
 
         var canViewDrafts = IsTeacherRole(userRole);
-        var assignments = await _db.Assignments
+        var query = _db.Assignments
+            .AsNoTracking()
             .Where(a => a.ClassroomId == classroomId && (canViewDrafts || a.Status != "draft"))
-            .Include(a => a.CreatedByTeacher)
-            .Include(a => a.Submissions)
-            .OrderByDescending(a => a.CreatedAt)
+            .OrderByDescending(a => a.CreatedAt);
+
+        return await ProjectAssignments(query, userId, !canViewDrafts)
             .ToListAsync(cancellationToken);
-
-        var totalStudents = classroom.Students.Count;
-
-        return assignments.Select(a =>
-        {
-            SubmissionDto? mySubmissionDto = null;
-            if (!IsTeacherRole(userRole))
-            {
-                var mySub = a.Submissions.FirstOrDefault(s => s.StudentId == userId);
-                if (mySub != null)
-                {
-                    mySubmissionDto = new SubmissionDto
-                    {
-                        Id = mySub.Id,
-                        AssignmentId = mySub.AssignmentId,
-                        AssignmentTitle = a.Title,
-                        StudentId = mySub.StudentId,
-                        Content = mySub.Content,
-                        SubmittedAt = mySub.SubmittedAt,
-                        Status = mySub.Status,
-                        Score = mySub.Score,
-                        Feedback = mySub.Feedback,
-                        GradedAt = mySub.GradedAt,
-                        GradedByTeacherId = mySub.GradedByTeacherId,
-                    };
-                }
-            }
-
-            return new AssignmentDto
-            {
-                Id = a.Id,
-                ClassroomId = a.ClassroomId,
-                ClassroomName = classroom.Name,
-                Title = a.Title,
-                Description = a.Description,
-                Instructions = a.Instructions,
-                DueDate = a.DueDate,
-                MaxScore = a.MaxScore,
-                Status = a.Status,
-                CreatedByTeacherId = a.CreatedByTeacherId,
-                CreatedByTeacherName = a.CreatedByTeacher?.DisplayName ?? "Giáo viên",
-                SubmissionsCount = a.Submissions.Count(s => s.Status != "draft"),
-                TotalStudents = totalStudents,
-                CreatedAt = a.CreatedAt,
-                UpdatedAt = a.UpdatedAt,
-                MySubmission = mySubmissionDto,
-            };
-        }).ToList();
     }
 }
