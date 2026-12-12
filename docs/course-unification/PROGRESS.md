@@ -3,6 +3,7 @@
 Updated: 2026-12-13 (Asia/Bangkok).
 Branch: `feature/unified-course-content-management` (existing branch; no new worktree).
 Owner: Codex Local per the user's ownership change. Antigravity is not participating.
+Latest Codex checkpoint: `7246caae` (pushed to the existing branch; this records safe migration and audit/test corrections, not completion of P00–P14).
 
 ## Completed in this Codex run
 
