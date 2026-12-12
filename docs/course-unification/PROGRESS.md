@@ -41,6 +41,17 @@ Latest Codex checkpoint: `7246caae` (pushed to the existing branch; this records
 
 Complete and verify P00–P14 in order, run isolated SQL integration and cross-role browser E2E only with a confirmed `StudyAIDb_Clean_{GUID}` target, review PERF01–PERF05 and Math 12 self-study regression, update progress after each phase, and commit only scoped verified work. Do not apply migrations to `StudyAIDb`, commit secrets, merge main or claim checks not performed. The supplied request attachments are truncated at their final sentences; missing acceptance details have not been invented.
 
-## PRE00 pause checkpoint — 2026-12-13
+## Superseded PRE00 pause checkpoint — 2026-12-13
 
-Course/payment implementation is paused while the database lifecycle and agent ownership PRE00 work is completed. The latest course checkpoint remains the existing P00/P01/P02 partial state above; P03–P14 remain unaccepted. PRE00 full-suite integration verification currently fails 24/313 on two consecutive runs; see `../environment-audit/DATABASE_REGRESSION_REPORT.md`. Do not advance course phases until PRE00 is committed and the failures are triaged.
+This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECUTION_ORDER.md` at commit `5abaf37e5066736f9d90da1647dde14bdfbfac59`. Its historical integration failures remain open and must be triaged; they do not block independent course implementation.
+
+## Resume checkpoint — 2026-12-13
+
+- Fetched `origin/feature/unified-course-content-management` and fast-forwarded from `91a5e263` to `5abaf37e5066736f9d90da1647dde14bdfbfac59`. No tracked local diff existed; all pre-existing untracked artifacts remain untouched.
+- Read the complete execution order and current course plan/audit/migration/API/RBAC/test documents. Implement P00–P14 in dependency order, update this file after verified groups, commit scoped verified files and push the existing branch. No new worktree/branch; no Anti handoff.
+- User reports 152 identified orphan databases were removed and 44 unknown databases remain. Preserve all remaining unknown databases; do not reuse or delete them. No database operation was performed in this resume step.
+- PRE00 integration report records 289/313 pass and 24 failures on two runs; this is historical and not a current verification. Isolated test DB configuration/ownership must be established before any DB-backed tests. `StudyAIDb` remains strictly off-limits.
+- Payment remains code-reported implemented; no provider account credentials are available/verified here. No live transfer, production activation or payout will be initiated.
+- Current implementation status remains P00/P01/P02 partial and P03–P14 unaccepted pending fresh source review and phase evidence. Next: finish P00 route/entity/frontend/performance inventory and test-failure triage, then implement the smallest verified P01/P03/P04 vertical slice.
+- API slice verified in this resume: removed the ineffective teacher self-publish route and duplicate content-role `/api/v1/admin/courses` controller; moderation uses the canonical `/api/v1/content/courses` surface and records `content_approve_course` / `content_reject_course`. Updated route discovery and integration expectations. Focused unit tests passed (2 teacher workflow + 4 route discovery); integration project compiles (0 errors) but was not executed because no isolated DB target is configured. No DB access occurred.
+- Build surfaced existing package advisory `NU1903` for `Microsoft.Bcl.Cryptography 10.0.2` and pre-existing nullable warnings. This API slice is ready for scoped commit; P00 inventory and later phases remain open.

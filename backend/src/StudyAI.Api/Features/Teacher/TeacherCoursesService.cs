@@ -166,7 +166,7 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
         course.UpdatedAt = now;
         try { await db.SaveChangesAsync(cancellationToken); }
         catch (DbUpdateConcurrencyException) { return CourseWorkflowResult<TeacherCourse>.Conflict("Khóa học đã bị thay đổi đồng thời. Vui lòng tải lại."); }
-        await auditWriter.WriteStaffAuditAsync(reason is null ? "admin_approve_course" : "admin_reject_course",
+        await auditWriter.WriteStaffAuditAsync(reason is null ? "content_approve_course" : "content_reject_course",
             "teacher_course", course.Id, JsonSerializer.Serialize(new { status = "pending" }),
             reason is null ? JsonSerializer.Serialize(new { status = "approved" }) : JsonSerializer.Serialize(new { status = "rejected", reason }), cancellationToken);
         return CourseWorkflowResult<TeacherCourse>.Success(course);

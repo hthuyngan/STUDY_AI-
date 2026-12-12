@@ -74,10 +74,10 @@ public class AdminCoursesIntegrationTests : IClassFixture<StudyAIApiFixture>
         Assert.Equal(HttpStatusCode.OK, studentListResp1.StatusCode);
         Assert.DoesNotContain(courseId, await studentListResp1.Content.ReadAsStringAsync());
 
-        // The legacy publish endpoint must not bypass moderation.
+        // The direct publish bypass route has been retired; submission is the only teacher transition.
         var publishReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/teacher/courses/{courseId}/publish");
         publishReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
-        Assert.Equal(HttpStatusCode.Conflict, (await _client.SendAsync(publishReq)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.SendAsync(publishReq)).StatusCode);
 
         // 3. Teacher submits course -> pending
         var submitReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/teacher/courses/{courseId}/submit");
@@ -85,34 +85,41 @@ public class AdminCoursesIntegrationTests : IClassFixture<StudyAIApiFixture>
         Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(submitReq)).StatusCode);
 
         // 4. Teacher cannot approve own course -> 403
-        var teacherApproveReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/admin/courses/{courseId}/approve");
+        var teacherApproveReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/courses/{courseId}/approve");
         teacherApproveReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
         Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendAsync(teacherApproveReq)).StatusCode);
 
-        // 5. Admin rejects without reason -> 400
-        var badRejectReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/admin/courses/{courseId}/reject")
+        var contentToken = await LoginAsync("content@studyai.internal", "Content@123456");
+
+        // 5. Admin-only identity cannot access moderation.
+        var adminApproveReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/courses/{courseId}/approve");
+        adminApproveReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        Assert.Equal(HttpStatusCode.Forbidden, (await _client.SendAsync(adminApproveReq)).StatusCode);
+
+        // 6. Content Manager rejects without reason -> 400
+        var badRejectReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/courses/{courseId}/reject")
         {
             Content = new StringContent(JsonSerializer.Serialize(new { reason = "   " }), Encoding.UTF8, "application/json")
         };
-        badRejectReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        badRejectReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", contentToken);
         Assert.Equal(HttpStatusCode.BadRequest, (await _client.SendAsync(badRejectReq)).StatusCode);
 
-        // 6. Admin rejects with reason -> rejected
-        var rejectReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/admin/courses/{courseId}/reject")
+        // 7. Content Manager rejects with reason -> rejected
+        var rejectReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/courses/{courseId}/reject")
         {
             Content = new StringContent(JsonSerializer.Serialize(new { reason = "Thiếu đề cương chi tiết" }), Encoding.UTF8, "application/json")
         };
-        rejectReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        rejectReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", contentToken);
         Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(rejectReq)).StatusCode);
 
-        // 7. Teacher updates and resubmits -> pending
+        // 8. Teacher resubmits -> pending
         var resubmitReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/teacher/courses/{courseId}/submit");
         resubmitReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
         Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(resubmitReq)).StatusCode);
 
-        // 8. Admin approves -> approved
-        var approveReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/admin/courses/{courseId}/approve");
-        approveReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        // 9. Content Manager approves -> approved
+        var approveReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/courses/{courseId}/approve");
+        approveReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", contentToken);
         Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(approveReq)).StatusCode);
 
         // Approved courses are immutable to their owner; edits require a new review cycle.
@@ -130,12 +137,12 @@ public class AdminCoursesIntegrationTests : IClassFixture<StudyAIApiFixture>
         editApprovedReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
         Assert.Equal(HttpStatusCode.Conflict, (await _client.SendAsync(editApprovedReq)).StatusCode);
 
-        // 9. Double approve -> 409 Conflict
-        var doubleApproveReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/admin/courses/{courseId}/approve");
-        doubleApproveReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", adminToken);
+        // 10. Double approve -> 409 Conflict
+        var doubleApproveReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/content/courses/{courseId}/approve");
+        doubleApproveReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", contentToken);
         Assert.Equal(HttpStatusCode.Conflict, (await _client.SendAsync(doubleApproveReq)).StatusCode);
 
-        // 10. Student now sees approved course
+        // 11. Student now sees approved course
         var studentListReq2 = new HttpRequestMessage(HttpMethod.Get, "/api/v1/student/courses");
         studentListReq2.Headers.Authorization = new AuthenticationHeaderValue("Bearer", learnerToken);
         var studentListResp2 = await _client.SendAsync(studentListReq2);

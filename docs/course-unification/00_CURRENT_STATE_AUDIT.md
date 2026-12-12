@@ -11,7 +11,7 @@ Date: 2026-12-13. Branch: `feature/unified-course-content-management`, baseline 
 ## 2. Backend Consumers & Authorization Findings
 - **Course & Classroom Models:** `TeacherCourse` (`Models/TeacherCourse.cs`), `Classroom`, `ClassroomStudent`, `Assignment`, `AssignmentSubmission`, `ClassroomAlert` (`Models/ClassroomEntities.cs`), `TeacherExam`, `ClassroomMaterial`, `ClassroomAnnouncement` (`Models/TeacherWorkspaceEntities.cs`).
 - **Course Moderation & Teacher Expertise:**
-  - `AdminCoursesController` (`Features/Admin/AdminCoursesController.cs`) is `[Authorize(Policy = "AdminOnly")]` and exposes `/api/v1/admin/courses` (`List`, `Detail`, `Approve`, `Reject`).
+  - At baseline, `AdminCoursesController` (`Features/Admin/AdminCoursesController.cs`) duplicated course review at `/api/v1/admin/courses`; this endpoint has since been retired in favor of `/api/v1/content/courses`.
   - `AdminTeachersController` (`Features/Admin/AdminTeachersController.cs`) is `[Authorize(Policy = "AdminOnly")]` and manages `TeacherProfile` + Teacher account CRUD.
   - `TeacherCoursesController` (`Features/Teacher/TeacherCoursesController.cs`) currently allows `[HttpPost("{id}/publish")]` (`PublishAsync`) directly by Teacher, bypassing moderation.
 - **Teaching & Student Workspace Consumers of `ClassroomId` / `ClassroomStudents`:**
@@ -47,3 +47,19 @@ Both supplied specification attachments end mid-sentence (`...` in SQL Server mi
 
 ## 5. P00 Verification Status
 Provider research is complete as summarized above; exact SePay pricing/terms remain an account-level production gate. Before schema changes, complete route, FK, index, schedule/exam/assessment, PERF01–PERF05 and full frontend consumer mapping. If database verification is needed, use read-only catalog/count queries only after explicitly confirming the connection target and redact identity/PII from evidence. Do not modify production data.
+
+## 6. Execution-order resume source findings (2026-12-13)
+
+Verified against current source at `5abaf37e`:
+
+| Surface | Current source | Finding / disposition |
+|---|---|---|
+| Teacher course authoring | `Features/Teacher/TeacherCoursesController.cs`, `TeacherCoursesService.cs` | Draft/create/update/submit exist. `/publish` is an exposed route but service always returns Conflict; remove the misleading bypass route in P03 and update route contract. Course validation and stored lifecycle currently use string states. |
+| Course moderation | `Features/Content/ContentCoursesController.cs`; baseline duplicate `Features/Admin/AdminCoursesController.cs` | Content API is role `content`; duplicate `/admin/courses` was also role `content` and has been retired. Service audit events were renamed to `content_approve_course` / `content_reject_course`. |
+| Professional teacher oversight | `Features/Content/ContentTeachersController.cs` | Dedicated Content API uses role `content` and read/update only. `Features/Admin/AdminTeachersController.cs` retains admin account/profile CRUD. Separate business oversight from account lifecycle in later P04/P07/P08; exact service side effects need review. |
+| Content staff policies | `Program.cs` | `ContentAdminOnly` permits `admin`, `content_admin`, `content`; moderation controllers currently use explicit `content`, avoiding implicit Admin-only approval. Confirm role naming/claim mapping and preserve least privilege. |
+| FE moderation | `frontend/src/AdminCoursesManagement.tsx`, `frontend/src/content/ContentShell.tsx` | Component is mounted in Content Manager shell and calls `/api/v1/content/courses`; despite stale component name, no current Admin shell usage was found in targeted search. |
+| Route contract | `ControllerRouteDiscoveryTests.cs` | Updated to expect Content Manager routes and no teacher `/publish` or `/admin/courses` review endpoints. |
+| Historical integration failures | `DATABASE_REGRESSION_REPORT.md` | 24/313 repeated failures are grouped but lack test-level names and baseline links. Detailed `.trx` artifacts exist untracked under `backend/tests/StudyAI.IntegrationTests/TestResults`; inspect without modifying. Do not rerun DB-backed tests until an isolated authorized Clean GUID target is proven. |
+
+P00 remains IN PROGRESS: complete generated-route and FK/index/consumer/performance matrix, inspect historical TRX individual cases and compare baseline commits. P01/P03/P04 changes must not remove legacy data/history; no database was queried or changed in this source audit.

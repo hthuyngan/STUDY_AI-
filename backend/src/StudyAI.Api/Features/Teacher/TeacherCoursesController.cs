@@ -35,10 +35,6 @@ public class TeacherCoursesController(ITeacherCoursesService courses, CourseFina
     public async Task<IActionResult> Submit(string id, CancellationToken ct) =>
         Map(await courses.SubmitAsync(CurrentUserId, id, ct));
 
-    [HttpPost("{id}/publish")]
-    public async Task<IActionResult> Publish(string id, CancellationToken ct) =>
-        Map(await courses.PublishAsync(CurrentUserId, id, ct));
-
     [HttpGet("{id}/enrollments")]
     public async Task<IActionResult> Enrollments(string id, CancellationToken ct)
     {

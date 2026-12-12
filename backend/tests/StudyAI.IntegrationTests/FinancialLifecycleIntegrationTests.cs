@@ -170,7 +170,7 @@ public sealed class FinancialLifecycleIntegrationTests(StudyAIApiFixture fixture
         var courseId = JsonDocument.Parse(await createResp.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString()!;
 
         // Teacher cannot self-publish
-        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/courses/{courseId}/publish", teacherToken)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/courses/{courseId}/publish", teacherToken)).StatusCode);
 
         // Teacher submits to Content Manager
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/courses/{courseId}/submit", teacherToken)).StatusCode);
