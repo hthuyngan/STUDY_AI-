@@ -6,7 +6,7 @@ type Course = { id: string; teacherId: string; title: string; description: strin
 type Teacher = { id?: string; displayName?: string; email?: string } | null
 type Page = { items: Course[]; totalCount: number; page: number; pageSize: number }
 type Detail = { course: Course; teacher: Teacher }
-const statusLabels: Record<string, string> = { draft: 'Bản nháp', pending: 'Chờ duyệt', approved: 'Đã duyệt', rejected: 'Từ chối' }
+const statusLabels: Record<string, string> = { draft: 'Bản nháp', pending: 'Chờ duyệt', approved: 'Đã duyệt', rejected: 'Từ chối', completed: 'Đã hoàn thành', cancelled: 'Đã hủy' }
 const money = (v: number) => `${new Intl.NumberFormat('vi-VN').format(v)} ₫`
 const date = (v?: string | null) => v && Number.isFinite(Date.parse(v)) ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v)) : '—'
 
@@ -71,7 +71,7 @@ export default function AdminCoursesManagement() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Không thể xử lý khóa học.') }
     finally { setBusy(false) }
   }
-  return <div className="admin-page">
+  return <div className="admin-page admin-courses">
     <div className="page-heading"><div><div className="eyebrow">KIỂM DUYỆT NỘI DUNG</div><h1>Khóa học giáo viên</h1><p>Rà soát khóa học do giáo viên gửi duyệt trước khi hiển thị cho học viên.</p></div><button className="um-btn-secondary" onClick={() => void load()} disabled={busy}><RefreshCw size={15} className={busy ? 'spin' : ''} /> Tải lại</button></div>
     <section className="metrics" aria-label="Số khóa học theo trạng thái">{[['total','Tổng khóa học'],['pending','Chờ duyệt'],['approved','Đã duyệt'],['rejected','Từ chối']].map(([key,label]) => <article className="metric" key={key}><span className="metric-label">{label}</span><strong className="metric-value">{counts[key] ?? '—'}</strong></article>)}</section>
     {error && <div className="error-banner" role="alert"><CircleAlert size={17}/><span>{error}</span></div>}{notice && <p role="status">{notice}</p>}
@@ -81,7 +81,7 @@ export default function AdminCoursesManagement() {
     </section>
     {detail && <div className="um-modal-backdrop" onMouseDown={e => e.target === e.currentTarget && setDetail(null)}><section className="um-modal" role="dialog" aria-modal="true" aria-labelledby="course-detail-title"><header><div><span className="eyebrow">CHI TIẾT KIỂM DUYỆT</span><h2 id="course-detail-title">{detail.course.title}</h2></div><button className="um-icon" aria-label="Đóng" onClick={() => setDetail(null)}><X size={18}/></button></header><dl className="kv-grid"><div><dt>Giáo viên</dt><dd>{detail.teacher?.displayName || detail.teacher?.email || detail.course.teacherId}</dd></div><div><dt>Trạng thái</dt><dd>{statusLabels[detail.course.status] || detail.course.status}</dd></div><div><dt>Môn / lớp</dt><dd>{detail.course.subject || '—'} · {detail.course.grade || '—'}</dd></div><div><dt>Giá</dt><dd>{money(detail.course.priceVnd)}</dd></div><div><dt>Gửi duyệt</dt><dd>{date(detail.course.submittedAt)}</dd></div><div><dt>Ngày xử lý</dt><dd>{date(detail.course.reviewedAt)}</dd></div><div className="kv-wide"><dt>Mô tả</dt><dd>{detail.course.description || 'Chưa có mô tả.'}</dd></div>{detail.course.rejectionReason && <div className="kv-wide"><dt>Lý do từ chối trước đó</dt><dd>{detail.course.rejectionReason}</dd></div>}</dl>
       {detail.course.status === 'pending' && <div className="um-form">{rejecting && <label>Lý do từ chối<textarea value={reason} onChange={e => setReason(e.target.value)} maxLength={1000} required /></label>}<div className="um-form-actions">{rejecting && <button className="um-secondary" disabled={busy} onClick={() => setRejecting(false)}>Hủy</button>}<button className="um-btn-secondary" disabled={busy} onClick={() => rejecting ? void review(false) : setRejecting(true)}>{rejecting ? 'Xác nhận từ chối' : 'Từ chối'}</button><button className="um-btn-primary" disabled={busy} onClick={() => void review(true)}><Check size={15}/>{busy ? 'Đang lưu…' : 'Duyệt khóa học'}</button></div></div>}
-      {detail.course.status !== 'pending' && <p className="um-muted">Khóa học đã được xử lý; không thể duyệt lại tại đây.</p>}
+      {detail.course.status !== 'pending' && <p className="um-muted course-modal-footer">Chỉ khóa học đang chờ duyệt mới có thể được xử lý tại đây.</p>}
     </section></div>}
   </div>
 }

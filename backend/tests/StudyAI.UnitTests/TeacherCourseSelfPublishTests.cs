@@ -9,7 +9,7 @@ namespace StudyAI.UnitTests;
 public sealed class TeacherCourseSelfPublishTests
 {
     [Fact]
-    public async Task OwnerCanPublishValidDraftAndActionIsAudited()
+    public async Task OwnerCannotBypassAdminApproval()
     {
         await using var db = CreateDb();
         db.TeacherCourses.Add(Course("owner"));
@@ -18,11 +18,10 @@ public sealed class TeacherCourseSelfPublishTests
 
         var result = await new TeacherCoursesService(db, audit).PublishAsync("owner", "course-1", CancellationToken.None);
 
-        Assert.Equal(CourseWorkflowStatus.Success, result.Status);
-        Assert.Equal("approved", result.Value!.Status);
-        Assert.NotNull(result.Value.PublishedAt);
-        Assert.Equal("teacher_publish_course", audit.Action);
-        Assert.Single(await new TeacherCoursesService(db, audit).ListPublishedAsync(CancellationToken.None));
+        Assert.Equal(CourseWorkflowStatus.Conflict, result.Status);
+        Assert.Equal("draft", (await db.TeacherCourses.SingleAsync()).Status);
+        Assert.Null(audit.Action);
+        Assert.Empty(await new TeacherCoursesService(db, audit).ListPublishedAsync(CancellationToken.None));
     }
 
     [Fact]

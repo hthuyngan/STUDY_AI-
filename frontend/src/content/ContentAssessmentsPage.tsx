@@ -154,7 +154,6 @@ export default function ContentAssessmentsPage() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedSearch(searchQuery.trim())
-      setListPage(1)
     }, 300)
     return () => window.clearTimeout(timer)
   }, [searchQuery])
@@ -753,7 +752,7 @@ export default function ContentAssessmentsPage() {
             aria-label="Tìm theo tên đề"
             placeholder="Tìm theo tên đề, bài học hoặc chương…"
             value={searchQuery}
-            onChange={e => setSearchQuery(e.target.value)}
+            onChange={e => { setSearchQuery(e.target.value); setListPage(1) }}
           />
           {activeTab === 'exam_template' && (
             <select className="cm-select" style={{ maxWidth: 200, flex: '0 1 180px' }} aria-label="Lọc phạm vi" value={scopeFilter} onChange={e => { setScopeFilter(e.target.value); setListPage(1) }}>

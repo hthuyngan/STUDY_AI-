@@ -1,0 +1,50 @@
+[
+  {
+    "Concurrency": 5,
+    "Endpoint": "Content.Assessments.LessonPaged",
+    "Succeeded": "5/5",
+    "WallTime_ms": 132.36
+  },
+  {
+    "Concurrency": 5,
+    "Endpoint": "Content.Questions.Stats",
+    "Succeeded": "5/5",
+    "WallTime_ms": 155.45
+  },
+  {
+    "Concurrency": 5,
+    "Endpoint": "Teacher.Assignments.Paged",
+    "Succeeded": "5/5",
+    "WallTime_ms": 14.88
+  },
+  {
+    "Concurrency": 5,
+    "Endpoint": "Student.SubjectDetail",
+    "Succeeded": "5/5",
+    "WallTime_ms": 30.18
+  },
+  {
+    "Concurrency": 10,
+    "Endpoint": "Content.Assessments.LessonPaged",
+    "Succeeded": "10/10",
+    "WallTime_ms": 90.72
+  },
+  {
+    "Concurrency": 10,
+    "Endpoint": "Content.Questions.Stats",
+    "Succeeded": "10/10",
+    "WallTime_ms": 99.26
+  },
+  {
+    "Concurrency": 10,
+    "Endpoint": "Teacher.Assignments.Paged",
+    "Succeeded": "10/10",
+    "WallTime_ms": 19.28
+  },
+  {
+    "Concurrency": 10,
+    "Endpoint": "Student.SubjectDetail",
+    "Succeeded": "10/10",
+    "WallTime_ms": 31.24
+  }
+]

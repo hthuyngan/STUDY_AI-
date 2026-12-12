@@ -74,6 +74,11 @@ public class AdminCoursesIntegrationTests : IClassFixture<StudyAIApiFixture>
         Assert.Equal(HttpStatusCode.OK, studentListResp1.StatusCode);
         Assert.DoesNotContain(courseId, await studentListResp1.Content.ReadAsStringAsync());
 
+        // The legacy publish endpoint must not bypass moderation.
+        var publishReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/teacher/courses/{courseId}/publish");
+        publishReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
+        Assert.Equal(HttpStatusCode.Conflict, (await _client.SendAsync(publishReq)).StatusCode);
+
         // 3. Teacher submits course -> pending
         var submitReq = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/teacher/courses/{courseId}/submit");
         submitReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);

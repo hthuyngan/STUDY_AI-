@@ -32,6 +32,7 @@ vi.mock('../src/content/MathEditor', () => ({ default: ({ label, value, onChange
 
 import ContentAssessmentsPage from '../src/content/ContentAssessmentsPage'
 import TeacherAssignmentsPage from '../src/teacher/TeacherAssignmentsPage'
+import TeacherExamResultsPage from '../src/teacher/TeacherExamResultsPage'
 import { Assignments as StudentAssignmentsPage } from '../src/student/StudentSelfServicePages'
 
 afterEach(() => {
@@ -40,6 +41,23 @@ afterEach(() => {
 })
 
 describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
+  it('Teacher exam results can reach exams beyond the first 100', async () => {
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/teacher/classrooms') return [{ id: 'cls1', name: '12A1' }]
+      if (url.startsWith('/api/v1/teacher/workspace/exams?')) {
+        const page = Number(new URL(url, 'http://localhost').searchParams.get('page'))
+        return { items: [{ id: `ex-${page}`, title: `Đề trang ${page}`, classroomId: 'cls1', durationMinutes: 45, status: 'published', publishResults: false }], totalCount: 101, page, pageSize: 20 }
+      }
+      return []
+    })
+    render(<TeacherExamResultsPage />)
+    await screen.findByText('Đề trang 1')
+    for (let page = 2; page <= 6; page++) {
+      fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }))
+      await screen.findByText(`Đề trang ${page}`)
+    }
+    expect(contentMocks.contentRequest).toHaveBeenCalledWith('/api/v1/teacher/workspace/exams?page=6&pageSize=20')
+  }, 15000)
   it('ContentAssessmentsPage sends paged params, resets to page 1 on filter change, and clamps empty page 2 after delete (21 -> 20)', async () => {
     let totalCount = 21
     contentMocks.contentRequest.mockImplementation(async (url: string, init?: RequestInit) => {
@@ -84,6 +102,8 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     // Go to page 2 (item #21)
     fireEvent.click(screen.getByRole('button', { name: /Trang sau/i }))
     await screen.findByText('Đề số 21')
+    await new Promise(resolve => setTimeout(resolve, 400))
+    expect(screen.getByText('Đề số 21')).toBeTruthy()
 
     // Delete item #21 -> total becomes 20 -> page 2 returns empty -> clamps to page 1
     fireEvent.click(screen.getByRole('button', { name: /^Xóa$/i }))

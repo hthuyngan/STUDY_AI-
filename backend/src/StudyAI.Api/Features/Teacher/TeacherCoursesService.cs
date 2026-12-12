@@ -103,19 +103,7 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
         var classroomError = await ValidateClassroomAsync(teacherId, course.ClassroomId, cancellationToken);
         if (classroomError is not null) return classroomError;
 
-        var now = DateTime.UtcNow;
-        var previous = course.Status;
-        course.Status = "approved";
-        course.RejectionReason = null;
-        course.SubmittedAt = now;
-        course.PublishedAt = now;
-        course.UpdatedAt = now;
-        try { await db.SaveChangesAsync(cancellationToken); }
-        catch (DbUpdateConcurrencyException) { return CourseWorkflowResult<TeacherCourse>.Conflict("Khóa học đã bị thay đổi đồng thời. Vui lòng tải lại."); }
-        await auditWriter.WriteStaffAuditAsync("teacher_publish_course", "teacher_course", course.Id,
-            JsonSerializer.Serialize(new { status = previous }),
-            JsonSerializer.Serialize(new { actorUserId = teacherId, status = "approved", publishedAt = now }), cancellationToken);
-        return CourseWorkflowResult<TeacherCourse>.Success(course);
+        return CourseWorkflowResult<TeacherCourse>.Conflict("Khóa học phải được gửi duyệt và phê duyệt bởi quản trị viên.");
     }
 
     public async Task<IReadOnlyList<TeacherCourse>> ListPublishedAsync(CancellationToken cancellationToken) =>

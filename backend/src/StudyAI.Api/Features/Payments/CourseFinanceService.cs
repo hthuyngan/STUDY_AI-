@@ -19,6 +19,10 @@ public sealed class CourseFinanceService(StudyAIDbContext db)
             ?? throw new KeyNotFoundException("Published course not found.");
         if (course.TeacherId == studentId) throw new InvalidOperationException("A teacher cannot enroll in their own course.");
 
+        if (!string.IsNullOrWhiteSpace(course.ClassroomId) &&
+            !await db.Classrooms.AnyAsync(c => c.Id == course.ClassroomId && c.TeacherId == course.TeacherId && c.Status == "active", ct))
+            throw new InvalidOperationException("Lớp học liên kết không còn hoạt động hoặc không hợp lệ.");
+
         if (course.PriceVnd > 0)
             await MoveWalletAsync(studentId, course.PriceVnd, $"course:{courseId}:{studentId}:enroll", "Course tuition held", false, ct);
         var enrollment = new CourseEnrollment

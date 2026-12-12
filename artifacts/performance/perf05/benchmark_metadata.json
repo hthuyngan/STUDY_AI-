@@ -1,0 +1,9 @@
+{
+  "timestamp": "2026-12-11T23:40:20.7818465+07:00",
+  "branch": "fix/simple-system-performance",
+  "commit": "2cb2e3c7d01ad2c6fe3ebdc3838b7ea31a3af7a1",
+  "buildConfig": "Release",
+  "samples": 30,
+  "isolatedDb": "StudyAIDb_Clean_d0468de952a14a83a5edcb68b4704f91",
+  "countsRaw": "3752 0 39 35 10 Microsoft SQL Server 2025 (RTM) - 17.0.1000.7 (X64)  | \tOct 21 2025 12:05:57  | \tCopyright (C) 2025 Microsoft Corporation | \tExpress Edition (64-bit) on Windows 10 Home Single Language 10.0 <X64> (Build 26300: ) (Hypervisor) | "
+}

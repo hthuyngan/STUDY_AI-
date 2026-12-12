@@ -45,6 +45,19 @@ body{margin:0;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:graysca
 .stat-bar-fill { height: 100%; border-radius: 999px; background: var(--accent, #4a7c59); transition: width 0.25s ease; }
 .inline-progress { display: flex; align-items: center; gap: 10px; }
 .kv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+.admin-courses .um-modal { width: min(760px, 100%); max-height: calc(100dvh - 40px); overflow-y: auto; }
+.admin-courses .kv-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; padding: 24px 26px; margin: 0; }
+.admin-courses .kv-grid > div { min-width: 0; }
+.admin-courses .kv-grid dt { color: var(--muted); font-size: 12px; margin-bottom: 5px; }
+.admin-courses .kv-grid dd { margin: 0; overflow-wrap: anywhere; }
+.admin-courses .kv-grid .kv-wide { grid-column: 1 / -1; white-space: pre-wrap; }
+.admin-courses .course-modal-footer { margin: 0; padding: 18px 26px; border-top: 1px solid var(--border); }
+.admin-courses .um-table td:first-child strong, .admin-courses .um-table td:first-child small { display: block; }
+.admin-courses .um-table td:first-child small { margin-top: 4px; }
+.admin-courses .um-table td:nth-child(5), .admin-courses .um-table td:last-child button { white-space: nowrap; }
+.admin-courses .panel-header select { min-height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: var(--foreground); font: inherit; }
+@media (max-width: 767px) { .admin-courses .um-modal { max-height: calc(100dvh - 16px); } .admin-courses .kv-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 20px 18px; } .admin-courses .course-modal-footer { padding: 18px; } }
+@media (max-width: 420px) { .admin-courses .kv-grid { grid-template-columns: 1fr; } }
 .kv-item { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
 .kv-item span { font-size: 12px; color: var(--muted); }
 .kv-item strong { font-size: 14px; color: var(--ink); word-break: break-word; }

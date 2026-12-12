@@ -1,0 +1,29 @@
+{
+  "sqlDirect": {
+    "deletedCount": 0,
+    "publishedCount": 682,
+    "approvedCount": 0,
+    "studentTotal": 682,
+    "rejectedCount": 0,
+    "inReviewCount": 2,
+    "totalQuestions": 3752,
+    "draftCount": 3068
+  },
+  "contentStatsApi": {
+    "approvedCount": 0,
+    "totalQuestions": 3752,
+    "deletedCount": 0,
+    "inReviewCount": 2,
+    "draftCount": 3068,
+    "publishedCount": 682,
+    "rejectedCount": 0
+  },
+  "studentStatsApi": {
+    "draftCount": 3068,
+    "rejectedCount": 0,
+    "total": 682,
+    "needsReviewCount": 2
+  },
+  "contentMatchesSql": true,
+  "studentMatchesSql": true
+}

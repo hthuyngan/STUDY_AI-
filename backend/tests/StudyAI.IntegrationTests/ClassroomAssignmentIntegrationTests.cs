@@ -694,7 +694,7 @@ public class ClassroomAssignmentIntegrationTests : IClassFixture<StudyAIApiFixtu
     }
 
     [Fact]
-    public async Task Delete_Classroom_Rejects_When_Students_Enrolled_And_Archives_When_Assignments_Exist()
+    public async Task Delete_Classroom_Rejects_When_Students_Enrolled_And_Deletes_Unused_Assignments()
     {
         var (teacherToken, _, _) = await CreateAndLoginUserAsync("teacher", "Thầy Xóa Lớp");
         var (learnerToken, learnerId, learnerEmail) = await CreateAndLoginUserAsync("learner", "Học sinh Lớp Xóa");
@@ -719,13 +719,16 @@ public class ClassroomAssignmentIntegrationTests : IClassFixture<StudyAIApiFixtu
         enrollReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
         await _client.SendAsync(enrollReq);
 
-        // Attempt to delete classroom with enrolled students -> 400 BadRequest
+        // An enrolled student blocks deletion and the response explains why.
         var deleteReq1 = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/classrooms/{classDto.Id}");
         deleteReq1.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
         var deleteResp1 = await _client.SendAsync(deleteReq1);
-        Assert.Equal(HttpStatusCode.BadRequest, deleteResp1.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, deleteResp1.StatusCode);
         var body1 = await deleteResp1.Content.ReadAsStringAsync();
-        Assert.Contains("học viên", body1);
+        Assert.Contains("học sinh", body1);
+        var stillThere = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/classrooms/{classDto.Id}");
+        stillThere.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(stillThere)).StatusCode);
 
         // 2. Create class with no students, but with an assignment
         var class2Req = new HttpRequestMessage(HttpMethod.Post, "/api/v1/classrooms")
@@ -749,13 +752,17 @@ public class ClassroomAssignmentIntegrationTests : IClassFixture<StudyAIApiFixtu
             }), Encoding.UTF8, "application/json")
         };
         asgReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
-        await _client.SendAsync(asgReq);
+        var asgReqResponse = await _client.SendAsync(asgReq);
+        Assert.Equal(HttpStatusCode.Created, asgReqResponse.StatusCode);
 
-        // Delete class 2 -> 200 OK (soft-archived)
+        // A class with no students or submissions can be deleted with its unused assignment.
         var deleteReq2 = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/classrooms/{class2Dto.Id}");
         deleteReq2.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
         var deleteResp2 = await _client.SendAsync(deleteReq2);
-        Assert.Equal(HttpStatusCode.OK, deleteResp2.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, deleteResp2.StatusCode);
+        var deletedAssignment = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/assignments/{JsonSerializer.Deserialize<AssignmentDto>(await asgReqResponse.Content.ReadAsStringAsync(), JsonOpts)!.Id}");
+        deletedAssignment.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.SendAsync(deletedAssignment)).StatusCode);
 
         // 3. Create completely empty class -> 204 NoContent
         var emptyClassReq = new HttpRequestMessage(HttpMethod.Post, "/api/v1/classrooms")

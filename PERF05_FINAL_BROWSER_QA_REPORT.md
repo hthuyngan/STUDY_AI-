@@ -1,0 +1,3 @@
+# PERF05 — Browser QA
+
+**PARTIAL:** trên Vite port 4177 trỏ API Testing port 5297, đã đăng nhập tài khoản teacher thử nghiệm, mở dashboard, bài tập và tab kết quả; dữ liệu teacher này rỗng. Chưa thao tác nghiệp vụ, đo network, screenshot, page-ready hoặc kiểm tra responsive. Admin, Content, Student và cross-role chưa chạy độc lập. Báo cáo PERF04 chỉ chứng minh các trang và thao tác được liệt kê, không chứng minh toàn bộ quy trình yêu cầu. Cần bốn role/dữ liệu có quan hệ, browser 1440/768/390 và kiểm tra 101 đề, search nhanh, readiness, publish→assign→submit→results. Không chạy browser ghi lên StudyAIDb.

@@ -1,0 +1,7 @@
+# PERF05 — Benchmark
+
+**PARTIAL, chưa nghiệm thu toàn bộ.** Benchmark PERF04 `artifacts/performance/benchmark_after.json` chỉ lưu số tổng hợp; metadata ghi commit 7af4388, không chứng minh binary PERF04. Script đo assignment/exams dưới admin, không chứng minh teacher RBAC, sources trả 2 bytes/0 mục; parity script chỉ đối chiếu status totals, không chứng minh toàn bộ group, deleted hoặc quyền.
+
+Đã restore backup vào `StudyAIDb_Clean_d0468de952a14a83a5edcb68b4704f91`, chạy API Release Testing port 5297, xác nhận migration cuối `20261211022212_SeparateLessonAssessmentsAndExamTemplates` và 3.752 câu. Chạy hai lượt 30 mẫu sau warmup trên source đã sửa; lượt hai lưu từng mẫu tại `artifacts/performance/perf05/benchmark_after.json`, SQL parity tại cùng thư mục. Tính lại P95 theo chỉ số floor(30 × .95) khớp tất cả 15 dòng. HTTP 200 được script ghi nhận ở 30 mẫu. Metadata git ghi HEAD cũ vì code còn chưa commit; bản build chứa thay đổi workspace.
+
+Lượt một Teacher sources P95 315,63 ms; lượt hai 222,28 ms. Cả hai response 2 bytes là mảng rỗng, trường ItemCount của script có thể báo 1 do xử lý mảng rỗng; không nghiệm thu nguồn đề trên workload này. 14 endpoint còn lại lượt hai có P95 dưới ngưỡng được báo cáo, nhưng assignment/exam là admin và Student assignment chỉ 1 item; chưa xác minh đầy đủ role/nội dung, SQL reads/query count, P50/max độc lập hoặc concurrency đủ mẫu. Không kết luận mục tiêu chung. Parity đối chiếu một số status counts khớp (0 deleted); chưa chứng minh groups, collation và quyền. Chưa đo navigation hay page-ready.

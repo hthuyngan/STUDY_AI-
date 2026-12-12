@@ -19,6 +19,9 @@ const dateTime = (value?: string) => value && Number.isFinite(Date.parse(value))
 
 export default function TeacherExamResultsPage() {
   const [exams, setExams] = useState<ExamItem[]>([])
+  const [page, setPage] = useState(1)
+  const [total, setTotal] = useState(0)
+  const pageSize = 20
   const [classrooms, setClassrooms] = useState<ClassroomRef[]>([])
   const [selected, setSelected] = useState<ExamItem | null>(null)
   const [results, setResults] = useState<ExamResult[]>([])
@@ -33,15 +36,22 @@ export default function TeacherExamResultsPage() {
     setError(null)
     try {
       const [examResponse, classroomResponse] = await Promise.all([
-        contentRequest<unknown>('/api/v1/teacher/workspace/exams?page=1&pageSize=100'),
+        contentRequest<unknown>(`/api/v1/teacher/workspace/exams?page=${page}&pageSize=${pageSize}`),
         contentRequest<unknown>('/api/v1/teacher/classrooms'),
       ])
-      setExams(expectPaged<ExamItem>(examResponse, 'đề kiểm tra').items)
+      const result = expectPaged<ExamItem>(examResponse, 'đề kiểm tra')
+      const lastPage = Math.max(1, Math.ceil(result.total / pageSize))
+      if (page > lastPage) {
+        setPage(lastPage)
+        return
+      }
+      setExams(result.items)
+      setTotal(result.total)
       setClassrooms(expectArray<ClassroomRef>(classroomResponse, 'lớp giảng dạy'))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không tải được danh sách kết quả đề kiểm tra.')
     } finally { setLoading(false) }
-  }, [])
+  }, [page])
 
   useEffect(() => { void load() }, [load])
 
@@ -86,6 +96,11 @@ export default function TeacherExamResultsPage() {
     <div className="cm-table-wrap"><table className="cm-table teacher-exam-table"><thead><tr><th>Đề kiểm tra</th><th>Lớp</th><th>Trạng thái</th><th>Công bố điểm</th><th>Thao tác</th></tr></thead><tbody>
       {loading ? <tr><td colSpan={5}>Đang tải đề kiểm tra…</td></tr> : exams.length === 0 ? <tr><td colSpan={5}>Chưa có đề kiểm tra.</td></tr> : exams.map(exam => <tr key={exam.id}><td><strong>{exam.title}</strong><small className="teacher-muted">{exam.durationMinutes} phút</small></td><td>{classroomName(exam.classroomId)}</td><td><span className={`cm-badge ${teacherStatusClass(exam.status)}`}>{teacherStatusLabel(exam.status)}</span></td><td>{exam.publishResults ? 'Đã công bố' : 'Chưa công bố'}</td><td><div className="cm-actions"><button type="button" className="cm-btn cm-btn-sm" onClick={() => void viewResults(exam)}><Eye size={14} /> Xem kết quả</button><button type="button" className="cm-btn cm-btn-sm" disabled={pending || exam.status === 'draft'} title={exam.status === 'draft' ? 'Phát hành đề trước khi công bố kết quả.' : undefined} onClick={() => void togglePublication(exam)}>{exam.publishResults ? 'Ẩn điểm' : 'Công bố điểm'}</button></div></td></tr>)}
     </tbody></table></div>
+    {total > pageSize && <div className="cm-actions" aria-label="Phân trang kết quả đề kiểm tra">
+      <span>Trang {page} / {Math.ceil(total / pageSize)} · {total} đề kiểm tra</span>
+      <button type="button" className="cm-btn cm-btn-sm" disabled={loading || page <= 1} onClick={() => setPage(p => p - 1)}>Trang trước</button>
+      <button type="button" className="cm-btn cm-btn-sm" disabled={loading || page >= Math.ceil(total / pageSize)} onClick={() => setPage(p => p + 1)}>Trang sau</button>
+    </div>}
     {selected && <section className="teacher-section"><header className="cm-header"><div><h3>{selected.title}</h3><p>{classroomName(selected.classroomId)} · {selected.publishResults ? 'Kết quả đã công bố' : 'Kết quả đang ẩn với học sinh'}</p></div></header>
       {resultsLoading ? <p role="status">Đang tải lượt làm…</p> : results.length === 0 ? <p className="teacher-muted">Chưa có lượt làm bài.</p> : <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Mã học sinh</th><th>Trạng thái</th><th>Điểm chuẩn hóa</th><th>Hoàn thành lúc</th></tr></thead><tbody>{results.map(result => <tr key={result.id}><td>{result.userId}</td><td>{result.completionStatus}</td><td>{result.scoreScaled ?? '—'}</td><td>{dateTime(result.completedAt ?? undefined)}</td></tr>)}</tbody></table></div>}
     </section>}

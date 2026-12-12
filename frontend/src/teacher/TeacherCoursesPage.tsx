@@ -172,14 +172,14 @@ export default function TeacherCoursesPage() {
     setError(null)
     setNotice(null)
     try {
-      await contentRequest(`/api/v1/teacher/courses/${encodeURIComponent(course.id)}/publish`, {
+      await contentRequest(`/api/v1/teacher/courses/${encodeURIComponent(course.id)}/submit`, {
         method: 'POST',
       })
       setConfirmSubmitId(null)
-      setNotice(`Đã xuất bản khóa học “${course.title}”. Học viên có thể xem khóa học này.`)
+      setNotice(`Đã gửi khóa học “${course.title}” để quản trị viên duyệt.`)
       await load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể xuất bản khóa học.')
+      setError(err instanceof Error ? err.message : 'Không thể gửi duyệt khóa học.')
     } finally {
       setBusy(false)
     }
@@ -187,6 +187,9 @@ export default function TeacherCoursesPage() {
 
   const manageCourse = async (course: Course, action: 'enrollments' | 'complete' | 'cancel') => {
     if (busy) return
+    if (action !== 'enrollments' && !window.confirm(action === 'complete'
+      ? `Hoàn thành “${course.title}” và quyết toán học phí? Khóa học sẽ ngừng nhận đăng ký.`
+      : `Hủy “${course.title}” và hoàn học phí chưa quyết toán?`)) return
     setBusy(true); setError(null); setNotice(null)
     try {
       if (action === 'enrollments') {
@@ -216,7 +219,7 @@ export default function TeacherCoursesPage() {
       <header className="cm-header">
         <div>
           <h1>Khóa học của tôi</h1>
-          <p>Tạo khóa học Toán 12; sau khi kiểm tra thông tin, bạn có thể tự xuất bản để học viên xem.</p>
+          <p>Tạo khóa học, liên kết lớp và gửi quản trị viên duyệt trước khi học viên đăng ký.</p>
         </div>
         <div className="cm-actions">
           <button type="button" className="cm-btn" onClick={() => void load()} disabled={loading}>
@@ -338,7 +341,7 @@ export default function TeacherCoursesPage() {
                                     disabled={busy}
                                     onClick={() => void publishCourse(course)}
                                   >
-                                    Xác nhận xuất bản
+                                    Xác nhận gửi duyệt
                                   </button>
                                   <button
                                     type="button"
@@ -356,7 +359,7 @@ export default function TeacherCoursesPage() {
                                   disabled={busy}
                                   onClick={() => setConfirmSubmitId(course.id)}
                                 >
-                                  <Send size={14} /> Xuất bản
+                                  <Send size={14} /> Gửi duyệt
                                 </button>
                               )}
                             </>
@@ -493,7 +496,7 @@ export default function TeacherCoursesPage() {
                   disabled={busy}
                 />
               </div>
-              <p className="teacher-inline-note">Khóa học sau khi tạo sẽ ở trạng thái Bản nháp; bạn có thể kiểm tra lại thông tin và tự xuất bản để hiển thị cho học viên.</p>
+              <p className="teacher-inline-note">Khóa học mới ở trạng thái bản nháp. Hãy kiểm tra thông tin và gửi duyệt để học viên có thể đăng ký sau khi được phê duyệt.</p>
               <footer className="teacher-modal-footer">
                 <button
                   type="button"

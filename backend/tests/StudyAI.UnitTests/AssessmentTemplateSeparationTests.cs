@@ -272,6 +272,16 @@ public class AssessmentTemplateSeparationTests
         var sources = await teacherSvc.GetPublishedAssessmentSourcesAsync();
         Assert.Equal(3, sources.Count);
 
+        // A published question can later leave the supported grade; every source
+        // containing it must disappear until shared readiness becomes valid again.
+        var originalGrade = q1.Grade;
+        q1.Grade = "11";
+        await db.SaveChangesAsync();
+        Assert.Empty(await teacherSvc.GetPublishedAssessmentSourcesAsync());
+        q1.Grade = originalGrade;
+        await db.SaveChangesAsync();
+        Assert.Equal(3, (await teacherSvc.GetPublishedAssessmentSourcesAsync()).Count);
+
         var createdExams = new List<TeacherExamDto>();
         foreach (var src in new[] { tLesson, tChapter, tCur })
         {
