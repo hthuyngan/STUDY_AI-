@@ -3,7 +3,7 @@
 Updated: 2026-12-13 (Asia/Bangkok).
 Branch: `feature/unified-course-content-management` (existing branch; no new worktree).
 Owner: Codex Local per the user's ownership change. Antigravity is not participating.
-Latest Codex checkpoint: `729c3a8f` (pushed to the existing branch; this records the API moderation route consolidation, not completion of P00–P14).
+Latest Codex checkpoint: `836bcae3` (pushed; records course integration verification and failure triage, not completion of P00–P14).
 
 ## Completed in this Codex run
 
@@ -58,3 +58,10 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Integration verification completed after the previous checkpoint: `dotnet test ... --filter FullyQualifiedName~AdminCoursesIntegrationTests` PASS (1/1, 24 s). The existing disposable fixture provisioned and cleaned its own isolated database. The 44 unknown historical databases were neither enumerated nor touched.
 - The supplied autonomous delegation confirms authority to continue without routine approval and to provision properly owned isolated test databases. It does not change the safety gates for protected/unknown databases, live payment, cost, or production migration. Next: identify the exact 24 historical integration failures from the cited run artifacts, then continue P00/P01/P03+ vertical implementation.
 - P00 failure triage found a provenance mismatch: the PRE00 report's 289/313 (24 failed) TRX is not present in the preserved files. The available later full-remediation TRX is 305/312 with 7 failures, all standalone financial/wallet tests blocked by missing explicit test connection and stale `StudyAIDb_E2E` naming; its separate financial-isolated TRX is 7/7. Other isolated older failures are a retired-content wording assertion and Math12 dataset count drift (1594/1694 in different runs). Exact 24/313 test identities remain unverified; evidence and classification are recorded in `00_CURRENT_STATE_AUDIT.md`.
+
+## Current execution checkpoint — 2026-12-13
+
+- Verified workspace remains on `feature/unified-course-content-management` at `836bcae3`; pre-existing untracked Playwright, test, audit and release artifacts are preserved. The PRE00 24-failure TRX remains absent; do not infer its test identities from different runs.
+- P00 review confirms course aggregate and enrollment tables/indexes exist. `UnifyCourseAggregate` is append-only but leaves legacy Classroom roster and records unmigrated intentionally; enrollments represent financial entitlement and cannot be fabricated. Rehearsal and history reconciliation remain required before migration acceptance.
+- P03/P05 implementation added UTC course start/end enrollment gates and unique-constraint/deadlock race recovery to `CourseFinanceService`; a repeated active/settled request returns the existing enrollment, while a concurrent capacity/duplicate loss returns a conflict without retry debit. Added a regression test that verifies future/ended course denials leave wallet and ledger untouched.
+- Verification: focused financial/course unit tests PASS (4/4), including UTC date gates, idempotent paid enrollment/settlement, legacy classroom independence and cancellation refund; no SQL database used. `git diff --check` PASS. Next: commit/push this verified slice, then continue P00/P01/P03+ inventory and implementation.

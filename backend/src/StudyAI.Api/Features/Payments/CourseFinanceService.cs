@@ -7,8 +7,12 @@ namespace StudyAI.Features.Payments;
 /// <summary>Wallet-funded course enrollment with held tuition, idempotent settlement, and cancellation refunds.</summary>
 public sealed class CourseFinanceService(StudyAIDbContext db)
 {
-    public Task<CourseEnrollment> EnrollAsync(string studentId, string courseId, CancellationToken ct) => InTransactionAsync(async () =>
+    public async Task<CourseEnrollment> EnrollAsync(string studentId, string courseId, CancellationToken ct)
     {
+        try
+        {
+            return await InTransactionAsync(async () =>
+            {
         var prior = await db.CourseEnrollments.SingleOrDefaultAsync(x => x.CourseId == courseId && x.StudentId == studentId, ct);
         if (prior is not null)
         {
@@ -18,6 +22,11 @@ public sealed class CourseFinanceService(StudyAIDbContext db)
         var course = await db.TeacherCourses.SingleOrDefaultAsync(x => x.Id == courseId && x.Status == "approved", ct)
             ?? throw new KeyNotFoundException("Published course not found.");
         if (course.TeacherId == studentId) throw new InvalidOperationException("A teacher cannot enroll in their own course.");
+        var now = DateTimeOffset.UtcNow;
+        if (course.StartDate.HasValue && course.StartDate.Value > now)
+            throw new InvalidOperationException("Khóa học chưa đến ngày bắt đầu đăng ký.");
+        if (course.EndDate.HasValue && course.EndDate.Value <= now)
+            throw new InvalidOperationException("Khóa học đã kết thúc và không nhận đăng ký mới.");
         if (course.MaxStudents.HasValue)
         {
             var currentCount = await db.CourseEnrollments.CountAsync(x => x.CourseId == courseId && (x.Status == "active" || x.Status == "settled"), ct);
@@ -30,12 +39,32 @@ public sealed class CourseFinanceService(StudyAIDbContext db)
         var enrollment = new CourseEnrollment
         {
             CourseId = course.Id, StudentId = studentId, TeacherId = course.TeacherId,
-            TuitionVnd = course.PriceVnd, Status = "active", EnrolledAt = DateTimeOffset.UtcNow
+            TuitionVnd = course.PriceVnd, Status = "active", EnrolledAt = now
         };
         db.CourseEnrollments.Add(enrollment);
         db.FinancialAuditLogs.Add(new FinancialAuditLog { ActorId = studentId, Action = "course.enrollment.created", EntityId = courseId, Detail = $"student={studentId};tuition={course.PriceVnd};held=true", CreatedAt = DateTimeOffset.UtcNow });
         return enrollment;
-    }, ct);
+            }, ct);
+        }
+        catch (Exception ex) when (IsEnrollmentRace(ex))
+        {
+            // Another request may have won the last-seat/duplicate-enrollment race.
+            db.ChangeTracker.Clear();
+            var winner = await db.CourseEnrollments.AsNoTracking()
+                .SingleOrDefaultAsync(x => x.CourseId == courseId && x.StudentId == studentId, ct);
+            if (winner is not null && (winner.Status == "active" || winner.Status == "settled")) return winner;
+            throw new InvalidOperationException("Khóa học vừa hết chỗ hoặc đăng ký đã được xử lý. Vui lòng tải lại.", ex);
+        }
+    }
+
+    private static bool IsEnrollmentRace(Exception exception)
+    {
+        for (Exception? current = exception; current is not null; current = current.InnerException)
+        {
+            if (current is Microsoft.Data.SqlClient.SqlException sql && sql.Number is 2601 or 2627 or 1205) return true;
+        }
+        return false;
+    }
 
     public async Task<IReadOnlyList<object>> ListEnrolledForStudentAsync(string studentId, CancellationToken ct)
     {

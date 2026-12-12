@@ -23,6 +23,27 @@ public sealed class FinancialServiceTests
         Assert.Single(await db.CourseEnrollments.ToListAsync());
         Assert.Single(await db.WalletTransactions.ToListAsync());
     }
+
+    [Fact]
+    public async Task CourseEnrollmentRejectsCoursesOutsideEnrollmentDatesWithoutCharging()
+    {
+        await using var db = CreateDb();
+        db.Users.Add(new User { Id = "date-student", Role = "learner" });
+        db.TeacherCourses.AddRange(
+            new TeacherCourse { Id = "future-course", TeacherId = "date-teacher", Title = "Future", Status = "approved", PriceVnd = 10, StartDate = DateTimeOffset.UtcNow.AddDays(1) },
+            new TeacherCourse { Id = "ended-course", TeacherId = "date-teacher", Title = "Ended", Status = "approved", PriceVnd = 10, EndDate = DateTimeOffset.UtcNow.AddDays(-1) });
+        db.Wallets.Add(new Wallet { Id = "date-wallet", UserId = "date-student", BalanceVnd = 100 });
+        await db.SaveChangesAsync();
+
+        var service = new CourseFinanceService(db);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.EnrollAsync("date-student", "future-course", default));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.EnrollAsync("date-student", "ended-course", default));
+
+        Assert.Equal(100m, (await db.Wallets.SingleAsync()).BalanceVnd);
+        Assert.Empty(await db.CourseEnrollments.ToListAsync());
+        Assert.Empty(await db.WalletTransactions.ToListAsync());
+    }
+
     [Fact]
     public async Task AmountValidationRejectsFractionalAndExcessiveVnd()
     {
