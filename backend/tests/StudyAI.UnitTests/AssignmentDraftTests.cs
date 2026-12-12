@@ -11,6 +11,31 @@ namespace StudyAI.UnitTests;
 public class AssignmentDraftTests
 {
     [Fact]
+    public async Task CourseOnlyAssignment_AllowsEnrolledLearnerToSubmit()
+    {
+        var options = new DbContextOptionsBuilder<StudyAIDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new StudyAIDbContext(options);
+        var clock = new SystemClock();
+        db.Users.Add(new User { Id = "learner", Role = "learner", Email = "learner@example.test" });
+        db.TeacherCourses.Add(new TeacherCourse { Id = "course", TeacherId = "teacher", Title = "Toán 12", Status = "approved" });
+        db.CourseEnrollments.Add(new CourseEnrollment { CourseId = "course", StudentId = "learner", TeacherId = "teacher", Status = "active" });
+        db.Assignments.Add(new Assignment
+        {
+            Id = "assignment", CourseId = "course", CreatedByTeacherId = "teacher",
+            Title = "Bài tập", Status = "active", DueDate = clock.UtcNow.AddHours(1)
+        });
+        await db.SaveChangesAsync();
+
+        var service = new TeacherSubmissionsService(db, new UnusedAuditWriter(), clock, new IdGenerator());
+        var submitted = await service.SubmitAssignmentAsync("learner", "learner", "assignment",
+            new CreateSubmissionRequestDto { Content = "Lời giải theo course" });
+
+        Assert.Equal("submitted", submitted.Status);
+        Assert.Equal(submitted.Content, (await service.GetMySubmissionAsync("learner", "assignment")).Content);
+    }
+
+    [Fact]
     public async Task Draft_RemainsPrivate_UntilEnrolledLearnerSubmits()
     {
         var options = new DbContextOptionsBuilder<StudyAIDbContext>()

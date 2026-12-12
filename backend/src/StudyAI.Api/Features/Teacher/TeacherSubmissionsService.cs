@@ -29,6 +29,24 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
         string.Equals(userRole, "teacher", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(userRole, "admin", StringComparison.OrdinalIgnoreCase);
 
+    private async Task<bool> HasAssignmentAccessAsync(Assignment assignment, string userId, CancellationToken ct)
+    {
+        var courseAccess = assignment.CourseId != null &&
+            await _db.CourseEnrollments.AnyAsync(e => e.CourseId == assignment.CourseId && e.StudentId == userId &&
+                (e.Status == "active" || e.Status == "settled"), ct);
+        var classroomAccess = assignment.ClassroomId != null &&
+            await _db.ClassroomStudents.AnyAsync(s => s.ClassroomId == assignment.ClassroomId && s.StudentId == userId, ct);
+        return courseAccess || classroomAccess;
+    }
+
+    private async Task<bool> IsAssignmentOpenAsync(Assignment assignment, CancellationToken ct)
+    {
+        var courseOpen = assignment.CourseId != null && await _db.TeacherCourses.AnyAsync(c =>
+            c.Id == assignment.CourseId && c.Status == "approved", ct);
+        var classroomOpen = assignment.ClassroomId != null && assignment.Classroom?.Status == "active";
+        return courseOpen || classroomOpen;
+    }
+
     public async Task<SubmissionDto> SubmitAssignmentAsync(
         string userId,
         string userRole,
@@ -57,15 +75,13 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
         if (!string.Equals(userRole, "learner", StringComparison.OrdinalIgnoreCase))
             throw new ForbiddenException("Chỉ học sinh mới có thể nộp bài.");
 
-        var isEnrolled = await _db.ClassroomStudents.AnyAsync(
-            cs => cs.ClassroomId == assignment.ClassroomId && cs.StudentId == userId,
-            cancellationToken);
+        var isEnrolled = await HasAssignmentAccessAsync(assignment, userId, cancellationToken);
         if (!isEnrolled)
             throw new NotFoundException("Không tìm thấy bài tập");
         if (assignment.Status == "draft")
             throw new ValidationException("Bài tập đang ở trạng thái bản nháp, chưa thể nộp bài.");
 
-        if (assignment.Status is not ("active" or "published") || assignment.Classroom?.Status != "active")
+        if (assignment.Status is not ("active" or "published") || !await IsAssignmentOpenAsync(assignment, cancellationToken))
             throw new ValidationException("Bài tập hoặc lớp đã đóng, không nhận thêm bài nộp");
 
         var now = _clock.UtcNow;
@@ -162,7 +178,7 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
 
         var assignment = await _db.Assignments.FindAsync(new object[] { assignmentId }, cancellationToken);
         if (assignment == null || assignment.Status == "draft") throw new NotFoundException("Không tìm thấy bài tập");
-        if (!await _db.ClassroomStudents.AnyAsync(s => s.ClassroomId == assignment.ClassroomId && s.StudentId == userId, cancellationToken))
+        if (!await HasAssignmentAccessAsync(assignment, userId, cancellationToken))
             throw new NotFoundException("Không tìm thấy bài tập");
 
         var submission = await _db.AssignmentSubmissions
