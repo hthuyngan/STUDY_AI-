@@ -1181,6 +1181,8 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
             entity.HasIndex(e => e.TeacherId);
             entity.HasIndex(e => e.Status);
             entity.HasIndex(e => e.ClassroomId);
+            entity.HasIndex(e => e.LegacyClassroomId);
+            entity.Property(e => e.ScheduleJson).HasColumnType("nvarchar(max)");
             entity.Property(e => e.RowVersion).IsRowVersion();
             entity.HasOne<Classroom>().WithMany().HasForeignKey(e => e.ClassroomId).OnDelete(DeleteBehavior.Restrict);
         });
@@ -1241,7 +1243,8 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
             entity.ToTable("assignments");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).HasMaxLength(64);
-            entity.Property(e => e.ClassroomId).HasMaxLength(64).IsRequired();
+            entity.Property(e => e.ClassroomId).HasMaxLength(64);
+            entity.Property(e => e.CourseId).HasMaxLength(64);
             entity.Property(e => e.Title).HasMaxLength(255).IsRequired();
             entity.Property(e => e.Description).HasColumnType("nvarchar(max)");
             entity.Property(e => e.Instructions).HasColumnType("nvarchar(max)");
@@ -1253,6 +1256,7 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
             entity.Property(e => e.UpdatedAt).IsRequired();
 
             entity.HasIndex(e => e.ClassroomId);
+            entity.HasIndex(e => e.CourseId);
             entity.HasIndex(e => e.Status);
             entity.HasIndex(e => e.DueDate);
 
@@ -1260,6 +1264,11 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
                 .WithMany(c => c.Assignments)
                 .HasForeignKey(e => e.ClassroomId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne<TeacherCourse>()
+                .WithMany()
+                .HasForeignKey(e => e.CourseId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasOne(e => e.CreatedByTeacher)
                 .WithMany()
@@ -1303,7 +1312,8 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
             entity.ToTable("classroom_alerts");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).HasMaxLength(64);
-            entity.Property(e => e.ClassroomId).HasMaxLength(64).IsRequired();
+            entity.Property(e => e.ClassroomId).HasMaxLength(64);
+            entity.Property(e => e.CourseId).HasMaxLength(64);
             entity.Property(e => e.StudentId).HasMaxLength(64).IsRequired();
             entity.Property(e => e.Type).HasMaxLength(32).IsRequired();
             entity.Property(e => e.Severity).HasMaxLength(16).IsRequired();
@@ -1315,6 +1325,7 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
             entity.Property(e => e.UpdatedAt).IsRequired();
 
             entity.HasIndex(e => e.ClassroomId);
+            entity.HasIndex(e => e.CourseId);
             entity.HasIndex(e => e.StudentId);
             entity.HasIndex(e => e.Status);
 
@@ -1322,6 +1333,11 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
                 .WithMany()
                 .HasForeignKey(e => e.ClassroomId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne<TeacherCourse>()
+                .WithMany()
+                .HasForeignKey(e => e.CourseId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasOne(e => e.Student)
                 .WithMany()
@@ -1856,11 +1872,16 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
         modelBuilder.Entity<TeacherExam>(entity =>
         {
             entity.HasIndex(e => e.ClassroomId);
+            entity.HasIndex(e => e.CourseId);
             entity.HasIndex(e => e.LinkedAssignmentId);
             entity.HasOne<Classroom>()
                 .WithMany()
                 .HasForeignKey(e => e.ClassroomId)
                 .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<TeacherCourse>()
+                .WithMany()
+                .HasForeignKey(e => e.CourseId)
+                .OnDelete(DeleteBehavior.Restrict);
             entity.HasOne<ContentAssessment>()
                 .WithMany()
                 .HasForeignKey(e => e.SourceAssessmentId)
@@ -1870,19 +1891,29 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
         modelBuilder.Entity<ClassroomMaterial>(entity =>
         {
             entity.HasIndex(e => e.ClassroomId);
+            entity.HasIndex(e => e.CourseId);
             entity.HasOne<Classroom>()
                 .WithMany()
                 .HasForeignKey(e => e.ClassroomId)
                 .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<TeacherCourse>()
+                .WithMany()
+                .HasForeignKey(e => e.CourseId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<ClassroomAnnouncement>(entity =>
         {
             entity.HasIndex(e => e.ClassroomId);
+            entity.HasIndex(e => e.CourseId);
             entity.HasOne<Classroom>()
                 .WithMany()
                 .HasForeignKey(e => e.ClassroomId)
                 .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<TeacherCourse>()
+                .WithMany()
+                .HasForeignKey(e => e.CourseId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 

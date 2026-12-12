@@ -79,6 +79,9 @@ public class StudentCoursesController(ITeacherCoursesService courses, CourseFina
     [HttpGet]
     public async Task<IActionResult> ListPublished(CancellationToken ct) => Ok(new { items = await courses.ListPublishedAsync(ct) });
 
+    [HttpGet("enrolled")]
+    public async Task<IActionResult> ListEnrolled(CancellationToken ct) => Ok(new { items = await finance.ListEnrolledForStudentAsync(CurrentUserId, ct) });
+
     [HttpGet("{id}")]
     public async Task<IActionResult> GetPublished(string id, CancellationToken ct)
     {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  BookCheck,
   Bot,
   ChevronDown,
   ChevronRight,
@@ -25,6 +26,7 @@ import ContentAssessmentsPage from './ContentAssessmentsPage'
 import ContentImportReviewPage from './ContentImportReviewPage'
 import ContentKnowledgePage from './ContentKnowledgePage'
 import ContentSupportPage from './ContentSupportPage'
+import AdminCoursesManagement from '../AdminCoursesManagement'
 import './content.css'
 
 export type ContentView =
@@ -35,6 +37,7 @@ export type ContentView =
   | 'questions'
   | 'assessments'
   | 'import-review'
+  | 'courses'
   | 'knowledge-sources'
   | 'support'
 
@@ -46,6 +49,7 @@ export const CONTENT_VIEW_LABELS: Record<ContentView, string> = {
   questions: 'Ngân hàng câu hỏi',
   assessments: 'Đề kiểm tra',
   'import-review': 'Import & Kiểm duyệt',
+  courses: 'Kiểm duyệt khóa học',
   'knowledge-sources': 'Nguồn tri thức AI',
   support: 'Hỗ trợ',
 }
@@ -68,6 +72,7 @@ const NAV_GROUPS: { label: string; items: { view: ContentView; label: string; ic
   {
     label: 'VẬN HÀNH NỘI DUNG',
     items: [
+      { view: 'courses', label: 'Kiểm duyệt khóa học', icon: BookCheck },
       { view: 'import-review', label: 'Import & Kiểm duyệt', icon: UploadCloud },
       { view: 'knowledge-sources', label: 'Nguồn tri thức AI', icon: Bot },
       { view: 'support', label: 'Hỗ trợ', icon: LifeBuoy },
@@ -241,6 +246,7 @@ export default function ContentShell({ user, onLogout }: { user: AuthUser; onLog
               canPublish={user.role === 'admin' || user.role === 'content' || user.role === 'content_admin'}
             />
           )}
+          {activeView === 'courses' && <AdminCoursesManagement />}
           {activeView === 'knowledge-sources' && <ContentKnowledgePage />}
           {activeView === 'support' && <ContentSupportPage userEmail={user.email ?? ''} />}
         </main>

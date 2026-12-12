@@ -18,10 +18,12 @@ public sealed class CourseFinanceService(StudyAIDbContext db)
         var course = await db.TeacherCourses.SingleOrDefaultAsync(x => x.Id == courseId && x.Status == "approved", ct)
             ?? throw new KeyNotFoundException("Published course not found.");
         if (course.TeacherId == studentId) throw new InvalidOperationException("A teacher cannot enroll in their own course.");
-
-        if (!string.IsNullOrWhiteSpace(course.ClassroomId) &&
-            !await db.Classrooms.AnyAsync(c => c.Id == course.ClassroomId && c.TeacherId == course.TeacherId && c.Status == "active", ct))
-            throw new InvalidOperationException("Lớp học liên kết không còn hoạt động hoặc không hợp lệ.");
+        if (course.MaxStudents.HasValue)
+        {
+            var currentCount = await db.CourseEnrollments.CountAsync(x => x.CourseId == courseId && (x.Status == "active" || x.Status == "settled"), ct);
+            if (currentCount >= course.MaxStudents.Value)
+                throw new InvalidOperationException("Khóa học đã đạt sĩ số tối đa.");
+        }
 
         if (course.PriceVnd > 0)
             await MoveWalletAsync(studentId, course.PriceVnd, $"course:{courseId}:{studentId}:enroll", "Course tuition held", false, ct);
@@ -31,24 +33,39 @@ public sealed class CourseFinanceService(StudyAIDbContext db)
             TuitionVnd = course.PriceVnd, Status = "active", EnrolledAt = DateTimeOffset.UtcNow
         };
         db.CourseEnrollments.Add(enrollment);
-        if (!string.IsNullOrWhiteSpace(course.ClassroomId))
-        {
-            var alreadyMember = db.ClassroomStudents.Local.Any(cs => cs.ClassroomId == course.ClassroomId && cs.StudentId == studentId)
-                || await db.ClassroomStudents.AnyAsync(cs => cs.ClassroomId == course.ClassroomId && cs.StudentId == studentId, ct);
-            if (!alreadyMember)
-            {
-                db.ClassroomStudents.Add(new ClassroomStudent
-                {
-                    Id = $"cs-{Guid.NewGuid():N}",
-                    ClassroomId = course.ClassroomId,
-                    StudentId = studentId,
-                    EnrolledAt = DateTimeOffset.UtcNow
-                });
-            }
-        }
         db.FinancialAuditLogs.Add(new FinancialAuditLog { ActorId = studentId, Action = "course.enrollment.created", EntityId = courseId, Detail = $"student={studentId};tuition={course.PriceVnd};held=true", CreatedAt = DateTimeOffset.UtcNow });
         return enrollment;
     }, ct);
+
+    public async Task<IReadOnlyList<object>> ListEnrolledForStudentAsync(string studentId, CancellationToken ct)
+    {
+        return await (
+            from e in db.CourseEnrollments.AsNoTracking()
+            join c in db.TeacherCourses.AsNoTracking() on e.CourseId equals c.Id
+            join u in db.Users.AsNoTracking() on c.TeacherId equals u.Id into teachers
+            from teacher in teachers.DefaultIfEmpty()
+            where e.StudentId == studentId && (e.Status == "active" || e.Status == "settled")
+            orderby e.EnrolledAt descending
+            select new
+            {
+                enrollmentId = e.Id,
+                e.CourseId,
+                e.Status,
+                e.TuitionVnd,
+                e.EnrolledAt,
+                c.Title,
+                c.Description,
+                c.Subject,
+                c.Grade,
+                c.LearningObjectives,
+                c.MaxStudents,
+                c.StartDate,
+                c.EndDate,
+                c.ScheduleJson,
+                courseStatus = c.Status,
+                teacherName = teacher != null ? teacher.DisplayName : "Giáo viên"
+            }).ToListAsync(ct);
+    }
 
     public async Task<IReadOnlyList<CourseEnrollment>> ListForTeacherAsync(string teacherId, string courseId, CancellationToken ct)
     {

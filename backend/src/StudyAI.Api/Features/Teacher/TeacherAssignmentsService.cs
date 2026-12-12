@@ -70,7 +70,8 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
         {
             query = query.Where(a =>
                 a.Status != "draft" &&
-                _db.ClassroomStudents.Any(cs => cs.StudentId == userId && cs.ClassroomId == a.ClassroomId) &&
+                ((a.CourseId != null && _db.CourseEnrollments.Any(ce => ce.StudentId == userId && ce.CourseId == a.CourseId && (ce.Status == "active" || ce.Status == "settled"))) ||
+                 (a.ClassroomId != null && _db.ClassroomStudents.Any(cs => cs.StudentId == userId && cs.ClassroomId == a.ClassroomId))) &&
                 !_db.TeacherExams.Any(e => e.LinkedAssignmentId == a.Id));
         }
 

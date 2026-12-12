@@ -195,7 +195,7 @@ describe('Admin V2 frontend API workflows', () => {
     render(<AdminCoursesManagement />)
     fireEvent.click(await screen.findByRole('button', { name: 'Chi tiết' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Duyệt khóa học' }))
-    await waitFor(() => expect(calls.some(x => x === 'POST /api/v1/admin/courses/c1/approve')).toBe(true))
+    await waitFor(() => expect(calls.some(x => x === 'POST /api/v1/content/courses/c1/approve')).toBe(true))
     expect((await screen.findByRole('status')).textContent).toContain('Khóa học đã được duyệt.')
     fireEvent.click(screen.getByRole('button', { name: 'Chi tiết' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Từ chối' }))
@@ -203,7 +203,7 @@ describe('Admin V2 frontend API workflows', () => {
     expect(await screen.findByText('Nhập lý do từ chối.')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Lý do từ chối'), { target: { value: 'Thiếu mục tiêu học tập.' } })
     fireEvent.click(screen.getByRole('button', { name: 'Xác nhận từ chối' }))
-    await waitFor(() => expect(calls.some(x => x === 'POST /api/v1/admin/courses/c1/reject')).toBe(true))
+    await waitFor(() => expect(calls.some(x => x === 'POST /api/v1/content/courses/c1/reject')).toBe(true))
   })
 
   it('shows an authorization error when the course API denies access', async () => {

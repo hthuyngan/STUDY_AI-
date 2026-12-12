@@ -11,7 +11,7 @@ const money = (v: number) => `${new Intl.NumberFormat('vi-VN').format(v)} ₫`
 const date = (v?: string | null) => v && Number.isFinite(Date.parse(v)) ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(v)) : '—'
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await authenticatedFetch(`/api/v1/admin/courses${path}`, AbortSignal.timeout(15000), init)
+  const res = await authenticatedFetch(`/api/v1/content/courses${path}`, AbortSignal.timeout(15000), init)
   if (!res.ok) {
     const payload = await res.json().catch(() => null) as { detail?: string } | null
     throw new Error(payload?.detail || `Yêu cầu thất bại (${res.status}).`)

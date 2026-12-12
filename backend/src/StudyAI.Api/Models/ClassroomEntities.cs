@@ -35,7 +35,8 @@ public class ClassroomStudent
 public class Assignment
 {
     public string Id { get; set; } = string.Empty;
-    public string ClassroomId { get; set; } = string.Empty;
+    public string? ClassroomId { get; set; }
+    public string? CourseId { get; set; }
     public string Title { get; set; } = string.Empty;
     public string? Description { get; set; }
     public string? Instructions { get; set; }
@@ -71,7 +72,8 @@ public class AssignmentSubmission
 public class ClassroomAlert
 {
     public string Id { get; set; } = string.Empty;
-    public string ClassroomId { get; set; } = string.Empty;
+    public string? ClassroomId { get; set; }
+    public string? CourseId { get; set; }
     public string StudentId { get; set; } = string.Empty;
     public string Type { get; set; } = "low_score"; // "falling_behind", "low_score", "inactivity"
     public string Severity { get; set; } = "medium"; // "low", "medium", "high"

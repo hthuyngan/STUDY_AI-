@@ -94,7 +94,50 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
 
     [HttpGet("mode")]
     [Authorize(Roles = "learner,teacher")]
-    public IActionResult Mode() => Ok(new { mode = IsDemoEnvironment() && IsDemoDatabase() ? "demo" : "live", withdrawalsEnabled = IsDemoEnvironment() && IsDemoDatabase(), livePayoutEnabled = false, liveTopUpConfirmation = false });
+    public IActionResult Mode()
+    {
+        var isDemo = IsDemoEnvironment() && IsDemoDatabase();
+        var sePayReady = IsSePayConfigured();
+        return Ok(new
+        {
+            mode = isDemo ? "demo" : "live",
+            provider = isDemo ? "demo" : (sePayReady ? "sepay" : "vietqr_instruction_only"),
+            withdrawalsEnabled = isDemo,
+            livePayoutEnabled = false,
+            liveTopUpConfirmation = !isDemo && sePayReady
+        });
+    }
+
+    [HttpPost("webhooks/sepay")]
+    [AllowAnonymous]
+    public async Task<IActionResult> SePayWebhook([FromBody] SePayWebhookPayload payload, CancellationToken ct)
+    {
+        var config = HttpContext.RequestServices.GetService<IConfiguration>();
+        var enabled = config?.GetValue<bool>("PaymentProviders:SePay:Enabled") ?? false;
+        var apiKey = config?["PaymentProviders:SePay:ApiKey"];
+        if (!enabled || string.IsNullOrWhiteSpace(apiKey))
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { success = false, detail = "SePay webhook is not enabled." });
+
+        var authHeader = Request.Headers.Authorization.ToString();
+        if (!SePayWebhookSecurity.VerifyApiKey(authHeader, apiKey))
+            return Unauthorized(new { success = false, detail = "Invalid SePay webhook credentials." });
+
+        try
+        {
+            var expectedAccount = config?["PaymentProviders:SePay:ExpectedAccountNumber"];
+            var (outcome, orderId) = await financial.ProcessSePayWebhookAsync(payload, expectedAccount, ct);
+            return Ok(new { success = true, outcome, orderId });
+        }
+        catch (ArgumentOutOfRangeException ex) { return BadRequest(new { success = false, detail = ex.Message }); }
+        catch (InvalidOperationException ex) { return Conflict(new { success = false, detail = ex.Message }); }
+    }
+
+    private bool IsSePayConfigured()
+    {
+        var config = HttpContext.RequestServices.GetService<IConfiguration>();
+        return (config?.GetValue<bool>("PaymentProviders:SePay:Enabled") ?? false) &&
+               !string.IsNullOrWhiteSpace(config?["PaymentProviders:SePay:ApiKey"]);
+    }
 
     [HttpPost("withdrawals")]
     [Authorize(Roles = "learner,teacher")]
@@ -185,6 +228,31 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
     [Authorize(Roles = "admin")]
     public async Task<IActionResult> Audit([FromQuery] string? entityId, CancellationToken ct) =>
         Ok(await queries.GetAuditLogsAsync(entityId, ct));
+
+    [HttpGet("admin/withdrawals")]
+    [Authorize(Roles = "admin")]
+    public async Task<IActionResult> AdminWithdrawals(CancellationToken ct) =>
+        Ok(await financial.GetAllWithdrawalsForAdminAsync(ct));
+
+    [HttpGet("admin/provider-status")]
+    [Authorize(Roles = "admin")]
+    public IActionResult AdminProviderStatus()
+    {
+        var config = HttpContext.RequestServices.GetService<IConfiguration>();
+        var sePayEnabled = config?.GetValue<bool>("PaymentProviders:SePay:Enabled") ?? false;
+        var hasKey = !string.IsNullOrWhiteSpace(config?["PaymentProviders:SePay:ApiKey"]);
+        var acc = config?["PaymentProviders:SePay:ExpectedAccountNumber"];
+        var maskedAcc = string.IsNullOrWhiteSpace(acc) || acc.Length <= 4 ? (acc ?? "") : $"{new string('*', acc.Length - 4)}{acc[^4..]}";
+        return Ok(new
+        {
+            provider = sePayEnabled && hasKey ? "sepay" : "vietqr_instruction_only",
+            sePayEnabled,
+            webhookConfigured = hasKey,
+            expectedAccountMasked = maskedAcc,
+            liveTopUpConfirmation = sePayEnabled && hasKey,
+            livePayoutEnabled = false
+        });
+    }
 
     [HttpGet("admin/bank-account")]
     [Authorize(Roles = "admin")]

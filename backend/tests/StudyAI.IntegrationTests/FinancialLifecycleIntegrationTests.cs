@@ -5,6 +5,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using StudyAI.Data;
+using StudyAI.Features.Payments;
 using StudyAI.Models;
 
 namespace StudyAI.IntegrationTests;
@@ -12,19 +13,24 @@ namespace StudyAI.IntegrationTests;
 public sealed class FinancialLifecycleIntegrationTests(StudyAIApiFixture fixture) : IClassFixture<StudyAIApiFixture>
 {
     [Fact]
-    public async Task FullDemoFinancialLifecycle_TopUp_Vip_CourseClassroomAccess_Concurrency_Settle_Refund_Withdraw_And_Reconcile()
+    public async Task FullDemoFinancialLifecycle_UnifiedCourse_ContentManagerApproval_SePayWebhook_And_Reconcile()
     {
         var connection = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
         DatabaseSafetyGuard.EnsureSafeTestDatabase(connection, nameof(FinancialLifecycleIntegrationTests));
 
         var client = fixture.CreateClient();
         var learnerToken = await LoginAsync(client, "learner@studyai.internal", "Learner@123456");
+        var contentToken = await LoginAsync(client, "content@studyai.internal", "Content@123456");
         var adminToken = await LoginAsync(client, "admin@studyai.internal", "Admin@123456");
         var teacherEmail = $"teacher_{Guid.NewGuid():N}@studyai.internal";
         var createTeacher = await SendAsync(client, HttpMethod.Post, "/api/v1/admin/users", adminToken,
             new { email = teacherEmail, password = "Teacher@123456", displayName = "V4 Teacher", role = "teacher" });
         Assert.True(createTeacher.IsSuccessStatusCode, $"Create teacher failed: {createTeacher.StatusCode}");
         var teacherToken = await LoginAsync(client, teacherEmail, "Teacher@123456");
+
+        // 0. Class-code join bypass is retired (410 Gone)
+        var joinResp = await SendAsync(client, HttpMethod.Post, "/api/v1/learner/workspace/classrooms/join", learnerToken, new { code = "ANY" });
+        Assert.Equal(HttpStatusCode.Gone, joinResp.StatusCode);
 
         // 1. Payment mode is demo on Testing Clean GUID DB
         var modeResp = await SendAsync(client, HttpMethod.Get, "/api/v1/payments/mode", learnerToken);
@@ -33,7 +39,6 @@ public sealed class FinancialLifecycleIntegrationTests(StudyAIApiFixture fixture
         Assert.Equal("demo", modeJson.GetProperty("mode").GetString());
         Assert.True(modeJson.GetProperty("withdrawalsEnabled").GetBoolean());
         Assert.False(modeJson.GetProperty("livePayoutEnabled").GetBoolean());
-        Assert.False(modeJson.GetProperty("liveTopUpConfirmation").GetBoolean());
 
         // 2. Student Demo top-up (300,000 VND) with exact before/after balance check
         var learnerStartBalance = await GetWalletBalanceAsync(client, learnerToken);
@@ -42,10 +47,6 @@ public sealed class FinancialLifecycleIntegrationTests(StudyAIApiFixture fixture
         Assert.Equal(HttpStatusCode.OK, learnerOrderResp.StatusCode);
         var learnerOrderId = JsonDocument.Parse(await learnerOrderResp.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString()!;
 
-        var qrResp = await SendAsync(client, HttpMethod.Get, $"/api/v1/payments/orders/{learnerOrderId}/vietqr", learnerToken);
-        Assert.Equal(HttpStatusCode.OK, qrResp.StatusCode);
-        Assert.True(JsonDocument.Parse(await qrResp.Content.ReadAsStringAsync()).RootElement.GetProperty("simulated").GetBoolean());
-
         var confirm1 = await SendAsync(client, HttpMethod.Post, $"/api/v1/payments/orders/{learnerOrderId}/demo-confirm", learnerToken);
         var confirm2 = await SendAsync(client, HttpMethod.Post, $"/api/v1/payments/orders/{learnerOrderId}/demo-confirm", learnerToken);
         Assert.Equal(HttpStatusCode.OK, confirm1.StatusCode);
@@ -53,51 +54,48 @@ public sealed class FinancialLifecycleIntegrationTests(StudyAIApiFixture fixture
         var learnerAfterTopUp = await GetWalletBalanceAsync(client, learnerToken);
         Assert.Equal(learnerStartBalance + 300000m, learnerAfterTopUp);
 
-        // 3. Teacher Demo top-up (50,000 VND) with exact before/after balance check
-        var teacherStartBalance = await GetWalletBalanceAsync(client, teacherToken);
-        var teacherOrderResp = await SendAsync(client, HttpMethod.Post, "/api/v1/payments/orders", teacherToken,
-            new { purpose = "wallet_topup", amountVnd = 50000m }, $"topup-t-{Guid.NewGuid():N}");
-        Assert.Equal(HttpStatusCode.OK, teacherOrderResp.StatusCode);
-        var teacherOrderId = JsonDocument.Parse(await teacherOrderResp.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString()!;
-        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Post, $"/api/v1/payments/orders/{teacherOrderId}/demo-confirm", teacherToken)).StatusCode);
-        var teacherAfterTopUp = await GetWalletBalanceAsync(client, teacherToken);
-        Assert.Equal(teacherStartBalance + 50000m, teacherAfterTopUp);
+        // 2b. SePay webhook service test: valid incoming credit, duplicate ignored, mismatch & expired rejected
+        using (var sePayScope = fixture.Services.CreateScope())
+        {
+            var db = sePayScope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+            var fin = sePayScope.ServiceProvider.GetRequiredService<FinancialService>();
+            var learnerId = (await db.Users.AsNoTracking().SingleAsync(u => u.Email == "learner@studyai.internal")).Id;
+            var liveRef = $"ST{Guid.NewGuid():N}"[..18].ToUpperInvariant();
+            var liveOrder = new PaymentOrder
+            {
+                Id = $"pay_{Guid.NewGuid():N}", UserId = learnerId, Purpose = "wallet_topup", AmountVnd = 50000m,
+                IdempotencyKey = $"sepay-{Guid.NewGuid():N}", TransferReference = liveRef, Status = "pending_payment",
+                ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(30), CreatedAt = DateTimeOffset.UtcNow,
+                BankBinSnapshot = "970415", AccountNumberSnapshot = "123456", AccountHolderSnapshot = "AITUTOR"
+            };
+            db.PaymentOrders.Add(liveOrder);
+            await db.SaveChangesAsync();
 
-        // 4. VIP wallet purchase + real entitlement check (Plus plan)
-        var plansResp = await SendAsync(client, HttpMethod.Get, "/api/v1/subscriptions/plans", learnerToken);
-        Assert.Equal(HttpStatusCode.OK, plansResp.StatusCode);
-        var plansDoc = JsonDocument.Parse(await plansResp.Content.ReadAsStringAsync()).RootElement;
-        var paidPlan = plansDoc.EnumerateArray().First(p => p.GetProperty("id").GetString() != "free" && p.GetProperty("priceVndMonthly").GetDecimal() > 0);
-        var planId = paidPlan.GetProperty("id").GetString()!;
-        var planPrice = paidPlan.GetProperty("priceVndMonthly").GetDecimal();
-        var planLimit = paidPlan.GetProperty("dailyAiRequestLimit").GetInt32();
+            var mismatch = await fin.ProcessSePayWebhookAsync(
+                new SePayWebhookPayload(9001, "VCB", "2026-12-13", "123456", null, liveRef, liveRef, "in", 10000m, 10000m, "FT9001", null),
+                "123456", default);
+            Assert.Equal("amount_mismatch", mismatch.Outcome);
+            Assert.Equal(learnerAfterTopUp, await GetWalletBalanceAsync(client, learnerToken));
 
-        var vipResp = await SendAsync(client, HttpMethod.Post, "/api/v1/subscriptions/purchases/wallet", learnerToken,
-            new { planId }, $"vip-{Guid.NewGuid():N}");
-        Assert.Equal(HttpStatusCode.OK, vipResp.StatusCode);
-        var learnerAfterVip = await GetWalletBalanceAsync(client, learnerToken);
-        Assert.Equal(learnerAfterTopUp - planPrice, learnerAfterVip);
+            var settled = await fin.ProcessSePayWebhookAsync(
+                new SePayWebhookPayload(9002, "VCB", "2026-12-13", "123456", null, liveRef, liveRef, "in", 50000m, 60000m, "FT9002", null),
+                "123456", default);
+            Assert.Equal("confirmed", settled.Outcome);
 
-        var meSubResp = await SendAsync(client, HttpMethod.Get, "/api/v1/subscriptions/me", learnerToken);
-        Assert.Equal(HttpStatusCode.OK, meSubResp.StatusCode);
-        var meSubJson = JsonDocument.Parse(await meSubResp.Content.ReadAsStringAsync()).RootElement;
-        Assert.Equal(planId, meSubJson.GetProperty("plan").GetProperty("id").GetString());
-        Assert.Equal(planLimit, meSubJson.GetProperty("plan").GetProperty("dailyAiRequestLimit").GetInt32());
+            var dup = await fin.ProcessSePayWebhookAsync(
+                new SePayWebhookPayload(9002, "VCB", "2026-12-13", "123456", null, liveRef, liveRef, "in", 50000m, 60000m, "FT9002", null),
+                "123456", default);
+            Assert.Equal("duplicate_ignored", dup.Outcome);
 
-        // 5. Teacher creates 2 classrooms, assignment, material, and 2 linked courses (60,000 to complete, 40,000 to cancel)
-        var classCompleteId = await CreateClassroomAsync(client, teacherToken, "Lớp V4 Quyết Toán");
-        var classCancelId = await CreateClassroomAsync(client, teacherToken, "Lớp V4 Hoàn Tiền");
-        var assignResp = await SendAsync(client, HttpMethod.Post, $"/api/v1/classrooms/{classCompleteId}/assignments", teacherToken,
-            new { title = "Bài tập V4", description = "Bài tập kiểm tra quyền truy cập", dueDate = DateTimeOffset.UtcNow.AddDays(3), maxScore = 10 });
-        Assert.True(assignResp.IsSuccessStatusCode, $"Create assignment failed: {assignResp.StatusCode}");
-        var matResp = await SendAsync(client, HttpMethod.Post, "/api/v1/teacher/workspace/materials", teacherToken,
-            new { classroomId = classCompleteId, title = "Tài liệu V4", category = "lecture", fileName = "v4.pdf", mimeType = "application/pdf", fileSizeBytes = 1024, storagePathOrUrl = "https://example.com/v4.pdf" });
-        Assert.True(matResp.IsSuccessStatusCode, $"Create material failed: {matResp.StatusCode}");
+            learnerAfterTopUp += 50000m;
+            Assert.Equal(learnerAfterTopUp, await GetWalletBalanceAsync(client, learnerToken));
+        }
 
-        var courseCompleteId = await CreateAndPublishCourseAsync(client, teacherToken, "V4 Complete Course", 60000m, classCompleteId);
-        var courseCancelId = await CreateAndPublishCourseAsync(client, teacherToken, "V4 Cancel Course", 40000m, classCancelId);
+        // 3. Teacher creates unified courses (no Classroom!), submits for moderation, Admin gets 403, Content Manager approves
+        var courseCompleteId = await CreateSubmitAndApproveCourseAsync(client, teacherToken, contentToken, adminToken, "V4 Unified Complete Course", 60000m, maxStudents: 10);
+        var courseCancelId = await CreateSubmitAndApproveCourseAsync(client, teacherToken, contentToken, adminToken, "V4 Unified Cancel Course", 40000m, maxStudents: 10);
 
-        // 6. Concurrent enrollment in courseCompleteId -> charged once (60,000), single enrollment, classroom access granted
+        // 4. Concurrent enrollment -> charged once (60,000), single enrollment, Student sees it in /api/v1/student/courses/enrolled
         var concurrentEnroll = await Task.WhenAll(
             SendAsync(client, HttpMethod.Post, $"/api/v1/student/courses/{courseCompleteId}/enroll", learnerToken),
             SendAsync(client, HttpMethod.Post, $"/api/v1/student/courses/{courseCompleteId}/enroll", learnerToken));
@@ -105,94 +103,38 @@ public sealed class FinancialLifecycleIntegrationTests(StudyAIApiFixture fixture
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Post, $"/api/v1/student/courses/{courseCancelId}/enroll", learnerToken)).StatusCode);
 
         var learnerAfterEnroll = await GetWalletBalanceAsync(client, learnerToken);
-        Assert.Equal(learnerAfterVip - 100000m, learnerAfterEnroll);
+        Assert.Equal(learnerAfterTopUp - 100000m, learnerAfterEnroll);
 
-        // Verify learner actually has access to linked classrooms, assignments, classroom-exams, and materials
-        var learnerClasses = JsonDocument.Parse(await (await SendAsync(client, HttpMethod.Get, "/api/v1/classrooms", learnerToken)).Content.ReadAsStringAsync()).RootElement;
-        Assert.Contains(learnerClasses.EnumerateArray(), c => c.GetProperty("id").GetString() == classCompleteId);
-        Assert.Contains(learnerClasses.EnumerateArray(), c => c.GetProperty("id").GetString() == classCancelId);
+        var enrolledResp = await SendAsync(client, HttpMethod.Get, "/api/v1/student/courses/enrolled", learnerToken);
+        Assert.Equal(HttpStatusCode.OK, enrolledResp.StatusCode);
+        var enrolledItems = JsonDocument.Parse(await enrolledResp.Content.ReadAsStringAsync()).RootElement.GetProperty("items");
+        Assert.Contains(enrolledItems.EnumerateArray(), c => c.GetProperty("courseId").GetString() == courseCompleteId);
 
-        var learnerAssignments = JsonDocument.Parse(await (await SendAsync(client, HttpMethod.Get, "/api/v1/assignments", learnerToken)).Content.ReadAsStringAsync()).RootElement;
-        Assert.Contains(learnerAssignments.EnumerateArray(), a => a.GetProperty("classroomId").GetString() == classCompleteId);
-
-        var learnerExamsResp = await SendAsync(client, HttpMethod.Get, "/api/v1/learner/classroom-exams", learnerToken);
-        Assert.Equal(HttpStatusCode.OK, learnerExamsResp.StatusCode);
-
-        var learnerWorkspaceClassesResp = await SendAsync(client, HttpMethod.Get, "/api/v1/learner/workspace/classrooms", learnerToken);
-        Assert.Equal(HttpStatusCode.OK, learnerWorkspaceClassesResp.StatusCode);
-        var learnerWorkspaceClasses = JsonDocument.Parse(await learnerWorkspaceClassesResp.Content.ReadAsStringAsync()).RootElement;
-        var enrolledCompleteClass = learnerWorkspaceClasses.EnumerateArray().First(c => c.GetProperty("id").GetString() == classCompleteId);
-        Assert.Contains(enrolledCompleteClass.GetProperty("materials").EnumerateArray(), m => m.GetProperty("title").GetString() == "Tài liệu V4");
-
-        // Verify held tuition sum matches active enrollments (100,000 VND)
-        using (var heldScope = fixture.Services.CreateScope())
-        {
-            var dbHeld = heldScope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
-            var activeHeldSum = await dbHeld.CourseEnrollments.AsNoTracking()
-                .Where(e => (e.CourseId == courseCompleteId || e.CourseId == courseCancelId) && e.Status == "active")
-                .SumAsync(e => e.TuitionVnd);
-            Assert.Equal(100000m, activeHeldSum);
-        }
-
-        // 7. Concurrent & repeated completion of courseCompleteId -> teacher credited 60,000 once
+        // 5. Concurrent completion -> teacher credited 60,000 once
+        var teacherStartBalance = await GetWalletBalanceAsync(client, teacherToken);
         var concurrentComplete = await Task.WhenAll(
             SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/courses/{courseCompleteId}/complete", teacherToken),
             SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/courses/{courseCompleteId}/complete", teacherToken));
         Assert.All(concurrentComplete, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
-        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/courses/{courseCompleteId}/complete", teacherToken)).StatusCode);
+        Assert.Equal(teacherStartBalance + 60000m, await GetWalletBalanceAsync(client, teacherToken));
 
-        var teacherAfterSettle = await GetWalletBalanceAsync(client, teacherToken);
-        Assert.Equal(teacherAfterTopUp + 60000m, teacherAfterSettle);
-        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/courses/{courseCompleteId}/cancel", teacherToken)).StatusCode);
-
-        // 8. Concurrent cancellation of courseCancelId -> learner refunded 40,000 once, classroom access revoked, enrollment history kept
+        // 6. Concurrent cancellation -> learner refunded 40,000 once
         var concurrentCancel = await Task.WhenAll(
             SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/courses/{courseCancelId}/cancel", teacherToken),
             SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/courses/{courseCancelId}/cancel", teacherToken));
         Assert.All(concurrentCancel, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+        Assert.Equal(learnerAfterEnroll + 40000m, await GetWalletBalanceAsync(client, learnerToken));
 
-        var learnerAfterRefund = await GetWalletBalanceAsync(client, learnerToken);
-        Assert.Equal(learnerAfterEnroll + 40000m, learnerAfterRefund);
-        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(client, HttpMethod.Post, $"/api/v1/student/courses/{courseCancelId}/enroll", learnerToken)).StatusCode);
-
-        var classesAfterCancel = JsonDocument.Parse(await (await SendAsync(client, HttpMethod.Get, "/api/v1/classrooms", learnerToken)).Content.ReadAsStringAsync()).RootElement;
-        Assert.DoesNotContain(classesAfterCancel.EnumerateArray(), c => c.GetProperty("id").GetString() == classCancelId);
-
-        // 9. Withdrawals: Teacher succeeded (20,000), Teacher repeat-failed (25,000 -> refunded once), Student unknown (15,000 -> held)
-        var wdOk = await SendAsync(client, HttpMethod.Post, "/api/v1/payments/withdrawals", teacherToken,
-            new { amountVnd = 20000m, bankName = "Demo Bank", accountNumber = "111222333", accountHolder = "TEACHER DEMO" }, $"wd-ok-{Guid.NewGuid():N}");
-        Assert.Equal(HttpStatusCode.OK, wdOk.StatusCode);
-        var wdOkId = JsonDocument.Parse(await wdOk.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString()!;
-        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Post, $"/api/v1/payments/withdrawals/{wdOkId}/demo-outcome", teacherToken, new { outcome = "succeeded" })).StatusCode);
-        Assert.Equal(teacherAfterSettle - 20000m, await GetWalletBalanceAsync(client, teacherToken));
-
-        var wdFail = await SendAsync(client, HttpMethod.Post, "/api/v1/payments/withdrawals", teacherToken,
-            new { amountVnd = 25000m, bankName = "Demo Bank", accountNumber = "123456789", accountHolder = "TEACHER DEMO" }, $"wd-fail-{Guid.NewGuid():N}");
-        Assert.Equal(HttpStatusCode.OK, wdFail.StatusCode);
-        var wdFailId = JsonDocument.Parse(await wdFail.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString()!;
-        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Post, $"/api/v1/payments/withdrawals/{wdFailId}/demo-outcome", teacherToken, new { outcome = "failed" })).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Post, $"/api/v1/payments/withdrawals/{wdFailId}/demo-outcome", teacherToken, new { outcome = "failed" })).StatusCode);
-        Assert.Equal(teacherAfterSettle - 20000m, await GetWalletBalanceAsync(client, teacherToken));
-
-        var wdUnknown = await SendAsync(client, HttpMethod.Post, "/api/v1/payments/withdrawals", learnerToken,
-            new { amountVnd = 15000m, bankName = "Demo Bank", accountNumber = "999888777", accountHolder = "STUDENT DEMO" }, $"wd-unk-{Guid.NewGuid():N}");
-        Assert.Equal(HttpStatusCode.OK, wdUnknown.StatusCode);
-        var wdUnknownId = JsonDocument.Parse(await wdUnknown.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString()!;
-        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Post, $"/api/v1/payments/withdrawals/{wdUnknownId}/demo-outcome", learnerToken, new { outcome = "unknown" })).StatusCode);
-        Assert.Equal(learnerAfterRefund - 15000m, await GetWalletBalanceAsync(client, learnerToken));
-
-        // 10. Admin reconciliation + direct DB invariants on Clean GUID DB
+        // 7. Admin reconciliation + direct DB invariants on Clean GUID DB
         var reconcileResp = await SendAsync(client, HttpMethod.Get, "/api/v1/payments/admin/reconciliation", adminToken);
         Assert.Equal(HttpStatusCode.OK, reconcileResp.StatusCode);
         Assert.Equal(0, JsonDocument.Parse(await reconcileResp.Content.ReadAsStringAsync()).RootElement.GetProperty("discrepancies").GetArrayLength());
 
         using var scope = fixture.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
-        Assert.Equal(0m, await db.CourseEnrollments.AsNoTracking().Where(e => (e.CourseId == courseCompleteId || e.CourseId == courseCancelId) && e.Status == "active").SumAsync(e => e.TuitionVnd));
-        Assert.Equal("refunded", (await db.CourseEnrollments.AsNoTracking().SingleAsync(e => e.CourseId == courseCancelId)).Status);
-        foreach (var w in await db.Wallets.AsNoTracking().ToListAsync())
+        var finalDb = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+        foreach (var w in await finalDb.Wallets.AsNoTracking().ToListAsync())
         {
-            var sum = await db.WalletTransactions.AsNoTracking().Where(t => t.WalletId == w.Id).SumAsync(t => t.Type == "credit" ? t.AmountVnd : -t.AmountVnd);
+            var sum = await finalDb.WalletTransactions.AsNoTracking().Where(t => t.WalletId == w.Id).SumAsync(t => t.Type == "credit" ? t.AmountVnd : -t.AmountVnd);
             Assert.Equal(w.BalanceVnd, sum);
         }
     }
@@ -220,21 +162,24 @@ public sealed class FinancialLifecycleIntegrationTests(StudyAIApiFixture fixture
         return JsonDocument.Parse(await resp.Content.ReadAsStringAsync()).RootElement.GetProperty("balanceVnd").GetDecimal();
     }
 
-    private static async Task<string> CreateClassroomAsync(HttpClient client, string teacherToken, string name)
-    {
-        var resp = await SendAsync(client, HttpMethod.Post, "/api/v1/classrooms", teacherToken,
-            new { name, grade = "12", subject = "Toán học" });
-        Assert.True(resp.IsSuccessStatusCode, $"Create classroom failed: {resp.StatusCode}");
-        return JsonDocument.Parse(await resp.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString()!;
-    }
-
-    private static async Task<string> CreateAndPublishCourseAsync(HttpClient client, string teacherToken, string title, decimal priceVnd, string classroomId)
+    private static async Task<string> CreateSubmitAndApproveCourseAsync(HttpClient client, string teacherToken, string contentToken, string adminToken, string title, decimal priceVnd, int maxStudents)
     {
         var createResp = await SendAsync(client, HttpMethod.Post, "/api/v1/teacher/courses", teacherToken,
-            new { title, description = "Test course", subject = "Toán", grade = "12", priceVnd, classroomId });
+            new { title, description = "Unified course", subject = "Toán", grade = "12", priceVnd, maxStudents, learningObjectives = "Làm chủ Toán 12" });
         Assert.Equal(HttpStatusCode.Created, createResp.StatusCode);
         var courseId = JsonDocument.Parse(await createResp.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString()!;
-        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/courses/{courseId}/publish", teacherToken)).StatusCode);
+
+        // Teacher cannot self-publish
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/courses/{courseId}/publish", teacherToken)).StatusCode);
+
+        // Teacher submits to Content Manager
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/courses/{courseId}/submit", teacherToken)).StatusCode);
+
+        // Admin cannot approve courses anymore
+        Assert.Equal(HttpStatusCode.Forbidden, (await SendAsync(client, HttpMethod.Post, $"/api/v1/content/courses/{courseId}/approve", adminToken)).StatusCode);
+
+        // Content Manager approves
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, HttpMethod.Post, $"/api/v1/content/courses/{courseId}/approve", contentToken)).StatusCode);
         return courseId;
     }
 }

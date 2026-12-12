@@ -10,6 +10,24 @@ public sealed class FinancialService(StudyAIDbContext db)
     public Task<List<WalletWithdrawal>> GetMyWithdrawalsAsync(string userId, CancellationToken ct) =>
         db.WalletWithdrawals.AsNoTracking().Where(x => x.UserId == userId).OrderByDescending(x => x.CreatedAt).Take(100).ToListAsync(ct);
 
+    public async Task<IReadOnlyList<object>> GetAllWithdrawalsForAdminAsync(CancellationToken ct)
+    {
+        var rows = await db.WalletWithdrawals.AsNoTracking().OrderByDescending(x => x.CreatedAt).Take(200).ToListAsync(ct);
+        return rows.Select(x => new
+        {
+            x.Id,
+            x.UserId,
+            x.AmountVnd,
+            x.BankName,
+            accountNumberMasked = x.AccountNumber.Length <= 4 ? x.AccountNumber : $"{new string('*', x.AccountNumber.Length - 4)}{x.AccountNumber[^4..]}",
+            x.Status,
+            x.ProviderReference,
+            x.ResolutionNote,
+            x.CreatedAt,
+            x.ResolvedAt
+        }).ToList();
+    }
+
     public async Task<WalletWithdrawal> RequestDemoWithdrawalAsync(string userId, decimal amount, string bankName, string accountNumber, string accountHolder, string idempotencyKey, CancellationToken ct)
     {
         ValidateAmount(amount);
@@ -493,6 +511,151 @@ public sealed class FinancialService(StudyAIDbContext db)
         }).ToListAsync(ct);
         return new { count = results.Count, discrepancies = results.Where(x => x.balance != x.ledger).ToArray() };
     }
+
+    public async Task<(string Outcome, string? OrderId)> ProcessSePayWebhookAsync(
+        SePayWebhookPayload payload,
+        string? expectedAccountNumber,
+        CancellationToken ct) =>
+        await InTransactionAsync(async () =>
+        {
+            var now = DateTimeOffset.UtcNow;
+            if (!string.Equals(payload.TransferType, "in", StringComparison.OrdinalIgnoreCase))
+                return ("ignored_non_incoming", null);
+            if (payload.Id <= 0 || payload.TransferAmount < 1 || payload.TransferAmount != decimal.Truncate(payload.TransferAmount))
+                throw new ArgumentOutOfRangeException(nameof(payload.TransferAmount), "Invalid incoming transfer payload.");
+            if (!string.IsNullOrWhiteSpace(expectedAccountNumber) &&
+                !string.Equals(payload.AccountNumber?.Trim(), expectedAccountNumber.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                db.FinancialAuditLogs.Add(new FinancialAuditLog
+                {
+                    ActorId = "sepay_webhook",
+                    Action = "payment.webhook.account_mismatch",
+                    EntityId = $"SEPAY-{payload.Id}",
+                    Detail = $"gateway={payload.Gateway};amount={payload.TransferAmount}",
+                    CreatedAt = now
+                });
+                return ("account_mismatch", null);
+            }
+
+            var bankTxRef = $"SEPAY-{payload.Id}";
+            var alreadyProcessed = await db.PaymentOrders.SingleOrDefaultAsync(x => x.BankTransactionReference == bankTxRef, ct);
+            if (alreadyProcessed is not null)
+                return ("duplicate_ignored", alreadyProcessed.Id);
+
+            var transferRef = SePayWebhookSecurity.ExtractTransferReference(payload);
+            var order = transferRef is null
+                ? null
+                : await db.PaymentOrders.SingleOrDefaultAsync(x => x.TransferReference == transferRef, ct);
+            if (order is null)
+            {
+                db.FinancialAuditLogs.Add(new FinancialAuditLog
+                {
+                    ActorId = "sepay_webhook",
+                    Action = "payment.webhook.unmatched",
+                    EntityId = bankTxRef,
+                    Detail = $"ref={transferRef ?? "none"};amount={payload.TransferAmount}",
+                    CreatedAt = now
+                });
+                return ("unmatched_order", null);
+            }
+
+            if (order.PaymentSnapshot == "{\"mode\":\"demo\"}")
+                throw new InvalidOperationException("A simulated Demo order cannot be settled by a live provider webhook.");
+
+            EvaluateExpiry(order);
+            if (order.Status == "confirmed")
+                return ("already_confirmed", order.Id);
+
+            if (order.Status is "expired" or "cancelled")
+            {
+                if (string.IsNullOrWhiteSpace(order.LateTransferReference))
+                {
+                    order.LateTransferReference = bankTxRef;
+                    order.BankTransactionReference = bankTxRef;
+                    order.LateTransferAmountVnd = payload.TransferAmount;
+                    order.LateTransferEvidence = $"SePay {payload.Gateway} ref={payload.ReferenceCode ?? bankTxRef}";
+                    order.LateTransferResolution = "reconciliation_required";
+                    order.LateTransferRecordedAt = now;
+                }
+                db.FinancialAuditLogs.Add(new FinancialAuditLog
+                {
+                    ActorId = "sepay_webhook",
+                    Action = "payment.webhook.late_transfer",
+                    EntityId = order.Id,
+                    Detail = $"tx={bankTxRef};amount={payload.TransferAmount};status={order.Status}",
+                    CreatedAt = now
+                });
+                return ("late_transfer_recorded", order.Id);
+            }
+
+            if (order.Status is not ("pending_payment" or "awaiting_verification"))
+                return ("ignored_terminal_status", order.Id);
+
+            if (payload.TransferAmount != order.AmountVnd)
+            {
+                order.LateTransferReference ??= bankTxRef;
+                order.LateTransferAmountVnd ??= payload.TransferAmount;
+                order.LateTransferEvidence ??= $"SePay amount mismatch: expected={order.AmountVnd}, received={payload.TransferAmount}";
+                order.LateTransferResolution ??= "reconciliation_required";
+                order.LateTransferRecordedAt ??= now;
+                db.FinancialAuditLogs.Add(new FinancialAuditLog
+                {
+                    ActorId = "sepay_webhook",
+                    Action = "payment.webhook.amount_mismatch",
+                    EntityId = order.Id,
+                    Detail = $"expected={order.AmountVnd};received={payload.TransferAmount};tx={bankTxRef}",
+                    CreatedAt = now
+                });
+                return ("amount_mismatch", order.Id);
+            }
+
+            order.BankTransactionReference = bankTxRef;
+            order.Status = "confirmed";
+            order.ReviewedBy = "sepay_webhook";
+            order.ReviewedAt = now;
+            order.ReviewNote = $"Verified via SePay ({payload.Gateway})";
+
+            if (order.Purpose == "wallet_topup")
+            {
+                var wallet = await GetOrCreateWalletAsync(order.UserId, ct);
+                await ReloadIfPersistedAsync(wallet, ct);
+                wallet.BalanceVnd += order.AmountVnd;
+                wallet.TotalDepositedVnd += order.AmountVnd;
+                wallet.UpdatedAt = now;
+                db.WalletTransactions.Add(new WalletTransaction
+                {
+                    WalletId = wallet.Id,
+                    UserId = wallet.UserId,
+                    Type = "credit",
+                    AmountVnd = order.AmountVnd,
+                    BalanceAfterVnd = wallet.BalanceVnd,
+                    Reference = order.Id,
+                    Description = $"Nạp ví qua SePay ({payload.Gateway})",
+                    CreatedAt = now
+                });
+            }
+            else if (order.Purpose == "subscription")
+            {
+                var plan = await db.SubscriptionPlans.SingleOrDefaultAsync(x => x.Id == order.PlanIdSnapshot, ct)
+                    ?? throw new InvalidOperationException("Purchased package is no longer available.");
+                if (await HasActiveSubscriptionAsync(order.UserId, ct))
+                    throw new InvalidOperationException("Active subscription exists; requires manual reconciliation.");
+                if (!await db.SubscriptionPurchases.AnyAsync(x => x.PaymentOrderId == order.Id, ct))
+                {
+                    ActivateSubscription(order.UserId, plan, $"purchase_{Guid.NewGuid():N}", order.Id, "sepay", now, order.AmountVnd, order.DurationDaysSnapshot ?? 30, order.BenefitsJsonSnapshot);
+                }
+            }
+
+            db.FinancialAuditLogs.Add(new FinancialAuditLog
+            {
+                ActorId = "sepay_webhook",
+                Action = "payment.webhook.sepay_confirmed",
+                EntityId = order.Id,
+                Detail = $"tx={bankTxRef};amount={order.AmountVnd}",
+                CreatedAt = now
+            });
+            return ("confirmed", order.Id);
+        }, ct);
 
     private static void ValidateAmount(decimal amount)
     {

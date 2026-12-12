@@ -11,7 +11,8 @@ type Course = {
   subject: string
   grade: string
   priceVnd: number
-  classroomId?: string | null
+  learningObjectives?: string | null
+  maxStudents?: number | null
   status: string
   rejectionReason?: string | null
   submittedAt?: string | null
@@ -19,15 +20,14 @@ type Course = {
   updatedAt: string
 }
 
-type ClassroomOption = { id: string; name: string; status: string }
-
 type CourseForm = {
   title: string
   description: string
   subject: string
   grade: string
   priceVnd: string
-  classroomId: string
+  learningObjectives: string
+  maxStudents: string
 }
 type Enrollment = { id: number; studentId: string; tuitionVnd: number; status: string; enrolledAt: string }
 
@@ -37,7 +37,8 @@ const blankForm: CourseForm = {
   subject: 'Toán học',
   grade: '12',
   priceVnd: '0',
-  classroomId: '',
+  learningObjectives: '',
+  maxStudents: '',
 }
 
 const formatPrice = (value: number) => `${new Intl.NumberFormat('vi-VN').format(value)} ₫`
@@ -48,7 +49,6 @@ const formatDate = (value?: string | null) =>
 
 export default function TeacherCoursesPage() {
   const [items, setItems] = useState<Course[]>([])
-  const [classrooms, setClassrooms] = useState<ClassroomOption[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -72,13 +72,8 @@ export default function TeacherCoursesPage() {
     setLoading(true)
     setError(null)
     try {
-      const [result, clsRes] = await Promise.all([
-        contentRequest<{ items: Course[] }>('/api/v1/teacher/courses', { signal }),
-        contentRequest<{ items?: ClassroomOption[] } | ClassroomOption[]>('/api/v1/classrooms', { signal }).catch(() => []),
-      ])
+      const result = await contentRequest<{ items: Course[] }>('/api/v1/teacher/courses', { signal })
       setItems(Array.isArray(result?.items) ? result.items : [])
-      const clsList = Array.isArray(clsRes) ? clsRes : Array.isArray(clsRes?.items) ? clsRes.items : []
-      setClassrooms(clsList.filter(c => c.status === 'active'))
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
       setError(err instanceof Error ? err.message : 'Không tải được danh sách khóa học.')
@@ -108,7 +103,8 @@ export default function TeacherCoursesPage() {
       subject: course.subject || 'Toán học',
       grade: course.grade || '12',
       priceVnd: String(course.priceVnd ?? 0),
-      classroomId: course.classroomId ?? '',
+      learningObjectives: course.learningObjectives ?? '',
+      maxStudents: course.maxStudents ? String(course.maxStudents) : '',
     })
     setError(null)
     setModalOpen(true)
@@ -128,13 +124,20 @@ export default function TeacherCoursesPage() {
       return
     }
 
+    const maxStudentsNum = form.maxStudents.trim() ? Number(form.maxStudents) : null
+    if (maxStudentsNum !== null && (!Number.isInteger(maxStudentsNum) || maxStudentsNum < 1 || maxStudentsNum > 10000)) {
+      setError('Sĩ số tối đa phải là số nguyên từ 1 đến 10.000.')
+      return
+    }
+
     const body = {
       title: trimmedTitle,
       description: form.description.trim(),
       subject: form.subject.trim() || 'Toán học',
       grade: form.grade.trim() || '12',
       priceVnd: price,
-      classroomId: form.classroomId || null,
+      learningObjectives: form.learningObjectives.trim() || null,
+      maxStudents: maxStudentsNum,
     }
 
     setBusy(true)
@@ -176,7 +179,7 @@ export default function TeacherCoursesPage() {
         method: 'POST',
       })
       setConfirmSubmitId(null)
-      setNotice(`Đã gửi khóa học “${course.title}” để quản trị viên duyệt.`)
+      setNotice(`Đã gửi khóa học “${course.title}” để Content Manager kiểm duyệt.`)
       await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể gửi duyệt khóa học.')
@@ -454,35 +457,48 @@ export default function TeacherCoursesPage() {
                   />
                 </div>
               </div>
-              <div className="cm-form-group">
-                <label htmlFor="course-price">Học phí (VND)</label>
-                <input
-                  id="course-price"
-                  className="cm-input"
-                  type="number"
-                  min={0}
-                  max={100000000}
-                  step={1}
-                  required
-                  value={form.priceVnd}
-                  onChange={event => setForm(c => ({ ...c, priceVnd: event.target.value }))}
-                  disabled={busy}
-                />
+              <div className="cm-grid-2">
+                <div className="cm-form-group">
+                  <label htmlFor="course-price">Học phí (VND)</label>
+                  <input
+                    id="course-price"
+                    className="cm-input"
+                    type="number"
+                    min={0}
+                    max={100000000}
+                    step={1}
+                    required
+                    value={form.priceVnd}
+                    onChange={event => setForm(c => ({ ...c, priceVnd: event.target.value }))}
+                    disabled={busy}
+                  />
+                </div>
+                <div className="cm-form-group">
+                  <label htmlFor="course-max-students">Sĩ số tối đa (để trống nếu không giới hạn)</label>
+                  <input
+                    id="course-max-students"
+                    className="cm-input"
+                    type="number"
+                    min={1}
+                    max={10000}
+                    step={1}
+                    value={form.maxStudents}
+                    onChange={event => setForm(c => ({ ...c, maxStudents: event.target.value }))}
+                    disabled={busy}
+                  />
+                </div>
               </div>
               <div className="cm-form-group">
-                <label htmlFor="course-classroom">Lớp học liên kết (cấp quyền tự động khi đăng ký)</label>
-                <select
-                  id="course-classroom"
-                  className="cm-select"
-                  value={form.classroomId}
-                  onChange={event => setForm(c => ({ ...c, classroomId: event.target.value }))}
+                <label htmlFor="course-objectives">Mục tiêu học tập</label>
+                <input
+                  id="course-objectives"
+                  className="cm-input"
+                  maxLength={2000}
+                  placeholder="Ví dụ: Nắm vững đạo hàm, tích phân và luyện đề THPT Quốc gia"
+                  value={form.learningObjectives}
+                  onChange={event => setForm(c => ({ ...c, learningObjectives: event.target.value }))}
                   disabled={busy}
-                >
-                  <option value="">Không liên kết lớp học</option>
-                  {classrooms.map(c => (
-                    <option key={c.id} value={c.id}>{c.name}</option>
-                  ))}
-                </select>
+                />
               </div>
               <div className="cm-form-group">
                 <label htmlFor="course-description">Mô tả khóa học</label>

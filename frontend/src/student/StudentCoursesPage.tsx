@@ -145,9 +145,15 @@ export default function StudentCoursesPage() {
             </header>
             <p style={{ whiteSpace: 'pre-wrap' }}>{selected.description || 'Chưa có mô tả chi tiết.'}</p>
             <p><strong>Học phí:</strong> {new Intl.NumberFormat('vi-VN').format(selected.priceVnd)} ₫{walletBalance !== null ? ` · Số dư ví: ${new Intl.NumberFormat('vi-VN').format(walletBalance)} ₫` : ''}</p>
+            {walletBalance !== null && selected.priceVnd > walletBalance && (
+              <p role="alert" className="cm-alert cm-alert-error">
+                Số dư ví còn thiếu {new Intl.NumberFormat('vi-VN').format(selected.priceVnd - walletBalance)} ₫.{' '}
+                <a href="/student/subscription?tab=wallet" style={{ fontWeight: 600, textDecoration: 'underline' }}>Nạp tiền vào ví</a>
+              </p>
+            )}
             {notice && <p role="status" className="cm-alert cm-alert-success">{notice}</p>}
             {error && <p role="alert" className="cm-alert cm-alert-error">{error}</p>}
-            <button type="button" className="cm-btn cm-btn-primary" disabled={enrolling || !!notice} onClick={() => void enroll()}>
+            <button type="button" className="cm-btn cm-btn-primary" disabled={enrolling || !!notice || (walletBalance !== null && selected.priceVnd > walletBalance)} onClick={() => void enroll()}>
               {enrolling ? 'Đang đăng ký…' : selected.priceVnd > 0 ? 'Đăng ký và thanh toán bằng ví' : 'Đăng ký miễn phí'}
             </button>
           </section>

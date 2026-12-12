@@ -62,6 +62,20 @@ export default function StudentWalletPage() {
     void QRCode.toDataURL(`AITUTOR-DEMO|${activeOrderId}|${qr.amountVnd}|${qr.transferReference}`, { width: 240, margin: 2, errorCorrectionLevel: 'M' }).then(setDemoQrDataUrl).catch(() => setDemoQrDataUrl(''))
   }, [qr?.mode, qr?.amountVnd, qr?.transferReference, activeOrderId])
 
+  useEffect(() => {
+    if (!order || (order.status !== 'pending_payment' && order.status !== 'awaiting_verification')) return
+    const timer = window.setInterval(() => {
+      void request<Order>(`payments/orders/${encodeURIComponent(order.id)}`).then(updated => {
+        setOrder(updated)
+        if (updated.status === 'confirmed') {
+          setNotice('Nạp tiền thành công! Số dư ví đã được cập nhật.')
+          void reload()
+        }
+      }).catch(() => {})
+    }, 5000)
+    return () => window.clearInterval(timer)
+  }, [order, reload])
+
   async function createTopup() {
     const value = Number(amount)
     if (!Number.isSafeInteger(value) || value <= 0) { setError('Nhập số tiền nguyên dương bằng VND.'); return }

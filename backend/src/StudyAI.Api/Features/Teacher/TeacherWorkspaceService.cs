@@ -242,6 +242,7 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
                 {
                     Id = deterministicAssignId,
                     ClassroomId = entity.ClassroomId,
+                    CourseId = entity.CourseId,
                     Title = entity.Title,
                     Description = $"Đề kiểm tra Toán 12 ({entity.DurationMinutes} phút)",
                     Instructions = $"SourceAssessmentId:{entity.SourceAssessmentId}",

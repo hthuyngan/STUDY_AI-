@@ -10,9 +10,11 @@ public class TeacherExam
     [MaxLength(64)]
     public string Id { get; set; } = string.Empty;
 
-    [Required]
     [MaxLength(64)]
-    public string ClassroomId { get; set; } = string.Empty;
+    public string? ClassroomId { get; set; }
+
+    [MaxLength(64)]
+    public string? CourseId { get; set; }
 
     [Required]
     [MaxLength(64)]
@@ -49,9 +51,11 @@ public class ClassroomMaterial
     [MaxLength(64)]
     public string Id { get; set; } = string.Empty;
 
-    [Required]
     [MaxLength(64)]
-    public string ClassroomId { get; set; } = string.Empty;
+    public string? ClassroomId { get; set; }
+
+    [MaxLength(64)]
+    public string? CourseId { get; set; }
 
     [Required]
     [MaxLength(64)]
@@ -93,9 +97,11 @@ public class ClassroomAnnouncement
     [MaxLength(64)]
     public string Id { get; set; } = string.Empty;
 
-    [Required]
     [MaxLength(64)]
-    public string ClassroomId { get; set; } = string.Empty;
+    public string? ClassroomId { get; set; }
+
+    [MaxLength(64)]
+    public string? CourseId { get; set; }
 
     [Required]
     [MaxLength(64)]

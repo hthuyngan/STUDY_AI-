@@ -668,7 +668,10 @@ namespace StudyAI.Migrations
                         .HasColumnType("nvarchar(64)");
 
                     b.Property<string>("ClassroomId")
-                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("CourseId")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
@@ -712,6 +715,8 @@ namespace StudyAI.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ClassroomId");
+
+                    b.HasIndex("CourseId");
 
                     b.HasIndex("CreatedByTeacherId");
 
@@ -939,7 +944,10 @@ namespace StudyAI.Migrations
                         .HasColumnType("nvarchar(64)");
 
                     b.Property<string>("ClassroomId")
-                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("CourseId")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
@@ -989,6 +997,8 @@ namespace StudyAI.Migrations
 
                     b.HasIndex("ClassroomId");
 
+                    b.HasIndex("CourseId");
+
                     b.HasIndex("ResolvedByTeacherId");
 
                     b.HasIndex("Status");
@@ -1014,7 +1024,10 @@ namespace StudyAI.Migrations
                         .HasColumnType("nvarchar(2000)");
 
                     b.Property<string>("ClassroomId")
-                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("CourseId")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
@@ -1041,6 +1054,8 @@ namespace StudyAI.Migrations
 
                     b.HasIndex("ClassroomId");
 
+                    b.HasIndex("CourseId");
+
                     b.ToTable("classroom_announcements");
                 });
 
@@ -1056,7 +1071,10 @@ namespace StudyAI.Migrations
                         .HasColumnType("nvarchar(40)");
 
                     b.Property<string>("ClassroomId")
-                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("CourseId")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
@@ -1101,6 +1119,8 @@ namespace StudyAI.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ClassroomId");
+
+                    b.HasIndex("CourseId");
 
                     b.ToTable("classroom_materials");
                 });
@@ -3555,10 +3575,24 @@ namespace StudyAI.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
+                    b.Property<DateTimeOffset?>("EndDate")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<string>("Grade")
                         .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("LearningObjectives")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("LegacyClassroomId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int?>("MaxStudents")
+                        .HasColumnType("int");
 
                     b.Property<decimal>("PriceVnd")
                         .HasColumnType("decimal(18,0)");
@@ -3582,6 +3616,12 @@ namespace StudyAI.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
+
+                    b.Property<string>("ScheduleJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset?>("StartDate")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -3613,6 +3653,8 @@ namespace StudyAI.Migrations
 
                     b.HasIndex("ClassroomId");
 
+                    b.HasIndex("LegacyClassroomId");
+
                     b.HasIndex("Status");
 
                     b.HasIndex("TeacherId");
@@ -3627,12 +3669,15 @@ namespace StudyAI.Migrations
                         .HasColumnType("nvarchar(64)");
 
                     b.Property<string>("ClassroomId")
-                        .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
                     b.Property<DateTimeOffset?>("CloseAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CourseId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
@@ -3678,6 +3723,8 @@ namespace StudyAI.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ClassroomId");
+
+                    b.HasIndex("CourseId");
 
                     b.HasIndex("LinkedAssignmentId");
 
@@ -4263,8 +4310,12 @@ namespace StudyAI.Migrations
                     b.HasOne("StudyAI.Models.Classroom", "Classroom")
                         .WithMany("Assignments")
                         .HasForeignKey("ClassroomId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("StudyAI.Models.TeacherCourse", null)
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("StudyAI.Models.User", "CreatedByTeacher")
                         .WithMany()
@@ -4312,8 +4363,12 @@ namespace StudyAI.Migrations
                     b.HasOne("StudyAI.Models.Classroom", "Classroom")
                         .WithMany()
                         .HasForeignKey("ClassroomId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("StudyAI.Models.TeacherCourse", null)
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("StudyAI.Models.User", "ResolvedByTeacher")
                         .WithMany()
@@ -4337,8 +4392,12 @@ namespace StudyAI.Migrations
                     b.HasOne("StudyAI.Models.Classroom", null)
                         .WithMany()
                         .HasForeignKey("ClassroomId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("StudyAI.Models.TeacherCourse", null)
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("StudyAI.Models.ClassroomMaterial", b =>
@@ -4346,8 +4405,12 @@ namespace StudyAI.Migrations
                     b.HasOne("StudyAI.Models.Classroom", null)
                         .WithMany()
                         .HasForeignKey("ClassroomId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("StudyAI.Models.TeacherCourse", null)
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("StudyAI.Models.ClassroomStudent", b =>
@@ -4806,8 +4869,12 @@ namespace StudyAI.Migrations
                     b.HasOne("StudyAI.Models.Classroom", null)
                         .WithMany()
                         .HasForeignKey("ClassroomId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.HasOne("StudyAI.Models.TeacherCourse", null)
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("StudyAI.Models.ContentAssessment", null)
                         .WithMany()

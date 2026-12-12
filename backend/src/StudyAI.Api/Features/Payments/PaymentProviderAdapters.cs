@@ -59,3 +59,49 @@ public static class PaymentProviderAdapterFactory
     public static IPaymentProviderAdapter For(PaymentOrder order) =>
         order.PaymentSnapshot == "{\"mode\":\"demo\"}" ? Demo : Live;
 }
+
+public sealed record SePayWebhookPayload(
+    long Id,
+    string Gateway,
+    string TransactionDate,
+    string AccountNumber,
+    string? SubAccount,
+    string? Code,
+    string Content,
+    string TransferType,
+    decimal TransferAmount,
+    decimal Accumulated,
+    string? ReferenceCode,
+    string? Description);
+
+public static class SePayWebhookSecurity
+{
+    public static bool VerifyApiKey(string? authorizationHeader, string? configuredApiKey)
+    {
+        if (string.IsNullOrWhiteSpace(authorizationHeader) || string.IsNullOrWhiteSpace(configuredApiKey))
+            return false;
+
+        const string prefix = "Apikey ";
+        if (!authorizationHeader.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var provided = authorizationHeader[prefix.Length..].Trim();
+        var expected = configuredApiKey.Trim();
+        var providedBytes = System.Text.Encoding.UTF8.GetBytes(provided);
+        var expectedBytes = System.Text.Encoding.UTF8.GetBytes(expected);
+        return providedBytes.Length == expectedBytes.Length &&
+               System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(providedBytes, expectedBytes);
+    }
+
+    public static string? ExtractTransferReference(SePayWebhookPayload payload)
+    {
+        if (!string.IsNullOrWhiteSpace(payload.Code))
+        {
+            var code = new string(payload.Code.Trim().Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
+            if (code.Length >= 6) return code;
+        }
+        var text = (payload.Content ?? payload.Description ?? string.Empty).ToUpperInvariant();
+        var match = System.Text.RegularExpressions.Regex.Match(text, @"\b(ST[A-Z0-9]{10,20})\b");
+        return match.Success ? match.Groups[1].Value : null;
+    }
+}

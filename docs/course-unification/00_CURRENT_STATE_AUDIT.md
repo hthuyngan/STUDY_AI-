@@ -1,0 +1,49 @@
+# Current state audit (in progress; prior workspace notes preserved)
+
+Date: 2026-12-13. Branch: `feature/unified-course-content-management`, baseline `12d0d3283477be16db8124fb23cdf66a4b4bbd8c`.
+
+## 1. Prior Workspace Database Inventory (unverified)
+- `classrooms`: 15 | `classroom_students`: 30
+- `teacher_courses`: 15 (`ClassroomId IS NOT NULL`: 4) | `course_enrollments`: 1
+- `assignments`: 36 | `assignment_submissions`: 30 | `teacher_exams`: 11
+- `classroom_materials`: 7 | `classroom_announcements`: 0 | `classroom_alerts`: 0
+
+## 2. Backend Consumers & Authorization Findings
+- **Course & Classroom Models:** `TeacherCourse` (`Models/TeacherCourse.cs`), `Classroom`, `ClassroomStudent`, `Assignment`, `AssignmentSubmission`, `ClassroomAlert` (`Models/ClassroomEntities.cs`), `TeacherExam`, `ClassroomMaterial`, `ClassroomAnnouncement` (`Models/TeacherWorkspaceEntities.cs`).
+- **Course Moderation & Teacher Expertise:**
+  - `AdminCoursesController` (`Features/Admin/AdminCoursesController.cs`) is `[Authorize(Policy = "AdminOnly")]` and exposes `/api/v1/admin/courses` (`List`, `Detail`, `Approve`, `Reject`).
+  - `AdminTeachersController` (`Features/Admin/AdminTeachersController.cs`) is `[Authorize(Policy = "AdminOnly")]` and manages `TeacherProfile` + Teacher account CRUD.
+  - `TeacherCoursesController` (`Features/Teacher/TeacherCoursesController.cs`) currently allows `[HttpPost("{id}/publish")]` (`PublishAsync`) directly by Teacher, bypassing moderation.
+- **Teaching & Student Workspace Consumers of `ClassroomId` / `ClassroomStudents`:**
+  - `CourseFinanceService.cs`, `TeacherClassroomsService.cs`, `TeacherStudentsService.cs`, `TeacherAssignmentsService.cs`, `TeacherSubmissionsService.cs`, `TeacherAnalyticsService.cs`, `TeacherWorkspaceService.cs`, `TeachingRecommendationService.cs`, `ClassroomExamsService.cs`, `StudentPracticeService.cs`, `StudentWorkspaceService.cs`, `AdminDashboardService.cs`, `AdminTeachersService.cs`.
+- **Frontend Consumers:**
+  - `App.tsx` + `AdminCoursesManagement.tsx` (Admin course moderation), `TeacherShell.tsx` + `TeacherClassroomsPage.tsx` + `TeacherCoursesPage.tsx` (separate Classroom & Course flows), `StudentShell.tsx` + `StudentWorkspace.tsx` + `StudentSelfServicePages.tsx` + `StudentCoursesPage.tsx` (class code join + separate course catalog).
+- Additional targeted search found direct Classroom references in `Data/StudyAIDbContext.cs`, `Common/Authorization/Permissions.cs`, `RolePermissionMap.cs`, `IApplicationDbContext.cs`, `TeacherSubmissionsService.cs`, `TeacherAnalyticsController.cs`, `TeacherManagementService.cs`, `StudentAssessmentService.cs`, and `StudentWorkspaceController.cs`. Treat this as an inventory to expand, not an exhaustive proof.
+- Migration history includes `20261111072919_AddClassroomsAndAssignments` and `20261210065038_AddTeacherCourseClassroomLink`; add new forward migrations only, never edit historical migrations already applied elsewhere.
+- Existing FE test `frontend/src/admin-rebuild-v2.test.tsx` asserts Admin course approval; update the test and coverage for manager-only review.
+- Math 12 self-study uses independent content/curriculum surfaces and must continue without course enrollment requirements.
+
+## 3. Official payment-provider comparison (research as of 2026-12-13)
+
+| Provider | Personal account and onboarding | Safe sandbox | Cost evidence | Fit for AITutor now |
+|---|---|---|---|---|
+| **SePay** | Its official pricing FAQ says it connects personal and business bank accounts. | Isolated Test Mode supports simulated transactions and webhook delivery without affecting live balances. | Official pricing page has a Free tier with 50 incoming transactions/month and webhook/API; overage terms and the applicable account plan must be confirmed in-account. A separate eShop pricing section also exists, so do not assume it is the relevant integration price. | **Preferred provisional provider** for bank-transfer collection and webhook confirmation, if onboarding confirms the documented free tier and account terms. It is a bank notification/collection flow, not a card/e-wallet checkout gateway. |
+| **payOS** | Official docs allow an individual/household account after identity verification. | No isolated sandbox; their integration test instructions use the production API and real small transfers. | Official pricing pages advertise free quotas and per-order plans; verify current account quotation. | Good future option if a gateway checkout UX is needed, but sandbox restriction conflicts with this task's no-live-money requirement. |
+| **VietQR API** | Account creation, bank linking, merchant/API configuration and provider-issued credentials are required. | Official workflow supports Test Callback to simulate payment; GoLive follows acceptance. | No verified applicable price in retrieved official docs. | Viable alternative pending written eligibility, cost and callback-signature details. QR image alone is not proof of payment. |
+| **MoMo** | M4B sign-up asks for legal/business details; production keys require a verified company account and technical approval. | Official sandbox/testing credentials are available after registration. | No verified applicable price in retrieved official docs. | Sandbox is useful, but production account requirement is a mismatch if AITutor needs an individual account. |
+| **VNPAY** | Its official merchant FAQ requires legal service and registration documentation for organizations/households. | Official sandbox merchant self-registration and test payment flow are documented. | No verified applicable price in retrieved official docs. | Technically testable; production onboarding and fees need merchant confirmation. |
+
+Sources (official): [SePay pricing](https://sepay.vn/bang-gia.html), [SePay sandbox](https://docs.sepay.vn/test-mode.html), [SePay webhooks](https://docs.sepay.vn/tich-hop-webhooks.html), [payOS test environment](https://payos.vn/docs/moi-truong-test/), [payOS account verification](https://payos.vn/docs/huong-dan-su-dung/xac-thuc-to-chuc/), [VietQR workflow](https://api.vietqr.vn/en), [VietQR callback](https://api.vietqr.vn/vi/api-vietqr-callback), [MoMo merchant profile](https://developers.momo.vn/v3/vi/docs/payment/onboarding/merchant-profile/), [MoMo integration steps](https://developers.momo.vn/v3/docs/payment/onboarding/integration-process/), [VNPAY merchant FAQ](https://doitac.vnpay.vn/hdsd/pages/hdsd-merchant-omni/faq.html), [VNPAY sandbox integration](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html).
+
+**Decision:** implement a provider-neutral webhook and adapter, with SePay as the first supported provider only after checking the exact account configuration and subscription price. Do not initiate a live transfer for validation. Payment status is driven only by an authenticated and validated provider event (not browser redirect, QR generation, or learner-submitted evidence). Deduplicate provider transaction IDs and credit the existing wallet/ledger once in a DB transaction. Teacher withdrawals and payouts remain disabled. Do not change settlement/refund policy.
+
+## 4. Safety and inheritance notes
+- The row counts above are historical notes only: query, timestamp, connection target and DB identity evidence were not available for Codex verification. Treat them as planning hints, not facts.
+- A pre-existing uncommitted migration copies legacy rosters into `CourseEnrollment` with zero tuition and maps every Classroom consumer to the earliest linked Course. This mapping is not accepted: zero-tuition financial enrollments and arbitrary selection among multiple linked Courses are not authorized. Review and replace with an auditable, ambiguity-safe strategy before any deployment. No migration has been applied by Codex.
+- Several source files and the model snapshot were already dirty when Codex resumed. Preserve those edits; establish focused compile and migration-model evidence before accepting them.
+
+## 4. Specification Truncation Note
+Both supplied specification attachments end mid-sentence (`...` in SQL Server migration testing and `Production phải từ ch...`). Missing criteria were not fabricated; implementation follows all explicit rules in the available text.
+
+## 5. P00 Verification Status
+Provider research is complete as summarized above; exact SePay pricing/terms remain an account-level production gate. Before schema changes, complete route, FK, index, schedule/exam/assessment, PERF01–PERF05 and full frontend consumer mapping. If database verification is needed, use read-only catalog/count queries only after explicitly confirming the connection target and redact identity/PII from evidence. Do not modify production data.

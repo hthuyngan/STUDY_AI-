@@ -30,6 +30,20 @@ public class TeacherCourse
     [Column(TypeName = "decimal(18,0)")]
     public decimal PriceVnd { get; set; }
 
+    [MaxLength(2000)]
+    public string? LearningObjectives { get; set; }
+
+    public int? MaxStudents { get; set; }
+
+    public DateTimeOffset? StartDate { get; set; }
+
+    public DateTimeOffset? EndDate { get; set; }
+
+    public string? ScheduleJson { get; set; }
+
+    [MaxLength(64)]
+    public string? LegacyClassroomId { get; set; }
+
     [MaxLength(64)]
     public string? ClassroomId { get; set; }
 

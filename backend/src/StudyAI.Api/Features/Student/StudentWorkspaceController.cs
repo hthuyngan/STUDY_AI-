@@ -42,6 +42,6 @@ public class StudentWorkspaceController : ControllerBase
         => Ok(await _service.GetMyClassroomsAsync(RequireUserId(), ct));
 
     [HttpPost("classrooms/join")]
-    public async Task<ActionResult<LearnerClassroomSummaryDto>> JoinClassroom([FromBody] JoinClassroomRequestDto req, CancellationToken ct)
-        => Ok(await _service.JoinClassroomByCodeAsync(RequireUserId(), req.Code, ct));
+    public Task<ActionResult<LearnerClassroomSummaryDto>> JoinClassroom([FromBody] JoinClassroomRequestDto req, CancellationToken ct)
+        => Task.FromResult<ActionResult<LearnerClassroomSummaryDto>>(StatusCode(StatusCodes.Status410Gone, new { detail = "Tính năng tham gia bằng mã lớp đã ngừng hoạt động. Vui lòng đăng ký trực tiếp tại mục Khóa học." }));
 }

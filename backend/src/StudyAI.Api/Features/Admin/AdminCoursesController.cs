@@ -8,7 +8,7 @@ namespace StudyAI.Features.Admin;
 
 [ApiController]
 [Route("api/v1/admin/courses")]
-[Authorize(Policy = "AdminOnly")]
+[Authorize(Roles = "content")]
 public class AdminCoursesController(ITeacherCoursesService courses) : ControllerBase
 {
     private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub") ?? "";

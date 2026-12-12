@@ -45,7 +45,6 @@ const NAV_GROUPS: { label: string; items: { view: TeacherView; label: string; ic
   { label: 'GIẢNG DẠY', items: [
     { view: 'overview', label: 'Tổng quan', icon: LayoutDashboard },
     { view: 'schedule', label: 'Lịch giảng dạy', icon: CalendarDays },
-    { view: 'classrooms', label: 'Lớp học', icon: School },
     { view: 'courses', label: 'Khóa học của tôi', icon: BookOpen },
     { view: 'wallet', label: 'Ví của tôi', icon: Wallet },
   ] },
