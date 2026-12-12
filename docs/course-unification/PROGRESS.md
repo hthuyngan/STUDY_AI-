@@ -3,7 +3,7 @@
 Updated: 2026-12-13 (Asia/Bangkok).
 Branch: `feature/unified-course-content-management` (existing branch; no new worktree).
 Owner: Codex Local per the user's ownership change. Antigravity is not participating.
-Latest Codex checkpoint: `7246caae` (pushed to the existing branch; this records safe migration and audit/test corrections, not completion of P00–P14).
+Latest Codex checkpoint: `729c3a8f` (pushed to the existing branch; this records the API moderation route consolidation, not completion of P00–P14).
 
 ## Completed in this Codex run
 
@@ -19,7 +19,7 @@ Latest Codex checkpoint: `7246caae` (pushed to the existing branch; this records
 - Backend `dotnet build backend/src/StudyAI.Api/StudyAI.Api.csproj --no-restore`: PASS, 0 errors; the clean rebuild surfaced 50 pre-existing nullable warnings across legacy services (including `TeacherWorkspaceService` and `StudentPracticeService`). The earlier incremental build had reported 0 warnings.
 - Backend unit tests: PASS, 469 passed / 0 failed.
 - Frontend `npm run build`: PASS. Vite reports a >500 KB chunk-size warning; no lazy loading was introduced. Frontend Vitest: PASS, 23/23 tests.
-- Integration tests and browser QA: NOT RUN. `ConnectionStrings:DefaultConnection` is not configured in this shell. No database was queried or changed; in particular, no operation was performed on `StudyAIDb`.
+- Integration tests and browser QA: On resume, `AdminCoursesIntegrationTests` passed 1/1 using the existing fixture's fresh `StudyAIDb_Clean_{GUID}` database, ownership manifest/token and automatic cleanup. No run targeted `StudyAIDb`; the pre-existing external `ZHONGWENHUB_TEST_SQLSERVER_CS` setting points to `ZhongWenHub_Test` and was not used. Full integration suite and browser QA remain unrun in this verification cycle.
 - Generated the migration SQL script from `20261211022212_SeparateLessonAssessmentsAndExamTemplates` through `20261212173657_UnifyCourseAggregate`: PASS. Static inspection confirmed no zero-tuition roster insert and no `TOP 1` selection. The migration remains unapplied and has not yet been rehearsed on `StudyAIDb_Clean_{GUID}`; script generation is not a database execution test.
 
 ## Phase status
@@ -55,3 +55,6 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Current implementation status remains P00/P01/P02 partial and P03–P14 unaccepted pending fresh source review and phase evidence. Next: finish P00 route/entity/frontend/performance inventory and test-failure triage, then implement the smallest verified P01/P03/P04 vertical slice.
 - API slice verified in this resume: removed the ineffective teacher self-publish route and duplicate content-role `/api/v1/admin/courses` controller; moderation uses the canonical `/api/v1/content/courses` surface and records `content_approve_course` / `content_reject_course`. Updated route discovery and integration expectations. Focused unit tests passed (2 teacher workflow + 4 route discovery); integration project compiles (0 errors) but was not executed because no isolated DB target is configured. No DB access occurred.
 - Build surfaced existing package advisory `NU1903` for `Microsoft.Bcl.Cryptography 10.0.2` and pre-existing nullable warnings. This API slice is ready for scoped commit; P00 inventory and later phases remain open.
+- Integration verification completed after the previous checkpoint: `dotnet test ... --filter FullyQualifiedName~AdminCoursesIntegrationTests` PASS (1/1, 24 s). The existing disposable fixture provisioned and cleaned its own isolated database. The 44 unknown historical databases were neither enumerated nor touched.
+- The supplied autonomous delegation confirms authority to continue without routine approval and to provision properly owned isolated test databases. It does not change the safety gates for protected/unknown databases, live payment, cost, or production migration. Next: identify the exact 24 historical integration failures from the cited run artifacts, then continue P00/P01/P03+ vertical implementation.
+- P00 failure triage found a provenance mismatch: the PRE00 report's 289/313 (24 failed) TRX is not present in the preserved files. The available later full-remediation TRX is 305/312 with 7 failures, all standalone financial/wallet tests blocked by missing explicit test connection and stale `StudyAIDb_E2E` naming; its separate financial-isolated TRX is 7/7. Other isolated older failures are a retired-content wording assertion and Math12 dataset count drift (1594/1694 in different runs). Exact 24/313 test identities remain unverified; evidence and classification are recorded in `00_CURRENT_STATE_AUDIT.md`.
