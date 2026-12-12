@@ -39,7 +39,7 @@ Sources (official): [SePay pricing](https://sepay.vn/bang-gia.html), [SePay sand
 
 ## 4. Safety and inheritance notes
 - The row counts above are historical notes only: query, timestamp, connection target and DB identity evidence were not available for Codex verification. Treat them as planning hints, not facts.
-- A pre-existing uncommitted migration copies legacy rosters into `CourseEnrollment` with zero tuition and maps every Classroom consumer to the earliest linked Course. This mapping is not accepted: zero-tuition financial enrollments and arbitrary selection among multiple linked Courses are not authorized. Review and replace with an auditable, ambiguity-safe strategy before any deployment. No migration has been applied by Codex.
+- The uncommitted migration was revised in this run and remains unapplied: each legacy Classroom without a linked Course is represented by a draft Course requiring Content Manager review; original rosters remain in `classroom_students` and are not copied into financially meaningful `CourseEnrollment`; teaching-content references move only where exactly one Course is linked. Ambiguous rows retain their original Classroom reference for audited resolution. Validate counts and history in an isolated database before rollout; never apply to `StudyAIDb` without authorization.
 - Several source files and the model snapshot were already dirty when Codex resumed. Preserve those edits; establish focused compile and migration-model evidence before accepting them.
 
 ## 4. Specification Truncation Note

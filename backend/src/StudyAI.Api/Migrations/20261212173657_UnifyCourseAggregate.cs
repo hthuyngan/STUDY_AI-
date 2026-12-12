@@ -219,8 +219,8 @@ SELECT
     LEFT(COALESCE(c.Subject, N'Toán học'), 100),
     LEFT(COALESCE(c.Grade, N'12'), 32),
     0,
-    CASE WHEN c.Status = 'active' THEN 'approved' ELSE 'rejected' END,
-    CASE WHEN c.Status = 'active' THEN CAST(c.CreatedAt AS datetime2) ELSE NULL END,
+    'draft',
+    NULL,
     CAST(c.CreatedAt AS datetime2),
     CAST(c.UpdatedAt AS datetime2),
     c.Id,
@@ -229,64 +229,43 @@ FROM classrooms c
 WHERE NOT EXISTS (SELECT 1 FROM teacher_courses tc WHERE tc.ClassroomId = c.Id)
   AND NOT EXISTS (SELECT 1 FROM teacher_courses tc2 WHERE tc2.Id = LEFT(CONCAT('crs_cls_', c.Id), 64));
 
-INSERT INTO course_enrollments (CourseId, StudentId, TeacherId, TuitionVnd, Status, EnrolledAt)
-SELECT
-    tc.Id,
-    cs.StudentId,
-    tc.TeacherId,
-    0,
-    'active',
-    cs.EnrolledAt
-FROM classroom_students cs
-CROSS APPLY (
-    SELECT TOP 1 t.Id, t.TeacherId
-    FROM teacher_courses t
-    WHERE t.ClassroomId = cs.ClassroomId
-    ORDER BY t.CreatedAt ASC, t.Id ASC
-) tc
-WHERE NOT EXISTS (
-    SELECT 1 FROM course_enrollments ce
-    WHERE ce.CourseId = tc.Id AND ce.StudentId = cs.StudentId
-);
+-- Keep classroom_students as the authoritative legacy roster/history. Do not create
+-- course_enrollments here: that table is a financial entitlement with tuition snapshots.
+-- Converting a legacy roster requires an explicit, audited tuition/enrollment decision.
 
 UPDATE a
 SET a.CourseId = tc.Id
 FROM assignments a
-CROSS APPLY (
-    SELECT TOP 1 t.Id FROM teacher_courses t WHERE t.ClassroomId = a.ClassroomId ORDER BY t.CreatedAt ASC, t.Id ASC
-) tc
+JOIN (SELECT ClassroomId, MIN(Id) AS Id FROM teacher_courses WHERE ClassroomId IS NOT NULL GROUP BY ClassroomId HAVING COUNT_BIG(*) = 1) tc
+  ON tc.ClassroomId = a.ClassroomId
 WHERE a.CourseId IS NULL AND a.ClassroomId IS NOT NULL;
 
 UPDATE e
 SET e.CourseId = tc.Id
 FROM teacher_exams e
-CROSS APPLY (
-    SELECT TOP 1 t.Id FROM teacher_courses t WHERE t.ClassroomId = e.ClassroomId ORDER BY t.CreatedAt ASC, t.Id ASC
-) tc
+JOIN (SELECT ClassroomId, MIN(Id) AS Id FROM teacher_courses WHERE ClassroomId IS NOT NULL GROUP BY ClassroomId HAVING COUNT_BIG(*) = 1) tc
+  ON tc.ClassroomId = e.ClassroomId
 WHERE e.CourseId IS NULL AND e.ClassroomId IS NOT NULL;
 
 UPDATE m
 SET m.CourseId = tc.Id
 FROM classroom_materials m
-CROSS APPLY (
-    SELECT TOP 1 t.Id FROM teacher_courses t WHERE t.ClassroomId = m.ClassroomId ORDER BY t.CreatedAt ASC, t.Id ASC
-) tc
+JOIN (SELECT ClassroomId, MIN(Id) AS Id FROM teacher_courses WHERE ClassroomId IS NOT NULL GROUP BY ClassroomId HAVING COUNT_BIG(*) = 1) tc
+  ON tc.ClassroomId = m.ClassroomId
 WHERE m.CourseId IS NULL AND m.ClassroomId IS NOT NULL;
 
 UPDATE n
 SET n.CourseId = tc.Id
 FROM classroom_announcements n
-CROSS APPLY (
-    SELECT TOP 1 t.Id FROM teacher_courses t WHERE t.ClassroomId = n.ClassroomId ORDER BY t.CreatedAt ASC, t.Id ASC
-) tc
+JOIN (SELECT ClassroomId, MIN(Id) AS Id FROM teacher_courses WHERE ClassroomId IS NOT NULL GROUP BY ClassroomId HAVING COUNT_BIG(*) = 1) tc
+  ON tc.ClassroomId = n.ClassroomId
 WHERE n.CourseId IS NULL AND n.ClassroomId IS NOT NULL;
 
 UPDATE al
 SET al.CourseId = tc.Id
 FROM classroom_alerts al
-CROSS APPLY (
-    SELECT TOP 1 t.Id FROM teacher_courses t WHERE t.ClassroomId = al.ClassroomId ORDER BY t.CreatedAt ASC, t.Id ASC
-) tc
+JOIN (SELECT ClassroomId, MIN(Id) AS Id FROM teacher_courses WHERE ClassroomId IS NOT NULL GROUP BY ClassroomId HAVING COUNT_BIG(*) = 1) tc
+  ON tc.ClassroomId = al.ClassroomId
 WHERE al.CourseId IS NULL AND al.ClassroomId IS NOT NULL;
 ");
         }

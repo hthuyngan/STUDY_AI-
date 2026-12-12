@@ -1,32 +1,41 @@
 # Course unification and payment integration progress
 
-Updated: 2026-12-13.
-Branch: `feature/unified-course-content-management` (from `12d0d3283477be16db8124fb23cdf66a4b4bbd8c`).
+Updated: 2026-12-13 (Asia/Bangkok).
+Branch: `feature/unified-course-content-management` (existing branch; no new worktree).
+Owner: Codex Local per the user's ownership change. Antigravity is not participating.
 
-## Completed by Antigravity (Single-Writer)
+## Completed in this Codex run
 
-1. **Targeted Audit (`00_CURRENT_STATE_AUDIT.md`)**:
-   - Inventoried `StudyAIDb` course/classroom row counts (`classrooms=15`, `classroom_students=30`, `teacher_courses=15`, `assignments=36`, `teacher_exams=11`, `classroom_materials=7`) via read-only SQL.
-   - Mapped all backend/frontend `ClassroomId` consumers, Admin/Content Manager RBAC boundaries, and payment provider candidates.
-2. **Unified Course Aggregate & Migration (`20261212173657_UnifyCourseAggregate`)**:
-   - Extended `TeacherCourse` (`LearningObjectives`, `MaxStudents`, `StartDate`, `EndDate`, `ScheduleJson`, `LegacyClassroomId`) and added `CourseId` FK/indexes on `Assignment`, `TeacherExam`, `ClassroomMaterial`, `ClassroomAnnouncement`, and `ClassroomAlert`.
-   - Added idempotent SQL backfill in `UnifyCourseAggregate.Up()` mapping legacy classrooms, enrollments, assignments, exams, materials, announcements, and alerts to `TeacherCourse` / `CourseEnrollment`.
-   - Updated `CourseFinanceService.EnrollAsync` (capacity check, no `ClassroomStudent` creation), `ClassroomExamsService`, `StudentPracticeService`, `TeacherAssignmentsService`, `TeacherWorkspaceService`, and retired `POST /api/v1/learner/workspace/classrooms/join` (`410 Gone`).
-3. **Content Manager Moderation & RBAC**:
-   - Created `ContentCoursesController` (`/api/v1/content/courses`, `[Authorize(Roles = "content")]`) and `ContentTeachersController` (`/api/v1/content/teachers`, `[Authorize(Roles = "content")]`).
-   - Removed Admin course approval access (`AdminCoursesController` restricted to `content` role) and blocked Teacher self-publish bypass.
-4. **SePay Incoming Payment Integration**:
-   - Implemented `SePayWebhookPayload`, `SePayWebhookSecurity` (constant-time `Apikey` verification + `TransferReference` extraction), `FinancialService.ProcessSePayWebhookAsync` (idempotent, serializable, amount/account/expiry/late-transfer safe), `POST /api/v1/payments/webhooks/sepay`, `GET /api/v1/payments/admin/withdrawals` (masked PII), and `GET /api/v1/payments/admin/provider-status`.
-   - Live teacher payouts remain disabled (`livePayoutEnabled = false`); Demo mode remains gated to `Demo`/`Testing` on isolated DBs.
-5. **Frontend Updates**:
-   - Removed Admin course moderation from `App.tsx`, mounted `AdminCoursesManagement` (`/api/v1/content/courses`) in `ContentShell.tsx`, removed standalone `Lớp học` from `TeacherShell.tsx`, updated `TeacherCoursesPage.tsx` (removed classroom link, added `maxStudents` & `learningObjectives`, submit to Content Manager), added wallet shortfall link in `StudentCoursesPage.tsx`, and added 5s order polling in `StudentWalletPage.tsx`.
-6. **Isolated Clean DB Validation**:
-   - Migration rehearsal + `DBCC CHECKDB` / `DBCC CHECKCONSTRAINTS`: passed on `StudyAIDb_Clean_06dae3c3468445be981eccea875eb26b`.
-   - Backend unit tests: **48/48 passed**.
-   - Backend SQL integration tests: **9/9 passed** on `StudyAIDb_Clean_8cfb31ffefbc4720aedb999f7cfafff2`.
-   - Frontend `typecheck`, `lint` (0 errors), `vitest` (**23/23 passed**), `vite build`: all passed.
+- Updated repository `AGENTS.md` to make Codex responsible for audit, planning, implementation, review, tests, remediation and acceptance; retained the security, DatabaseSafetyGuard, database, Git and quality rules.
+- Preserved the existing branch, workspace changes and untracked evidence/artifacts.
+- Updated the implementation plan for P00–P14, all four roles, RBAC, migration, payment, test coverage, PERF01–PERF05, Database Safety, Git delivery and acceptance.
+- Researched official payment-provider onboarding, test methods and pricing evidence. SePay remains a provisional bank-transfer choice; provider account terms and exact production price must be verified before enablement.
+- Reviewed the inherited course migration and removed fabricated zero-tuition `CourseEnrollment` rows and arbitrary first-Course mapping. Legacy rosters remain in their source table; historical content maps only when exactly one Course matches. Converted legacy Classroom rows are draft Courses pending Content Manager review.
+- Updated unit test expectations for Course independence from legacy Classroom lifecycle and added the new routes to the route contract test.
 
-## Production Rollout Gates
-- Configure `PaymentProviders:SePay:Enabled=true`, `PaymentProviders:SePay:ApiKey`, and `PaymentProviders:SePay:ExpectedAccountNumber` in secure environment/secret store before enabling live webhook settlement.
-- Apply `20261212173657_UnifyCourseAggregate` via controlled EF CLI after a verified backup of `StudyAIDb`.
-- Live teacher payouts remain disabled (`LIVE NOT VERIFIED`).
+## Verification
+
+- Backend `dotnet build backend/src/StudyAI.Api/StudyAI.Api.csproj --no-restore`: PASS, 0 errors; the clean rebuild surfaced 50 pre-existing nullable warnings across legacy services (including `TeacherWorkspaceService` and `StudentPracticeService`). The earlier incremental build had reported 0 warnings.
+- Backend unit tests: PASS, 469 passed / 0 failed.
+- Frontend `npm run build`: PASS. Vite reports a >500 KB chunk-size warning; no lazy loading was introduced. Frontend Vitest: PASS, 23/23 tests.
+- Integration tests and browser QA: NOT RUN. `ConnectionStrings:DefaultConnection` is not configured in this shell. No database was queried or changed; in particular, no operation was performed on `StudyAIDb`.
+- Generated the migration SQL script from `20261211022212_SeparateLessonAssessmentsAndExamTemplates` through `20261212173657_UnifyCourseAggregate`: PASS. Static inspection confirmed no zero-tuition roster insert and no `TOP 1` selection. The migration remains unapplied and has not yet been rehearsed on `StudyAIDb_Clean_{GUID}`; script generation is not a database execution test.
+
+## Phase status
+
+- **P00 — Audit and plan:** IN PROGRESS. Ownership and phase plan are updated. The complete route/FK/index, PERF01–PERF05 and frontend consumer inventory remains open. Historical DB counts in prior workspace notes are unverified.
+- **P01 — Unified Course Domain:** PARTIAL. Existing model, service, controller and UI changes compile; unit suite passes. RBAC and cross-role integration/browser behavior still need isolated validation.
+- **P02 — SQL Migration:** PARTIAL. Unsafe roster-finance fabrication and ambiguous auto-mapping were removed. SQL Server rehearsal, migration diff verification and before/after history counts are still required.
+- **P03–P14:** NOT ACCEPTED. Workspace contains changes touching these areas, but they have not passed phase-level review/verification or been committed by Codex.
+
+## Payment status
+
+- **IMPLEMENTED:** SePay API-key webhook validation, provider transfer/reference/account/amount checks, duplicate handling, existing wallet/ledger credit and late/mismatch reconciliation paths are present in the workspace.
+- **SANDBOX VERIFIED:** NOT VERIFIED in this run.
+- **PRODUCTION CONFIGURATION REQUIRED:** Yes. No provider API key or account configuration is available in this shell.
+- **PRODUCTION VERIFIED:** NO. No live payment was initiated or authorized.
+- Live payout remains disabled. Do not infer refund, commission or teacher revenue-share policy.
+
+## Remaining work and release gates
+
+Complete and verify P00–P14 in order, run isolated SQL integration and cross-role browser E2E only with a confirmed `StudyAIDb_Clean_{GUID}` target, review PERF01–PERF05 and Math 12 self-study regression, update progress after each phase, and commit only scoped verified work. Do not apply migrations to `StudyAIDb`, commit secrets, merge main or claim checks not performed. The supplied request attachments are truncated at their final sentences; missing acceptance details have not been invented.

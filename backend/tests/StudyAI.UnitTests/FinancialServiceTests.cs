@@ -9,7 +9,7 @@ namespace StudyAI.UnitTests;
 public sealed class FinancialServiceTests
 {
     [Fact]
-    public async Task EnrollmentRejectsInactiveClassBeforeCharging()
+    public async Task CourseEnrollmentDoesNotDependOnLegacyClassroomLifecycle()
     {
         await using var db = CreateDb();
         db.Classrooms.Add(new Classroom { Id = "class-inactive", TeacherId = "teacher", Name = "Class", Status = "archived" });
@@ -17,10 +17,11 @@ public sealed class FinancialServiceTests
         db.Wallets.Add(new Wallet { Id = "wallet-inactive", UserId = "student", BalanceVnd = 200 });
         await db.SaveChangesAsync();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => new CourseFinanceService(db).EnrollAsync("student", "course-inactive", default));
-        Assert.Equal(200m, (await db.Wallets.SingleAsync()).BalanceVnd);
-        Assert.Empty(await db.CourseEnrollments.ToListAsync());
-        Assert.Empty(await db.WalletTransactions.ToListAsync());
+        var enrollment = await new CourseFinanceService(db).EnrollAsync("student", "course-inactive", default);
+        Assert.Equal("course-inactive", enrollment.CourseId);
+        Assert.Equal(100m, (await db.Wallets.SingleAsync()).BalanceVnd);
+        Assert.Single(await db.CourseEnrollments.ToListAsync());
+        Assert.Single(await db.WalletTransactions.ToListAsync());
     }
     [Fact]
     public async Task AmountValidationRejectsFractionalAndExcessiveVnd()
