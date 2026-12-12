@@ -1,9 +1,10 @@
 # AGENTS.md — STUDY_AI Contract
 
 ## 1. Quy trình phát triển (Single-Writer)
-- **Codex Local**: Agent chính cho AITUTOR V4, chịu trách nhiệm Audit, Planning, Implementation, Code Review, Testing, Remediation và Final Acceptance; có thể trực tiếp sửa application source, database models/migrations, API và frontend theo yêu cầu người dùng.
-- **Antigravity**: Không tham gia nhiệm vụ hiện tại về Course Simplification & Content Management Restructure và Real Payment Integration. Không handoff các hạng mục này cho Antigravity.
-- **Nguyên tắc**: Chỉ 1 Agent sửa code tại một thời điểm; trong nhiệm vụ hiện tại Codex là single writer. Phát triển theo từng luồng end-to-end; kiểm thử chức năng thực sự bị ảnh hưởng và tuân thủ toàn bộ Database Guard, bảo mật và Git discipline bên dưới.
+- **Codex Local**: Full-stack Implementation Owner duy nhất của AITutor, chịu trách nhiệm Product/Business Analysis, Architecture, Planning, UI/UX, Frontend, Backend, SQL Server, EF Core migrations, API, Auth/RBAC, payments, AI, performance, security, tests, Browser QA, E2E, review, remediation, documentation, Git commit/push và Final Acceptance.
+- **Antigravity**: Không tham gia nhiệm vụ AITutor; không có nhiệm vụ bắt buộc handoff, implementation hoặc review.
+- **Quy trình**: `ANALYZE → PLAN → IMPLEMENT → TEST → FIX → REVIEW → VERIFY → COMMIT → PUSH`. Codex là single writer. Chỉ thực hiện trong phạm vi người dùng đã giao; không cần phê duyệt từng quyết định kỹ thuật thông thường. Các giới hạn runtime vẫn do môi trường thực tế quyết định.
+- **Nguyên tắc**: Phát triển theo từng luồng end-to-end; kiểm thử chức năng thực sự bị ảnh hưởng và tuân thủ toàn bộ Database Guard, bảo mật và Git discipline bên dưới.
 - **Bỏ quy trình cũ**: Không dùng Dual-Agent V5.2, Agent Guard, Worker Lock, `TASK.json`, Master Agent cũ, MCP Bridge auto-call, `gpt-5.6-sol`, hay phân loại `LEVEL 0–3` cho FE.
 
 ## 2. Lazy Context
@@ -14,4 +15,7 @@
 ## 3. Database Guard & Bảo mật (Ưu tiên cao nhất)
 - `StudyAIDb` là DB duy nhất cho Development/Production: **cấm** chạy test tự động, fixture, Playwright, auto-migration, seed mẫu, reset, truncate hoặc drop trên `StudyAIDb`.
 - Test tự động/E2E chỉ được dùng DB cô lập `StudyAIDb_Clean_{GUID}`. Startup phải fail closed nếu thiếu `ConnectionStrings:DefaultConnection`.
+- Không xóa database test cũ nếu chưa được người dùng phê duyệt danh sách chính xác; lượt test chỉ được tự xóa DB do chính lượt đó tạo và có ownership manifest/token hợp lệ.
+- Không làm mất dữ liệu lịch sử; không migrate database chính khi chưa được phép; không phát sinh giao dịch tiền thật/chi phí hoặc merge `main` khi chưa được phê duyệt.
+- Không dùng React/EF Lazy Loading, Redis, Microservices hoặc distributed cache; bảo toàn PERF01–PERF05.
 - Không dùng dữ liệu giả/mock fallback trình bày như dữ liệu thật; không lộ secret/dữ liệu học sinh; bảo toàn Git và thay đổi chưa commit của người dùng (`.playwright-cli/`, `output/`, `docs/implementation/PHASE-P00.md`, `.playwright-mcp/`).

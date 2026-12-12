@@ -40,3 +40,7 @@ Latest Codex checkpoint: `7246caae` (pushed to the existing branch; this records
 ## Remaining work and release gates
 
 Complete and verify P00–P14 in order, run isolated SQL integration and cross-role browser E2E only with a confirmed `StudyAIDb_Clean_{GUID}` target, review PERF01–PERF05 and Math 12 self-study regression, update progress after each phase, and commit only scoped verified work. Do not apply migrations to `StudyAIDb`, commit secrets, merge main or claim checks not performed. The supplied request attachments are truncated at their final sentences; missing acceptance details have not been invented.
+
+## PRE00 pause checkpoint — 2026-12-13
+
+Course/payment implementation is paused while the database lifecycle and agent ownership PRE00 work is completed. The latest course checkpoint remains the existing P00/P01/P02 partial state above; P03–P14 remain unaccepted. PRE00 full-suite integration verification currently fails 24/313 on two consecutive runs; see `../environment-audit/DATABASE_REGRESSION_REPORT.md`. Do not advance course phases until PRE00 is committed and the failures are triaged.

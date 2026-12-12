@@ -36,7 +36,7 @@ public class StudyAIApiFixture : WebApplicationFactory<Program>
     /// <summary>
     /// Explicit override for testing the database safety guard.
     /// When null, defaults to environment variable ConnectionStrings__DefaultConnection (if pointing to StudyAIDb_Clean_{GUID})
-    /// or automatically creates &amp; disposes a fresh StudyAIDb_Clean_{GUID} database.
+    /// or automatically creates a fresh, ownership-tracked StudyAIDb_Clean_{GUID} database.
     /// </summary>
     public string? TestConnectionStringOverride { get; set; }
 
@@ -63,30 +63,15 @@ public class StudyAIApiFixture : WebApplicationFactory<Program>
         {
             // Validate strictly (rejects StudyAIDb, StudyAIDb_Dev, StudyAIDb_E2E)
             DatabaseSafetyGuard.EnsureSafeTestDatabase(envConn, "StudyAIApiFixture.EnvConnection");
-            var dbName = $"StudyAIDb_Clean_{Guid.NewGuid():N}";
-            var masterBuilder = new SqlConnectionStringBuilder(envConn) { InitialCatalog = "master" };
-
-            using var checkConn = new SqlConnection(masterBuilder.ConnectionString);
-            checkConn.Open();
-            if (DisposableDatabaseOrchestrator.DatabaseExists(checkConn, dbName))
-                throw new InvalidOperationException("Integration test database already exists; supply a fresh Clean GUID database name.");
-            {
-                // Fixture creates the DB if it didn't exist -> fixture owns its manifest & cleanup
-                var entry = DisposableDatabaseOrchestrator.CreateOwnedDatabase(
-                    masterBuilder.ConnectionString,
-                    dbName,
-                    "StudyAIApiFixture.EnvProvision");
-                _ownedMasterConnStr = masterBuilder.ConnectionString;
-                _ownedDisposableDbName = entry.DatabaseName;
-                _ownedRunId = entry.RunId;
-                _ownedOwnershipToken = entry.OwnershipToken;
-            }
-
-            _resolvedConnStr = new SqlConnectionStringBuilder(envConn) { InitialCatalog = dbName }.ConnectionString;
+            // A supplied Clean database belongs to its caller (for example, the CI run
+            // orchestrator). Reuse it; never silently substitute a second random database.
+            _resolvedConnStr = envConn;
             return _resolvedConnStr;
         }
 
-        // Provision a fresh disposable StudyAIDb_Clean_{GUID} on local .\SQLEXPRESS after recovering interrupted runs
+        // Provision a fresh disposable StudyAIDb_Clean_{GUID} on local .\SQLEXPRESS.
+        // Prior-run recovery is intentionally an explicit operation: it must not delete
+        // databases created before this fixture invocation without review.
         var cleanDbName = $"StudyAIDb_Clean_{Guid.NewGuid():N}";
         var localMaster = "Server=.\\SQLEXPRESS;Database=master;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true;";
 
@@ -105,15 +90,38 @@ public class StudyAIApiFixture : WebApplicationFactory<Program>
 
     protected override void Dispose(bool disposing)
     {
-        base.Dispose(disposing);
         if (!disposing || _disposed)
         {
+            base.Dispose(disposing);
             return;
         }
         _disposed = true;
-
-        // Preserve all test databases; this fixture never drops or recovers databases.
-
+        try
+        {
+            // Stop the host and its DbContexts before cleanup. Only a database created by
+            // this fixture, with its manifest and SQL ownership token, can be dropped.
+            base.Dispose(disposing);
+        }
+        finally
+        {
+            if (_ownedDisposableDbName is not null &&
+                _ownedMasterConnStr is not null &&
+                _ownedRunId is not null &&
+                _ownedOwnershipToken is not null)
+            {
+                var ownedConnection = new SqlConnectionStringBuilder(_ownedMasterConnStr)
+                {
+                    InitialCatalog = _ownedDisposableDbName
+                }.ConnectionString;
+                DatabaseSafetyGuard.EnsureSafeTestDatabase(ownedConnection, "StudyAIApiFixture.Dispose");
+                SqlConnection.ClearAllPools();
+                DisposableDatabaseOrchestrator.SafeDropOwnedDatabase(
+                    _ownedMasterConnStr,
+                    _ownedDisposableDbName,
+                    _ownedRunId,
+                    _ownedOwnershipToken);
+            }
+        }
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)

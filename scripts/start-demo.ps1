@@ -8,11 +8,16 @@ param(
 $ErrorActionPreference = "Stop"
 
 if ([string]::IsNullOrWhiteSpace($DatabaseName)) {
-    $DatabaseName = "StudyAIDb_Clean_" + [guid]::NewGuid().ToString("N")
+    $configured = [Environment]::GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
+    if ($configured -match '(?i)(?:Database|Initial Catalog)\s*=\s*(StudyAIDb_Clean_[0-9a-f]{32}|StudyAIDb_Clean_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:;|$)') {
+        $DatabaseName = $Matches[1]
+    } else {
+        throw "QA_DATABASE_REQUIRED: Pass -DatabaseName or configure ConnectionStrings__DefaultConnection to an existing StudyAIDb_Clean_{GUID}. Startup will not generate a new database name."
+    }
 }
 
-if ($DatabaseName -ieq "StudyAIDb" -or -not ($DatabaseName -match '^StudyAIDb_Clean_[0-9a-fA-F]{32}$')) {
-    throw "DATABASE SAFETY GUARD: Demo startup requires an isolated 'StudyAIDb_Clean_<32-hex-GUID>' database. Refusing '$DatabaseName'."
+if (-not ($DatabaseName -match '(?i)^StudyAIDb_Clean_([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$')) {
+    throw "DATABASE SAFETY GUARD: Demo startup requires an isolated 'StudyAIDb_Clean_{GUID}' database. Refusing '$DatabaseName'."
 }
 
 $root = Resolve-Path (Join-Path $PSScriptRoot "..")

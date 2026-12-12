@@ -1,3 +1,5 @@
+> HISTORICAL SNAPSHOT — This document records prior workflow state. It is not an active agent instruction. Follow [AGENTS.md](../../AGENTS.md) and [WORKFLOW.md](WORKFLOW.md).
+
 # Safe Agent Setup Report
 
 ## 1. Environment Verified

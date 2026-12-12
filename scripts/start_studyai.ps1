@@ -10,7 +10,8 @@ param(
     [string]$Mode = "QA",
     [int]$BackendPort = 8012,
     [int]$FrontendPort = 5175,
-    [string]$SqlServer = ".\SQLEXPRESS"
+    [string]$SqlServer = ".\SQLEXPRESS",
+    [string]$QaDatabaseName = ""
 )
 
 Set-StrictMode -Version Latest
@@ -38,11 +39,45 @@ if ($Mode -eq "Development") {
     $connStr = "Server=$SqlServer;Database=StudyAIDb_Demo;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true"
     Write-Output "Database  : Persistent StudyAIDb_Demo (fixed Demo DB; no auto-migration / no auto-seed)"
 } else {
-    $guidN = [guid]::NewGuid().ToString("N")
-    $dbName = "StudyAIDb_Clean_$guidN"
+    if ([string]::IsNullOrWhiteSpace($QaDatabaseName)) {
+        $configured = [Environment]::GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
+        if ($configured -match '(?i)(?:Database|Initial Catalog)\s*=\s*(StudyAIDb_Clean_[0-9a-f]{32}|StudyAIDb_Clean_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:;|$)') {
+            $dbName = $Matches[1]
+            $connStr = $configured
+        } else {
+            throw "QA_DATABASE_REQUIRED: Reuse an existing StudyAIDb_Clean_{GUID} via ConnectionStrings__DefaultConnection or pass -QaDatabaseName. Startup will not generate a new database name."
+        }
+    } else {
+        $dbName = $QaDatabaseName
+        if ($dbName -notmatch '(?i)^StudyAIDb_Clean_([0-9a-f]{32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$') {
+            throw "DATABASE SAFETY GUARD: QA requires StudyAIDb_Clean_{GUID}; refusing '$dbName'."
+        }
+        $connStr = "Server=$SqlServer;Database=$dbName;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true"
+    }
     $aspEnv = "Testing"
-    $connStr = "Server=$SqlServer;Database=$dbName;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true"
-    Write-Output "Database  : Isolated $dbName (auto-migrate + 4-role test bootstrap)"
+    Write-Output "Database  : Reusing isolated $dbName (auto-migrate + 4-role test bootstrap)"
+}
+
+if ($Mode -eq "QA") {
+    $checkBuilder = [System.Data.SqlClient.SqlConnectionStringBuilder]::new($connStr)
+    if ([string]::IsNullOrWhiteSpace($checkBuilder.InitialCatalog)) {
+        throw "QA_DATABASE_REQUIRED: The configured QA connection must name an existing StudyAIDb_Clean_{GUID} database."
+    }
+    $requestedDb = $checkBuilder.InitialCatalog
+    $checkBuilder["Initial Catalog"] = "master"
+    $checkConnection = [System.Data.SqlClient.SqlConnection]::new($checkBuilder.ConnectionString)
+    try {
+        $checkConnection.Open()
+        $checkCommand = $checkConnection.CreateCommand()
+        $checkCommand.CommandText = "SELECT CASE WHEN DB_ID(@databaseName) IS NULL THEN 0 ELSE 1 END"
+        [void]$checkCommand.Parameters.AddWithValue("@databaseName", $requestedDb)
+        if ([int]$checkCommand.ExecuteScalar() -ne 1) {
+            throw "QA_DATABASE_NOT_FOUND: Refusing startup because '$requestedDb' does not already exist."
+        }
+    } finally {
+        if ($checkConnection.State -ne [System.Data.ConnectionState]::Closed) { $checkConnection.Close() }
+        $checkConnection.Dispose()
+    }
 }
 
 $backendUrl = "http://127.0.0.1:$BackendPort"

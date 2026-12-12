@@ -1,3 +1,5 @@
+> HISTORICAL SNAPSHOT — This document records prior workflow state. It is not an active agent instruction. Follow [AGENTS.md](../../AGENTS.md) and [WORKFLOW.md](WORKFLOW.md).
+
 # Safe Agent Orchestration Verification Report
 
 ## 1. Automated Security & Bridge Smoke Suite (`scripts/agents/Test-SafeAgentBridge.ps1`)

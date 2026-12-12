@@ -1,3 +1,5 @@
+> HISTORICAL SNAPSHOT — This document records prior workflow state. It is not an active agent instruction. Follow [AGENTS.md](../../AGENTS.md) and [WORKFLOW.md](WORKFLOW.md).
+
 # Multi-Agent Token & Usage Measurement Report
 
 ## 1. Measured Codex CLI Usage (Isolated Fixture Benchmark, 2026-11-26)

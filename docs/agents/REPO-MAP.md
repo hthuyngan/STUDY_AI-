@@ -1,3 +1,5 @@
+> HISTORICAL SNAPSHOT — This document records prior workflow state. It is not an active agent instruction. Follow [AGENTS.md](../../AGENTS.md) and [WORKFLOW.md](WORKFLOW.md).
+
 # STUDY_AI- Compact Repository Map
 
 Use this map before scanning directories. Never read `node_modules/`, `bin/`, `obj/`, `dist/`, or lockfiles unless directly relevant.

@@ -1,26 +1,26 @@
-# Safe Dual-Agent Workflow (STUDY_AI-)
+# AITutor Development Workflow
 
-## 1. Supported Model (Dual-Agent Only)
+This is the current repository workflow for AITutor. Root [`AGENTS.md`](../../AGENTS.md) is authoritative for database safety, security, Git and project boundaries. This document does not apply to ZhongWenHub.
 
-- **Agent 1 — Antigravity Hydrogen Medium**: Main Agent, Orchestrator, Implementation Developer, Debugger, Test Executor, and Progress Manager. Directly edits code, runs tests, and manages `PROGRESS.md`.
-- **Agent 2 — Codex Local CLI**: Independent Architecture Planner (`medium`), Initial Reviewer (`medium`), Simple Re-reviewer (`low`), and Security Auditor (`medium`). Always `read-only`, never edits application code.
+## Sole implementation owner
 
-### Disabled 3-Agent Features (Executable Enforcement)
+Codex Local owns the complete AITutor lifecycle: product and business analysis, architecture, planning, UI/UX, Frontend, Backend, SQL Server, EF Core, API, Auth/RBAC, payment and AI integration, performance and security review, testing, browser QA, remediation, documentation, commit, push and final acceptance. Codex is the single writer. Antigravity has no mandatory task, review or handoff role.
 
-`ADVANCED` three-agent mode, `invoke_subagent`, `multi_worker`, `parallel_workers`, and separate High Orchestrator paths are **disabled executably** in `agent-config.json`, `task-schema.json`, `agent-guard.ps1`, and `route-task.ps1` (`UNSUPPORTED_MODE_ERROR`).
+## Execution sequence
 
-## 2. Adaptive Execution Modes (`invoke-dual-agent.ps1` / `route-task.ps1`)
+`ANALYZE → PLAN → IMPLEMENT → TEST → FIX → REVIEW → VERIFY → COMMIT → PUSH`
 
-- **ECO**: Antigravity Hydrogen Medium only. Restricted to docs/formatting/low-risk non-code edits. Cannot downgrade security, auth, RBAC, migration, database, or architecture tasks.
-- **STANDARD (Default)**: Antigravity Hydrogen Medium + Codex Local CLI. Used for CRUD, API, frontend, backend, AI Tutor, DB-related code, security, and refactoring.
+Work phase by phase, preserve existing user changes, inspect actual diffs and test the behavior affected. Do not claim a test or acceptance gate that was not run. Technical choices within authorized scope do not need per-phase approval.
 
-## 3. Daily 10-Step Workflow & Manual Fallback
+## Safety and delivery
 
-1. **Receive Task** -> **Preflight**: Read `AGENTS.md`, `PROGRESS.md`, verify Git `HEAD`/worktree and PR state.
-2. **Classify**: Validate `TASK.json` via `invoke-dual-agent.ps1` / `route-task.ps1` (`ECO` or `STANDARD`).
-3. **Plan**: Reuse approved PLAN or run `codex-plan.ps1` for complex tasks.
-4. **Implement**: Antigravity directly edits scoped files (single writer under `Enter-WorkerLock`).
-5. **Test**: Run targeted tests (full gates for high-risk), filter output via `summarize-logs.ps1` -> `TEST-SUMMARY.json`.
-6. **Review**: Run `codex-review.ps1` (if `-AllowLocalUserBoundary` opted in) **or** use **Manual Fallback** (user runs independent Codex review in a separate Codex session) since `automatedCodexEnabled` is `false` by default on single-user Windows.
-7. **Remediation & Re-review**: Antigravity fixes findings; Codex re-reviews remediation diff (max 3 attempts).
-8. **Checkpoint**: Update `PROGRESS.md`, evaluate completion via `invoke-dual-agent.ps1 -EvaluateCompletion`, commit/push when permitted (never auto-merge or auto-advance phase).
+- Automated tests and Browser QA use only isolated `StudyAIDb_Clean_{GUID}` databases and fail closed when safe configuration is missing.
+- `StudyAIDb` is protected: no tests, test writes, automatic migrations, reset, truncate or drop. Do not disable `DatabaseSafetyGuard`.
+- A run may clean only a database it created and can prove it owns. Do not delete prior-run or unknown databases without an exact-name dry run and user approval.
+- Preserve learning and financial history. No real-money transaction, paid operation, production migration, force push or `main` merge without separate approval.
+- Preserve PERF01–PERF05. Do not add React/EF lazy loading, Redis, microservices or distributed cache.
+- Commit only verified, in-scope changes; never commit secrets or test artifacts. Push only to the authorized existing branch.
+
+## Retired automation
+
+The old `scripts/agents` Dual-Agent V5.2 router, Antigravity writer workflow, Codex read-only planner/reviewer and LEVEL 0–3 routing are retired. Legacy reports in `docs/agents` record prior audits and do not govern current ownership. Do not use the old runner to route AITutor work.

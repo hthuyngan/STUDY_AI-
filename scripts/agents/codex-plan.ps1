@@ -13,6 +13,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+throw "RETIRED_WORKFLOW: The Dual-Agent read-only planner is retired. Follow AGENTS.md; Codex Local owns planning and implementation."
 . (Join-Path $PSScriptRoot "agent-guard.ps1")
 
 $config = Get-AgentConfig

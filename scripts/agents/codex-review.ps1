@@ -29,6 +29,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+throw "RETIRED_WORKFLOW: The Dual-Agent review handoff is retired. Follow AGENTS.md; Codex Local owns review and final acceptance."
 . (Join-Path $PSScriptRoot "agent-guard.ps1")
 . (Join-Path $PSScriptRoot "review-orchestrator.ps1")
 

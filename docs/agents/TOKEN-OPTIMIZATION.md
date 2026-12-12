@@ -1,20 +1,10 @@
-# Dual-Agent Token Optimization Guide (STUDY_AI-)
+# AITutor Context and Work Scope
 
-## 1. Agent Specialization & Context Boundaries
+This current guidance complements root [`AGENTS.md`](../../AGENTS.md). Codex Local is AITutor's sole Full-stack Implementation Owner; no work is routed to Antigravity. See [`WORKFLOW.md`](WORKFLOW.md) for the execution sequence and safety requirements.
 
-| Agent | Role | Context Scope |
-|---|---|---|
-| **Agent 1 — Antigravity Hydrogen Medium** | Main Agent, Orchestrator, Implementation Developer, Debugger, Test Executor, Progress Manager | Reads `AGENTS.md`, `PROGRESS.md`, `REPO-MAP.md`, `TASK.json`, `REVIEW.json`, `TEST-SUMMARY.json` and only scoped source files via `rg`, `git diff`, Serena symbols, and Context7. |
-| **Agent 2 — Codex Local CLI** | Read-only Planner (`medium`) & Independent Reviewer (`medium` initial / `low` simple re-review) | Receives bounded `git diff` (excluding `node_modules`, `bin`, `obj`, `dist`, lockfiles) on an immutable detached snapshot. |
+- Read the active progress checkpoint, relevant contracts and directly affected source symbols first. Avoid rereading unrelated project history.
+- Use `rg` and targeted file reads to map call sites and dependencies; keep review scope tied to actual changes and regressions.
+- Preserve existing evidence, user changes and untracked artifacts. Do not clean workspace files merely to reduce context or token use.
+- Summarize test output without secrets or student data. A missing tool or environment means the gate is `NOT RUN`, not passed.
 
-## 2. Adaptive Task Routing (`ECO` / `STANDARD` only)
-
-- **ECO**: Docs, formatting, and truly low-risk non-code edits only. Cannot downgrade security, auth, RBAC, migration, DB, or architecture.
-- **STANDARD (Default)**: CRUD, API, frontend, backend, AI Tutor, DB-related code, security, and refactoring. Antigravity implements + targeted tests + Codex independent review (`medium` initial, `low` delta re-review).
-- **ADVANCED / Multi-worker**: **Disabled executably** (`UNSUPPORTED_MODE_ERROR`).
-
-## 3. Structured Communication & Log Filtering
-
-- **Task Packet** (`scripts/agents/task-schema.json`): Pass only `task_id`, `route`, `objective`, `base_sha`, `scope_files`, `constraints`, `acceptance_criteria`.
-- **Deterministic Log Filter** (`scripts/agents/summarize-logs.ps1`): Stores raw build/test output outside model context and emits compact `TEST-SUMMARY.json` (`test-summary-schema.json`).
-- **Review Cache**: **Disabled** (`reviewCache.enabled: false`) because local `%TEMP%` cache files lack independent cryptographic provenance.
+The previous Dual-Agent token budgets, Antigravity/Codex role split and immutable read-only review handoff are retired historical guidance.

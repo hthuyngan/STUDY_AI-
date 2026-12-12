@@ -1,3 +1,5 @@
+> HISTORICAL SNAPSHOT — This document records prior workflow state. It is not an active agent instruction. Follow [AGENTS.md](../../AGENTS.md) and [WORKFLOW.md](WORKFLOW.md).
+
 # PR #28 Dual-Agent Remediation & Closure Report
 
 Worktree: `D:\TN-safe-agents` (`feature/safe-agent-orchestration`)

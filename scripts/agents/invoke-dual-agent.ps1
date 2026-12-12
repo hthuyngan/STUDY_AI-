@@ -22,6 +22,9 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+
+throw "RETIRED_WORKFLOW: Dual-Agent V5.2 is retired. Follow AGENTS.md and docs/agents/WORKFLOW.md; Codex Local is the sole AITutor implementation owner."
+
 . (Join-Path $PSScriptRoot "agent-guard.ps1")
 
 Assert-DatabaseSafety | Out-Null
