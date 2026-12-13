@@ -53,6 +53,7 @@ const examWindowState = (exam: CourseWorkspace['exams'][number], now = Date.now(
   const closesAt = exam.closeAt ? Date.parse(exam.closeAt) : null
   if (opensAt !== null && !Number.isFinite(opensAt)) return { available: false, label: 'Chưa xác định giờ mở' }
   if (closesAt !== null && !Number.isFinite(closesAt)) return { available: false, label: 'Chưa xác định giờ đóng' }
+  if (opensAt !== null && closesAt !== null && opensAt >= closesAt) return { available: false, label: 'Lịch kiểm tra không hợp lệ' }
   if (opensAt !== null && now < opensAt) return { available: false, label: `Mở ${fmtDateTime(exam.openAt)}` }
   if (closesAt !== null && now >= closesAt) return { available: false, label: 'Đã hết thời gian' }
   return { available: true, label: 'Đang mở' }

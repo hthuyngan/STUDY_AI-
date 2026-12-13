@@ -231,7 +231,7 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
       if (url === '/api/v1/wallet') return { balanceVnd: 0 }
       if (url === '/api/v1/student/courses/enrolled') return { items: [{ enrollmentId: 'enr-1', courseId: 'course-1', id: 'course-1', title: 'Toán nâng cao', description: '', subject: 'Toán', grade: '12', priceVnd: 0, tuitionVnd: 0, status: 'active', enrolledAt: '2026-12-01T00:00:00Z' }] }
       if (url === '/api/v1/student/courses/course-1') return { id: 'course-1', title: 'Toán nâng cao', description: '', subject: 'Toán', grade: '12', priceVnd: 200000 }
-      if (url === '/api/v1/student/courses/course-1/workspace') return { courseId: 'course-1', title: 'Toán nâng cao', enrollmentStatus: 'active', notices: [], materials: [{ id: 'link', title: 'Video bài giảng', category: 'external_link', fileName: '', storagePathOrUrl: 'https://example.test/lesson' }, { id: 'bad', title: 'Liên kết cũ', category: 'external_link', fileName: '', storagePathOrUrl: '' }], assignments: [], exams: [{ id: 'exam-1', title: 'Kiểm tra chương 1', durationMinutes: 30, resultsPublished: false }, { id: 'exam-upcoming', title: 'Kiểm tra sắp mở', openAt: '2999-01-01T00:00:00Z', durationMinutes: 20, resultsPublished: false }, { id: 'exam-closed', title: 'Kiểm tra đã đóng', closeAt: '2000-01-01T00:00:00Z', durationMinutes: 20, resultsPublished: true }], examResults: [] }
+      if (url === '/api/v1/student/courses/course-1/workspace') return { courseId: 'course-1', title: 'Toán nâng cao', enrollmentStatus: 'active', notices: [], materials: [{ id: 'link', title: 'Video bài giảng', category: 'external_link', fileName: '', storagePathOrUrl: 'https://example.test/lesson' }, { id: 'bad', title: 'Liên kết cũ', category: 'external_link', fileName: '', storagePathOrUrl: '' }], assignments: [], exams: [{ id: 'exam-1', title: 'Kiểm tra chương 1', durationMinutes: 30, resultsPublished: false }, { id: 'exam-upcoming', title: 'Kiểm tra sắp mở', openAt: '2999-01-01T00:00:00Z', durationMinutes: 20, resultsPublished: false }, { id: 'exam-closed', title: 'Kiểm tra đã đóng', closeAt: '2000-01-01T00:00:00Z', durationMinutes: 20, resultsPublished: true }, { id: 'exam-invalid', title: 'Kiểm tra sai lịch', openAt: '2999-01-01T00:00:00Z', closeAt: '2000-01-01T00:00:00Z', durationMinutes: 20, resultsPublished: false }], examResults: [] }
       return {}
     })
 
@@ -253,6 +253,7 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(openExams).toHaveBeenCalledWith('exam-1', 'course-1')
     expect(screen.getByRole('button', { name: /^Kiểm tra Kiểm tra sắp mở:/ })).toHaveProperty('disabled', true)
     expect(screen.getByRole('button', { name: 'Kiểm tra Kiểm tra đã đóng: Đã hết thời gian' })).toHaveProperty('disabled', true)
+    expect(screen.getByRole('button', { name: 'Kiểm tra Kiểm tra sai lịch: Lịch kiểm tra không hợp lệ' })).toHaveProperty('disabled', true)
     expect(screen.getByRole('button', { name: 'Kiểm tra Kiểm tra chương 1: Đang mở' })).toHaveProperty('disabled', false)
     fireEvent.keyDown(document, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())

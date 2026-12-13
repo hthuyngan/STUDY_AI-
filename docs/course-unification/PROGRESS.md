@@ -325,6 +325,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Verification: targeted Course workspace Vitest PASS (1/1), relevant `pagination.test.tsx` regression PASS (12/12), frontend typecheck PASS, targeted ESLint PASS, and `git diff --check` PASS. No API, SQL or database behavior changed.
 - Exam window labels and the open/close range now include local date and time, so same-day exams show the actual start/end time rather than date-only information.
 - Verification: focused Course exam workspace Vitest PASS (1/1), frontend typecheck and targeted ESLint PASS.
+- The learner Course workspace also disables exams whose supplied open/close timestamps form an invalid or zero-length window, and labels the schedule problem instead of implying availability.
+- Verification: focused Course exam workspace Vitest PASS (1/1), including invalid-window coverage; frontend typecheck and targeted ESLint PASS.
 - P09/P10 implementation continues; this slice does not claim either frontend milestone complete. Authenticated browser QA and broader P00–P14 acceptance remain open.
 - This read projection does not change enrollment, settlement or refund rules. Remaining SQL-backed roster query verification, Browser QA, M01/M02 and other P00–P14 gates remain open.
 
