@@ -162,7 +162,10 @@ export default function TeacherShell({ user, onLogout }: { user: AuthUser; onLog
         {activeView === 'wallet' && <StudentWalletPage />}
         {activeView === 'assessment' && <TeacherAssessmentWorkspace />}
         {activeView === 'materials' && <TeacherMaterialsPage />}
-        {activeView === 'analytics' && <TeacherAnalyticsPage />}
+        {activeView === 'analytics' && <TeacherAnalyticsPage onOpenSubmissions={courseId => {
+          window.history.pushState({}, '', `/teacher/assessment?tab=submissions&courseId=${encodeURIComponent(courseId)}&status=submitted`)
+          setActiveView('assessment')
+        }} />}
         {activeView === 'ai-assistant' && <TeacherAiAssistantPage onNavigate={navigate} />}
         {activeView === 'profile' && <TeacherProfilePage user={user} />}
         {activeView === 'support' && <TeacherSupportPage userEmail={user.email ?? ''} />}

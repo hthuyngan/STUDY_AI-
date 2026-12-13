@@ -10,7 +10,7 @@ interface Analytics {
 }
 const fmt = (value: number) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(value)
 
-export default function TeacherAnalyticsPage() {
+export default function TeacherAnalyticsPage({ onOpenSubmissions }: { onOpenSubmissions?: (courseId: string) => void }) {
   const [courses, setCourses] = useState<Course[]>([])
   const [selectedId, setSelectedId] = useState('')
   const [analytics, setAnalytics] = useState<Analytics | null>(null)
@@ -57,6 +57,7 @@ export default function TeacherAnalyticsPage() {
         <article className="metric"><span className="metric-label">Điểm trung bình đã công bố</span><strong className="metric-value">{analytics.averagePublishedScore == null ? '—' : fmt(analytics.averagePublishedScore)}</strong><p>Trên các bài đã chấm</p></article>
       </section>
       <section className="cm-card teacher-section"><div className="cm-card-title"><span>Kiểm tra</span><span className="cm-badge">{fmt(analytics.publishedExams)} đề đã phát hành</span></div><p className="content-inline-state">Dữ liệu chỉ tính trong khóa học <strong>{analytics.title}</strong>. Mở mục “Bài tập và kiểm tra” để xem từng bài nộp, chấm điểm và công bố kết quả.</p></section>
+      <section className="cm-card teacher-section" aria-labelledby="teacher-next-action"><div className="cm-card-title"><span id="teacher-next-action">Việc cần làm</span></div><p>{analytics.submissionsAwaitingGrade > 0 ? `Có ${fmt(analytics.submissionsAwaitingGrade)} bài nộp đang chờ chấm trong khóa học này.` : 'Hiện không có bài nộp nào chờ chấm trong khóa học này.'}</p>{onOpenSubmissions && <button type="button" className="cm-btn cm-btn-primary" onClick={() => onOpenSubmissions(analytics.courseId)}>Xem bài nộp chờ chấm</button>}</section>
     </>}
   </div>
 }

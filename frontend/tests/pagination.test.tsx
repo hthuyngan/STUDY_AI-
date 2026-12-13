@@ -45,16 +45,32 @@ afterEach(() => {
 
 describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
   it('Teacher analytics reads course enrollment and grading metrics from the owned Course API', async () => {
+    const onOpenSubmissions = vi.fn()
     contentMocks.contentRequest.mockImplementation(async (url: string) => {
       if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12', status: 'approved' }] }
       if (url === '/api/v1/teacher/courses/course-1/analytics') return { courseId: 'course-1', title: 'Toán 12', status: 'approved', enrolledStudents: 12, activeAssignments: 4, assignmentsWithSubmissions: 3, submissionsAwaitingGrade: 2, gradedSubmissions: 8, averagePublishedScore: 7.5, publishedExams: 1 }
       return { items: [] }
     })
-    render(<TeacherAnalyticsPage />)
+    render(<TeacherAnalyticsPage onOpenSubmissions={onOpenSubmissions} />)
     await screen.findByText('12')
     expect(screen.getByText('3 bài đã có bài nộp')).toBeTruthy()
     expect(contentMocks.contentRequest).toHaveBeenCalledWith('/api/v1/teacher/courses/course-1/analytics', expect.anything())
     expect(contentMocks.contentRequest).not.toHaveBeenCalledWith('/api/v1/teacher/classrooms', expect.anything())
+    fireEvent.click(screen.getByRole('button', { name: 'Xem bài nộp chờ chấm' }))
+    expect(onOpenSubmissions).toHaveBeenCalledWith('course-1')
+  })
+
+  it('Teacher grading opens with the Course and pending status from analytics', async () => {
+    window.history.replaceState({}, '', '/teacher/assessment?tab=submissions&courseId=course-1&status=submitted')
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12' }] }
+      return []
+    })
+    try {
+      render(<TeacherGradingPage />)
+      await waitFor(() => expect(contentMocks.contentRequest).toHaveBeenCalledWith('/api/v1/teacher/submissions?classId=course-1&status=submitted', expect.anything()))
+      expect((screen.getByLabelText('Lọc theo khóa học') as HTMLSelectElement).value).toBe('course-1')
+    } finally { window.history.replaceState({}, '', '/') }
   })
 
   it('Student course workspace separates discovery from enrolled courses and loads real enrollment records', async () => {

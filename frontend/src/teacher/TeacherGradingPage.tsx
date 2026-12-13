@@ -29,9 +29,9 @@ export default function TeacherGradingPage({ initialTab = 'submissions', showTab
   const [grading, setGrading] = useState<SubmissionItem | null>(null)
   const [score, setScore] = useState('')
   const [feedback, setFeedback] = useState('')
-  const [classFilter, setClassFilter] = useState('all')
+  const [classFilter, setClassFilter] = useState(() => new URLSearchParams(location.search).get('courseId') || 'all')
   const [assignmentFilter, setAssignmentFilter] = useState('all')
-  const [statusFilter, setStatusFilter] = useState('all')
+  const [statusFilter, setStatusFilter] = useState(() => new URLSearchParams(location.search).get('status') === 'submitted' ? 'submitted' : 'all')
   const [search, setSearch] = useState('')
 
   const load = useCallback(async (signal?: AbortSignal) => {
