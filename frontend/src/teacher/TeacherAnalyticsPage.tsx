@@ -10,7 +10,7 @@ interface Analytics {
 }
 const fmt = (value: number) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(value)
 
-export default function TeacherAnalyticsPage({ onOpenSubmissions, initialCourseId }: { onOpenSubmissions?: (courseId: string) => void; initialCourseId?: string }) {
+export default function TeacherAnalyticsPage({ onOpenSubmissions, onOpenGrades, initialCourseId }: { onOpenSubmissions?: (courseId: string) => void; onOpenGrades?: (courseId: string) => void; initialCourseId?: string }) {
   const [courses, setCourses] = useState<Course[]>([])
   const [selectedId, setSelectedId] = useState('')
   const [analytics, setAnalytics] = useState<Analytics | null>(null)
@@ -68,7 +68,7 @@ export default function TeacherAnalyticsPage({ onOpenSubmissions, initialCourseI
         <p className="teacher-muted">Số liệu phản ánh các bài trong khóa học đã chọn; không bao gồm bản nháp của học viên.</p>
       </section>
       <section className="cm-card teacher-section"><div className="cm-card-title"><span>Kiểm tra</span><span className="cm-badge">{fmt(analytics.publishedExams)} đề đã phát hành</span></div><p className="content-inline-state">Dữ liệu chỉ tính trong khóa học <strong>{analytics.title}</strong>. Mở mục “Bài tập và kiểm tra” để xem từng bài nộp, chấm điểm và công bố kết quả.</p></section>
-      <section className="cm-card teacher-section" aria-labelledby="teacher-next-action"><div className="cm-card-title"><span id="teacher-next-action">Việc cần làm</span></div><p>{analytics.submissionsAwaitingGrade > 0 ? `Có ${fmt(analytics.submissionsAwaitingGrade)} bài nộp đang chờ chấm trong khóa học này.` : 'Hiện không có bài nộp nào chờ chấm trong khóa học này.'}</p>{onOpenSubmissions && <button type="button" className="cm-btn cm-btn-primary" onClick={() => onOpenSubmissions(analytics.courseId)}>Xem bài nộp chờ chấm</button>}</section>
+      <section className="cm-card teacher-section" aria-labelledby="teacher-next-action"><div className="cm-card-title"><span id="teacher-next-action">Việc cần làm</span></div><p>{analytics.submissionsAwaitingGrade > 0 ? `Có ${fmt(analytics.submissionsAwaitingGrade)} bài nộp đang chờ chấm trong khóa học này.` : 'Hiện không có bài nộp nào chờ chấm trong khóa học này.'}</p><div className="cm-actions">{analytics.submissionsAwaitingGrade > 0 && onOpenSubmissions && <button type="button" className="cm-btn cm-btn-primary" onClick={() => onOpenSubmissions(analytics.courseId)}>Xem bài nộp chờ chấm</button>}{analytics.gradedSubmissions > 0 && onOpenGrades && <button type="button" className="cm-btn" onClick={() => onOpenGrades(analytics.courseId)}>Xem điểm đã chấm</button>}</div></section>
     </>}
   </div>
 }

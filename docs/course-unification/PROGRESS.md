@@ -413,6 +413,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 
 - Updated the teacher assignment and exam workspace to describe new work as being created inside approved Courses. Read-only rows from historical classroom data are labeled as archived classroom scope rather than presented as current Course records; the workspace no longer describes new work as classroom-based.
 - Verification: targeted `pagination.test.tsx` PASS (26/26), frontend typecheck and targeted ESLint PASS, production build PASS, and `git diff --check` PASS. No API or database behavior changed.
+- Course analytics now routes teachers to pending submissions only when any exist, and separately offers the Course's graded results when scores are available. This avoids sending teachers to an empty “pending” filter when the remaining work is to review published grades.
+- Verification: both affected Teacher Analytics tests PASS; typecheck, targeted ESLint and production build PASS. No API or database behavior changed.
 
 ## Teacher modal keyboard flow — 2026-12-13
 

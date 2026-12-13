@@ -63,12 +63,13 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
   })
   it('Teacher analytics reads course enrollment and grading metrics from the owned Course API', async () => {
     const onOpenSubmissions = vi.fn()
+    const onOpenGrades = vi.fn()
     contentMocks.contentRequest.mockImplementation(async (url: string) => {
       if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12', status: 'approved' }] }
       if (url === '/api/v1/teacher/courses/course-1/analytics') return { courseId: 'course-1', title: 'Toán 12', status: 'approved', enrolledStudents: 12, activeAssignments: 4, assignmentsWithSubmissions: 3, submissionsAwaitingGrade: 2, gradedSubmissions: 8, averagePublishedScore: 7.5, publishedExams: 1 }
       return { items: [] }
     })
-    render(<TeacherAnalyticsPage onOpenSubmissions={onOpenSubmissions} />)
+    render(<TeacherAnalyticsPage onOpenSubmissions={onOpenSubmissions} onOpenGrades={onOpenGrades} />)
     await screen.findByText('12')
     expect(screen.getByText('3 bài đã có bài nộp')).toBeTruthy()
     expect((screen.getByLabelText('Tỷ lệ bài nộp đã chấm') as HTMLProgressElement).value).toBe(8)
@@ -76,6 +77,8 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(contentMocks.contentRequest).not.toHaveBeenCalledWith('/api/v1/teacher/classrooms', expect.anything())
     fireEvent.click(screen.getByRole('button', { name: 'Xem bài nộp chờ chấm' }))
     expect(onOpenSubmissions).toHaveBeenCalledWith('course-1')
+    fireEvent.click(screen.getByRole('button', { name: 'Xem điểm đã chấm' }))
+    expect(onOpenGrades).toHaveBeenCalledWith('course-1')
   })
 
   it('Teacher Course workbench opens analytics for the selected approved Course', async () => {
@@ -87,6 +90,22 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     render(<TeacherCoursesPage onOpenAnalytics={onOpenAnalytics} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Phân tích' }))
     expect(onOpenAnalytics).toHaveBeenCalledWith('course-1')
+  })
+
+  it('Teacher Course analytics links to published grades when there is no work awaiting review', async () => {
+    const onOpenSubmissions = vi.fn()
+    const onOpenGrades = vi.fn()
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12', status: 'approved' }] }
+      if (url === '/api/v1/teacher/courses/course-1/analytics') return { courseId: 'course-1', title: 'Toán 12', status: 'approved', enrolledStudents: 5, activeAssignments: 2, assignmentsWithSubmissions: 2, submissionsAwaitingGrade: 0, gradedSubmissions: 6, averagePublishedScore: 8, publishedExams: 1 }
+      return { items: [] }
+    })
+    render(<TeacherAnalyticsPage onOpenSubmissions={onOpenSubmissions} onOpenGrades={onOpenGrades} />)
+    await screen.findByText('6 bài đã chấm')
+    expect(screen.queryByRole('button', { name: 'Xem bài nộp chờ chấm' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Xem điểm đã chấm' }))
+    expect(onOpenGrades).toHaveBeenCalledWith('course-1')
+    expect(onOpenSubmissions).not.toHaveBeenCalled()
   })
 
   it('Teacher Course editor keeps validation errors inside the open modal', async () => {
