@@ -267,6 +267,33 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(document.activeElement).toBe(openCourse)
   })
 
+  it('Student Course detail ignores a slower response from an earlier selected Course', async () => {
+    const resolvers: Record<string, (course: unknown) => void> = {}
+    contentMocks.contentRequest.mockImplementation((url: string) => {
+      if (url === '/api/v1/student/courses') return Promise.resolve({ items: [
+        { id: 'course-1', title: 'Khóa Toán một', description: '', subject: 'Toán', grade: '12', priceVnd: 0 },
+        { id: 'course-2', title: 'Khóa Toán hai', description: '', subject: 'Toán', grade: '12', priceVnd: 0 },
+      ] })
+      if (url === '/api/v1/student/courses/enrolled') return Promise.resolve({ items: [] })
+      if (url === '/api/v1/wallet') return Promise.resolve({ balanceVnd: 100000 })
+      if (url.endsWith('/course-1')) return new Promise<unknown>(resolve => { resolvers['course-1'] = resolve })
+      if (url.endsWith('/course-2')) return new Promise<unknown>(resolve => { resolvers['course-2'] = resolve })
+      return Promise.resolve({})
+    })
+    render(<StudentCoursesPage />)
+    const detailButtons = await screen.findAllByRole('button', { name: 'Xem chi tiết' })
+    fireEvent.click(detailButtons[0])
+    await waitFor(() => expect(contentMocks.contentRequest).toHaveBeenCalledWith('/api/v1/student/courses/course-1'))
+    fireEvent.click(detailButtons[1])
+    await waitFor(() => expect(contentMocks.contentRequest).toHaveBeenCalledWith('/api/v1/student/courses/course-2'))
+    await act(async () => resolvers['course-2']({ id: 'course-2', title: 'Khóa Toán hai', description: '', subject: 'Toán', grade: '12', priceVnd: 0 }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog.textContent).toContain('Khóa Toán hai')
+    await act(async () => resolvers['course-1']({ id: 'course-1', title: 'Khóa Toán một', description: '', subject: 'Toán', grade: '12', priceVnd: 0 }))
+    expect(dialog.textContent).toContain('Khóa Toán hai')
+    expect(dialog.textContent).not.toContain('Khóa Toán một')
+  })
+
   it('Opening an enrolled Course from discovery opens learning content without offering enrollment', async () => {
     contentMocks.contentRequest.mockImplementation(async (url: string) => {
       if (url === '/api/v1/student/courses') return { items: [{ id: 'course-1', title: 'Khóa đã học', description: '', subject: 'Toán', grade: '12', priceVnd: 200000 }] }

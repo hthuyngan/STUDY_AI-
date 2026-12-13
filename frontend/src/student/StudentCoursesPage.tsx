@@ -95,6 +95,9 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
   const [clockNow, setClockNow] = useState(() => Date.now())
   const courseDialogRef = useRef<HTMLElement>(null)
   const previousFocusRef = useRef<HTMLElement | null>(null)
+  const discoveryRequestSequence = useRef(0)
+  const detailRequestSequence = useRef(0)
+  const workspaceRequestSequence = useRef(0)
 
   useEffect(() => {
     if (!selected) return
@@ -182,19 +185,22 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
   }
 
   const loadCourseWorkspace = async (courseId: string) => {
+    const requestSequence = ++workspaceRequestSequence.current
     setWorkspaceLoading(true)
     setWorkspaceError('')
     try {
       const result = await contentRequest<CourseWorkspace>(`/api/v1/student/courses/${encodeURIComponent(courseId)}/workspace`)
-      setWorkspace(result)
+      if (requestSequence === workspaceRequestSequence.current) setWorkspace(result)
     } catch (e) {
-      setWorkspaceError(e instanceof Error ? e.message : 'Không tải được nội dung khóa học.')
+      if (requestSequence === workspaceRequestSequence.current) setWorkspaceError(e instanceof Error ? e.message : 'Không tải được nội dung khóa học.')
     } finally {
-      setWorkspaceLoading(false)
+      if (requestSequence === workspaceRequestSequence.current) setWorkspaceLoading(false)
     }
   }
 
   const openDetail = async (id: string, enrollment?: Enrollment) => {
+    const requestSequence = ++detailRequestSequence.current
+    workspaceRequestSequence.current++
     setDetailLoading(true)
     setError('')
     setWorkspace(null)
@@ -208,6 +214,7 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
         }),
         contentRequest<{ balanceVnd: number }>('/api/v1/wallet').catch(() => null),
       ])
+      if (requestSequence !== detailRequestSequence.current) return
       setNotice('')
       setSelected(detail)
       setSelectedIsEnrolled(!!enrollment)
@@ -215,23 +222,25 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
       setWalletBalance(wallet?.balanceVnd ?? null)
       if (enrollment) await loadCourseWorkspace(id)
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Không tải được chi tiết khóa học.')
+      if (requestSequence === detailRequestSequence.current) setError(e instanceof Error ? e.message : 'Không tải được chi tiết khóa học.')
     } finally {
-      setDetailLoading(false)
+      if (requestSequence === detailRequestSequence.current) setDetailLoading(false)
     }
   }
 
   const openDiscoveryCourse = async (id: string) => {
+    const requestSequence = ++discoveryRequestSequence.current
     setDetailLoading(true)
     setError('')
     try {
       const result = await contentRequest<{ items: Enrollment[] }>('/api/v1/student/courses/enrolled')
+      if (requestSequence !== discoveryRequestSequence.current) return
       setEnrollments(result.items)
       const enrollment = result.items.find(item => item.courseId === id && (item.status === 'active' || item.status === 'settled'))
       await openDetail(id, enrollment)
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'Không kiểm tra được tình trạng đăng ký. Vui lòng thử lại.')
-    } finally { setDetailLoading(false) }
+      if (requestSequence === discoveryRequestSequence.current) setError(reason instanceof Error ? reason.message : 'Không kiểm tra được tình trạng đăng ký. Vui lòng thử lại.')
+    } finally { if (requestSequence === discoveryRequestSequence.current) setDetailLoading(false) }
   }
 
   const enroll = async () => {
@@ -322,7 +331,6 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
               <button
                 type="button"
                 className="cm-btn cm-btn-sm"
-                disabled={detailLoading}
                 onClick={() => void openDiscoveryCourse(course.id)}
               >
                 Xem chi tiết

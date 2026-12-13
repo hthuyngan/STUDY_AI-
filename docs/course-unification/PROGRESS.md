@@ -402,3 +402,9 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Backend unit tests are still unavailable in this Cloud shell because `dotnet` is not installed; no DB was accessed. Authenticated Browser QA and Local SQL/payment checks remain open.
 - Both result views now ignore out-of-order responses when a teacher switches between exams before the earlier request finishes, keeping each result list attached to the selected exam.
 - Verification after race handling: `pagination.test.tsx` PASS (25/25), frontend typecheck and targeted ESLint PASS, production build PASS, and `git diff --check` PASS.
+
+## Student Course detail selection safety — 2026-12-13
+
+- Students can open another Course while an earlier detail request is still pending. Request sequencing prevents a slow response from replacing the latest selected Course and prevents its workspace response from overwriting a later workspace.
+- Verification: focused race case PASS; complete targeted `pagination.test.tsx` PASS (26/26), frontend typecheck and targeted ESLint PASS, production build PASS, and `git diff --check` PASS.
+- Authenticated browser QA remains unavailable in this Cloud environment; SQL and payment verification are still Local tasks.
