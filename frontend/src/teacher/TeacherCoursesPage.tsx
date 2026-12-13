@@ -100,6 +100,7 @@ export default function TeacherCoursesPage({ onOpenAnalytics }: { onOpenAnalytic
   const [financialReview, setFinancialReview] = useState<{ course: Course; action: 'complete' | 'cancel'; enrollments: Enrollment[]; error: string } | null>(null)
   const [announcementCourse, setAnnouncementCourse] = useState<Course | null>(null)
   const financialDialogRef = useRef<HTMLElement>(null)
+  const financialInvokerRef = useRef<HTMLElement | null>(null)
   const financeReviewWasOpen = useRef(false)
   const financeReviewOpen = !!financialReview
 
@@ -115,7 +116,12 @@ export default function TeacherCoursesPage({ onOpenAnalytics }: { onOpenAnalytic
   useEffect(() => {
     const wasOpen = financeReviewWasOpen.current
     financeReviewWasOpen.current = financeReviewOpen
-    if (!financeReviewOpen || wasOpen) return
+    if (!financeReviewOpen) {
+      if (wasOpen && financialInvokerRef.current?.isConnected) financialInvokerRef.current.focus()
+      financialInvokerRef.current = null
+      return
+    }
+    if (wasOpen) return
     const dialog = financialDialogRef.current
     if (!dialog) return
     const focusables = () => [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
@@ -284,6 +290,7 @@ export default function TeacherCoursesPage({ onOpenAnalytics }: { onOpenAnalytic
 
   const reviewFinancialAction = async (course: Course, action: 'complete' | 'cancel') => {
     if (busy) return
+    financialInvokerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setBusy(true); setError(null); setNotice(null)
     try {
       const result = await contentRequest<{ items: Enrollment[] }>(`/api/v1/teacher/courses/${encodeURIComponent(course.id)}/enrollments`)
@@ -301,9 +308,9 @@ export default function TeacherCoursesPage({ onOpenAnalytics }: { onOpenAnalytic
     try {
       await contentRequest(`/api/v1/teacher/courses/${encodeURIComponent(course.id)}/${action}`, { method: 'POST' })
       setNotice(action === 'complete' ? 'Đã hoàn thành khóa học và quyết toán học phí đang giữ.' : 'Đã hủy khóa học và hoàn học phí chưa quyết toán.')
-      setFinancialReview(null)
       setRoster(null)
       await load()
+      setFinancialReview(null)
     } catch (err) {
       setFinancialReview(current => current ? { ...current, error: err instanceof Error ? err.message : 'Không thể hoàn tất thao tác.' } : current)
     } finally { setBusy(false) }

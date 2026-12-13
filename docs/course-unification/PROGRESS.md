@@ -373,7 +373,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Completing or cancelling an approved Course now first loads its owner-scoped roster and opens a confirmation dialog with the exact number of active enrollments and the sum of their held tuition. Settled/refunded records are excluded. The dialog explains whether funds will be settled or refunded; the financial API is called only after the teacher confirms.
 - Verification: relevant teacher/student `pagination.test.tsx` regression PASS (19/19), frontend typecheck, targeted ESLint and `git diff --check` PASS. The UI test validates the displayed total against mixed active, settled and refunded records; it does not execute a real financial transaction.
 - The amount-confirmation dialog also traps keyboard focus, keeps Escape/backdrop close behavior, and prevents closing while its confirmation request is processing.
-- Verification: focused finance confirmation Vitest PASS (1/1) including keyboard wraparound, frontend typecheck and targeted ESLint PASS.
+- Canceling the confirmation returns focus to the Course action that opened it. On successful completion/cancellation, the Course list refreshes before the dialog closes so focus is not restored to a removed row.
+- Verification: focused finance confirmation Vitest PASS (1/1) including keyboard wraparound and focus return, frontend typecheck and targeted ESLint PASS.
 
 ## Frontend role-shell loading split — 2026-12-13
 
