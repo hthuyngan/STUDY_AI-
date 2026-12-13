@@ -1,5 +1,11 @@
 # SePay LIVE local polling — investigation checkpoint
 
+## Latest implementation update
+
+The requested architecture is now LIVE API polling only. Webhook and CLI removal is pending until the replacement has been implemented and verified. A dormant API v2 transport and strict page parser have been added; no background worker calls them yet. The transport sends the token in the Bearer header, validates pagination and exposes HTTP 429 retry delay. Four targeted `SePayV2TransactionTests` passed, including the new transport and page tests. These tests do not call SePay or a database.
+
+**LIVE remains not ready.** The durable cursor, retry budget, catch-up, worker registration, Admin status, webhook removal and isolated SQL financial tests are still outstanding. Do not enter a LIVE token or enable payment processing yet. Existing local artifacts and the main database were not modified.
+
 Status: **PARTIALLY IMPLEMENTED; LIVE NOT READY**. A v2 transaction validator and a settlement entry point are present but no poller invokes them. The intended transport is SePay API v2 polling from the local backend. The previous public-hosting, Cloudflare Tunnel and CLI plan is superseded. The existing webhook remains in source.
 
 ## Verified facts

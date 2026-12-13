@@ -10,6 +10,60 @@ namespace StudyAI.UnitTests;
 public sealed class SePayV2TransactionTests
 {
     [Fact]
+    public async Task PollingTransportUsesBearerAndRespectsRateLimitResponse()
+    {
+        var handler = new RecordingSePayHandler();
+        using var http = new HttpClient(handler);
+        var client = new SePayV2Client(http);
+        var account = Guid.NewGuid();
+        await client.GetPageAsync("secret-token", account, null, DateTimeOffset.Parse("2026-01-01T00:00:00Z"), 1, default);
+        Assert.Equal("Bearer", handler.Scheme);
+        Assert.Equal("secret-token", handler.Token);
+        Assert.DoesNotContain("secret-token", handler.Url);
+        Assert.Contains($"bank_account_id={account:D}", handler.Url);
+        handler.RateLimit = true;
+        var error = await Assert.ThrowsAsync<SePayRateLimitException>(() =>
+            client.GetPageAsync("secret-token", account, null, DateTimeOffset.UtcNow, 1, default));
+        Assert.Equal(TimeSpan.FromSeconds(45), error.RetryAfter);
+        Assert.DoesNotContain("secret-token", error.Message);
+    }
+
+    private sealed class RecordingSePayHandler : HttpMessageHandler
+    {
+        public string? Scheme { get; private set; }
+        public string? Token { get; private set; }
+        public string Url { get; private set; } = "";
+        public bool RateLimit { get; set; }
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Scheme = request.Headers.Authorization?.Scheme;
+            Token = request.Headers.Authorization?.Parameter;
+            Url = request.RequestUri!.AbsoluteUri;
+            if (RateLimit)
+            {
+                var limited = new HttpResponseMessage(System.Net.HttpStatusCode.TooManyRequests);
+                limited.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(45));
+                return Task.FromResult(limited);
+            }
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"status\":\"success\",\"data\":[],\"meta\":{\"pagination\":{\"current_page\":1,\"last_page\":1,\"has_more\":false}}}")
+            });
+        }
+    }
+
+    [Fact]
+    public void PollingPageRejectsMissingOrInconsistentPagination()
+    {
+        const string empty = "{\"status\":\"success\",\"data\":[],\"meta\":{\"pagination\":{\"current_page\":1,\"last_page\":1,\"has_more\":false}}}";
+        Assert.Empty(SePayV2Page.Parse(empty, 1).Data!);
+        Assert.Throws<InvalidDataException>(() => SePayV2Page.Parse("{\"status\":\"success\",\"data\":[]}", 1));
+        Assert.Throws<InvalidDataException>(() => SePayV2Page.Parse(empty.Replace("false", "true"), 1));
+        Assert.Throws<InvalidDataException>(() => SePayV2Page.Parse(empty, 2));
+        Assert.Throws<InvalidDataException>(() => SePayV2Page.Parse(empty.Replace("success", "error"), 1));
+    }
+
+    [Fact]
     public void OfficialV2ShapeRequiresMatchingAccountAndUnambiguousIncomingTransaction()
     {
         var accountId = Guid.NewGuid();
