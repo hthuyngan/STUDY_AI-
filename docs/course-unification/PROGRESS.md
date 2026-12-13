@@ -141,3 +141,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Student enrolled-course detail now loads this workspace and displays notices, files, assignment submission/grade state, exam windows and result-publication state. Enrolled users can still open the workspace from their enrollment summary if a Course is no longer listed in the published discovery catalog.
 - Verification: API project build succeeded (43 existing warnings, 0 errors); focused unit workspace authorization/content filter PASS (1/1); targeted SQL Server workspace persistence/scope test PASS (1/1) on fixture-asserted owned `StudyAIDb_Clean_{GUID}`; frontend typecheck and targeted ESLint PASS; diff check PASS. An initial SQL fixture attempt failed because the assignment creator FK was omitted; fixed fixture to include its teacher and reran successfully. No unknown/protected DB touched.
 - Remaining: add/start exam and submission action affordances where appropriate; Course workspace browser QA; P00–P14 outstanding work and milestone full regressions remain open.
+
+## Course workspace learning actions — 2026-12-13
+
+- Added actions from Course assignments to the existing assignment editor and from Course exams to the existing assessment workspace. The assessment list already calls the CourseEnrollment-scoped exam API and starts exams through the existing Course-aware practice endpoint, preserving answer privacy and timing rules.
+- Verification: frontend typecheck and targeted ESLint for StudentCoursesPage/StudentWorkspace PASS; no backend behavior changed in this slice. Browser QA remains open because no authenticated learner browser session was established; do not treat this as Browser QA acceptance.
