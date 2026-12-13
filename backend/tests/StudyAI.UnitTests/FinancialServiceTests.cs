@@ -25,7 +25,7 @@ public sealed class FinancialServiceTests
     }
 
     [Fact]
-    public async Task CourseEnrollmentRejectsCoursesOutsideEnrollmentDatesWithoutCharging()
+    public async Task CourseEnrollmentAllowsBeforeTeachingStartsButRejectsEndedCoursesWithoutChargingAgain()
     {
         await using var db = CreateDb();
         db.Users.Add(new User { Id = "date-student", Role = "learner" });
@@ -36,12 +36,13 @@ public sealed class FinancialServiceTests
         await db.SaveChangesAsync();
 
         var service = new CourseFinanceService(db);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.EnrollAsync("date-student", "future-course", default));
+        var futureEnrollment = await service.EnrollAsync("date-student", "future-course", default);
+        Assert.Equal("future-course", futureEnrollment.CourseId);
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.EnrollAsync("date-student", "ended-course", default));
 
-        Assert.Equal(100m, (await db.Wallets.SingleAsync()).BalanceVnd);
-        Assert.Empty(await db.CourseEnrollments.ToListAsync());
-        Assert.Empty(await db.WalletTransactions.ToListAsync());
+        Assert.Equal(90m, (await db.Wallets.SingleAsync()).BalanceVnd);
+        Assert.Single(await db.CourseEnrollments.ToListAsync());
+        Assert.Single(await db.WalletTransactions.ToListAsync());
     }
 
     [Fact]

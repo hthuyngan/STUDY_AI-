@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using System.Security.Cryptography;
+using System.Text;
 using StudyAI.Data;
 using StudyAI.Models;
 
@@ -23,8 +25,8 @@ public sealed class CourseFinanceService(StudyAIDbContext db)
             ?? throw new KeyNotFoundException("Published course not found.");
         if (course.TeacherId == studentId) throw new InvalidOperationException("A teacher cannot enroll in their own course.");
         var now = DateTimeOffset.UtcNow;
-        if (course.StartDate.HasValue && course.StartDate.Value > now)
-            throw new InvalidOperationException("Khóa học chưa đến ngày bắt đầu đăng ký.");
+        // StartDate is the teaching start, not an admissions opening date. Approved
+        // courses can accept learners before teaching begins; EndDate still closes enrollment.
         if (course.EndDate.HasValue && course.EndDate.Value <= now)
             throw new InvalidOperationException("Khóa học đã kết thúc và không nhận đăng ký mới.");
         if (course.MaxStudents.HasValue)
@@ -35,7 +37,8 @@ public sealed class CourseFinanceService(StudyAIDbContext db)
         }
 
         if (course.PriceVnd > 0)
-            await MoveWalletAsync(studentId, course.PriceVnd, $"course:{courseId}:{studentId}:enroll", "Course tuition held", false, ct);
+            await MoveWalletAsync(studentId, course.PriceVnd, CreateTransactionReference(courseId, studentId, "enroll"), "Course tuition held", false, ct,
+                CreateLegacyTransactionReference(courseId, studentId, "enroll"));
         var enrollment = new CourseEnrollment
         {
             CourseId = course.Id, StudentId = studentId, TeacherId = course.TeacherId,
@@ -114,7 +117,8 @@ public sealed class CourseFinanceService(StudyAIDbContext db)
         foreach (var enrollment in enrollments)
         {
             if (enrollment.TuitionVnd > 0)
-                await MoveWalletAsync(teacherId, enrollment.TuitionVnd, $"course:{courseId}:{enrollment.StudentId}:settle", "Completed course tuition", true, ct);
+                await MoveWalletAsync(teacherId, enrollment.TuitionVnd, CreateTransactionReference(courseId, enrollment.StudentId, "settle"), "Completed course tuition", true, ct,
+                    CreateLegacyTransactionReference(courseId, enrollment.StudentId, "settle"));
             enrollment.Status = "settled";
             enrollment.ResolvedAt = DateTimeOffset.UtcNow;
             db.FinancialAuditLogs.Add(new FinancialAuditLog { ActorId = teacherId, Action = "course.tuition.settled", EntityId = courseId, Detail = $"enrollment={enrollment.Id};amount={enrollment.TuitionVnd}", CreatedAt = DateTimeOffset.UtcNow });
@@ -134,7 +138,8 @@ public sealed class CourseFinanceService(StudyAIDbContext db)
         foreach (var enrollment in enrollments)
         {
             if (enrollment.TuitionVnd > 0)
-                await MoveWalletAsync(enrollment.StudentId, enrollment.TuitionVnd, $"course:{courseId}:{enrollment.StudentId}:refund", "Course cancelled before settlement", true, ct);
+                await MoveWalletAsync(enrollment.StudentId, enrollment.TuitionVnd, CreateTransactionReference(courseId, enrollment.StudentId, "refund"), "Course cancelled before settlement", true, ct,
+                    CreateLegacyTransactionReference(courseId, enrollment.StudentId, "refund"));
             enrollment.Status = "refunded";
             enrollment.ResolvedAt = DateTimeOffset.UtcNow;
             if (!string.IsNullOrWhiteSpace(course.ClassroomId))
@@ -157,10 +162,10 @@ public sealed class CourseFinanceService(StudyAIDbContext db)
         return true;
     }, ct);
 
-    private async Task<WalletTransaction> MoveWalletAsync(string userId, decimal amount, string reference, string description, bool credit, CancellationToken ct)
+    private async Task<WalletTransaction> MoveWalletAsync(string userId, decimal amount, string reference, string description, bool credit, CancellationToken ct, string? legacyReference = null)
     {
-        var prior = db.WalletTransactions.Local.SingleOrDefault(x => x.Reference == reference)
-            ?? await db.WalletTransactions.SingleOrDefaultAsync(x => x.Reference == reference, ct);
+        var prior = db.WalletTransactions.Local.SingleOrDefault(x => x.Reference == reference || (legacyReference != null && x.Reference == legacyReference))
+            ?? await db.WalletTransactions.SingleOrDefaultAsync(x => x.Reference == reference || (legacyReference != null && x.Reference == legacyReference), ct);
         if (prior is not null) return prior;
         var wallet = db.Wallets.Local.SingleOrDefault(x => x.UserId == userId)
             ?? await db.Wallets.SingleOrDefaultAsync(x => x.UserId == userId, ct);
@@ -183,6 +188,15 @@ public sealed class CourseFinanceService(StudyAIDbContext db)
         db.WalletTransactions.Add(entry);
         return entry;
     }
+
+    private static string CreateTransactionReference(string courseId, string studentId, string operation)
+    {
+        var identity = Encoding.UTF8.GetBytes($"{courseId}:{studentId}:{operation}");
+        return $"course:{Convert.ToHexString(SHA256.HashData(identity))}:{operation}";
+    }
+
+    private static string CreateLegacyTransactionReference(string courseId, string studentId, string operation) =>
+        $"course:{courseId}:{studentId}:{operation}";
 
     private async Task<T> InTransactionAsync<T>(Func<Task<T>> action, CancellationToken ct)
     {

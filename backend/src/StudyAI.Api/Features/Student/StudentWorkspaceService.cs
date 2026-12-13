@@ -33,16 +33,22 @@ public class StudentWorkspaceService : IStudentWorkspaceService
             .Distinct()
             .ToList();
 
-        // Respect TeacherExam result-release policy scoped to classrooms this learner is enrolled in (R07-02)
+        // Respect result release for both Course-only and legacy classroom assessments.
         var enrolledClassIds = await _db.ClassroomStudents.AsNoTracking()
             .Where(cs => cs.StudentId == userId)
             .Select(cs => cs.ClassroomId)
             .ToListAsync(ct);
+        var enrolledCourseIds = await _db.CourseEnrollments.AsNoTracking()
+            .Where(e => e.StudentId == userId && (e.Status == "active" || e.Status == "settled"))
+            .Select(e => e.CourseId)
+            .ToListAsync(ct);
 
-        var unreleasedAssessmentIds = (attemptAssessmentIds.Count == 0 || enrolledClassIds.Count == 0)
+        var unreleasedAssessmentIds = (attemptAssessmentIds.Count == 0 || (enrolledClassIds.Count == 0 && enrolledCourseIds.Count == 0))
             ? new HashSet<string>()
             : (await _db.TeacherExams.AsNoTracking()
-                .Where(e => enrolledClassIds.Contains(e.ClassroomId) && e.SourceAssessmentId != null && attemptAssessmentIds.Contains(e.SourceAssessmentId) && !e.PublishResults)
+                .Where(e => ((e.CourseId != null && enrolledCourseIds.Contains(e.CourseId)) ||
+                             (e.CourseId == null && e.ClassroomId != null && enrolledClassIds.Contains(e.ClassroomId))) &&
+                            e.SourceAssessmentId != null && attemptAssessmentIds.Contains(e.SourceAssessmentId) && !e.PublishResults)
                 .Select(e => e.SourceAssessmentId!)
                 .ToListAsync(ct))
                 .ToHashSet(StringComparer.Ordinal);

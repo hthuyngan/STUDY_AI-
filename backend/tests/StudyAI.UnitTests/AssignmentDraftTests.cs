@@ -13,6 +13,67 @@ namespace StudyAI.UnitTests;
 public class AssignmentDraftTests
 {
     [Fact]
+    public async Task CourseOnlySubmissionsAndGradesAreOwnerScopedAndShowCourseContext()
+    {
+        var options = new DbContextOptionsBuilder<StudyAIDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new StudyAIDbContext(options);
+        db.Users.AddRange(
+            new User { Id = "teacher", Role = "teacher", Email = "teacher@example.test" },
+            new User { Id = "student", Role = "learner", Email = "student@example.test" });
+        db.Classrooms.Add(new Classroom { Id = "other-teacher-class", TeacherId = "other-teacher", Name = "Lớp của người khác" });
+        db.TeacherCourses.AddRange(
+            new TeacherCourse { Id = "owned-course", TeacherId = "teacher", Title = "Khóa của tôi", Subject = "Vật lý", Status = "approved" },
+            new TeacherCourse { Id = "other-course", TeacherId = "other-teacher", Title = "Khóa người khác", Status = "approved" });
+        db.Assignments.AddRange(
+            new Assignment { Id = "owned-assignment", CourseId = "owned-course", CreatedByTeacherId = "teacher", Title = "Bài của tôi", DueDate = DateTimeOffset.UtcNow },
+            new Assignment { Id = "cross-owner-assignment", CourseId = "other-course", ClassroomId = "other-teacher-class", CreatedByTeacherId = "other-teacher", Title = "Bài ngoài quyền", DueDate = DateTimeOffset.UtcNow });
+        db.AssignmentSubmissions.AddRange(
+            new AssignmentSubmission { Id = "owned-submission", AssignmentId = "owned-assignment", StudentId = "student", Content = "Đáp án", Status = "graded", Score = 8 },
+            new AssignmentSubmission { Id = "cross-owner-submission", AssignmentId = "cross-owner-assignment", StudentId = "student", Content = "Không được lộ", Status = "graded", Score = 10 });
+        await db.SaveChangesAsync();
+
+        var service = new TeacherSubmissionsService(db, new UnusedAuditWriter(), new SystemClock(), new IdGenerator());
+        var submissions = await service.GetTeacherSubmissionsAsync("teacher", "teacher");
+        var grades = await service.GetGradesAsync("teacher", "teacher");
+
+        var submission = Assert.Single(submissions);
+        Assert.Equal("owned-submission", submission.Id);
+        Assert.Equal("Khóa của tôi", submission.ClassName);
+        var grade = Assert.Single(grades);
+        Assert.Equal("owned-submission", grade.SubmissionId);
+        Assert.Equal("Khóa của tôi", grade.ClassName);
+        Assert.Equal("Vật lý", grade.SubjectName);
+    }
+
+    [Fact]
+    public async Task CourseOnlyExamMistakesHideAnswersUntilCourseResultsAreReleased()
+    {
+        var options = new DbContextOptionsBuilder<StudyAIDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new StudyAIDbContext(options);
+        db.CourseEnrollments.Add(new CourseEnrollment { CourseId = "course", StudentId = "student", TeacherId = "teacher", Status = "active" });
+        db.TeacherExams.Add(new TeacherExam
+        {
+            Id = "exam", CourseId = "course", TeacherId = "teacher", SourceAssessmentId = "assessment",
+            Title = "Bài kiểm tra", PublishResults = false
+        });
+        db.AssessmentAttempts.Add(new AssessmentAttempt
+        {
+            Id = "attempt", UserId = "student", AssessmentId = "assessment", LessonId = "lesson", SubjectId = "subject",
+            CompletedAt = DateTimeOffset.UtcNow, StartedAt = DateTimeOffset.UtcNow
+        });
+        db.AssessmentResponses.Add(new AssessmentResponse { AttemptId = "attempt", QuestionId = "question", IsCorrect = false });
+        db.ContentQuestions.Add(new ContentQuestion { Id = "question", Prompt = "Câu hỏi", CorrectAnswer = "B", Explanation = "Lời giải" });
+        await db.SaveChangesAsync();
+
+        var mistake = Assert.Single(await new StudentWorkspaceService(db).GetMistakesAsync("student"));
+
+        Assert.Null(mistake.CorrectAnswer);
+        Assert.Equal("Kết quả chưa được giáo viên công bố.", mistake.Explanation);
+    }
+
+    [Fact]
     public async Task CourseAssignmentListingAndDetailsRequireCourseEnrollment()
     {
         var options = new DbContextOptionsBuilder<StudyAIDbContext>()
@@ -124,11 +185,12 @@ public class AssignmentDraftTests
 
         var submissionList = Assert.Single(await service.GetTeacherSubmissionsAsync("teacher", "teacher"));
         Assert.Equal("assignment", submissionList.AssignmentId);
-        Assert.Equal(string.Empty, submissionList.ClassName);
+        Assert.Equal("Toán 12", submissionList.ClassName);
         var grade = Assert.Single(await service.GetGradesAsync("teacher", "teacher"));
         Assert.Equal("assignment", grade.AssignmentId);
         Assert.Equal(8, grade.Score);
         Assert.Equal(string.Empty, grade.ClassId);
+        Assert.Equal("Toán 12", grade.ClassName);
     }
 
     [Fact]

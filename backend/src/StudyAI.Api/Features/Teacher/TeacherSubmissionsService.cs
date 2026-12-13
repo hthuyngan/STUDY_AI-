@@ -432,6 +432,9 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
         var courseIds = IsAdminRole(userRole)
             ? await _db.TeacherCourses.AsNoTracking().Select(c => c.Id).ToListAsync(cancellationToken)
             : await _db.TeacherCourses.AsNoTracking().Where(c => c.TeacherId == userId).Select(c => c.Id).ToListAsync(cancellationToken);
+        var courseContexts = await _db.TeacherCourses.AsNoTracking()
+            .Where(c => courseIds.Contains(c.Id))
+            .ToDictionaryAsync(c => c.Id, c => new { c.Title, c.Subject }, cancellationToken);
         if (!string.IsNullOrWhiteSpace(classId) && classId != "all")
         {
             if (!IsAdminRole(userRole) && !classroomIds.Contains(classId))
@@ -447,9 +450,12 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             .Include(s => s.Assignment)
                 .ThenInclude(a => a!.Classroom)
             .Where(s => s.Status != "draft" && s.Assignment != null &&
-                ((s.Assignment.ClassroomId != null && classroomIds.Contains(s.Assignment.ClassroomId)) ||
-                 (s.Assignment.CourseId != null && courseIds.Contains(s.Assignment.CourseId))))
+                ((s.Assignment.CourseId != null && courseIds.Contains(s.Assignment.CourseId)) ||
+                 (s.Assignment.CourseId == null && s.Assignment.ClassroomId != null && classroomIds.Contains(s.Assignment.ClassroomId))))
             .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(classId) && classId != "all")
+            query = query.Where(s => s.Assignment!.ClassroomId == classId);
 
         if (!string.IsNullOrWhiteSpace(assignmentId) && assignmentId != "all")
         {
@@ -474,7 +480,9 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             StudentId = s.StudentId,
             StudentName = s.Student?.DisplayName ?? "Học sinh",
             StudentEmail = s.Student?.Email ?? "",
-            ClassName = s.Assignment?.Classroom?.Name ?? "",
+            ClassName = s.Assignment?.CourseId is { } courseId
+                ? (courseContexts.TryGetValue(courseId, out var course) ? course.Title : "")
+                : s.Assignment?.Classroom?.Name ?? "",
             SubmittedAt = s.SubmittedAt.ToString("o"),
             Status = s.Status,
             Score = s.Score,
@@ -500,6 +508,9 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
         var courseIds = IsAdminRole(userRole)
             ? await _db.TeacherCourses.AsNoTracking().Select(c => c.Id).ToListAsync(cancellationToken)
             : await _db.TeacherCourses.AsNoTracking().Where(c => c.TeacherId == userId).Select(c => c.Id).ToListAsync(cancellationToken);
+        var courseContexts = await _db.TeacherCourses.AsNoTracking()
+            .Where(c => courseIds.Contains(c.Id))
+            .ToDictionaryAsync(c => c.Id, c => new { c.Title, c.Subject }, cancellationToken);
         if (!string.IsNullOrWhiteSpace(classId) && classId != "all")
         {
             if (!IsAdminRole(userRole) && !classroomIds.Contains(classId))
@@ -515,9 +526,12 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             .Include(s => s.Assignment)
                 .ThenInclude(a => a!.Classroom)
             .Where(s => s.Assignment != null &&
-                ((s.Assignment.ClassroomId != null && classroomIds.Contains(s.Assignment.ClassroomId)) ||
-                 (s.Assignment.CourseId != null && courseIds.Contains(s.Assignment.CourseId))) && s.Score.HasValue)
+                ((s.Assignment.CourseId != null && courseIds.Contains(s.Assignment.CourseId)) ||
+                 (s.Assignment.CourseId == null && s.Assignment.ClassroomId != null && classroomIds.Contains(s.Assignment.ClassroomId))) && s.Score.HasValue)
             .AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(classId) && classId != "all")
+            query = query.Where(s => s.Assignment!.ClassroomId == classId);
 
         if (!string.IsNullOrWhiteSpace(assignmentId) && assignmentId != "all")
         {
@@ -538,8 +552,12 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             StudentName = sub.Student?.DisplayName ?? "Học sinh",
             StudentCode = sub.StudentId,
             ClassId = sub.Assignment?.ClassroomId ?? "",
-            ClassName = sub.Assignment?.Classroom?.Name ?? "",
-            SubjectName = sub.Assignment?.Classroom?.Subject ?? "Toán học",
+            ClassName = sub.Assignment?.CourseId is { } courseId
+                ? (courseContexts.TryGetValue(courseId, out var courseForName) ? courseForName.Title : "")
+                : sub.Assignment?.Classroom?.Name ?? "",
+            SubjectName = sub.Assignment?.CourseId is { } subjectCourseId
+                ? (courseContexts.TryGetValue(subjectCourseId, out var courseForSubject) ? courseForSubject.Subject : "Toán học")
+                : sub.Assignment?.Classroom?.Subject ?? "Toán học",
             ActivityTitle = sub.Assignment?.Title ?? "Bài tập",
             ActivityType = "assignment",
             Score = sub.Score!.Value,
