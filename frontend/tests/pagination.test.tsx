@@ -70,6 +70,7 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     render(<TeacherAnalyticsPage onOpenSubmissions={onOpenSubmissions} />)
     await screen.findByText('12')
     expect(screen.getByText('3 bài đã có bài nộp')).toBeTruthy()
+    expect((screen.getByLabelText('Tỷ lệ bài nộp đã chấm') as HTMLProgressElement).value).toBe(8)
     expect(contentMocks.contentRequest).toHaveBeenCalledWith('/api/v1/teacher/courses/course-1/analytics', expect.anything())
     expect(contentMocks.contentRequest).not.toHaveBeenCalledWith('/api/v1/teacher/classrooms', expect.anything())
     fireEvent.click(screen.getByRole('button', { name: 'Xem bài nộp chờ chấm' }))

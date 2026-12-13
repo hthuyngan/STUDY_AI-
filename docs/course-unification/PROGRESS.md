@@ -21,6 +21,7 @@ Owner: Codex Cloud as the single writer per repository `AGENTS.md`.
 
 - Teacher analytics now links its pending-submission count to the assessment workspace, carrying the exact Course and pending status into the grading filters. The destination uses the existing server-side filters.
 - Verification: frontend typecheck PASS, targeted Vitest PASS (9/9), and ESLint on changed teacher/student components and the test PASS. SQL and authenticated browser verification remain open.
+- The teacher analytics page visualizes the actual Course counts for active assignments with submissions and graded versus pending submissions, with accessible progress elements. Typecheck, changed-file ESLint and targeted Vitest PASS (12/12).
 - Next: continue P09 analytics depth and P10 Course learning flows; Course-to-curriculum association requires an explicit product/data contract before exposing curriculum lessons as Course-owned content.
 
 ## P09/P10 Course announcements — continuation
