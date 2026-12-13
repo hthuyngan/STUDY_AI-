@@ -77,10 +77,9 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
 
   it('Teacher exam results can reach exams beyond the first 100', async () => {
     contentMocks.contentRequest.mockImplementation(async (url: string) => {
-      if (url === '/api/v1/teacher/classrooms') return [{ id: 'cls1', name: '12A1' }]
       if (url.startsWith('/api/v1/teacher/workspace/exams?')) {
         const page = Number(new URL(url, 'http://localhost').searchParams.get('page'))
-        return { items: [{ id: `ex-${page}`, title: `Đề trang ${page}`, classroomId: 'cls1', durationMinutes: 45, status: 'published', publishResults: false }], totalCount: 101, page, pageSize: 20 }
+        return { items: [{ id: `ex-${page}`, title: `Đề trang ${page}`, classroomId: 'cls1', courseId: 'course-1', scopeName: 'Toán 12', durationMinutes: 45, status: 'published', publishResults: false }], totalCount: 101, page, pageSize: 20 }
       }
       return []
     })
@@ -91,6 +90,8 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
       await screen.findByText(`Đề trang ${page}`)
     }
     expect(contentMocks.contentRequest).toHaveBeenCalledWith('/api/v1/teacher/workspace/exams?page=6&pageSize=20')
+    expect(contentMocks.contentRequest).not.toHaveBeenCalledWith('/api/v1/teacher/classrooms', expect.anything())
+    expect(screen.getByText('Toán 12')).toBeTruthy()
   }, 15000)
   it('ContentAssessmentsPage sends paged params, resets to page 1 on filter change, and clamps empty page 2 after delete (21 -> 20)', async () => {
     let totalCount = 21

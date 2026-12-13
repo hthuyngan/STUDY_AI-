@@ -193,3 +193,9 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Teacher grading no longer requests legacy Classroom catalogs to build its primary scope filter. Owned Courses are loaded directly; historic Classroom submission/grade rows retain readable labels when returned by the API. Updated filter, table, and empty-state copy to make the Course-first scope clear.
 - Verification: focused Vitest `Teacher grading filters include owned courses even before any assignment has submissions` PASS (1/1; 5 unrelated tests in the same file filtered out); frontend typecheck PASS; targeted ESLint on the page and test PASS; `git diff --check` PASS. No API, SQL, or database behavior changed.
 - Remaining: backend still exposes the selected scope through compatibility `classId` query/DTO names; M01/M02 and Browser QA remain open. This slice does not close P00–P14.
+
+## Course-first teacher exam results — 2026-12-13
+
+- Teacher exam results now rely on the Course-aware exam API for scope labels and no longer fetch the legacy Classroom catalog. Course exams display their supplied Course name; historical Classroom records retain a generic historical label when no scope name is provided.
+- Verification: focused pagination/browser-component Vitest for exam results across six pages PASS (1/1; 5 unrelated tests filtered); frontend typecheck and ESLint on the changed files PASS; `git diff --check` PASS. No backend/database change.
+- Remaining: verify the actual four-role browser flow and complete M02; Course result aggregation and other P00–P14 requirements remain open.
