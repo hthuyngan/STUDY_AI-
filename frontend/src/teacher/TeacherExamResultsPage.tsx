@@ -27,6 +27,7 @@ export default function TeacherExamResultsPage() {
   const pageSize = 20
   const [selected, setSelected] = useState<ExamItem | null>(null)
   const [results, setResults] = useState<ExamResult[]>([])
+  const [resultsError, setResultsError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [resultsLoading, setResultsLoading] = useState(false)
   const [pending, setPending] = useState(false)
@@ -56,13 +57,13 @@ export default function TeacherExamResultsPage() {
   const viewResults = async (exam: ExamItem) => {
     setSelected(exam)
     setResults([])
+    setResultsError(null)
     setResultsLoading(true)
-    setError(null)
     try {
       const data = await contentRequest<ExamResult[]>(`/api/v1/teacher/workspace/exams/${encodeURIComponent(exam.id)}/results`)
       setResults(data)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không tải được kết quả đề kiểm tra.')
+      setResultsError(err instanceof Error ? err.message : 'Không tải được kết quả đề kiểm tra.')
     } finally { setResultsLoading(false) }
   }
 
@@ -100,7 +101,7 @@ export default function TeacherExamResultsPage() {
       <button type="button" className="cm-btn cm-btn-sm" disabled={loading || page >= Math.ceil(total / pageSize)} onClick={() => setPage(p => p + 1)}>Trang sau</button>
     </div>}
     {selected && <section className="teacher-section"><header className="cm-header"><div><h3>{selected.title}</h3><p>{scopeName(selected)} · {selected.publishResults ? 'Kết quả đã công bố' : 'Kết quả đang ẩn với học sinh'}</p></div></header>
-      {resultsLoading ? <p role="status">Đang tải lượt làm…</p> : results.length === 0 ? <p className="teacher-muted">Chưa có lượt làm bài.</p> : <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Học sinh</th><th>Trạng thái</th><th>Điểm / 10</th><th>Hoàn thành lúc</th></tr></thead><tbody>{results.map(result => <tr key={result.id}><td>{result.studentName || 'Học sinh'}</td><td>{resultStatus(result.completionStatus)}</td><td>{resultScore(result.scoreOutOfTen)}</td><td>{dateTime(result.completedAt ?? undefined)}</td></tr>)}</tbody></table></div>}
+      {resultsError ? <div className="cm-alert cm-alert-error" role="alert"><div><strong>Không tải được kết quả</strong><p>{resultsError}</p><button type="button" className="cm-btn cm-btn-sm" disabled={resultsLoading} onClick={() => void viewResults(selected)}>Thử lại</button></div></div> : resultsLoading ? <p role="status">Đang tải lượt làm…</p> : results.length === 0 ? <p className="teacher-muted">Chưa có lượt làm bài.</p> : <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Học sinh</th><th>Trạng thái</th><th>Điểm / 10</th><th>Hoàn thành lúc</th></tr></thead><tbody>{results.map(result => <tr key={result.id}><td>{result.studentName || 'Học sinh'}</td><td>{resultStatus(result.completionStatus)}</td><td>{resultScore(result.scoreOutOfTen)}</td><td>{dateTime(result.completedAt ?? undefined)}</td></tr>)}</tbody></table></div>}
     </section>}
   </section>
 }

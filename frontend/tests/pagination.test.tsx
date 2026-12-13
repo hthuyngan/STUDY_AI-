@@ -398,6 +398,25 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(screen.getByText('9,25')).toBeTruthy()
   })
 
+  it('Teacher assessment results distinguish request failure from no submissions and allow retry', async () => {
+    let fail = true
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url.startsWith('/api/v1/teacher/workspace/exams?')) return { items: [{ id: 'exam-1', title: 'Đề Toán', courseId: 'course-1', scopeName: 'Toán 12', durationMinutes: 45, status: 'published', publishResults: true }], totalCount: 1, page: 1, pageSize: 20 }
+      if (url === '/api/v1/teacher/workspace/exams/exam-1/results') {
+        if (fail) throw new Error('Không thể kết nối')
+        return [{ id: 'result-1', studentName: 'Trần Bình', completionStatus: 'completed', scoreOutOfTen: 9.25, completedAt: '2026-12-13T10:00:00Z' }]
+      }
+      return []
+    })
+    render(<TeacherExamResultsPage />)
+    fireEvent.click(await screen.findByRole('button', { name: /Xem kết quả/ }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Không thể kết nối')
+    expect(screen.queryByText('Chưa có lượt làm bài.')).toBeNull()
+    fail = false
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+    expect(await screen.findByText('Trần Bình')).toBeTruthy()
+  })
+
   it('ContentAssessmentsPage sends paged params, resets to page 1 on filter change, and clamps empty page 2 after delete (21 -> 20)', async () => {
     let totalCount = 21
     contentMocks.contentRequest.mockImplementation(async (url: string, init?: RequestInit) => {
@@ -523,6 +542,29 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(screen.getByText('Hoàn thành')).toBeTruthy()
     expect(screen.getByText('8,5')).toBeTruthy()
     expect(screen.queryByText('student-1')).toBeNull()
+  })
+
+  it('TeacherAssignmentsPage keeps result-load errors separate from the empty state and retries the result request', async () => {
+    let fail = true
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12', status: 'approved' }] }
+      if (url === '/api/v1/teacher/workspace/assessment-sources') return []
+      if (url.startsWith('/api/v1/assignments')) return { items: [], totalCount: 0, page: 1, pageSize: 20 }
+      if (url.startsWith('/api/v1/teacher/workspace/exams?')) return { items: [{ id: 'exam-1', courseId: 'course-1', title: 'Kiểm tra chương 1', durationMinutes: 45, status: 'published', publishResults: false }], totalCount: 1, page: 1, pageSize: 20 }
+      if (url === '/api/v1/teacher/workspace/exams/exam-1/results') {
+        if (fail) throw new Error('Mạng tạm thời không khả dụng')
+        return [{ id: 'result-1', studentName: 'Nguyễn An', completionStatus: 'completed', scoreOutOfTen: 8.5, completedAt: '2026-12-13T10:00:00Z' }]
+      }
+      return []
+    })
+    render(<TeacherAssignmentsPage />)
+    fireEvent.click(await screen.findByRole('tab', { name: /Đề kiểm tra/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Kết quả' }))
+    expect((await screen.findByRole('alert')).textContent).toContain('Mạng tạm thời không khả dụng')
+    expect(screen.queryByText('Chưa có lượt làm bài.')).toBeNull()
+    fail = false
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
+    expect(await screen.findByText('Nguyễn An')).toBeTruthy()
   })
 
   it('Student Assignments uses getAssignmentsPaged and renders pagination controls when totalCount > 20', async () => {

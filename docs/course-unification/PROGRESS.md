@@ -394,3 +394,9 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Verification: both teacher result UI cases PASS; `pagination.test.tsx` PASS (22/22), frontend typecheck PASS, targeted ESLint PASS, production build PASS, and `git diff --check` PASS. The existing deferred MathLive chunk warning remains (826.79 kB minified).
 - Backend `TeacherExamWorkflowTests` could not run in this Cloud turn because the execution environment has no `dotnet` executable (`dotnet: command not found`). This backend behavior is not marked tested; rerun the focused test on a .NET-equipped environment. No database was accessed.
 - Four-role authenticated Browser QA, SQL-backed integration, real migration and payment sandbox verification remain open in Local. This slice does not complete P09/P10 or the broader P00–P14 acceptance.
+
+## Teacher exam result recovery states — 2026-12-13
+
+- The two teacher exam-result views now keep result request failures inside the selected result panel, distinguish an error from a genuinely empty attempt list, and provide a retry for that exact result request.
+- Verification: `pagination.test.tsx` PASS (24/24), frontend typecheck PASS, targeted ESLint PASS, production build PASS, and `git diff --check` PASS. The existing deferred MathLive chunk warning remains.
+- Backend unit tests are still unavailable in this Cloud shell because `dotnet` is not installed; no DB was accessed. Authenticated Browser QA and Local SQL/payment checks remain open.

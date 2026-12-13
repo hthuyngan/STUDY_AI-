@@ -35,6 +35,7 @@ export default function TeacherAssignmentsPage() {
   const [resultsExam, setResultsExam] = useState<ExamItem | null>(null)
   const [examResults, setExamResults] = useState<ExamResult[]>([])
   const [resultsLoading, setResultsLoading] = useState(false)
+  const [resultsError, setResultsError] = useState<string | null>(null)
   const [courses, setCourses] = useState<CourseRef[]>([])
   const [sources, setSources] = useState<AssessmentSource[]>([])
   const [loading, setLoading] = useState(true)
@@ -279,13 +280,13 @@ export default function TeacherAssignmentsPage() {
   const viewResults = async (exam: ExamItem) => {
     setResultsExam(exam)
     setExamResults([])
+    setResultsError(null)
     setResultsLoading(true)
-    setError(null)
     try {
       const rows = await contentRequest<ExamResult[]>(`/api/v1/teacher/workspace/exams/${encodeURIComponent(exam.id)}/results`)
       setExamResults(rows)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không tải được kết quả đề kiểm tra.')
+      setResultsError(err instanceof Error ? err.message : 'Không tải được kết quả đề kiểm tra.')
     } finally { setResultsLoading(false) }
   }
   const toggleResults = async (exam: ExamItem) => {
@@ -357,7 +358,7 @@ export default function TeacherAssignmentsPage() {
 
     {resultsExam && <section className="teacher-section"><h2>Kết quả · {resultsExam.title}</h2>
       <button className="cm-btn" onClick={() => setResultsExam(null)}>Đóng</button>
-      {resultsLoading ? <p>Đang tải kết quả…</p> : !examResults.length ? <p>Chưa có lượt làm bài.</p> :
+      {resultsError ? <div className="cm-alert cm-alert-error" role="alert"><div><strong>Không tải được kết quả</strong><p>{resultsError}</p><button type="button" className="cm-btn cm-btn-sm" disabled={resultsLoading} onClick={() => void viewResults(resultsExam)}>Thử lại</button></div></div> : resultsLoading ? <p role="status">Đang tải kết quả…</p> : !examResults.length ? <p>Chưa có lượt làm bài.</p> :
         <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Học sinh</th><th>Trạng thái</th><th>Điểm / 10</th><th>Nộp lúc</th></tr></thead><tbody>
           {examResults.map(result => <tr key={result.id}><td>{result.studentName || 'Học sinh'}</td><td>{examResultStatus(result.completionStatus)}</td><td>{examScore(result.scoreOutOfTen)}</td><td>{dateTime(result.completedAt ?? undefined)}</td></tr>)}
         </tbody></table></div>}
