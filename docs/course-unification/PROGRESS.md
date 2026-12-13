@@ -325,3 +325,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Verification: targeted Course workspace Vitest PASS (1/1), relevant `pagination.test.tsx` regression PASS (12/12), frontend typecheck PASS, targeted ESLint PASS, and `git diff --check` PASS. No API, SQL or database behavior changed.
 - P09/P10 implementation continues; this slice does not claim either frontend milestone complete. Authenticated browser QA and broader P00–P14 acceptance remain open.
 - This read projection does not change enrollment, settlement or refund rules. Remaining SQL-backed roster query verification, Browser QA, M01/M02 and other P00–P14 gates remain open.
+
+## Student enrolled Course schedule visibility — 2026-12-13
+
+- The learner's enrolled Course card now displays both the teaching start and end dates already returned by the enrollment API, alongside the enrollment date. This lets students track the full published teaching window without opening each Course.
+- Verification: focused Course list Vitest PASS (1/1), frontend typecheck and targeted ESLint PASS. No API, SQL or database behavior changed.

@@ -94,7 +94,7 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     contentMocks.contentRequest.mockImplementation(async (url: string) => {
       if (url === '/api/v1/student/courses') return { items: [{ id: 'course-1', title: 'Toán nâng cao', description: 'Đại số', subject: 'Toán', grade: '12', priceVnd: 250000, teacherName: 'Cô An', startDate: '2027-01-10T00:00:00Z', maxStudents: 20, enrolledCount: 4 }] }
       if (url === '/api/v1/wallet') return { balanceVnd: 300000 }
-      if (url === '/api/v1/student/courses/enrolled') return { items: [{ enrollmentId: 'enr-1', courseId: 'course-1', id: 'course-1', title: 'Toán nâng cao', description: 'Đại số', subject: 'Toán', grade: '12', priceVnd: 250000, tuitionVnd: 250000, status: 'active', enrolledAt: '2026-12-01T00:00:00Z', startDate: '2027-01-10T00:00:00Z', teacherName: 'Cô An' }] }
+      if (url === '/api/v1/student/courses/enrolled') return { items: [{ enrollmentId: 'enr-1', courseId: 'course-1', id: 'course-1', title: 'Toán nâng cao', description: 'Đại số', subject: 'Toán', grade: '12', priceVnd: 250000, tuitionVnd: 250000, status: 'active', enrolledAt: '2026-12-01T00:00:00Z', startDate: '2027-01-10T00:00:00Z', endDate: '2027-04-30T00:00:00Z', teacherName: 'Cô An' }] }
       return {}
     })
     render(<StudentCoursesPage />)
@@ -102,6 +102,7 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(screen.getByText(/Cô An/)).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'Khóa học của tôi' }))
     await screen.findByRole('button', { name: 'Xem nội dung khóa học' })
+    expect(screen.getByText(/Thời gian học/)).toBeTruthy()
     expect(contentMocks.contentRequest).toHaveBeenCalledWith('/api/v1/student/courses/enrolled')
   })
 
