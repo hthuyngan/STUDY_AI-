@@ -89,6 +89,21 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(onOpenAnalytics).toHaveBeenCalledWith('course-1')
   })
 
+  it('Teacher Course editor keeps validation errors inside the open modal', async () => {
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/teacher/courses') return { items: [] }
+      return []
+    })
+    render(<TeacherCoursesPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Tạo khóa học' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Tạo khóa học mới' })
+    fireEvent.change(screen.getByLabelText(/Tên khóa học/), { target: { value: 'Khóa Toán' } })
+    fireEvent.change(dialog.querySelector<HTMLInputElement>('#course-price')!, { target: { value: '100000001' } })
+    fireEvent.submit(dialog.querySelector('form')!)
+    expect((await screen.findByRole('alert')).textContent).toContain('Giá khóa học phải là số nguyên')
+    expect(dialog.textContent).toContain('Giá khóa học phải là số nguyên')
+  })
+
   it('Teacher sees the exact held tuition total before completing a Course', async () => {
     contentMocks.contentRequest.mockImplementation(async (url: string, options?: RequestInit) => {
       if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12 nâng cao', description: '', subject: 'Toán', grade: '12', priceVnd: 300000, status: 'approved', updatedAt: '2026-12-13T10:00:00Z' }] }

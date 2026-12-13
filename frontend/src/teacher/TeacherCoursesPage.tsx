@@ -107,10 +107,7 @@ export default function TeacherCoursesPage({ onOpenAnalytics }: { onOpenAnalytic
   useTeacherModalLock(modalOpen || !!financialReview, () => {
     if (busy) return
     if (financialReview) setFinancialReview(null)
-    else {
-      setModalOpen(false)
-      setEditing(null)
-    }
+    else closeCourseModal()
   })
 
   useEffect(() => {
@@ -178,6 +175,12 @@ export default function TeacherCoursesPage({ onOpenAnalytics }: { onOpenAnalytic
     })
     setError(null)
     setModalOpen(true)
+  }
+
+  const closeCourseModal = () => {
+    setModalOpen(false)
+    setEditing(null)
+    setError(null)
   }
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
@@ -343,7 +346,7 @@ export default function TeacherCoursesPage({ onOpenAnalytics }: { onOpenAnalytic
         </div>
       </header>
 
-      {error && (
+      {error && !modalOpen && (
         <div className="cm-alert cm-alert-error" role="alert">
           <AlertTriangle size={18} />
           <div>
@@ -527,8 +530,7 @@ export default function TeacherCoursesPage({ onOpenAnalytics }: { onOpenAnalytic
           role="presentation"
           onMouseDown={event => {
             if (event.target === event.currentTarget && !busy) {
-              setModalOpen(false)
-              setEditing(null)
+              closeCourseModal()
             }
           }}
         >
@@ -540,15 +542,13 @@ export default function TeacherCoursesPage({ onOpenAnalytics }: { onOpenAnalytic
                 className="cm-btn cm-btn-sm"
                 aria-label="Đóng"
                 disabled={busy}
-                onClick={() => {
-                  setModalOpen(false)
-                  setEditing(null)
-                }}
+                onClick={closeCourseModal}
               >
                 <X size={16} />
               </button>
             </div>
             <form onSubmit={e => void save(e)} className="teacher-modal-body">
+              {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={18} /><div><strong>Không thể lưu khóa học</strong><div>{error}</div></div></div>}
               <div className="cm-form-group">
                 <label htmlFor="course-title">Tên khóa học <span aria-hidden="true">*</span></label>
                 <input
@@ -648,10 +648,7 @@ export default function TeacherCoursesPage({ onOpenAnalytics }: { onOpenAnalytic
                   type="button"
                   className="cm-btn"
                   disabled={busy}
-                  onClick={() => {
-                    setModalOpen(false)
-                    setEditing(null)
-                  }}
+                  onClick={closeCourseModal}
                 >
                   Huỷ
                 </button>
