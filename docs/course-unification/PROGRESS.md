@@ -415,6 +415,7 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Verification: targeted `pagination.test.tsx` PASS (26/26), frontend typecheck and targeted ESLint PASS, production build PASS, and `git diff --check` PASS. No API or database behavior changed.
 - Course analytics now routes teachers to pending submissions only when any exist, and separately offers the Course's graded results when scores are available. This avoids sending teachers to an empty “pending” filter when the remaining work is to review published grades.
 - Verification: both affected Teacher Analytics tests PASS; typecheck, targeted ESLint and production build PASS. No API or database behavior changed.
+- Grouped Teacher/Student Course workflow regression after the dialog, form and analytics changes: `pagination.test.tsx` PASS (30/30). The overall four-role and authenticated browser acceptance remains open.
 
 ## Teacher modal keyboard flow — 2026-12-13
 
