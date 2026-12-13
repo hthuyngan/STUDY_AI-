@@ -15,6 +15,8 @@ type Course = {
   maxStudents?: number | null
   status: string
   rejectionReason?: string | null
+  startDate?: string | null
+  endDate?: string | null
   submittedAt?: string | null
   publishedAt?: string | null
   updatedAt: string
@@ -28,6 +30,8 @@ type CourseForm = {
   priceVnd: string
   learningObjectives: string
   maxStudents: string
+  startDate: string
+  endDate: string
 }
 type Enrollment = { id: number; studentId: string; tuitionVnd: number; status: string; enrolledAt: string }
 
@@ -39,6 +43,8 @@ const blankForm: CourseForm = {
   priceVnd: '0',
   learningObjectives: '',
   maxStudents: '',
+  startDate: '',
+  endDate: '',
 }
 
 const formatPrice = (value: number) => `${new Intl.NumberFormat('vi-VN').format(value)} ₫`
@@ -46,6 +52,12 @@ const formatDate = (value?: string | null) =>
   value && Number.isFinite(Date.parse(value))
     ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
     : '—'
+const toLocalDateTimeInput = (value?: string | null) => {
+  if (!value || !Number.isFinite(Date.parse(value))) return ''
+  const date = new Date(value)
+  date.setMinutes(date.getMinutes() - date.getTimezoneOffset())
+  return date.toISOString().slice(0, 16)
+}
 
 export default function TeacherCoursesPage() {
   const [items, setItems] = useState<Course[]>([])
@@ -105,6 +117,8 @@ export default function TeacherCoursesPage() {
       priceVnd: String(course.priceVnd ?? 0),
       learningObjectives: course.learningObjectives ?? '',
       maxStudents: course.maxStudents ? String(course.maxStudents) : '',
+      startDate: toLocalDateTimeInput(course.startDate),
+      endDate: toLocalDateTimeInput(course.endDate),
     })
     setError(null)
     setModalOpen(true)
@@ -129,6 +143,16 @@ export default function TeacherCoursesPage() {
       setError('Sĩ số tối đa phải là số nguyên từ 1 đến 10.000.')
       return
     }
+    const startDate = form.startDate ? new Date(form.startDate) : null
+    const endDate = form.endDate ? new Date(form.endDate) : null
+    if ((startDate && !Number.isFinite(startDate.getTime())) || (endDate && !Number.isFinite(endDate.getTime()))) {
+      setError('Thời gian bắt đầu hoặc kết thúc không hợp lệ.')
+      return
+    }
+    if (startDate && endDate && endDate <= startDate) {
+      setError('Thời gian kết thúc phải sau thời gian bắt đầu.')
+      return
+    }
 
     const body = {
       title: trimmedTitle,
@@ -138,6 +162,8 @@ export default function TeacherCoursesPage() {
       priceVnd: price,
       learningObjectives: form.learningObjectives.trim() || null,
       maxStudents: maxStudentsNum,
+      startDate: startDate?.toISOString() ?? null,
+      endDate: endDate?.toISOString() ?? null,
     }
 
     setBusy(true)
@@ -486,6 +512,18 @@ export default function TeacherCoursesPage() {
                     onChange={event => setForm(c => ({ ...c, maxStudents: event.target.value }))}
                     disabled={busy}
                   />
+                </div>
+              </div>
+              <div className="cm-grid-2">
+                <div className="cm-form-group">
+                  <label htmlFor="course-start-date">Bắt đầu giảng dạy</label>
+                  <input id="course-start-date" className="cm-input" type="datetime-local" value={form.startDate} onChange={event => setForm(c => ({ ...c, startDate: event.target.value }))} disabled={busy} />
+                  <small>Ngày bắt đầu dạy; khóa đã được duyệt có thể nhận đăng ký trước ngày này.</small>
+                </div>
+                <div className="cm-form-group">
+                  <label htmlFor="course-end-date">Kết thúc giảng dạy</label>
+                  <input id="course-end-date" className="cm-input" type="datetime-local" value={form.endDate} onChange={event => setForm(c => ({ ...c, endDate: event.target.value }))} disabled={busy} />
+                  <small>Khóa học không nhận đăng ký mới từ thời điểm kết thúc.</small>
                 </div>
               </div>
               <div className="cm-form-group">

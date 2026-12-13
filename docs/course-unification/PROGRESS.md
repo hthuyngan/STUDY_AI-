@@ -146,3 +146,10 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 
 - Added actions from Course assignments to the existing assignment editor and from Course exams to the existing assessment workspace. The assessment list already calls the CourseEnrollment-scoped exam API and starts exams through the existing Course-aware practice endpoint, preserving answer privacy and timing rules.
 - Verification: frontend typecheck and targeted ESLint for StudentCoursesPage/StudentWorkspace PASS; no backend behavior changed in this slice. Browser QA remains open because no authenticated learner browser session was established; do not treat this as Browser QA acceptance.
+
+## Course teaching-window fields — 2026-12-13
+
+- Teacher course create/edit form now persists `StartDate` and `EndDate` already supported by the API, renders them as local date-time inputs, and validates malformed/reversed ranges before submission. Edit converts stored UTC instants back to local input values and serializes the chosen local instants to ISO UTC.
+- UI copy explicitly distinguishes teaching start from admission: enrollment may happen before `StartDate`; the existing service closes new enrollment at `EndDate`. No separate admission-opening field was invented because the approved domain model does not define one.
+- Verification: `npm run typecheck` PASS; targeted ESLint for `src/teacher/TeacherCoursesPage.tsx` PASS; `git diff --check` PASS. Existing service-level date validation and CourseFinance enrollment gate remain covered by earlier targeted tests; no source in those components changed in this slice. No DB was accessed.
+- Remaining: visible list/catalog date context, actual teaching-session schedule contract (ScheduleJson schema is not defined), Course-only result consumers, SQL transaction/concurrency evidence, P00–P14 work, M01–M04 regressions and four-role Browser QA.
