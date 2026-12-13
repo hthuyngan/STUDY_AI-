@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { AlertTriangle, BarChart3, Check, Edit3, Plus, RefreshCw, Search, Send, X } from 'lucide-react'
 import { contentRequest } from '../content/contentApi'
 import { teacherStatusClass, teacherStatusLabel } from './teacherStatus'
@@ -99,6 +99,9 @@ export default function TeacherCoursesPage({ onOpenAnalytics }: { onOpenAnalytic
   const [roster, setRoster] = useState<{ course: Course; items: Enrollment[] } | null>(null)
   const [financialReview, setFinancialReview] = useState<{ course: Course; action: 'complete' | 'cancel'; enrollments: Enrollment[]; error: string } | null>(null)
   const [announcementCourse, setAnnouncementCourse] = useState<Course | null>(null)
+  const financialDialogRef = useRef<HTMLElement>(null)
+  const financeReviewWasOpen = useRef(false)
+  const financeReviewOpen = !!financialReview
 
   useTeacherModalLock(modalOpen || !!financialReview, () => {
     if (busy) return
@@ -108,6 +111,25 @@ export default function TeacherCoursesPage({ onOpenAnalytics }: { onOpenAnalytic
       setEditing(null)
     }
   })
+
+  useEffect(() => {
+    const wasOpen = financeReviewWasOpen.current
+    financeReviewWasOpen.current = financeReviewOpen
+    if (!financeReviewOpen || wasOpen) return
+    const dialog = financialDialogRef.current
+    if (!dialog) return
+    const focusables = () => [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+    focusables()[0]?.focus()
+    const trapFocus = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab') return
+      const elements = focusables()
+      if (!elements.length) return
+      if (event.shiftKey && document.activeElement === elements[0]) { event.preventDefault(); elements[elements.length - 1].focus() }
+      else if (!event.shiftKey && document.activeElement === elements[elements.length - 1]) { event.preventDefault(); elements[0].focus() }
+    }
+    document.addEventListener('keydown', trapFocus)
+    return () => document.removeEventListener('keydown', trapFocus)
+  }, [financeReviewOpen])
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)
@@ -481,7 +503,7 @@ export default function TeacherCoursesPage({ onOpenAnalytics }: { onOpenAnalytic
         {roster.items.length ? <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Học viên</th><th>Học phí</th><th>Trạng thái</th><th>Ngày đăng ký</th></tr></thead><tbody>{roster.items.map(item => <tr key={item.id}><td>{item.studentName}<small className="cm-muted">{item.studentGrade || ''}</small></td><td>{formatPrice(item.tuitionVnd)}</td><td>{enrollmentStatusLabel(item.status)}</td><td>{formatDate(item.enrolledAt)}</td></tr>)}</tbody></table></div> : <p>Chưa có học viên đăng ký.</p>}
       </section>}
 
-      {financialReview && <div className="cm-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setFinancialReview(null) }}><section className="cm-modal" role="dialog" aria-modal="true" aria-labelledby="course-finance-confirm-title" tabIndex={-1}>
+      {financialReview && <div className="cm-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setFinancialReview(null) }}><section ref={financialDialogRef} className="cm-modal" role="dialog" aria-modal="true" aria-labelledby="course-finance-confirm-title" tabIndex={-1}>
         <header className="cm-modal-header"><h2 id="course-finance-confirm-title">{financialReview.action === 'complete' ? 'Hoàn thành khóa học' : 'Hủy khóa học'}</h2><button type="button" className="cm-btn cm-btn-sm" aria-label="Đóng xác nhận" disabled={busy} autoFocus onClick={() => setFinancialReview(null)}><X size={16} /></button></header>
         <div className="cm-modal-body"><p><strong>{financialReview.course.title}</strong></p>
           <p>{financialReview.action === 'complete' ? 'Khóa học sẽ ngừng nhận đăng ký mới và toàn bộ học phí đang giữ sẽ được quyết toán cho giáo viên.' : 'Khóa học sẽ ngừng nhận đăng ký mới và toàn bộ học phí chưa quyết toán sẽ được hoàn lại cho học viên.'}</p>
