@@ -25,8 +25,6 @@ type Course = {
 type CourseForm = {
   title: string
   description: string
-  subject: string
-  grade: string
   priceVnd: string
   learningObjectives: string
   maxStudents: string
@@ -38,8 +36,6 @@ type Enrollment = { id: number; studentId: string; tuitionVnd: number; status: s
 const blankForm: CourseForm = {
   title: '',
   description: '',
-  subject: 'Toán học',
-  grade: '12',
   priceVnd: '0',
   learningObjectives: '',
   maxStudents: '',
@@ -112,8 +108,6 @@ export default function TeacherCoursesPage() {
     setForm({
       title: course.title,
       description: course.description ?? '',
-      subject: course.subject || 'Toán học',
-      grade: course.grade || '12',
       priceVnd: String(course.priceVnd ?? 0),
       learningObjectives: course.learningObjectives ?? '',
       maxStudents: course.maxStudents ? String(course.maxStudents) : '',
@@ -157,8 +151,8 @@ export default function TeacherCoursesPage() {
     const body = {
       title: trimmedTitle,
       description: form.description.trim(),
-      subject: form.subject.trim() || 'Toán học',
-      grade: form.grade.trim() || '12',
+      subject: 'Toán học',
+      grade: '12',
       priceVnd: price,
       learningObjectives: form.learningObjectives.trim() || null,
       maxStudents: maxStudentsNum,
@@ -248,7 +242,7 @@ export default function TeacherCoursesPage() {
       <header className="cm-header">
         <div>
           <h1>Khóa học của tôi</h1>
-          <p>Tạo khóa học, liên kết lớp và gửi quản trị viên duyệt trước khi học viên đăng ký.</p>
+          <p>Quản lý khóa học Toán 12 độc lập. Content Manager sẽ duyệt trước khi khóa học mở đăng ký.</p>
         </div>
         <div className="cm-actions">
           <button type="button" className="cm-btn" onClick={() => void load()} disabled={loading}>
@@ -311,7 +305,7 @@ export default function TeacherCoursesPage() {
             <thead>
               <tr>
                 <th>Khóa học</th>
-                <th>Môn / Khối</th>
+                <th>Lịch giảng dạy</th>
                 <th>Học phí</th>
                 <th>Trạng thái</th>
                 <th>Cập nhật</th>
@@ -342,7 +336,10 @@ export default function TeacherCoursesPage() {
                           <small className="teacher-muted">{course.description}</small>
                         ) : null}
                       </td>
-                      <td>{[course.subject, course.grade].filter(Boolean).join(' · ') || '—'}</td>
+                      <td>
+                        <strong>{formatDate(course.startDate)} – {formatDate(course.endDate)}</strong>
+                        <small className="teacher-muted">{course.maxStudents ? `Tối đa ${course.maxStudents} học viên` : 'Chưa giới hạn sĩ số'}</small>
+                      </td>
                       <td>{formatPrice(course.priceVnd)}</td>
                       <td>
                         <span className={`cm-badge ${teacherStatusClass(course.status)}`}>
@@ -458,30 +455,6 @@ export default function TeacherCoursesPage() {
                   onChange={event => setForm(c => ({ ...c, title: event.target.value }))}
                   disabled={busy}
                 />
-              </div>
-              <div className="cm-grid-2">
-                <div className="cm-form-group">
-                  <label htmlFor="course-subject">Môn học</label>
-                  <input
-                    id="course-subject"
-                    className="cm-input"
-                    maxLength={100}
-                    value={form.subject}
-                    onChange={event => setForm(c => ({ ...c, subject: event.target.value }))}
-                    disabled={busy}
-                  />
-                </div>
-                <div className="cm-form-group">
-                  <label htmlFor="course-grade">Khối lớp</label>
-                  <input
-                    id="course-grade"
-                    className="cm-input"
-                    maxLength={32}
-                    value={form.grade}
-                    onChange={event => setForm(c => ({ ...c, grade: event.target.value }))}
-                    disabled={busy}
-                  />
-                </div>
               </div>
               <div className="cm-grid-2">
                 <div className="cm-form-group">

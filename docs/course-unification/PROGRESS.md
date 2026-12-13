@@ -160,3 +160,9 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Added focused unit and SQL Server regressions with a Course owner, a different stale legacy teacher, and a Course-linked exam retaining old Classroom/teacher fields.
 - Verification: `TeacherExamWorkflowTests` PASS (2/2); `CourseExamResultsAuthorizationUsesPersistedCourseOwnerOnSqlServer` PASS (1/1) against fixture-created and safety-asserted `StudyAIDb_Clean_{GUID}`. No production or unknown database accessed. Integration build emitted existing NU1903 cryptography package advisory and unrelated nullable warning; zero test failures.
 - Remaining P00–P14, Course-only outcome consumers, M01–M04 milestone regressions, Browser QA across four roles, and final acceptance remain open.
+
+## Teacher Course workspace contract cleanup — 2026-12-13
+
+- Removed outdated teacher-facing text that said Courses link to Classrooms or are reviewed by administrators. The workspace now states the independent Course and Content Manager approval flow.
+- Removed editable subject/grade selectors from the Course form for the fixed Toán 12 product scope; saves persist the canonical subject and grade. Course rows now surface teaching start/end and capacity instead of redundant subject/grade metadata.
+- Verification: frontend `npm run typecheck`, targeted ESLint for `TeacherCoursesPage.tsx`, and `git diff --check` PASS. No backend or database behavior changed. Browser QA and M02 remain open.
