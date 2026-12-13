@@ -261,6 +261,7 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
           ))}
         </div>
       )}
+      </>}
       {selected && (
         <div
           className="student-modal-backdrop"
@@ -306,7 +307,6 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
           </section>
         </div>
       )}
-      </>}
     </div>
   )
 }

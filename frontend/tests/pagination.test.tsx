@@ -72,6 +72,32 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(contentMocks.contentRequest).toHaveBeenCalledWith('/api/v1/student/courses/enrolled')
   })
 
+  it('Student course workspace opens the selected exam with its Course context', async () => {
+    const openExams = vi.fn()
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/student/courses') return { items: [] }
+      if (url === '/api/v1/wallet') return { balanceVnd: 0 }
+      if (url === '/api/v1/student/courses/enrolled') return { items: [{ enrollmentId: 'enr-1', courseId: 'course-1', id: 'course-1', title: 'Toán nâng cao', description: '', subject: 'Toán', grade: '12', priceVnd: 0, tuitionVnd: 0, status: 'active', enrolledAt: '2026-12-01T00:00:00Z' }] }
+      if (url === '/api/v1/student/courses/course-1') return { id: 'course-1', title: 'Toán nâng cao', description: '', subject: 'Toán', grade: '12', priceVnd: 0 }
+      if (url === '/api/v1/student/courses/course-1/workspace') return { courseId: 'course-1', title: 'Toán nâng cao', enrollmentStatus: 'active', notices: [], materials: [], assignments: [], exams: [{ id: 'exam-1', title: 'Kiểm tra chương 1', durationMinutes: 30, resultsPublished: false }], examResults: [] }
+      return {}
+    })
+
+    render(<StudentCoursesPage initialTab="mine" openExams={openExams} />)
+    const openCourse = await screen.findByRole('button', { name: 'Xem nội dung khóa học' })
+    await waitFor(() => expect(openCourse.hasAttribute('disabled')).toBe(false))
+    openCourse.focus()
+    fireEvent.click(openCourse)
+    await waitFor(() => expect(contentMocks.contentRequest).toHaveBeenCalledWith('/api/v1/student/courses/course-1/workspace'))
+    await screen.findByRole('dialog')
+    fireEvent.click(await screen.findByRole('button', { name: 'Mở bài kiểm tra này' }))
+
+    expect(openExams).toHaveBeenCalledWith('exam-1', 'course-1')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(document.activeElement).toBe(openCourse)
+  })
+
   it('Teacher grading filters include owned courses even before any assignment has submissions', async () => {
     contentMocks.contentRequest.mockImplementation(async (url: string) => {
       if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12 nâng cao' }] }
