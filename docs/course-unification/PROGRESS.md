@@ -408,3 +408,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Students can open another Course while an earlier detail request is still pending. Request sequencing prevents a slow response from replacing the latest selected Course and prevents its workspace response from overwriting a later workspace.
 - Verification: focused race case PASS; complete targeted `pagination.test.tsx` PASS (26/26), frontend typecheck and targeted ESLint PASS, production build PASS, and `git diff --check` PASS.
 - Authenticated browser QA remains unavailable in this Cloud environment; SQL and payment verification are still Local tasks.
+
+## Teacher assessment Course terminology — 2026-12-13
+
+- Updated the teacher assignment and exam workspace to describe new work as being created inside approved Courses. Read-only rows from historical classroom data are labeled as archived classroom scope rather than presented as current Course records; the workspace no longer describes new work as classroom-based.
+- Verification: targeted `pagination.test.tsx` PASS (26/26), frontend typecheck and targeted ESLint PASS, production build PASS, and `git diff --check` PASS. No API or database behavior changed.
