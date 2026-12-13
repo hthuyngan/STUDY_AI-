@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { BookOpen, RefreshCw, X } from 'lucide-react'
+import { BookOpen, CalendarDays, RefreshCw, Users, X } from 'lucide-react'
 import { contentRequest } from '../content/contentApi'
 import { EmptyState, ErrorState, PageHeader } from './studentShared'
 
@@ -11,12 +11,28 @@ type Course = {
   grade: string
   priceVnd: number
   publishedAt?: string | null
+  learningObjectives?: string | null
+  maxStudents?: number | null
+  enrolledCount?: number
+  startDate?: string | null
+  endDate?: string | null
+  scheduleJson?: string | null
+  teacherName?: string
+}
+type Enrollment = Pick<Course, 'title' | 'description' | 'subject' | 'grade' | 'startDate' | 'teacherName'> & {
+  enrollmentId: string
+  courseId: string
+  status: string
+  tuitionVnd: number
+  enrolledAt: string
 }
 
 const fmtDate = (value?: string | null) =>
   value && Number.isFinite(Date.parse(value))
     ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' }).format(new Date(value))
     : '—'
+const enrollmentClosed = (course: Course) => Boolean(course.endDate && Date.parse(course.endDate) <= Date.now())
+const courseIsFull = (course: Course) => course.maxStudents != null && (course.enrolledCount ?? 0) >= course.maxStudents
 
 export default function StudentCoursesPage() {
   const [items, setItems] = useState<Course[]>([])
@@ -27,6 +43,9 @@ export default function StudentCoursesPage() {
   const [enrolling, setEnrolling] = useState(false)
   const [notice, setNotice] = useState('')
   const [walletBalance, setWalletBalance] = useState<number | null>(null)
+  const [tab, setTab] = useState<'discover' | 'mine'>('discover')
+  const [enrollments, setEnrollments] = useState<Enrollment[]>([])
+  const [enrollmentsLoading, setEnrollmentsLoading] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -46,6 +65,19 @@ export default function StudentCoursesPage() {
   }, [])
 
   useEffect(() => { void load() }, [load])
+
+  const loadEnrollments = async () => {
+    setEnrollmentsLoading(true)
+    setError('')
+    try {
+      const result = await contentRequest<{ items: Enrollment[] }>('/api/v1/student/courses/enrolled')
+      setEnrollments(result.items)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Không tải được khóa học đã đăng ký.')
+    } finally {
+      setEnrollmentsLoading(false)
+    }
+  }
 
   const openDetail = async (id: string) => {
     setDetailLoading(true)
@@ -73,6 +105,8 @@ export default function StudentCoursesPage() {
     try {
       await contentRequest(`/api/v1/student/courses/${encodeURIComponent(selected.id)}/enroll`, { method: 'POST' })
       setNotice('Đăng ký thành công. Học phí được giữ an toàn đến khi khóa học hoàn thành.')
+      await loadEnrollments()
+      await load()
       const wallet = await contentRequest<{ balanceVnd: number }>('/api/v1/wallet').catch(() => null)
       if (wallet) setWalletBalance(wallet.balanceVnd)
     } catch (e) {
@@ -93,6 +127,13 @@ export default function StudentCoursesPage() {
           </button>
         }
       />
+      <div role="tablist" aria-label="Khóa học" className="student-header-actions">
+        <button type="button" role="tab" aria-selected={tab === 'discover'} className={`cm-btn ${tab === 'discover' ? 'cm-btn-primary' : ''}`} onClick={() => setTab('discover')}>Khám phá khóa học</button>
+        <button type="button" role="tab" aria-selected={tab === 'mine'} className={`cm-btn ${tab === 'mine' ? 'cm-btn-primary' : ''}`} onClick={() => { setTab('mine'); void loadEnrollments() }}>Khóa học của tôi</button>
+      </div>
+      {tab === 'mine' && error && <ErrorState message={error} retry={() => void loadEnrollments()} />}
+      {tab === 'mine' && (enrollmentsLoading ? <div className="student-surface student-loading" role="status">Đang tải khóa học đã đăng ký…</div> : !enrollments.length ? <div className="student-surface"><EmptyState icon={BookOpen} title="Bạn chưa đăng ký khóa học" description="Các khóa học đã thanh toán hoặc đăng ký thành công sẽ xuất hiện ở đây." /></div> : <div className="student-course-grid">{enrollments.map(course => <article className="student-surface student-course-card" key={course.enrollmentId}><div className="student-course-head"><span className="student-section-icon"><BookOpen size={18} /></span><strong>{course.status === 'settled' ? 'Đã hoàn tất' : 'Đang học'}</strong></div><h2>{course.title}</h2><p className="student-muted">{course.subject || 'Toán học'} · Lớp {course.grade || '12'} · {course.teacherName || 'Giáo viên'}</p><p className="student-course-desc">{course.description || 'Chưa có mô tả.'}</p><p className="student-muted">Bắt đầu {fmtDate(course.startDate)} · Đăng ký {fmtDate(course.enrolledAt)}</p><button type="button" className="cm-btn cm-btn-sm" onClick={() => void openDetail(course.courseId)}>Xem nội dung khóa học</button></article>)}</div>)}
+      {tab === 'discover' && <>
       {error && <ErrorState message={error} retry={() => void load()} />}
       {loading && <div className="student-surface student-loading" role="status">Đang tải khóa học…</div>}
       {!loading && !error && !items.length && (
@@ -115,6 +156,9 @@ export default function StudentCoursesPage() {
               <h2>{course.title}</h2>
               <p className="student-muted">{course.subject || 'Toán học'} · Lớp {course.grade || '12'}</p>
               <p className="student-course-desc">{course.description || 'Chưa có mô tả.'}</p>
+              <p className="student-muted">Giáo viên: {course.teacherName || 'Giáo viên'} · Bắt đầu {fmtDate(course.startDate)}</p>
+              <p className="student-muted">{course.enrolledCount ?? 0}{course.maxStudents ? ` / ${course.maxStudents}` : ''} học viên</p>
+              {(enrollmentClosed(course) || courseIsFull(course)) && <p className="student-muted">{enrollmentClosed(course) ? 'Đã kết thúc, không nhận đăng ký mới.' : 'Đã đủ sĩ số.'}</p>}
               <button
                 type="button"
                 className="cm-btn cm-btn-sm"
@@ -144,6 +188,10 @@ export default function StudentCoursesPage() {
               </button>
             </header>
             <p style={{ whiteSpace: 'pre-wrap' }}>{selected.description || 'Chưa có mô tả chi tiết.'}</p>
+            <p><Users size={15} aria-hidden="true" /> {selected.teacherName || 'Giáo viên'} · {selected.enrolledCount ?? 0}{selected.maxStudents ? ` / ${selected.maxStudents}` : ''} học viên</p>
+            <p><CalendarDays size={15} aria-hidden="true" /> Thời gian giảng dạy: {fmtDate(selected.startDate)} – {fmtDate(selected.endDate)}</p>
+            {selected.learningObjectives && <section><h3>Mục tiêu học tập</h3><p style={{ whiteSpace: 'pre-wrap' }}>{selected.learningObjectives}</p></section>}
+            {selected.scheduleJson && <section><h3>Lịch dự kiến</h3><p style={{ whiteSpace: 'pre-wrap' }}>{selected.scheduleJson}</p></section>}
             <p><strong>Học phí:</strong> {new Intl.NumberFormat('vi-VN').format(selected.priceVnd)} ₫{walletBalance !== null ? ` · Số dư ví: ${new Intl.NumberFormat('vi-VN').format(walletBalance)} ₫` : ''}</p>
             {walletBalance !== null && selected.priceVnd > walletBalance && (
               <p role="alert" className="cm-alert cm-alert-error">
@@ -151,14 +199,16 @@ export default function StudentCoursesPage() {
                 <a href="/student/subscription?tab=wallet" style={{ fontWeight: 600, textDecoration: 'underline' }}>Nạp tiền vào ví</a>
               </p>
             )}
+            {(enrollmentClosed(selected) || courseIsFull(selected)) && <p role="status" className="student-muted">{enrollmentClosed(selected) ? 'Khóa học đã kết thúc và không nhận đăng ký mới.' : 'Khóa học đã đạt sĩ số tối đa.'}</p>}
             {notice && <p role="status" className="cm-alert cm-alert-success">{notice}</p>}
             {error && <p role="alert" className="cm-alert cm-alert-error">{error}</p>}
-            <button type="button" className="cm-btn cm-btn-primary" disabled={enrolling || !!notice || (walletBalance !== null && selected.priceVnd > walletBalance)} onClick={() => void enroll()}>
+            <button type="button" className="cm-btn cm-btn-primary" disabled={enrolling || !!notice || enrollmentClosed(selected) || courseIsFull(selected) || (walletBalance !== null && selected.priceVnd > walletBalance)} onClick={() => void enroll()}>
               {enrolling ? 'Đang đăng ký…' : selected.priceVnd > 0 ? 'Đăng ký và thanh toán bằng ví' : 'Đăng ký miễn phí'}
             </button>
           </section>
         </div>
       )}
+      </>}
     </div>
   )
 }

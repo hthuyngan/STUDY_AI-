@@ -13,8 +13,8 @@ public interface ITeacherCoursesService
     Task<CourseWorkflowResult<TeacherCourse>> UpdateAsync(string teacherId, string id, SaveCourseRequest request, CancellationToken cancellationToken);
     Task<CourseWorkflowResult<TeacherCourse>> SubmitAsync(string teacherId, string id, CancellationToken cancellationToken);
     Task<CourseWorkflowResult<TeacherCourse>> PublishAsync(string teacherId, string id, CancellationToken cancellationToken);
-    Task<IReadOnlyList<TeacherCourse>> ListPublishedAsync(CancellationToken cancellationToken);
-    Task<TeacherCourse?> GetPublishedByIdAsync(string id, CancellationToken cancellationToken);
+    Task<IReadOnlyList<StudentCourseCatalogDto>> ListPublishedAsync(CancellationToken cancellationToken);
+    Task<StudentCourseCatalogDto?> GetPublishedByIdAsync(string id, CancellationToken cancellationToken);
     Task<(IReadOnlyList<TeacherCourse> Items, int TotalCount)> ListForAdminAsync(string? status, int page, int pageSize, CancellationToken cancellationToken);
     Task<CourseWorkflowResult<AdminCourseDetail>> GetAdminDetailAsync(string id, CancellationToken cancellationToken);
     Task<CourseWorkflowResult<TeacherCourse>> ApproveAsync(string reviewerId, string id, CancellationToken cancellationToken);
@@ -33,6 +33,10 @@ public sealed record SaveCourseRequest(
     DateTimeOffset? StartDate = null,
     DateTimeOffset? EndDate = null,
     string? ScheduleJson = null);
+public sealed record StudentCourseCatalogDto(
+    string Id, string Title, string Description, string Subject, string Grade, decimal PriceVnd,
+    string? LearningObjectives, int? MaxStudents, int EnrolledCount, DateTimeOffset? StartDate,
+    DateTimeOffset? EndDate, string? ScheduleJson, DateTime? PublishedAt, string TeacherName);
 public sealed record RejectCourseRequest(string Reason);
 public sealed record AdminCourseDetail(TeacherCourse Course, object? Teacher);
 public sealed record CourseWorkflowResult<T>(T? Value, CourseWorkflowStatus Status, string? Detail = null)
@@ -118,12 +122,30 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
         return CourseWorkflowResult<TeacherCourse>.Conflict("Khóa học phải được gửi duyệt và phê duyệt bởi Content Manager.");
     }
 
-    public async Task<IReadOnlyList<TeacherCourse>> ListPublishedAsync(CancellationToken cancellationToken) =>
-        await db.TeacherCourses.AsNoTracking().Where(c => c.Status == "approved")
-            .OrderByDescending(c => c.PublishedAt).ToListAsync(cancellationToken);
+    public async Task<IReadOnlyList<StudentCourseCatalogDto>> ListPublishedAsync(CancellationToken cancellationToken) =>
+        await (from c in db.TeacherCourses.AsNoTracking()
+               join u in db.Users.AsNoTracking() on c.TeacherId equals u.Id into teachers
+               from teacher in teachers.DefaultIfEmpty()
+               where c.Status == "approved"
+               orderby c.PublishedAt descending
+               select new StudentCourseCatalogDto(
+                   c.Id, c.Title, c.Description, c.Subject, c.Grade, c.PriceVnd, c.LearningObjectives,
+                   c.MaxStudents,
+                   db.CourseEnrollments.Count(e => e.CourseId == c.Id && (e.Status == "active" || e.Status == "settled")),
+                   c.StartDate, c.EndDate, c.ScheduleJson, c.PublishedAt,
+                   teacher == null ? "Giáo viên" : teacher.DisplayName ?? "Giáo viên")).ToListAsync(cancellationToken);
 
-    public async Task<TeacherCourse?> GetPublishedByIdAsync(string id, CancellationToken cancellationToken) =>
-        await db.TeacherCourses.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id && c.Status == "approved", cancellationToken);
+    public async Task<StudentCourseCatalogDto?> GetPublishedByIdAsync(string id, CancellationToken cancellationToken) =>
+        await (from c in db.TeacherCourses.AsNoTracking()
+               join u in db.Users.AsNoTracking() on c.TeacherId equals u.Id into teachers
+               from teacher in teachers.DefaultIfEmpty()
+               where c.Id == id && c.Status == "approved"
+               select new StudentCourseCatalogDto(
+                   c.Id, c.Title, c.Description, c.Subject, c.Grade, c.PriceVnd, c.LearningObjectives,
+                   c.MaxStudents,
+                   db.CourseEnrollments.Count(e => e.CourseId == c.Id && (e.Status == "active" || e.Status == "settled")),
+                   c.StartDate, c.EndDate, c.ScheduleJson, c.PublishedAt,
+                   teacher == null ? "Giáo viên" : teacher.DisplayName ?? "Giáo viên")).FirstOrDefaultAsync(cancellationToken);
 
     public async Task<(IReadOnlyList<TeacherCourse> Items, int TotalCount)> ListForAdminAsync(string? status, int page, int pageSize, CancellationToken cancellationToken)
     {

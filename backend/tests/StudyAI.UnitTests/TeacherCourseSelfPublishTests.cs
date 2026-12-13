@@ -40,6 +40,34 @@ public sealed class TeacherCourseSelfPublishTests
         Assert.Empty(await service.ListPublishedAsync(CancellationToken.None));
     }
 
+    [Fact]
+    public async Task PublishedCatalogIncludesTeachingDetailsTeacherAndActiveCapacity()
+    {
+        await using var db = CreateDb();
+        var course = Course("teacher");
+        course.Status = "approved";
+        course.MaxStudents = 12;
+        course.LearningObjectives = "Solve quadratic equations";
+        course.StartDate = DateTimeOffset.UtcNow.AddDays(5);
+        course.EndDate = DateTimeOffset.UtcNow.AddDays(35);
+        db.TeacherCourses.Add(course);
+        db.Users.Add(new User { Id = "teacher", DisplayName = "Nguyễn An", Role = "teacher" });
+        db.CourseEnrollments.Add(new CourseEnrollment { CourseId = course.Id, StudentId = "student-1", TeacherId = "teacher", Status = "active" });
+        db.CourseEnrollments.Add(new CourseEnrollment { CourseId = course.Id, StudentId = "student-2", TeacherId = "teacher", Status = "refunded" });
+        await db.SaveChangesAsync();
+
+        var service = new TeacherCoursesService(db, new CapturingAuditWriter());
+        var list = await service.ListPublishedAsync(CancellationToken.None);
+        var detail = await service.GetPublishedByIdAsync(course.Id, CancellationToken.None);
+
+        var catalogCourse = Assert.Single(list);
+        Assert.Equal("Nguyễn An", catalogCourse.TeacherName);
+        Assert.Equal(1, catalogCourse.EnrolledCount);
+        Assert.Equal(12, catalogCourse.MaxStudents);
+        Assert.Equal("Solve quadratic equations", catalogCourse.LearningObjectives);
+        Assert.Equal(catalogCourse, detail);
+    }
+
     private static StudyAIDbContext CreateDb() => new(new DbContextOptionsBuilder<StudyAIDbContext>()
         .UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options);
 
@@ -48,6 +76,7 @@ public sealed class TeacherCourseSelfPublishTests
         Id = id, TeacherId = owner, Title = title, Description = "Mô tả", Subject = "Toán", Grade = "12",
         PriceVnd = 0, Status = "draft", CreatedAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow
     };
+
 
     private sealed class CapturingAuditWriter : IAuditWriter
     {
