@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Check, Eye, RefreshCw } from 'lucide-react'
 import { contentRequest, expectPaged } from '../content/contentApi'
 import { teacherStatusClass, teacherStatusLabel } from './teacherStatus'
@@ -28,6 +28,7 @@ export default function TeacherExamResultsPage() {
   const [selected, setSelected] = useState<ExamItem | null>(null)
   const [results, setResults] = useState<ExamResult[]>([])
   const [resultsError, setResultsError] = useState<string | null>(null)
+  const resultRequestSequence = useRef(0)
   const [loading, setLoading] = useState(true)
   const [resultsLoading, setResultsLoading] = useState(false)
   const [pending, setPending] = useState(false)
@@ -55,16 +56,17 @@ export default function TeacherExamResultsPage() {
   useEffect(() => { void load() }, [load])
 
   const viewResults = async (exam: ExamItem) => {
+    const requestSequence = ++resultRequestSequence.current
     setSelected(exam)
     setResults([])
     setResultsError(null)
     setResultsLoading(true)
     try {
       const data = await contentRequest<ExamResult[]>(`/api/v1/teacher/workspace/exams/${encodeURIComponent(exam.id)}/results`)
-      setResults(data)
+      if (requestSequence === resultRequestSequence.current) setResults(data)
     } catch (err) {
-      setResultsError(err instanceof Error ? err.message : 'Không tải được kết quả đề kiểm tra.')
-    } finally { setResultsLoading(false) }
+      if (requestSequence === resultRequestSequence.current) setResultsError(err instanceof Error ? err.message : 'Không tải được kết quả đề kiểm tra.')
+    } finally { if (requestSequence === resultRequestSequence.current) setResultsLoading(false) }
   }
 
   const togglePublication = async (exam: ExamItem) => {

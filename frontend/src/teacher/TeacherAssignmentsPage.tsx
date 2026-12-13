@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, Edit3, Eye, Plus, RefreshCw, Trash2, X } from 'lucide-react'
 import { contentRequest, expectArray, expectObject, expectPaged } from '../content/contentApi'
 import MathEditor from '../content/MathEditor'
@@ -36,6 +36,7 @@ export default function TeacherAssignmentsPage() {
   const [examResults, setExamResults] = useState<ExamResult[]>([])
   const [resultsLoading, setResultsLoading] = useState(false)
   const [resultsError, setResultsError] = useState<string | null>(null)
+  const resultRequestSequence = useRef(0)
   const [courses, setCourses] = useState<CourseRef[]>([])
   const [sources, setSources] = useState<AssessmentSource[]>([])
   const [loading, setLoading] = useState(true)
@@ -278,16 +279,17 @@ export default function TeacherAssignmentsPage() {
   }
 
   const viewResults = async (exam: ExamItem) => {
+    const requestSequence = ++resultRequestSequence.current
     setResultsExam(exam)
     setExamResults([])
     setResultsError(null)
     setResultsLoading(true)
     try {
       const rows = await contentRequest<ExamResult[]>(`/api/v1/teacher/workspace/exams/${encodeURIComponent(exam.id)}/results`)
-      setExamResults(rows)
+      if (requestSequence === resultRequestSequence.current) setExamResults(rows)
     } catch (err) {
-      setResultsError(err instanceof Error ? err.message : 'Không tải được kết quả đề kiểm tra.')
-    } finally { setResultsLoading(false) }
+      if (requestSequence === resultRequestSequence.current) setResultsError(err instanceof Error ? err.message : 'Không tải được kết quả đề kiểm tra.')
+    } finally { if (requestSequence === resultRequestSequence.current) setResultsLoading(false) }
   }
   const toggleResults = async (exam: ExamItem) => {
     setPending(true)

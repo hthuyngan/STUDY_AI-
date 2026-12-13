@@ -400,3 +400,5 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - The two teacher exam-result views now keep result request failures inside the selected result panel, distinguish an error from a genuinely empty attempt list, and provide a retry for that exact result request.
 - Verification: `pagination.test.tsx` PASS (24/24), frontend typecheck PASS, targeted ESLint PASS, production build PASS, and `git diff --check` PASS. The existing deferred MathLive chunk warning remains.
 - Backend unit tests are still unavailable in this Cloud shell because `dotnet` is not installed; no DB was accessed. Authenticated Browser QA and Local SQL/payment checks remain open.
+- Both result views now ignore out-of-order responses when a teacher switches between exams before the earlier request finishes, keeping each result list attached to the selected exam.
+- Verification after race handling: `pagination.test.tsx` PASS (25/25), frontend typecheck and targeted ESLint PASS, production build PASS, and `git diff --check` PASS.

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 
 const contentMocks = vi.hoisted(() => ({
   contentRequest: vi.fn(),
@@ -415,6 +415,28 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     fail = false
     fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }))
     expect(await screen.findByText('Trần Bình')).toBeTruthy()
+  })
+
+  it('Teacher assessment results ignore a late response from a previously selected exam', async () => {
+    const resolvers: Record<string, (rows: unknown[]) => void> = {}
+    contentMocks.contentRequest.mockImplementation((url: string) => {
+      if (url.startsWith('/api/v1/teacher/workspace/exams?')) return Promise.resolve({ items: [
+        { id: 'exam-1', title: 'Đề thứ nhất', courseId: 'course-1', durationMinutes: 45, status: 'published', publishResults: true },
+        { id: 'exam-2', title: 'Đề thứ hai', courseId: 'course-1', durationMinutes: 45, status: 'published', publishResults: true },
+      ], totalCount: 2, page: 1, pageSize: 20 })
+      if (url.endsWith('/exam-1/results')) return new Promise<unknown[]>(resolve => { resolvers['exam-1'] = resolve })
+      if (url.endsWith('/exam-2/results')) return new Promise<unknown[]>(resolve => { resolvers['exam-2'] = resolve })
+      return Promise.resolve([])
+    })
+    render(<TeacherExamResultsPage />)
+    const resultButtons = await screen.findAllByRole('button', { name: /Xem kết quả/ })
+    fireEvent.click(resultButtons[0])
+    fireEvent.click(resultButtons[1])
+    await act(async () => resolvers['exam-2']([{ id: 'result-2', studentName: 'Học sinh đề hai', completionStatus: 'completed', scoreOutOfTen: 9, completedAt: null }]))
+    expect(await screen.findByText('Học sinh đề hai')).toBeTruthy()
+    await act(async () => resolvers['exam-1']([{ id: 'result-1', studentName: 'Học sinh đề một', completionStatus: 'completed', scoreOutOfTen: 7, completedAt: null }]))
+    expect(screen.getByText('Học sinh đề hai')).toBeTruthy()
+    expect(screen.queryByText('Học sinh đề một')).toBeNull()
   })
 
   it('ContentAssessmentsPage sends paged params, resets to page 1 on filter change, and clamps empty page 2 after delete (21 -> 20)', async () => {
