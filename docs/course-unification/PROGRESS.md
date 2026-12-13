@@ -367,3 +367,5 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 
 - `AuthGate` now lazy-loads the authenticated Admin, Content Manager, Teacher and Student shells, showing a role-shell loading state while the requested code loads. This reduces the built primary JS chunk from about 798 kB to 229 kB (gzip 206 kB to 72 kB); role bundles are now separate.
 - Verification: production build PASS; full frontend Vitest regression PASS (41/41); targeted ESLint on `AuthGate.tsx` PASS. Vite still reports its existing 819 kB MathLive chunk warning; no warning was suppressed.
+- `MathEditor` now dynamically imports MathLive only when formula composition opens; the built editor chunk is 8.5 kB while the 827 kB MathLive chunk remains deferred until that interaction. The accessible loading, failure and retry states keep the editor usable during delayed/network-failed loading. The Vite size warning remains for this deferred vendor chunk.
+- Verification after the MathLive split: production build PASS; full frontend Vitest regression PASS (41/41); targeted ESLint on `MathEditor.tsx` PASS.

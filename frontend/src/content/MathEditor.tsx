@@ -1,8 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Code2, Eye, FunctionSquare, Plus, X } from 'lucide-react'
-import 'mathlive'
 import type { MathfieldElement } from 'mathlive'
 import MathRenderer from './MathRenderer'
+
+let mathLiveImport: Promise<typeof import('mathlive')> | null = null
+const loadMathLive = () => {
+  mathLiveImport ??= import('mathlive').catch(error => {
+    mathLiveImport = null
+    throw error
+  })
+  return mathLiveImport
+}
 
 type KeyboardGroup = {
   id: string
@@ -133,6 +141,10 @@ export default function MathEditor({
   const [showPreview, setShowPreview] = useState(true)
   const [activeGroup, setActiveGroup] = useState('basic')
   const [rawLatexMode, setRawLatexMode] = useState(false)
+  const [mathLiveReady, setMathLiveReady] = useState(false)
+  const [mathLiveLoading, setMathLiveLoading] = useState(false)
+  const [mathLiveError, setMathLiveError] = useState('')
+  const [mathLiveRetry, setMathLiveRetry] = useState(0)
   const [modal, setModal] = useState<MathModalState>({
     open: false,
     displayMode: false,
@@ -142,15 +154,32 @@ export default function MathEditor({
   })
 
   useEffect(() => {
+    if (!modal.open || rawLatexMode || mathLiveReady) return
+    let active = true
+    setMathLiveLoading(true)
+    setMathLiveError('')
+    void loadMathLive()
+      .then(() => { if (active) setMathLiveReady(true) })
+      .catch(() => { if (active) setMathLiveError('Không tải được trình soạn công thức. Vui lòng thử lại.') })
+      .finally(() => { if (active) setMathLiveLoading(false) })
+    return () => { active = false }
+  }, [modal.open, rawLatexMode, mathLiveReady, mathLiveRetry])
+
+  useEffect(() => {
     const mf = mathfieldRef.current
     if (!mf || !modal.open) return
     mf.value = modal.latex
+  }, [modal.open, rawLatexMode, mathLiveReady, modal.latex])
+
+  useEffect(() => {
+    const mf = mathfieldRef.current
+    if (!mf || !modal.open) return
     const onInput = () => {
       setModal(prev => ({ ...prev, latex: mf.value }))
     }
     mf.addEventListener('input', onInput)
     return () => mf.removeEventListener('input', onInput)
-  }, [modal.open, rawLatexMode])
+  }, [modal.open, rawLatexMode, mathLiveReady])
 
   const openInsertModal = (displayMode: boolean) => {
     const el = textareaRef.current
@@ -277,6 +306,7 @@ export default function MathEditor({
                   type="button"
                   className="cm-btn cm-btn-sm math-key"
                   title={k.title}
+                  disabled={!rawLatexMode && !mathLiveReady}
                   onClick={() => insertKey(k.latex)}
                 >
                   {k.label}
@@ -305,14 +335,14 @@ export default function MathEditor({
                   onChange={e => setModal(prev => ({ ...prev, latex: e.target.value }))}
                   placeholder="Nhập mã LaTeX…"
                 />
-              ) : (
+              ) : mathLiveReady ? (
                 // @ts-expect-error math-field is a custom element registered by mathlive
                 <math-field
                   ref={mathfieldRef}
                   className="mathlive-field"
                   virtual-keyboard-mode="manual"
                 />
-              )}
+              ) : mathLiveError ? <div role="alert" className="cm-alert cm-alert-error">{mathLiveError} <button type="button" className="cm-btn cm-btn-sm" onClick={() => setMathLiveRetry(value => value + 1)}>Tải lại trình soạn</button></div> : <p role="status" className="content-inline-state">{mathLiveLoading ? 'Đang tải trình soạn công thức…' : 'Đang chuẩn bị trình soạn công thức…'}</p>}
             </div>
 
             <div className="math-editor-preview">
