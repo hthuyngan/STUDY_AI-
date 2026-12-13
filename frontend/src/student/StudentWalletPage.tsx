@@ -8,7 +8,7 @@ type Transaction = { id: number; type: string; amountVnd: number; balanceAfterVn
 type Order = { id: string; amountVnd: number; status: string; expiresAt: string; transferReference: string }
 type Qr = { orderId: string; amountVnd: number; transferReference: string; expiresAt: string; bankBin?: string; accountNumber?: string; accountHolder?: string; qrImageUrl?: string; mode?: 'demo' | 'live'; simulated?: boolean; instructions?: string }
 type Withdrawal = { id: string; amountVnd: number; bankName: string; accountNumber: string; accountHolder: string; status: 'processing' | 'succeeded' | 'failed' | 'unknown'; createdAt: string }
-type PaymentMode = { mode: 'demo' | 'live'; withdrawalsEnabled: boolean; livePayoutEnabled: boolean; liveTopUpConfirmation: boolean }
+type PaymentMode = { mode: 'demo' | 'live'; topUpsEnabled: boolean; withdrawalsEnabled: boolean; livePayoutEnabled: boolean; liveTopUpConfirmation: boolean }
 
 async function request<T>(path: string, signal?: AbortSignal, init?: RequestInit): Promise<T> {
   const response = await authenticatedFetch(`/api/v1/${path}`, signal ?? AbortSignal.timeout(15000), init)
@@ -56,7 +56,7 @@ export default function StudentWalletPage() {
     finally { setLoading(false) }
   }, [])
   useEffect(() => { void reload() }, [reload])
-  useEffect(() => { void request<PaymentMode>('payments/mode').then(setPaymentMode).catch(() => setPaymentMode({ mode: 'live', withdrawalsEnabled: false, livePayoutEnabled: false, liveTopUpConfirmation: false })) }, [])
+  useEffect(() => { void request<PaymentMode>('payments/mode').then(setPaymentMode).catch(() => setPaymentMode({ mode: 'live', topUpsEnabled: false, withdrawalsEnabled: false, livePayoutEnabled: false, liveTopUpConfirmation: false })) }, [])
   useEffect(() => {
     if (qr?.mode !== 'demo' || !activeOrderId) { setDemoQrDataUrl(''); return }
     void QRCode.toDataURL(`AITUTOR-DEMO|${activeOrderId}|${qr.amountVnd}|${qr.transferReference}`, { width: 240, margin: 2, errorCorrectionLevel: 'M' }).then(setDemoQrDataUrl).catch(() => setDemoQrDataUrl(''))
@@ -162,9 +162,9 @@ export default function StudentWalletPage() {
         <div className="student-metric"><span className="student-metric-label">Đã nạp</span><strong>{vnd(wallet.totalDepositedVnd)}</strong></div>
         <div className="student-metric"><span className="student-metric-label">Đã sử dụng</span><strong>{vnd(wallet.totalSpentVnd)}</strong></div>
       </section>
-      {paymentMode?.withdrawalsEnabled && <section className="student-surface student-settings-card">
+      {paymentMode?.topUpsEnabled ? <section className="student-surface student-settings-card">
         <h2>Nạp tiền</h2>
-        <p>Trong Demo, mã tham chiếu và xác nhận đều mô phỏng; không chuyển tiền thật.</p>
+        <p>{paymentMode.mode === 'demo' ? 'Trong Demo, mã tham chiếu và xác nhận đều mô phỏng; không chuyển tiền thật.' : paymentMode.liveTopUpConfirmation ? 'Thanh toán được xác nhận tự động qua SePay. Chỉ chuyển đúng số tiền và nội dung cho đơn hàng.' : 'Thanh toán LIVE chưa sẵn sàng.'}</p>
         <label className="student-field">Số tiền (VND)<input inputMode="numeric" type="number" min="1" step="1000" value={amount} onChange={event => setAmount(event.target.value)} /></label>
         <button type="button" className="cm-btn cm-btn-primary" disabled={busy} onClick={() => void createTopup()}>{busy ? 'Đang tạo yêu cầu…' : 'Tạo yêu cầu nạp tiền'}</button>
         {qr && order && <div className="student-wallet-qr" aria-live="polite">
@@ -181,8 +181,8 @@ export default function StudentWalletPage() {
           {order.status === 'pending_payment' && <button type="button" className="cm-btn" disabled={busy} onClick={() => void cancelOrder()}>Hủy yêu cầu</button>}
           {order.status === 'awaiting_verification' && <p role="status">Đang chờ quản trị viên đối soát. Chưa cộng tiền vào ví.</p>}
         </div>}
-      </section>}
-      <section className="student-surface student-settings-card">
+      </section> : <section className="student-surface student-settings-card"><h2>Nạp tiền</h2><p role="status">Nạp tiền LIVE đang tạm khóa vì SePay chưa được cấu hình xác nhận. Vui lòng thử lại sau.</p></section>}
+      {paymentMode?.withdrawalsEnabled && <section className="student-surface student-settings-card">
         <h2>Rút tiền {withdrawals.some(x => x.id.startsWith('wd_')) ? 'Demo' : ''}</h2>
         <p>Demo chỉ ghi nhận trạng thái mô phỏng. LIVE payout chưa được kích hoạt.</p>
         <label className="student-field">Ngân hàng<input value={bankName} onChange={e => setBankName(e.target.value)} maxLength={80} /></label>
@@ -191,7 +191,7 @@ export default function StudentWalletPage() {
         <label className="student-field">Số tiền (VND)<input inputMode="numeric" type="number" min="1" step="1000" value={amount} onChange={event => setAmount(event.target.value)} /></label>
         <button type="button" className="cm-btn" disabled={busy} onClick={() => void requestWithdrawal()}>Tạo yêu cầu rút tiền</button>
         <ul>{withdrawals.map(w => <li key={w.id}>{vnd(w.amountVnd)} · {w.bankName} · {w.status === 'unknown' || w.status === 'processing' ? 'Đang xử lý, tiền vẫn được giữ' : w.status === 'succeeded' ? 'Thành công (Demo)' : 'Thất bại (Demo)'}{(w.status === 'processing' || w.status === 'unknown') && <div><button type="button" disabled={busy} onClick={() => void simulatePayout(w.id, 'succeeded')}>Mô phỏng thành công</button><button type="button" disabled={busy} onClick={() => void simulatePayout(w.id, 'failed')}>Mô phỏng thất bại</button><button type="button" disabled={busy} onClick={() => void simulatePayout(w.id, 'unknown')}>Chưa rõ kết quả</button></div>}</li>)}</ul>
-      </section>
+      </section>}
       <section className="student-surface">
         <div className="student-section-head"><div><div><h2>Lịch sử giao dịch</h2><p>20 giao dịch gần nhất</p></div></div><button type="button" className="cm-btn" onClick={() => void reload()}>Làm mới</button></div>
         {transactions.length === 0 ? <p className="student-muted">Chưa có giao dịch.</p> : <div className="student-wallet-ledger">{transactions.map(item => <article key={item.id}><div><strong>{item.description || (item.type === 'credit' ? 'Nạp tiền' : 'Chi tiêu')}</strong><small>{fmtDate(item.createdAt)} · {item.reference}</small></div><b className={item.type === 'credit' ? 'credit' : 'debit'}>{item.type === 'credit' ? '+' : '−'}{vnd(item.amountVnd)}</b><span>Số dư sau giao dịch: {vnd(item.balanceAfterVnd)}</span></article>)}</div>}

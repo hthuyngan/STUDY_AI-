@@ -5,6 +5,15 @@ Branch: `feature/unified-course-content-management` (existing branch; no new wor
 Owner: Codex Cloud per the user's explicit handoff from Codex Local. Antigravity is not participating.
 Latest Codex Cloud checkpoint: `f38e569` (pushed; teacher Course roster privacy/localization verified, not completion of P00–P14).
 
+## Cloud continuation — payments readiness, advisory fix, Local migration artifact (2026-12-13)
+
+- Fixed the transitive `Microsoft.Bcl.Cryptography` vulnerability with a direct API dependency at 10.0.16. Full-solution NuGet audit reports no vulnerable packages in API, UnitTests or IntegrationTests.
+- LIVE wallet top-up and subscription order creation now fail closed until SePay webhook enablement and API-key configuration are present. The payment-mode contract has a `topUpsEnabled` flag; learner wallet now presents top-up for supported modes, reports when LIVE is unavailable, and limits withdrawal controls to Demo.
+- Generated `LOCAL_MIGRATION_SCRIPT.sql` from current EF migration source for Local review/application on a verified isolated `StudyAIDb_Clean_{GUID}` only. It has not been applied to any DB.
+- Verification: solution build PASS (0 errors, 41 existing warnings); targeted unit tests PASS 38/38; NuGet vulnerability scan PASS; frontend typecheck PASS, targeted wallet ESLint PASS, full lint PASS (5 unrelated existing warnings), production build PASS (large-chunk warning), Vitest PASS (25/25).
+- SQL Integration remains unrun because the Cloud SQL Server image is Forbidden; no retry, database connection, migration, or write occurred. SePay provider sandbox remains unverified because no provider credentials/account are available.
+- This is not completion of all P00–P12 requirements. See `CLOUD_FINAL_HANDOFF.md` for the exact Local SQL migration/integration, Browser QA, E2E and SePay verification checklist; P00–P14 requirement review and final acceptance remain open.
+
 ## Completed in this Codex run
 
 - Updated repository `AGENTS.md` to make Codex responsible for audit, planning, implementation, review, tests, remediation and acceptance; retained the security, DatabaseSafetyGuard, database, Git and quality rules.

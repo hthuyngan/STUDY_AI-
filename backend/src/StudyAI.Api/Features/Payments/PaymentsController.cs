@@ -21,6 +21,7 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
             if (body.Purpose == "subscription")
             {
                 if (IsDemoEnvironment()) return Conflict(new { code = "demo_wallet_purchase_required", detail = "Trong Demo, hãy mua gói bằng số dư ví mô phỏng." });
+                if (!IsSePayConfigured()) return StatusCode(StatusCodes.Status503ServiceUnavailable, new { code = "live_payments_unavailable", detail = "Thanh toán LIVE chưa được cấu hình xác nhận qua SePay." });
                 if (string.IsNullOrWhiteSpace(body.PlanId)) return BadRequest(new { detail = "planId is required." });
                 return Ok(await financial.CreateSubscriptionOrderAsync(UserId, body.PlanId, key.ToString(), ct));
             }
@@ -30,6 +31,7 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
                 if (!IsDemoDatabase()) return NotFound();
                 return Ok(await financial.CreateDemoTopUpAsync(UserId, body.AmountVnd, key.ToString(), ct));
             }
+            if (!IsSePayConfigured()) return StatusCode(StatusCodes.Status503ServiceUnavailable, new { code = "live_payments_unavailable", detail = "Nạp tiền LIVE chưa được cấu hình xác nhận qua SePay." });
             return Ok(await financial.CreateTopUpAsync(UserId, body.AmountVnd, key.ToString(), ct));
         }
         catch (ArgumentOutOfRangeException ex) { return BadRequest(new { detail = ex.Message }); }
@@ -103,6 +105,7 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
             mode = isDemo ? "demo" : "live",
             provider = isDemo ? "demo" : (sePayReady ? "sepay" : "vietqr_instruction_only"),
             withdrawalsEnabled = isDemo,
+            topUpsEnabled = isDemo || sePayReady,
             livePayoutEnabled = false,
             liveTopUpConfirmation = !isDemo && sePayReady
         });
