@@ -1,49 +1,47 @@
-# Cloud implementation handoff — 2026-12-13
+# Cloud source handoff — 2026-12-13
 
-## Delivered in this Cloud continuation
+## Source status
 
-- Fixed the transitive `Microsoft.Bcl.Cryptography` advisory by pinning the API dependency to `10.0.16`. The NuGet vulnerable-package scan reports no vulnerable packages in the API, unit-test, or integration-test projects.
-- Hardened SePay readiness behavior: LIVE top-up and subscription orders now fail closed with HTTP 503 until SePay is enabled and the webhook API key exists. `/api/v1/payments/mode` now exposes `topUpsEnabled`, so callers can distinguish Demo top-up from configured LIVE top-up.
-- Corrected the learner wallet UI to show top-up for configured Demo/LIVE modes and explain when LIVE payments are unavailable. Withdrawal controls are rendered only in the Demo mode that supports them; LIVE payout remains disabled.
-- Generated [`LOCAL_MIGRATION_SCRIPT.sql`](LOCAL_MIGRATION_SCRIPT.sql) from the checked-in EF migration source. It is a review artifact only; Cloud did not apply it to any database.
-- Continued previously committed P00–P11 source work on this branch (course aggregate/access, teacher materials and roster projections, schedules/dates, exams/results, and role-specific UI). The checked-out repository still has open requirements and Local-only acceptance; this handoff does not declare P00–P12 complete.
+**P00–P06 and P12: SOURCE COMPLETE — LOCAL VERIFICATION PENDING.** Current source review found no missing application or migration-source requirement in these phases. This is a source-completion statement; it does not claim SQL Server integration, actual migration execution, full .NET regression, Chromium acceptance, or SePay Sandbox verification.
 
-## Cloud verification
+The reviewed source covers:
 
-- `dotnet build backend/StudyAI.sln --no-restore -m:1`: PASS, 0 errors, 41 existing warnings.
-- Targeted .NET unit tests (JWT, payment adapters/controller, financial service, course publication, exam workflow, and course attempt access): PASS, 38/38. Tests used in-memory unit-test contexts only; they are not SQL integration evidence.
-- `dotnet list backend/StudyAI.sln package --vulnerable --include-transitive`: PASS, no vulnerable packages reported for all three projects.
-- Frontend `npm run typecheck`: PASS.
-- Targeted ESLint on `src/student/StudentWalletPage.tsx`: PASS.
-- Frontend `npm run lint`: PASS with 5 pre-existing warnings in unrelated files.
-- Frontend `npm run build`: PASS; Vite reports large bundle chunks (existing build warning).
-- Frontend `npm run test -- --run`: PASS, 25/25 tests across 3 files.
-- SQL Server integration was not run: Cloud cannot obtain the SQL Server image (MCR returned Forbidden). No image pull was retried, and no database was connected to, created, migrated, or modified. No InMemory result is represented as SQL integration.
-- SePay has no Cloud credentials/account available. No live payment was sent; webhook sandbox/real-provider behavior remains unverified.
+- P00–P01: course-domain, endpoint, authorization, migration, test and payment contracts are documented in the course-unification specification set. Course access derives from persisted Course ownership/enrollment; historical Classroom access remains constrained to compatibility paths.
+- P02: the append-only `20261212173657_UnifyCourseAggregate` migration adds Course references and indexes, converts unlinked legacy Classrooms into draft Courses for review, maps legacy content only when exactly one Course is linked, and leaves ambiguous rows attached to their original Classroom. It does not fabricate financially meaningful `CourseEnrollment` rows from historical rosters.
+- P03–P04: Course lifecycle and Content Manager approval are separate; teachers cannot self-publish, and Admin account management remains distinct from Content Manager moderation.
+- P05: enrollment and wallet flows retain tuition snapshots, idempotency, lifecycle/date/capacity checks, refund/settlement rules, uniqueness and transaction handling in source.
+- P06: Course-scoped schedules, notices, materials, assignments, submissions, exams, grading and results are implemented with persisted Course-owner/enrollment checks. Learner material delivery uses the scoped download flow.
+- P12: SePay webhook authentication, expected destination-account validation, transfer-reference and amount validation, duplicate handling, late/mismatch reconciliation and transactional wallet/subscription settlement are present. LIVE payment readiness fails closed without enablement, API key and expected account; payout remains disabled.
+- The API dependency pin for `Microsoft.Bcl.Cryptography` is `10.0.16`; the last recorded NuGet audit reported no vulnerable packages in API, UnitTests or IntegrationTests.
 
-## Local acceptance runbook
+The migration SQL in [`LOCAL_MIGRATION_SCRIPT.sql`](LOCAL_MIGRATION_SCRIPT.sql) is a generated review artifact. It has not been applied to a database. No Cloud check in this handoff is represented as SQL Server evidence.
 
-All database actions below must target a newly created or explicitly provisioned isolated database named `StudyAIDb_Clean_{GUID}`. Never point test, migration, E2E, or browser automation to `StudyAIDb`, Demo, or an unknown database. Preserve any pre-existing Clean databases; use the repository fixture's current-run ownership manifest/token cleanup only.
+## Cloud evidence carried forward
 
-1. **Preflight and migration review**
-   - Review every SQL statement in `LOCAL_MIGRATION_SCRIPT.sql` and the migration IDs against the checked-in `backend/src/StudyAI.Api/Migrations/` files.
-   - Create a fresh isolated SQL Server database with a unique GUID name, record its identity, and back up the empty target.
-   - Apply the generated SQL explicitly to that isolated target using the Local SQL Server tooling. Then verify all migration IDs in `__EFMigrationsHistory`, schema constraints/indexes, and zero pending EF model changes. Do not apply the script to a production/development DB.
-   - For upgrade validation, restore an approved synthetic legacy backup into a separately isolated Clean GUID database; capture before/after row counts, FK/orphan/dedupe reports, access entitlements, and financial ledger/order totals. Rehearse rollback through restore, not ad-hoc destructive deletes.
-2. **SQL integration and migration tests**
-   - Set `ConnectionStrings__DefaultConnection` to a verified isolated `StudyAIDb_Clean_{GUID}` test database and run focused integration groups: `FinancialLifecycleIntegrationTests`, `FinancialConcurrencyIntegrationTests`, course enrollment/date/ownership/material/assignment/exam authorization, `CleanDatabaseMigrationIntegrationTests`, and `DatabaseSafetyGuardTests`.
-   - Run the complete integration suite only against an isolated, identified Clean GUID database. The fixture auto-provisions only when Local `.\SQLEXPRESS` is available and records ownership metadata; otherwise configure the unique Clean test DB. Capture the database identity and test results. Never alter the fixture guard to bypass safety.
-3. **Browser QA, four roles**
-   - Start API and frontend against a disposable/local configuration backed only by an isolated Clean GUID database and non-production provider credentials. Create separate learner, teacher, Content Manager, and admin test accounts.
-   - In Chromium at desktop, tablet, and mobile widths, verify sign-in/RBAC; learner catalog, enrollment/access, lessons, assignments/exams/results, wallet states; teacher course create/edit/submit, materials, schedule, roster, assignments/exams/grading; Content Manager review/approve/reject; admin users/content/payments/reconciliation views. Confirm cross-course access is denied and no private learner identifiers appear in roster responses.
-   - Capture screenshots and console/network errors without tokens, secrets, or student PII. Browser QA is not complete until all four roles use real API-backed sessions.
-4. **E2E and SePay**
-   - Run the repository's approved E2E/Playwright scenarios only with a newly owned `StudyAIDb_Clean_{GUID}` and an ownership manifest/token. Confirm setup logs the database name before any writes and cleanup can drop only the database created by that run.
-   - Verify SePay using official sandbox/test credentials or a provider-approved non-money test path: valid/invalid API key, duplicate/reordered webhook events, amount/reference/account mismatch, expired/cancelled order, and concurrent delivery. Assert only a verified event atomically confirms an order and writes one ledger credit. Do not send a live payment as a test.
-   - Confirm production payout remains disabled and Demo confirmation cannot be reached against LIVE or any non-Clean DB.
+These results are from the recorded implementation checkpoints and are not newly rerun in this handoff commit:
 
-## Outstanding acceptance
+- Backend unit suite: PASS (503/503), using EF InMemory; this is not SQL integration evidence.
+- SePay adapter/security targeted tests: PASS (3/3); these do not verify delivery by SePay Sandbox.
+- Focused financial lifecycle/concurrency SQL integration: earlier PASS (6/6) against the documented isolated test setup. Local should rerun the current critical integration and migration acceptance against a newly identified Clean GUID database.
+- Frontend typecheck, lint, build and Vitest results are recorded in `PROGRESS.md`; this handoff changes documentation only and does not claim new frontend verification.
+- Cloud did not access or modify any database and did not initiate a real payment.
+- `dotnet` is unavailable in the current Cloud shell. SQL Server migration/integration, Local .NET regression, authenticated Chromium QA and provider Sandbox are deferred to Local as authorized.
 
-- Complete phase-by-phase requirement review for P00–P12 against the execution order and resolve remaining source gaps; P13–P14 plus full regression/performance/security/final acceptance remain outside this Cloud verification batch.
-- Run the Local SQL integration, fresh/legacy migration rehearsal, four-role browser QA, E2E, and SePay sandbox checks listed above. Record actual database identities, results, failures, and evidence in `PROGRESS.md` before acceptance.
-- No phase or full-stack final acceptance is claimed by this handoff.
+## Local verification checklist
+
+Use only an isolated, newly identified `StudyAIDb_Clean_{GUID}` database for migration, integration, E2E and browser automation. Never point tests or migration at `StudyAIDb`, Demo, or an unknown database. Preserve existing Clean databases; cleanup may target only a database created by that run with a valid ownership manifest/token.
+
+1. **Migration and schema**
+   - Compare the generated `LOCAL_MIGRATION_SCRIPT.sql` with the checked-in EF migration chain and current model snapshot.
+   - Apply it only to a fresh isolated Clean GUID database. Confirm migration history, schema/index/FK/check constraints, EF model parity, and before/after counts for Classrooms, rosters, Courses, enrollments, content and financial records.
+   - Rehearse an approved legacy fixture separately. Confirm each legacy roster remains preserved and no enrollment/tuition entitlement is synthesized; verify ambiguous content references stay recoverable through their legacy Classroom IDs. Record database identity and evidence without student or financial PII.
+2. **Backend regression and integration**
+   - Run targeted .NET tests for Course lifecycle/authorization, enrollment capacity/date/idempotency/refund, materials/assignments/exams/results and the financial lifecycle/concurrency/schema cases.
+   - Run migration and `DatabaseSafetyGuard` integration tests with the isolated target explicitly configured. Do not treat EF InMemory tests as SQL transaction, locking, migration or database-guard evidence.
+3. **Chromium QA**
+   - Verify API-backed learner, teacher, Content Manager and Admin sessions at desktop, tablet and mobile widths. Exercise Course access and owner boundaries, Content Manager moderation, Admin account/payment views, and ensure legacy Classroom write paths are retired while historical reads remain safe.
+4. **SePay Sandbox**
+   - With provider-approved Sandbox credentials, verify configured readiness and rejected missing/invalid credentials; valid and duplicate/reordered webhook events; wrong destination account, amount/reference mismatch, expired/cancelled order and concurrent delivery.
+   - Confirm only a validated provider event settles once and writes one ledger credit/purchase. Do not send a live payment.
+
+Record actual commands, database identity, results and any failures in `PROGRESS.md`. Do not mark a Local-only check PASS before it has run.

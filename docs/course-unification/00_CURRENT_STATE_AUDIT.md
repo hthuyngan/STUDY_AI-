@@ -1,4 +1,6 @@
-# Current state audit (in progress; prior workspace notes preserved)
+# Current state audit (historical baseline; prior findings preserved)
+
+> This file records the initial/baseline investigation and retains its historical findings. Its `IN PROGRESS` statements describe that earlier audit snapshot, not current source completion. The current P00–P06/P12 source status and Local verification boundary are recorded in [`PROGRESS.md`](PROGRESS.md) and [`CLOUD_FINAL_HANDOFF.md`](CLOUD_FINAL_HANDOFF.md).
 
 Date: 2026-12-13. Branch: `feature/unified-course-content-management`, baseline `12d0d3283477be16db8124fb23cdf66a4b4bbd8c`.
 
@@ -45,8 +47,8 @@ Sources (official): [SePay pricing](https://sepay.vn/bang-gia.html), [SePay sand
 ## 4. Specification Truncation Note
 Both supplied specification attachments end mid-sentence (`...` in SQL Server migration testing and `Production phải từ ch...`). Missing criteria were not fabricated; implementation follows all explicit rules in the available text.
 
-## 5. P00 Verification Status
-Provider research is complete as summarized above; exact SePay pricing/terms remain an account-level production gate. Before schema changes, complete route, FK, index, schedule/exam/assessment, PERF01–PERF05 and full frontend consumer mapping. If database verification is needed, use read-only catalog/count queries only after explicitly confirming the connection target and redact identity/PII from evidence. Do not modify production data.
+## 5. P00 Verification Status — historical baseline
+At the time of this baseline note, route, FK, index, schedule/exam/assessment, PERF01–PERF05 and frontend-consumer mapping were still listed as audit actions. The current source checkpoint supersedes that interim status for P00–P06/P12. Historical database counts above remain unverified. Actual migration, SQL integration and production-account verification still require Local execution against the explicitly authorized targets described in `CLOUD_FINAL_HANDOFF.md`; do not modify production data.
 
 ## 6. Execution-order resume source findings (2026-12-13)
 
@@ -62,4 +64,4 @@ Verified against current source at `5abaf37e`:
 | Route contract | `ControllerRouteDiscoveryTests.cs` | Updated to expect Content Manager routes and no teacher `/publish` or `/admin/courses` review endpoints. |
 | Historical integration failures | `DATABASE_REGRESSION_REPORT.md`; `full-remediation-integration-final.trx` | The PRE00 report says 289/313 with 24 failures, but the currently preserved full-remediation TRX is a different run (305/312, 7 failed). All seven failures are `FinancialConcurrencyIntegrationTests` (5), `FinancialSchemaIntegrationTests` (1), and `StudentWalletEntitlementIntegrationTests` (1); each stopped at `EnsureSafeTestDatabase` because the explicit test connection setting was missing and still names the obsolete `StudyAIDb_E2E` contract. The seven-test isolated financial TRX is 7/7. Other preserved targeted TRX files include separate historical assertion/data drift: legacy context expected a retired “published content” phrase; Math12 dataset expected chapter counts 1594 vs 1694 across two different runs. These artifacts do not supply the test-level list for the reported 24/313 run, so the exact 24 remain unclassified until its original TRX/log is located. Current moderation integration test passes 1/1 using the fixture-owned ephemeral Clean GUID DB. |
 
-P00 remains IN PROGRESS: complete generated-route and FK/index/consumer/performance matrix, inspect historical TRX individual cases and compare baseline commits. P01/P03/P04 changes must not remove legacy data/history; no database was queried or changed in this source audit.
+Historical baseline status (superseded): P00 remained IN PROGRESS at this point in the original audit. Subsequent source work and the current checkpoint are tracked in `PROGRESS.md`; this historical matrix is not a current blocker. No database was queried or changed in this source audit.

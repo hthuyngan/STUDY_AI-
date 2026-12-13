@@ -4,6 +4,14 @@ Updated: 2026-12-13 (Asia/Bangkok).
 Branch: `feature/unified-course-content-management` (existing branch; no new worktree).
 Owner: Codex Cloud as the single writer per repository `AGENTS.md`.
 
+## P00–P06/P12 source completion — 2026-12-13
+
+- Continued from the current branch tip and focused only on P00–P06 and P12. Selective source checks covered the Course migration, enrollment constraints, ownership contracts and SePay readiness/webhook settlement. No application-source gap was found that warrants expanding scope or changing already completed behavior.
+- **P00–P06: SOURCE COMPLETE — LOCAL VERIFICATION PENDING.** The current migration preserves legacy rosters, creates draft Courses for unlinked Classrooms, maps legacy content only for a unique Course match, and avoids manufacturing enrollment/financial entitlements. Course lifecycle, RBAC, enrollment/finance, schedules, materials, notices, assignments, exams, grading and results are present in source.
+- **P12: SOURCE COMPLETE — LOCAL SEPAY SANDBOX PENDING.** LIVE readiness requires SePay enabled, API key and expected destination account. Webhook source validates authorization, account, reference and amount; it handles duplicates and late/mismatched transfers and settles through the financial transaction path. Provider Sandbox behavior remains unverified.
+- Existing recorded evidence remains scoped: backend unit suite 503/503 (EF InMemory only), SePay adapter/security tests 3/3, and an earlier isolated financial lifecycle/concurrency SQL integration run 6/6. These are historical checkpoint results, not reruns for this documentation-only update. `dotnet` and SQL Server are unavailable in this Cloud shell; no database was accessed.
+- Updated [`CLOUD_FINAL_HANDOFF.md`](CLOUD_FINAL_HANDOFF.md) with the source status and Local verification steps for migration, .NET, Chromium and SePay. Source status is not full acceptance; no Local-only test is reported as passed.
+
 ## Student Course exam results — continuation
 
 - Course workspace results now resolve each attempt by its persisted teacher exam ID and matching source assessment. Shared exam templates no longer cause duplicate-key failures or turn self-study attempts into Course results; released closed exams remain visible.
