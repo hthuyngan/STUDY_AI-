@@ -87,6 +87,7 @@ public class TeacherManagementAlertsAndAcademicTests
             Id = "cls_A",
             Name = "Lớp 10A",
             Grade = "10",
+            Subject = "sub_math10",
             TeacherId = "usr_teacher_A",
             CreatedAt = DateTimeOffset.UtcNow,
             UpdatedAt = DateTimeOffset.UtcNow
@@ -174,7 +175,7 @@ public class TeacherManagementAlertsAndAcademicTests
     {
         var (_, controller, _) = CreateContextAndControllers(teacherId: "usr_teacher_A");
 
-        var result = await controller.GetStudentAcademicDetail("usr_student_1", CancellationToken.None);
+        var result = await controller.GetStudentAcademicDetail("usr_student_1", CancellationToken.None, classroomId: "cls_A");
 
         var okResult = Assert.IsType<OkObjectResult>(result);
         Assert.NotNull(okResult.Value);
@@ -186,7 +187,7 @@ public class TeacherManagementAlertsAndAcademicTests
         // Teacher A attempts to view student 2 (enrolled in Teacher B's class)
         var (_, controller, _) = CreateContextAndControllers(teacherId: "usr_teacher_A");
 
-        var result = await controller.GetStudentAcademicDetail("usr_student_2", CancellationToken.None);
+        var result = await controller.GetStudentAcademicDetail("usr_student_2", CancellationToken.None, classroomId: "cls_A");
 
         var objResult = Assert.IsType<ObjectResult>(result);
         Assert.Equal(403, objResult.StatusCode);
@@ -206,15 +207,20 @@ public class TeacherManagementAlertsAndAcademicTests
             CourseId = "course_A", StudentId = "usr_student_2", TeacherId = "usr_teacher_A",
             TuitionVnd = 250000, Status = "active", EnrolledAt = DateTimeOffset.UtcNow
         });
+        context.ContentSubjects.Add(new ContentSubject { Id = "sub_math10", Name = "Toán 10", Code = "M10" });
+        context.LessonProgresses.Add(new LessonProgress { Id = 88, UserId = "usr_student_2", LessonId = "lesson_math10", SubjectId = "sub_math10", OverallProgress = 99 });
+        context.AssessmentAttempts.Add(new AssessmentAttempt { Id = "attempt_math10", UserId = "usr_student_2", AssessmentId = "assessment_math10", LessonId = "lesson_math10", SubjectId = "sub_math10", ScoreScaled = 9.8 });
         await context.SaveChangesAsync();
 
-        var result = await controller.GetStudentAcademicDetail("usr_student_2", CancellationToken.None);
+        var result = await controller.GetStudentAcademicDetail("usr_student_2", CancellationToken.None, courseId: "course_A");
 
         var ok = Assert.IsType<OkObjectResult>(result);
         var json = System.Text.Json.JsonSerializer.Serialize(ok.Value);
         var node = System.Text.Json.Nodes.JsonNode.Parse(json)!;
         Assert.Equal("course_A", node["student"]!["classId"]!.GetValue<string>());
         Assert.Equal("Đại số 11", node["student"]!["className"]!.GetValue<string>());
+        Assert.Empty(node["recentLessons"]!.AsArray());
+        Assert.Empty(node["assessmentAttempts"]!.AsArray());
     }
 
     [Fact]
@@ -223,7 +229,7 @@ public class TeacherManagementAlertsAndAcademicTests
         // Student 2 has no progress/attempts yet. Teacher B views Student 2.
         var (_, controller, _) = CreateContextAndControllers(teacherId: "usr_teacher_B");
 
-        var result = await controller.GetStudentAcademicDetail("usr_student_2", CancellationToken.None);
+        var result = await controller.GetStudentAcademicDetail("usr_student_2", CancellationToken.None, classroomId: "cls_B");
 
         var okResult = Assert.IsType<OkObjectResult>(result);
         var json = System.Text.Json.JsonSerializer.Serialize(okResult.Value);

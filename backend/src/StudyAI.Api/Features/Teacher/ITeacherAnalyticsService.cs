@@ -154,5 +154,5 @@ public interface ITeacherAnalyticsService
     Task<List<TeacherAlertItemDto>> GetAlertsAsync(string userId, string userRole, CancellationToken cancellationToken = default);
     Task<TeacherAlertUpdateResultDto> UpdateAlertAsync(string userId, string userRole, string alertId, JsonObject payload, CancellationToken cancellationToken = default);
     Task<TeacherAlertResolveAllResultDto> ResolveAllAlertsAsync(string userId, string userRole, CancellationToken cancellationToken = default);
-    Task<TeacherStudentAcademicDetailDto> GetStudentAcademicDetailAsync(string userId, string userRole, string studentId, CancellationToken cancellationToken = default);
+    Task<TeacherStudentAcademicDetailDto> GetStudentAcademicDetailAsync(string userId, string userRole, string studentId, string? classroomId = null, string? courseId = null, CancellationToken cancellationToken = default);
 }

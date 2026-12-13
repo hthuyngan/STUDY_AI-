@@ -111,11 +111,11 @@ public class TeacherAnalyticsController : ControllerBase
     }
 
     [HttpGet("students/{studentId}/academic-detail")]
-    public async Task<IActionResult> GetStudentAcademicDetail(string studentId, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetStudentAcademicDetail(string studentId, CancellationToken cancellationToken, [FromQuery] string? classroomId = null, [FromQuery] string? courseId = null)
     {
         try
         {
-            var result = await _analyticsService.GetStudentAcademicDetailAsync(CurrentUserId, CurrentUserRole, studentId, cancellationToken);
+            var result = await _analyticsService.GetStudentAcademicDetailAsync(CurrentUserId, CurrentUserRole, studentId, classroomId, courseId, cancellationToken);
             return Ok(result);
         }
         catch (NotFoundException ex) { return NotFound(new { message = ex.Message }); }

@@ -295,7 +295,9 @@ export default function TeacherClassroomsPage() {
     setStudentDetailLoading(true)
     setError(null)
     try {
-      const detail = await contentRequest<StudentDetail>(`/api/v1/teacher/students/${encodeURIComponent(studentId)}/academic-detail`, { signal: controller.signal })
+      if (!selected) return
+      const scope = new URLSearchParams({ classroomId: selected.id })
+      const detail = await contentRequest<StudentDetail>(`/api/v1/teacher/students/${encodeURIComponent(studentId)}/academic-detail?${scope}`, { signal: controller.signal })
       if (!controller.signal.aborted && sequence === studentSequence.current) setStudentDetail(detail)
     } catch (err) {
       if (!(err instanceof DOMException && err.name === 'AbortError') && sequence === studentSequence.current) setError(err instanceof Error ? err.message : 'Không tải được thông tin học tập của học sinh.')

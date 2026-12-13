@@ -363,48 +363,64 @@ public class TeacherAnalyticsService : ITeacherAnalyticsService
         string userId,
         string userRole,
         string studentId,
+        string? classroomId = null,
+        string? courseId = null,
         CancellationToken cancellationToken = default)
     {
+        if (!string.IsNullOrWhiteSpace(classroomId) && !string.IsNullOrWhiteSpace(courseId))
+            throw new ForbiddenException("Chỉ được chọn một phạm vi học vụ.");
+        string? subjectName = null;
         if (!IsAdminRole(userRole))
         {
-            var teachesStudent = await _db.ClassroomStudents.AnyAsync(cs =>
-                cs.StudentId == studentId && cs.Classroom != null && cs.Classroom.TeacherId == userId,
-                cancellationToken);
-
-            var teachesEnrolledCourseStudent = await _db.CourseEnrollments.AnyAsync(enrollment =>
-                enrollment.StudentId == studentId &&
-                (enrollment.Status == "active" || enrollment.Status == "settled") &&
-                _db.TeacherCourses.Any(course => course.Id == enrollment.CourseId && course.TeacherId == userId),
-                cancellationToken);
-
-            if (!teachesStudent && !teachesEnrolledCourseStudent && studentId != userId)
+            if (studentId == userId) { classroomId = null; courseId = null; }
+            else if (!string.IsNullOrWhiteSpace(classroomId))
             {
-                throw new ForbiddenException("Bạn không có quyền xem thông tin học vụ của học viên này.");
+                var ownsClassroom = await _db.Classrooms.AnyAsync(c => c.Id == classroomId && c.TeacherId == userId, cancellationToken);
+                subjectName = await _db.Classrooms.AsNoTracking().Where(c => c.Id == classroomId && c.TeacherId == userId).Select(c => c.Subject).FirstOrDefaultAsync(cancellationToken);
+                if (!ownsClassroom || !await _db.ClassroomStudents.AnyAsync(cs => cs.ClassroomId == classroomId && cs.StudentId == studentId, cancellationToken))
+                    throw new ForbiddenException("Bạn không có quyền xem thông tin học vụ trong phạm vi lớp này.");
             }
+            else if (!string.IsNullOrWhiteSpace(courseId))
+            {
+                var enrolledInCourse = await _db.CourseEnrollments.AnyAsync(enrollment => enrollment.CourseId == courseId && enrollment.StudentId == studentId && (enrollment.Status == "active" || enrollment.Status == "settled") && _db.TeacherCourses.Any(course => course.Id == enrollment.CourseId && course.TeacherId == userId), cancellationToken);
+                subjectName = await (from course in _db.TeacherCourses.AsNoTracking()
+                                     join enrollment in _db.CourseEnrollments.AsNoTracking() on course.Id equals enrollment.CourseId
+                                     where course.Id == courseId && course.TeacherId == userId && enrollment.StudentId == studentId && (enrollment.Status == "active" || enrollment.Status == "settled")
+                                     select course.Subject).FirstOrDefaultAsync(cancellationToken);
+                if (!enrolledInCourse) throw new ForbiddenException("Bạn không có quyền xem thông tin học vụ trong phạm vi khóa học này.");
+            }
+            else
+                throw new ForbiddenException("Bạn không có quyền xem thông tin học vụ của học viên này.");
         }
+        else if (!string.IsNullOrWhiteSpace(classroomId))
+            subjectName = await _db.Classrooms.AsNoTracking().Where(c => c.Id == classroomId).Select(c => c.Subject).FirstOrDefaultAsync(cancellationToken);
+        else if (!string.IsNullOrWhiteSpace(courseId))
+            subjectName = await _db.TeacherCourses.AsNoTracking().Where(c => c.Id == courseId).Select(c => c.Subject).FirstOrDefaultAsync(cancellationToken);
 
         var student = await _db.Users.FirstOrDefaultAsync(u => u.Id == studentId, cancellationToken);
         if (student == null)
             throw new NotFoundException("Không tìm thấy học viên.");
 
-        var classroomStudent = await _db.ClassroomStudents
+        var classroomStudentsQuery = _db.ClassroomStudents
             .Include(cs => cs.Classroom)
-            .FirstOrDefaultAsync(cs => cs.StudentId == studentId, cancellationToken);
+            .Where(cs => cs.StudentId == studentId);
+        if (!string.IsNullOrWhiteSpace(classroomId)) classroomStudentsQuery = classroomStudentsQuery.Where(cs => cs.ClassroomId == classroomId);
+        var classroomStudent = await classroomStudentsQuery.FirstOrDefaultAsync(cancellationToken);
 
-        var courseEnrollment = await (
+        var courseEnrollmentsQuery =
             from enrollment in _db.CourseEnrollments.AsNoTracking()
             join course in _db.TeacherCourses.AsNoTracking() on enrollment.CourseId equals course.Id
             where enrollment.StudentId == studentId && (enrollment.Status == "active" || enrollment.Status == "settled")
-            orderby enrollment.EnrolledAt descending
-            select new { enrollment.CourseId, course.Title })
-            .FirstOrDefaultAsync(cancellationToken);
+            select new { enrollment.CourseId, course.Title, enrollment.EnrolledAt };
+        if (!string.IsNullOrWhiteSpace(courseId)) courseEnrollmentsQuery = courseEnrollmentsQuery.Where(x => x.CourseId == courseId);
+        var courseEnrollment = await courseEnrollmentsQuery.OrderByDescending(x => x.EnrolledAt).FirstOrDefaultAsync(cancellationToken);
 
-        var progresses = await _db.LessonProgresses
+        var scopedSubjectIds = string.IsNullOrWhiteSpace(classroomId) && string.IsNullOrWhiteSpace(courseId) ? null : await _db.ContentSubjects.AsNoTracking().Where(s => s.Id == subjectName || s.Name == subjectName || s.Code == subjectName).Select(s => s.Id).ToListAsync(cancellationToken);
+        var progressesQuery = _db.LessonProgresses
             .AsNoTracking()
-            .Where(p => p.UserId == studentId)
-            .OrderByDescending(p => p.UpdatedAt)
-            .Take(10)
-            .ToListAsync(cancellationToken);
+            .Where(p => p.UserId == studentId);
+        if (scopedSubjectIds != null) progressesQuery = progressesQuery.Where(p => scopedSubjectIds.Contains(p.SubjectId));
+        var progresses = await progressesQuery.OrderByDescending(p => p.UpdatedAt).Take(10).ToListAsync(cancellationToken);
 
         var lessonIds = progresses.Select(p => p.LessonId).Distinct().ToList();
         var lessonsDict = await _db.ContentLessons
@@ -420,12 +436,11 @@ public class TeacherAnalyticsService : ITeacherAnalyticsService
             LastActive = p.UpdatedAt.ToString("o")
         }).ToList();
 
-        var attempts = await _db.AssessmentAttempts
+        var attemptsQuery = _db.AssessmentAttempts
             .AsNoTracking()
-            .Where(a => a.UserId == studentId)
-            .OrderByDescending(a => a.CompletedAt)
-            .Take(10)
-            .ToListAsync(cancellationToken);
+            .Where(a => a.UserId == studentId);
+        if (scopedSubjectIds != null) attemptsQuery = attemptsQuery.Where(a => scopedSubjectIds.Contains(a.SubjectId));
+        var attempts = await attemptsQuery.OrderByDescending(a => a.CompletedAt).Take(10).ToListAsync(cancellationToken);
 
         var assessmentAttempts = attempts.Select(a => new AcademicAssessmentAttemptDto
         {
@@ -436,12 +451,11 @@ public class TeacherAnalyticsService : ITeacherAnalyticsService
             Date = a.CompletedAt?.ToString("o") ?? a.StartedAt.ToString("o")
         }).ToList();
 
-        var weakMasteries = await _db.StudentTopicMasteries
+        var masteriesQuery = _db.StudentTopicMasteries
             .AsNoTracking()
-            .Where(m => m.UserId == studentId && m.MasteryScore < 60.0)
-            .OrderBy(m => m.MasteryScore)
-            .Take(5)
-            .ToListAsync(cancellationToken);
+            .Where(m => m.UserId == studentId && m.MasteryScore < 60.0);
+        if (scopedSubjectIds != null) masteriesQuery = masteriesQuery.Where(m => scopedSubjectIds.Contains(m.SubjectId));
+        var weakMasteries = await masteriesQuery.OrderBy(m => m.MasteryScore).Take(5).ToListAsync(cancellationToken);
 
         var weakAreas = weakMasteries.Select(m => $"{m.TopicName} ({m.MasteryScore:F0}%)").ToList();
 
