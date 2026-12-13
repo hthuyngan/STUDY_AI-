@@ -1,5 +1,7 @@
 # STUDY_AI — Tiến độ hiện hành (2026-11-29)
 
+- **Checkpoint Student Course exam results (2026-12-13)**: Course workspace now returns only the signed-in learner's completed attempts for published Course exams whose results are released; the learner UI shows attempt number, score and completion date. Added unit and SQL Server fixture coverage for unreleased results, drafts and another learner's attempt. **Verified**: targeted unit test 1/1; isolated SQL Server integration 1/1 on fixture-owned `StudyAIDb_Clean_{GUID}`; frontend typecheck PASS; pagination Vitest 6/6; ESLint on changed student files PASS; `git diff --check` pending. An initial new component test could not reliably reach the modal in this harness and was removed; no PASS is claimed for that test. M01–M04 and broader P00–P14 acceptance remain open.
+
 ## Admin AI Provider Management (2026-12-01)
 
 - **IMPLEMENTATION COMPLETE — LOCAL ACCEPTANCE PENDING.** Branch `feature/student-role-vibe-redesign`; phần việc này bắt đầu từ remote tip `5ec24d9`.

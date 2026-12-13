@@ -56,6 +56,7 @@ public sealed class StudentCourseWorkspaceDto
     public List<StudentCourseMaterialDto> Materials { get; set; } = new();
     public List<StudentCourseAssignmentDto> Assignments { get; set; } = new();
     public List<StudentCourseExamDto> Exams { get; set; } = new();
+    public List<StudentCourseExamResultDto> ExamResults { get; set; } = new();
 }
 
 public sealed class StudentCourseNoticeDto
@@ -97,4 +98,14 @@ public sealed class StudentCourseExamDto
     public DateTimeOffset? CloseAt { get; set; }
     public int DurationMinutes { get; set; }
     public bool ResultsPublished { get; set; }
+}
+
+public sealed class StudentCourseExamResultDto
+{
+    public string ExamId { get; set; } = string.Empty;
+    public string ExamTitle { get; set; } = string.Empty;
+    public int AttemptNumber { get; set; }
+    public double Score { get; set; }
+    public double MaxScore { get; set; }
+    public DateTimeOffset CompletedAt { get; set; }
 }

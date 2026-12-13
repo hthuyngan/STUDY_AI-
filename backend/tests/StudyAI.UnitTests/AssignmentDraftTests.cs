@@ -115,8 +115,13 @@ public class AssignmentDraftTests
             new Assignment { Id = "assignment-one", CourseId = "course-one", Title = "Bài tập", DueDate = DateTimeOffset.UtcNow.AddDays(1) },
             new Assignment { Id = "assignment-draft", CourseId = "course-one", Title = "Bản nháp", Status = "draft", DueDate = DateTimeOffset.UtcNow.AddDays(1) });
         db.TeacherExams.AddRange(
-            new TeacherExam { Id = "exam-one", CourseId = "course-one", TeacherId = "teacher", Title = "Kiểm tra", Status = "published" },
+            new TeacherExam { Id = "exam-one", CourseId = "course-one", TeacherId = "teacher", Title = "Kiểm tra", Status = "published", SourceAssessmentId = "assessment-released", PublishResults = true },
+            new TeacherExam { Id = "exam-hidden", CourseId = "course-one", TeacherId = "teacher", Title = "Chưa công bố", Status = "published", SourceAssessmentId = "assessment-hidden", PublishResults = false },
             new TeacherExam { Id = "exam-draft", CourseId = "course-one", TeacherId = "teacher", Title = "Bản nháp", Status = "draft" });
+        db.AssessmentAttempts.AddRange(
+            new AssessmentAttempt { Id = "attempt-released", UserId = "learner", AssessmentId = "assessment-released", CompletedAt = DateTimeOffset.UtcNow, CompletionStatus = "completed", ScoreRaw = 8, ScoreMax = 10, AttemptNumber = 1 },
+            new AssessmentAttempt { Id = "attempt-hidden", UserId = "learner", AssessmentId = "assessment-hidden", CompletedAt = DateTimeOffset.UtcNow, CompletionStatus = "completed", ScoreRaw = 9, ScoreMax = 10 },
+            new AssessmentAttempt { Id = "attempt-other-learner", UserId = "other-learner", AssessmentId = "assessment-released", CompletedAt = DateTimeOffset.UtcNow, CompletionStatus = "completed", ScoreRaw = 10, ScoreMax = 10 });
         await db.SaveChangesAsync();
 
         var service = new StudentWorkspaceService(db);
@@ -126,7 +131,13 @@ public class AssignmentDraftTests
         Assert.Equal("notice-one", Assert.Single(workspace.Notices).Id);
         Assert.Equal("material-one", Assert.Single(workspace.Materials).Id);
         Assert.Equal("assignment-one", Assert.Single(workspace.Assignments).Id);
-        Assert.Equal("exam-one", Assert.Single(workspace.Exams).Id);
+        Assert.Contains(workspace.Exams, exam => exam.Id == "exam-one");
+        Assert.Contains(workspace.Exams, exam => exam.Id == "exam-hidden");
+        Assert.DoesNotContain(workspace.Exams, exam => exam.Id == "exam-draft");
+        var releasedResult = Assert.Single(workspace.ExamResults);
+        Assert.Equal("exam-one", releasedResult.ExamId);
+        Assert.Equal(8, releasedResult.Score);
+        Assert.Equal(10, releasedResult.MaxScore);
         await Assert.ThrowsAsync<NotFoundException>(() => service.GetCourseWorkspaceAsync("legacy-only-learner", "course-one"));
     }
 

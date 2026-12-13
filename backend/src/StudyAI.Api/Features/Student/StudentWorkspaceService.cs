@@ -242,10 +242,35 @@ public class StudentWorkspaceService : IStudentWorkspaceService
                 DurationMinutes = e.DurationMinutes, ResultsPublished = e.PublishResults
             }).ToListAsync(ct);
 
+        // Exam attempts are learner-visible only after the exact Course exam releases results.
+        // Resolve via its source assessment; never infer Course access from legacy Classroom fields.
+        var releasedExams = await _db.TeacherExams.AsNoTracking()
+            .Where(e => e.CourseId == courseId && e.Status == "published" && e.PublishResults && e.SourceAssessmentId != null)
+            .Select(e => new { e.Id, e.Title, AssessmentId = e.SourceAssessmentId! })
+            .ToListAsync(ct);
+        var assessmentToExam = releasedExams.ToDictionary(e => e.AssessmentId, e => e);
+        var releasedAssessmentIds = releasedExams.Select(e => e.AssessmentId).ToList();
+        var examAttemptRows = releasedAssessmentIds.Count == 0
+            ? new List<(string AssessmentId, int AttemptNumber, double Score, double MaxScore, DateTimeOffset CompletedAt)>()
+            : (await _db.AssessmentAttempts.AsNoTracking()
+                .Where(a => a.UserId == userId && a.CompletedAt != null && a.ScoreRaw != null && releasedAssessmentIds.Contains(a.AssessmentId))
+                .OrderByDescending(a => a.CompletedAt)
+                .Select(a => new { a.AssessmentId, a.AttemptNumber, Score = a.ScoreRaw!.Value, a.ScoreMax, CompletedAt = a.CompletedAt!.Value })
+                .ToListAsync(ct)).Select(a => (AssessmentId: a.AssessmentId, AttemptNumber: a.AttemptNumber, Score: a.Score, MaxScore: a.ScoreMax, CompletedAt: a.CompletedAt)).ToList();
+        var examResults = examAttemptRows.Select(a => new StudentCourseExamResultDto
+        {
+            ExamId = assessmentToExam[a.AssessmentId].Id,
+            ExamTitle = assessmentToExam[a.AssessmentId].Title,
+            AttemptNumber = a.AttemptNumber,
+            Score = a.Score,
+            MaxScore = a.MaxScore,
+            CompletedAt = a.CompletedAt
+        }).ToList();
+
         return new StudentCourseWorkspaceDto
         {
             CourseId = course.Id, Title = course.Title, EnrollmentStatus = enrollment.Status,
-            Notices = notices, Materials = materials, Assignments = assignments, Exams = exams
+            Notices = notices, Materials = materials, Assignments = assignments, Exams = exams, ExamResults = examResults
         };
     }
 
