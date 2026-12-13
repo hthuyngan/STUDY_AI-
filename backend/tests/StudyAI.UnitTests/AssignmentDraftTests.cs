@@ -68,6 +68,34 @@ public class AssignmentDraftTests
     }
 
     [Fact]
+    public async Task CourseAssignmentManagementUsesCourseOwnerInsteadOfStaleCreatorOrClassroomLink()
+    {
+        var options = new DbContextOptionsBuilder<StudyAIDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new StudyAIDbContext(options);
+        db.Classrooms.Add(new Classroom { Id = "teacher-class", TeacherId = "teacher", Name = "Lớp của tôi" });
+        db.TeacherCourses.Add(new TeacherCourse { Id = "foreign-course", TeacherId = "course-owner", Title = "Khóa người khác", Status = "approved" });
+        db.Assignments.Add(new Assignment
+        {
+            Id = "cross-owner-assignment", CourseId = "foreign-course", ClassroomId = "teacher-class",
+            CreatedByTeacherId = "teacher", Title = "Bài liên kết chéo", Status = "active", DueDate = DateTimeOffset.UtcNow.AddDays(1)
+        });
+        db.AssignmentSubmissions.Add(new AssignmentSubmission
+        {
+            Id = "submission", AssignmentId = "cross-owner-assignment", StudentId = "student",
+            Content = "Bài làm", Status = "submitted", SubmittedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+
+        var service = new TeacherSubmissionsService(db, new UnusedAuditWriter(), new SystemClock(), new IdGenerator());
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.GetAssignmentSubmissionsAsync("teacher", "teacher", "cross-owner-assignment"));
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.GradeSubmissionAsync("teacher", "teacher", "cross-owner-assignment", "submission",
+            new GradeSubmissionRequestDto { Score = 8 }));
+        Assert.Equal("submitted", (await db.AssignmentSubmissions.SingleAsync()).Status);
+    }
+
+    [Fact]
     public async Task CourseAssignmentCreationRequiresOwnedApprovedCourse()
     {
         var options = new DbContextOptionsBuilder<StudyAIDbContext>()

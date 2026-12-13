@@ -47,6 +47,19 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
         return assignment.ClassroomId != null && assignment.Classroom?.Status == "active";
     }
 
+    private async Task<bool> CanManageAssignmentAsync(Assignment assignment, string userId, string userRole, CancellationToken ct)
+    {
+        if (IsAdminRole(userRole)) return true;
+
+        // A Course-linked record is governed by Course ownership. A stale creator ID or
+        // legacy Classroom link must never grant access across Course boundaries.
+        if (assignment.CourseId != null)
+            return await _db.TeacherCourses.AnyAsync(c => c.Id == assignment.CourseId && c.TeacherId == userId, ct);
+
+        return assignment.CreatedByTeacherId == userId ||
+            (assignment.Classroom != null && assignment.Classroom.TeacherId == userId);
+    }
+
     public async Task<SubmissionDto> SubmitAssignmentAsync(
         string userId,
         string userRole,
@@ -222,7 +235,7 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
 
         if (assignment == null) throw new NotFoundException("Không tìm thấy bài tập");
 
-        if (!IsAdminRole(userRole) && assignment.CreatedByTeacherId != userId && assignment.Classroom?.TeacherId != userId)
+        if (!await CanManageAssignmentAsync(assignment, userId, userRole, cancellationToken))
         {
             throw new ForbiddenException("Bạn không có quyền xem danh sách bài nộp của bài tập này.");
         }
@@ -267,7 +280,7 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
 
         if (assignment == null) throw new NotFoundException("Không tìm thấy bài tập");
 
-        if (!IsAdminRole(userRole) && assignment.CreatedByTeacherId != userId && assignment.Classroom?.TeacherId != userId)
+        if (!await CanManageAssignmentAsync(assignment, userId, userRole, cancellationToken))
         {
             throw new ForbiddenException("Bạn không có quyền chấm bài tập này.");
         }
