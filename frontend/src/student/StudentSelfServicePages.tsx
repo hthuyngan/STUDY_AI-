@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ClipboardCheck, ArrowRight, CheckCircle2, ChevronLeft, ChevronRight, FileText, LifeBuoy, RefreshCw, Send, Target, X } from 'lucide-react'
 import type { AuthUser } from '../auth'
 import SupportRequestForm from '../SupportRequestForm'
+import MathEditor from '../content/MathEditor'
 import MathRenderer from '../content/MathRenderer'
+import { contentRequest } from '../content/contentApi'
 import { getBlueprints, getMyTickets, getMyTicket, getMistakes, resolveMistake, replyToMyTicket, studentGet, getAssignmentsPaged, submitAssignment, getAssessmentAttempt, type PracticeAttempt, type Assignment, type Mistake } from './studentApi'
 import type { StudentView } from './StudentShell'
 import { EmptyState, ErrorState, PageHeader, fmt, fmtDate, errorText, useResource, useSubjects, type State } from './studentShared'
@@ -27,6 +29,9 @@ export function Assignments({ initialAssignmentId }: { initialAssignmentId?: str
 }
 function AssignmentEditor({ assignment, onSubmitted }: { assignment: Assignment; onSubmitted: () => void }) {
   const [draft, setDraft] = useState(assignment.mySubmission?.content ?? '')
+  const [attachmentUrl, setAttachmentUrl] = useState('')
+  const [attachmentName, setAttachmentName] = useState('')
+  const [uploading, setUploading] = useState(false)
   const [busy, setBusy] = useState(false)
   const submitLock = useRef(false)
   const [error, setError] = useState('')
@@ -36,13 +41,36 @@ function AssignmentEditor({ assignment, onSubmitted }: { assignment: Assignment;
   const closed = !['active', 'published'].includes(assignment.status.toLowerCase())
   const alreadySubmitted = Boolean(saved && saved.status !== 'draft')
 
+  async function uploadAttachment(file: File) {
+    if (file.size > 10 * 1024 * 1024) {
+      setError('Tệp đính kèm tối đa 10 MB.')
+      return
+    }
+    setUploading(true)
+    setError('')
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      const uploaded = await contentRequest<{ url: string; fileName: string }>('/api/v1/teacher/workspace/uploads/image', {
+        method: 'POST',
+        body: formData,
+      })
+      setAttachmentUrl(uploaded.url)
+      setAttachmentName(uploaded.fileName || file.name)
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setUploading(false)
+    }
+  }
+
   async function save(saveAsDraft: boolean) {
     if (submitLock.current || !draft.trim()) return
     submitLock.current = true
     setBusy(true)
     setError('')
     try {
-      await submitAssignment(assignment.id, draft.trim(), saveAsDraft)
+      await submitAssignment(assignment.id, draft.trim(), saveAsDraft, attachmentUrl ? { attachmentUrl, attachmentName } : undefined)
       onSubmitted()
     } catch (err) {
       setError(errorText(err))
@@ -66,15 +94,22 @@ function AssignmentEditor({ assignment, onSubmitted }: { assignment: Assignment;
       : closed ? <p className="student-muted">Bài tập đã đóng.</p>
       : expired ? <p className="student-muted">Đã quá hạn nộp bài.</p>
       : <form className="student-ticket-reply" onSubmit={event => { event.preventDefault(); void save(false) }}>
-        <label htmlFor="assignment-answer">Bài làm của bạn</label>
-        <textarea id="assignment-answer" rows={7} maxLength={20000} value={draft} disabled={busy}
-          onChange={event => setDraft(event.target.value)} placeholder="Viết lời giải. Có thể nhập công thức LaTeX." />
-        {!alreadySubmitted && <button type="button" className="cm-btn" disabled={busy || !draft.trim()} onClick={() => void save(true)}>
-          Lưu bản nháp
-        </button>}
-        <button className="cm-btn cm-btn-primary" disabled={busy || !draft.trim()}>
-          {busy ? 'Đang lưu…' : alreadySubmitted ? 'Cập nhật bài nộp' : 'Nộp bài'} <Send size={15} />
-        </button>
+        <MathEditor label="Bài làm của bạn (hỗ trợ công thức LaTeX)" rows={7} value={draft} onChange={setDraft} placeholder="Viết lời giải. Bấm nút công thức để chèn ký hiệu Toán 12." />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
+          <label className="cm-btn cm-btn-sm" style={{ cursor: 'pointer' }}>
+            {uploading ? 'Đang tải tệp…' : 'Đính kèm ảnh / PDF bài làm'}
+            <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" style={{ display: 'none' }} onChange={e => { const f = e.target.files?.[0]; if (f) void uploadAttachment(f) }} />
+          </label>
+          {attachmentName && <span className="student-muted">Đã đính kèm: {attachmentName}</span>}
+        </div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+          {!alreadySubmitted && <button type="button" className="cm-btn" disabled={busy || !draft.trim()} onClick={() => void save(true)}>
+            Lưu bản nháp
+          </button>}
+          <button className="cm-btn cm-btn-primary" disabled={busy || !draft.trim()}>
+            {busy ? 'Đang lưu…' : alreadySubmitted ? 'Cập nhật bài nộp' : 'Nộp bài'} <Send size={15} />
+          </button>
+        </div>
       </form>}
   </>
 }

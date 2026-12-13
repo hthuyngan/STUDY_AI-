@@ -64,6 +64,10 @@ public class AssignmentSubmission
     public string? Feedback { get; set; }
     public DateTimeOffset? GradedAt { get; set; }
     public string? GradedByTeacherId { get; set; }
+    public string? AnswersJson { get; set; }
+    public string? QuestionGradesJson { get; set; }
+    public string? AttachmentUrl { get; set; }
+    public string? AttachmentName { get; set; }
 
     public Assignment? Assignment { get; set; }
     public User? Student { get; set; }

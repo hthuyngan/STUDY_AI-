@@ -110,6 +110,7 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
     public DbSet<AiKnowledgeChunk> AiKnowledgeChunks => Set<AiKnowledgeChunk>();
     public DbSet<ContentErrorReport> ContentErrorReports => Set<ContentErrorReport>();
     public DbSet<TeacherExam> TeacherExams => Set<TeacherExam>();
+    public DbSet<TeacherAssessmentQuestion> TeacherAssessmentQuestions => Set<TeacherAssessmentQuestion>();
     public DbSet<ClassroomMaterial> ClassroomMaterials => Set<ClassroomMaterial>();
     public DbSet<ClassroomAnnouncement> ClassroomAnnouncements => Set<ClassroomAnnouncement>();
     public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
@@ -1888,8 +1889,15 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
                 .OnDelete(DeleteBehavior.SetNull);
         });
 
+        modelBuilder.Entity<TeacherAssessmentQuestion>(entity =>
+        {
+            entity.HasIndex(e => new { e.OwnerType, e.OwnerId, e.OrderIndex });
+        });
+
         modelBuilder.Entity<ClassroomMaterial>(entity =>
         {
+            entity.Property(e => e.MaterialType).HasDefaultValue("file");
+            entity.Property(e => e.Status).HasDefaultValue("published");
             entity.HasIndex(e => e.ClassroomId);
             entity.HasIndex(e => e.CourseId);
             entity.HasOne<Classroom>()
@@ -1900,6 +1908,23 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
                 .WithMany()
                 .HasForeignKey(e => e.CourseId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AssessmentAttempt>(entity =>
+        {
+            entity.Property(e => e.GradingStatus).HasMaxLength(32).HasDefaultValue("auto_graded");
+            entity.Property(e => e.TeacherFeedback).HasMaxLength(2000);
+        });
+
+        modelBuilder.Entity<AssessmentResponse>(entity =>
+        {
+            entity.Property(e => e.TeacherFeedback).HasMaxLength(2000);
+        });
+
+        modelBuilder.Entity<AssignmentSubmission>(entity =>
+        {
+            entity.Property(e => e.AttachmentUrl).HasMaxLength(500);
+            entity.Property(e => e.AttachmentName).HasMaxLength(255);
         });
 
         modelBuilder.Entity<ClassroomAnnouncement>(entity =>

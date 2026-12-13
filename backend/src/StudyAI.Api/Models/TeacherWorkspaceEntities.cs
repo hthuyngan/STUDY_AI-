@@ -30,6 +30,11 @@ public class TeacherExam
     [MaxLength(200)]
     public string Title { get; set; } = string.Empty;
 
+    [MaxLength(2000)]
+    public string? Description { get; set; }
+
+    public string? Instructions { get; set; }
+
     public int DurationMinutes { get; set; } = 45;
     public bool ShuffleQuestions { get; set; } = true;
     public DateTimeOffset? OpenAt { get; set; }
@@ -39,6 +44,49 @@ public class TeacherExam
     [Required]
     [MaxLength(32)]
     public string Status { get; set; } = "draft"; // draft, published, closed
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+[Table("teacher_assessment_questions")]
+public class TeacherAssessmentQuestion
+{
+    [Key]
+    [MaxLength(64)]
+    public string Id { get; set; } = string.Empty;
+
+    [Required]
+    [MaxLength(32)]
+    public string OwnerType { get; set; } = "exam"; // exam, assignment
+
+    [Required]
+    [MaxLength(64)]
+    public string OwnerId { get; set; } = string.Empty;
+
+    public int OrderIndex { get; set; } = 0;
+
+    [Required]
+    [MaxLength(32)]
+    public string QuestionType { get; set; } = "multiple-choice"; // multiple-choice, true-false, true-false-group, short-answer, essay
+
+    [Required]
+    public string Prompt { get; set; } = string.Empty;
+
+    [MaxLength(500)]
+    public string? ImageUrl { get; set; }
+
+    [Required]
+    public string OptionsJson { get; set; } = "[]";
+
+    [Required]
+    public string CorrectAnswer { get; set; } = string.Empty;
+
+    public string? AcceptedAnswersJson { get; set; }
+
+    public double Points { get; set; } = 1.0;
+
+    public string? Explanation { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
@@ -86,8 +134,22 @@ public class ClassroomMaterial
     [MaxLength(500)]
     public string StoragePathOrUrl { get; set; } = string.Empty;
 
+    [Required]
+    [MaxLength(32)]
+    public string MaterialType { get; set; } = "file"; // file, lecture, link
+
+    [MaxLength(1000)]
+    public string? Description { get; set; }
+
+    public string? ContentHtml { get; set; }
+
+    [Required]
+    [MaxLength(32)]
+    public string Status { get; set; } = "published"; // draft, published, revoked
+
     public bool IsRevoked { get; set; } = false;
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 
 [Table("classroom_announcements")]

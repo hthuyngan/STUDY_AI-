@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { BookOpen, CalendarDays, Download, ExternalLink, FileText, RefreshCw, Search, Users, X } from 'lucide-react'
 import { authenticatedFetch } from '../auth'
 import { contentRequest } from '../content/contentApi'
+import RichMathHtmlRenderer from '../content/RichMathHtmlRenderer'
 import { EmptyState, ErrorState, PageHeader } from './studentShared'
 
 type Course = {
@@ -31,7 +32,7 @@ type CourseGrade = { assignmentId: string; assignmentTitle: string; score: numbe
 type CourseWorkspace = {
   courseId: string; title: string; enrollmentStatus: string
   notices: { id: string; title: string; body: string; isPinned: boolean; createdAt: string }[]
-  materials: { id: string; title: string; category: string; fileName: string; storagePathOrUrl: string }[]
+  materials: { id: string; title: string; category: string; materialType?: string; description?: string | null; fileName: string; storagePathOrUrl: string }[]
   assignments: { id: string; title: string; description?: string | null; dueDate: string; maxScore: number; status: string; submissionStatus?: string | null; score?: number | null; feedback?: string | null }[]
   exams: { id: string; title: string; openAt?: string | null; closeAt?: string | null; durationMinutes: number; resultsPublished: boolean }[]
   examResults: { examId: string; examTitle: string; attemptNumber: number; score: number; maxScore: number; completedAt: string }[]
@@ -96,6 +97,8 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
   const [workspaceError, setWorkspaceError] = useState('')
   const [downloadingMaterialId, setDownloadingMaterialId] = useState<string | null>(null)
   const [materialDownloadError, setMaterialDownloadError] = useState<{ courseId: string; message: string } | null>(null)
+  const [readingLecture, setReadingLecture] = useState<{ title: string; description?: string | null; contentHtml?: string | null; updatedAt?: string } | null>(null)
+  const [lectureLoading, setLectureLoading] = useState(false)
   const [clockNow, setClockNow] = useState(() => Date.now())
   const courseDialogRef = useRef<HTMLElement>(null)
   const previousFocusRef = useRef<HTMLElement | null>(null)
@@ -299,6 +302,22 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
     } finally { setDownloadingMaterialId(null) }
   }
 
+  const openLectureReader = async (material: CourseWorkspace['materials'][number]) => {
+    if (!selected || lectureLoading) return
+    setLectureLoading(true)
+    setMaterialDownloadError(null)
+    try {
+      const detail = await contentRequest<{ title: string; description?: string | null; contentHtml?: string | null; updatedAt?: string }>(
+        `/api/v1/learner/workspace/courses/${encodeURIComponent(selected.id)}/materials/${encodeURIComponent(material.id)}`
+      )
+      setReadingLecture(detail)
+    } catch (e) {
+      setMaterialDownloadError({ courseId: selected.id, message: e instanceof Error ? e.message : 'Không thể mở bài giảng.' })
+    } finally {
+      setLectureLoading(false)
+    }
+  }
+
   return (
     <div className="student-page">
       <PageHeader
@@ -420,7 +439,7 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
               <p className="student-muted">Trạng thái đăng ký: {workspace.enrollmentStatus === 'settled' ? 'Đã hoàn tất' : 'Đã đăng ký'}</p>
               <nav aria-label="Đi đến nội dung khóa học" className="student-course-jump">{[['notices', 'Thông báo', workspace.notices.length], ['materials', 'Học liệu', workspace.materials.length], ['assignments', 'Bài tập', workspace.assignments.length], ['exams', 'Kiểm tra', workspace.exams.length]].map(([id, label, count]) => <button key={id} type="button" className="cm-btn cm-btn-sm" onClick={() => courseDialogRef.current?.querySelector<HTMLElement>(`[data-course-section="${id}"]`)?.focus()}>{label} <span aria-hidden="true">{count}</span></button>)}</nav>
               <section data-course-section="notices" tabIndex={-1}><h3>Thông báo ({workspace.notices.length})</h3>{workspace.notices.length ? workspace.notices.map(item => <article key={item.id}><h4>{item.isPinned ? '📌 ' : ''}{item.title}</h4><p style={{ whiteSpace: 'pre-wrap' }}>{item.body}</p><small>{fmtDate(item.createdAt)}</small></article>) : <p className="student-muted">Chưa có thông báo.</p>}</section>
-              <section data-course-section="materials" tabIndex={-1} className="student-course-materials"><h3>Học liệu ({workspace.materials.length})</h3><p className="student-muted">Tài liệu và liên kết được giáo viên chia sẻ trong khóa học này.</p>{materialDownloadError?.courseId === selected.id && <p role="alert" className="cm-alert cm-alert-error">{materialDownloadError.message}</p>}{downloadingMaterialId && <p role="status">Đang tải học liệu…</p>}{workspace.materials.length ? <ul className="student-course-material-list">{workspace.materials.map(item => <li key={item.id}><span className="student-course-material-icon"><FileText size={18} aria-hidden="true" /></span><div><strong>{item.title}</strong><small>{item.category === 'external_link' ? 'Liên kết ngoài' : item.fileName || 'Tài liệu khóa học'}</small></div>{item.category === 'external_link' ? item.storagePathOrUrl.startsWith('https://') ? <a className="cm-btn cm-btn-sm" href={item.storagePathOrUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Mở liên kết</a> : <span className="student-muted">Liên kết không khả dụng</span> : <button type="button" className="cm-btn cm-btn-sm" disabled={downloadingMaterialId !== null} aria-busy={downloadingMaterialId === item.id} onClick={() => void downloadMaterial(item)}><Download size={14} /> {downloadingMaterialId === item.id ? 'Đang tải…' : 'Tải xuống'}</button>}</li>)}</ul> : <p className="student-muted">Giáo viên chưa chia sẻ học liệu.</p>}</section>
+              <section data-course-section="materials" tabIndex={-1} className="student-course-materials"><h3>Học liệu ({workspace.materials.length})</h3><p className="student-muted">Bài giảng trực tuyến, tài liệu và liên kết được giáo viên chia sẻ trong khóa học này.</p>{materialDownloadError?.courseId === selected.id && <p role="alert" className="cm-alert cm-alert-error">{materialDownloadError.message}</p>}{(downloadingMaterialId || lectureLoading) && <p role="status">Đang tải học liệu…</p>}{workspace.materials.length ? <ul className="student-course-material-list">{workspace.materials.map(item => <li key={item.id}><span className="student-course-material-icon"><FileText size={18} aria-hidden="true" /></span><div><strong>{item.title}</strong><small>{item.materialType === 'lecture' ? (item.description || 'Bài giảng trực tuyến') : item.category === 'external_link' ? 'Liên kết ngoài' : item.fileName || 'Tài liệu khóa học'}</small></div>{item.materialType === 'lecture' ? <button type="button" className="cm-btn cm-btn-primary cm-btn-sm" disabled={lectureLoading} onClick={() => void openLectureReader(item)}><BookOpen size={14} /> Đọc bài giảng</button> : item.category === 'external_link' ? item.storagePathOrUrl.startsWith('https://') ? <a className="cm-btn cm-btn-sm" href={item.storagePathOrUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Mở liên kết</a> : <span className="student-muted">Liên kết không khả dụng</span> : <button type="button" className="cm-btn cm-btn-sm" disabled={downloadingMaterialId !== null} aria-busy={downloadingMaterialId === item.id} onClick={() => void downloadMaterial(item)}><Download size={14} /> {downloadingMaterialId === item.id ? 'Đang tải…' : 'Tải xuống'}</button>}</li>)}</ul> : <p className="student-muted">Giáo viên chưa chia sẻ học liệu.</p>}</section>
               <section data-course-section="assignments" tabIndex={-1}><h3>Bài tập ({workspace.assignments.length})</h3>{workspace.assignments.length ? <ul>{workspace.assignments.map(item => <li key={item.id}><strong>{item.title}</strong> · Hạn {fmtDate(item.dueDate)} · {submissionLabel(item.submissionStatus)}{item.score != null && ` · ${item.score}/${item.maxScore}`}{item.feedback && <p>{item.feedback}</p>}{item.description && <p>{item.description}</p>}{openAssignment && <button type="button" className="cm-btn cm-btn-sm" aria-label={`${assignmentActionLabel(item.submissionStatus)} · ${item.title}`} onClick={() => openAssignment(item.id)}>{assignmentActionLabel(item.submissionStatus)}</button>}</li>)}</ul> : <p className="student-muted">Chưa có bài tập.</p>}</section>
               <section data-course-section="exams" tabIndex={-1}><h3>Kiểm tra ({workspace.exams.length})</h3>{workspace.exams.length ? <ul>{workspace.exams.map(item => { const windowState = examWindowState(item, clockNow); return <li key={item.id}><strong>{item.title}</strong> · {fmtDateTime(item.openAt)} – {fmtDateTime(item.closeAt)} · {item.durationMinutes} phút · {windowState.label} · {item.resultsPublished ? 'Đã công bố kết quả' : 'Chưa công bố kết quả'}{openExams && <button type="button" className="cm-btn cm-btn-sm" aria-label={`Kiểm tra ${item.title}: ${windowState.label}`} disabled={!windowState.available} onClick={() => openExams(item.id, selected.id)}>{windowState.available ? 'Mở bài kiểm tra này' : windowState.label}</button>}</li> })}</ul> : <p className="student-muted">Chưa có bài kiểm tra.</p>}{workspace.examResults.length > 0 && <><h4>Kết quả kiểm tra đã công bố</h4><ul>{workspace.examResults.map((result, index) => <li key={`${result.examId}-${result.attemptNumber}-${index}`}><strong>{result.examTitle}</strong> · Lần {result.attemptNumber}: {result.score}/{result.maxScore} · {fmtDate(result.completedAt)}</li>)}</ul></>}</section>
             </div>}
@@ -438,6 +457,23 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
             {!workspace && !selectedIsEnrolled && <button type="button" className="cm-btn cm-btn-primary" disabled={enrolling || !!notice || enrollmentClosed(selected) || courseIsFull(selected) || (walletBalance !== null && selected.priceVnd > walletBalance)} onClick={() => void enroll()}>
               {enrolling ? 'Đang đăng ký…' : selected.priceVnd > 0 ? 'Đăng ký và thanh toán bằng ví' : 'Đăng ký miễn phí'}
             </button>}
+          </section>
+        </div>
+      )}
+      {readingLecture && (
+        <div className="student-modal-backdrop" role="presentation" onClick={e => { if (e.target === e.currentTarget) setReadingLecture(null) }}>
+          <section className="student-surface student-course-detail" role="dialog" aria-modal="true" aria-label={readingLecture.title} style={{ maxWidth: 860 }}>
+            <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 16 }}>
+              <div>
+                <span className="student-eyebrow">BÀI GIẢNG TRỰC TUYẾN</span>
+                <h2 style={{ margin: '4px 0' }}>{readingLecture.title}</h2>
+                {readingLecture.description && <p className="student-muted">{readingLecture.description}</p>}
+              </div>
+              <button type="button" className="cm-btn cm-btn-sm" onClick={() => setReadingLecture(null)} aria-label="Đóng bài giảng"><X size={16} /> Đóng</button>
+            </header>
+            <div className="student-lecture-reader-body">
+              <RichMathHtmlRenderer html={readingLecture.contentHtml} />
+            </div>
           </section>
         </div>
       )}

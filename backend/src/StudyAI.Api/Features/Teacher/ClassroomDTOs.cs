@@ -87,6 +87,7 @@ public class AssignmentDto
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
     public SubmissionDto? MySubmission { get; set; }
+    public List<TeacherAssessmentQuestionDto> Questions { get; set; } = new();
 }
 
 public class CreateAssignmentRequestDto
@@ -96,6 +97,8 @@ public class CreateAssignmentRequestDto
     public string? Instructions { get; set; }
     public DateTimeOffset DueDate { get; set; }
     public double MaxScore { get; set; } = 10.0;
+    public string? Status { get; set; }
+    public List<TeacherAssessmentQuestionDto>? Questions { get; set; }
 }
 
 public class UpdateAssignmentRequestDto
@@ -106,6 +109,7 @@ public class UpdateAssignmentRequestDto
     public DateTimeOffset? DueDate { get; set; }
     public double? MaxScore { get; set; }
     public string? Status { get; set; }
+    public List<TeacherAssessmentQuestionDto>? Questions { get; set; }
 }
 
 public class SubmissionDto
@@ -117,6 +121,10 @@ public class SubmissionDto
     public string? StudentName { get; set; }
     public string? StudentEmail { get; set; }
     public string Content { get; set; } = string.Empty;
+    public string? AnswersJson { get; set; }
+    public string? QuestionGradesJson { get; set; }
+    public string? AttachmentUrl { get; set; }
+    public string? AttachmentName { get; set; }
     public DateTimeOffset SubmittedAt { get; set; }
     public string Status { get; set; } = "submitted";
     public double? Score { get; set; }
@@ -128,11 +136,15 @@ public class SubmissionDto
 public class CreateSubmissionRequestDto
 {
     public string Content { get; set; } = string.Empty;
-    public bool SaveAsDraft { get; set; }
+    public bool SaveAsDraft { get; set; } = false;
+    public string? AnswersJson { get; set; }
+    public string? AttachmentUrl { get; set; }
+    public string? AttachmentName { get; set; }
 }
 
 public class GradeSubmissionRequestDto
 {
     public double Score { get; set; }
     public string? Feedback { get; set; }
+    public string? QuestionGradesJson { get; set; }
 }

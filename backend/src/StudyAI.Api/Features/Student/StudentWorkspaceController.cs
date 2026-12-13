@@ -46,6 +46,11 @@ public class StudentWorkspaceController : ControllerBase
     public async Task<ActionResult<StudentCourseWorkspaceDto>> GetCourseWorkspace(string courseId, CancellationToken ct)
         => Ok(await _service.GetCourseWorkspaceAsync(RequireUserId(), courseId, ct));
 
+    [HttpGet("courses/{courseId}/materials/{materialId}")]
+    [Authorize(Roles = "learner")]
+    public async Task<ActionResult<StudentCourseMaterialDetailDto>> GetCourseMaterialDetail(string courseId, string materialId, CancellationToken ct)
+        => Ok(await _service.GetCourseMaterialDetailAsync(RequireUserId(), courseId, materialId, ct));
+
     [HttpGet("courses/{courseId}/materials/{materialId}/download")]
     [Authorize(Roles = "learner")]
     public async Task<IActionResult> DownloadCourseMaterial(string courseId, string materialId, CancellationToken ct)

@@ -1,21 +1,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, BookOpen, Check, Download, ExternalLink, RefreshCw, Trash2, UploadCloud } from 'lucide-react'
+import {
+  AlertTriangle, BookOpen, Check, ChevronLeft, ChevronRight, Download, Edit3,
+  ExternalLink, FileText, PenLine, Plus, RefreshCw, Search, Send, Trash2, UploadCloud, X,
+} from 'lucide-react'
 import { authenticatedFetch } from '../auth'
-import { contentRequest, expectArray } from '../content/contentApi'
+import { contentRequest, expectArray, expectPaged } from '../content/contentApi'
 import { teacherStatusClass, teacherStatusLabel } from './teacherStatus'
+import { useTeacherModalLock } from './useTeacherModalLock'
 
 interface MaterialItem {
   id: string
   classroomId?: string | null
   courseId?: string | null
+  courseName?: string | null
   title: string
   category: string
+  materialType?: string
+  description?: string | null
+  status?: string
   fileName: string
   mimeType: string
   fileSizeBytes: number
   storagePathOrUrl?: string
   isRevoked: boolean
   createdAt: string
+  updatedAt?: string
 }
 interface CourseRef { id: string; title: string; status: string }
 interface AssessmentSourceItem {
@@ -32,17 +41,37 @@ const sizeLabel = (size: number) => size < 1024 * 1024 ? `${Math.max(1, Math.rou
 const dateLabel = (value: string) => Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' }).format(new Date(value)) : '—'
 const categoryLabel = (value: string) => ({ lecture_note: 'Bài giảng', worksheet: 'Phiếu bài tập', reference: 'Tài liệu tham khảo', external_link: 'Liên kết ngoài' }[value] ?? value)
 
-export default function TeacherMaterialsPage({ initialCourseId }: { initialCourseId?: string } = {}) {
+export default function TeacherMaterialsPage({
+  initialCourseId,
+  onCreateLecture,
+  onEditLecture,
+}: {
+  initialCourseId?: string
+  onCreateLecture?: (courseId?: string) => void
+  onEditLecture?: (materialId: string) => void
+} = {}) {
   const requestedCourseId = initialCourseId ?? new URLSearchParams(location.search).get('courseId') ?? ''
   const [materials, setMaterials] = useState<MaterialItem[]>([])
+  const [total, setTotal] = useState(0)
+  const [page, setPage] = useState(1)
+  const pageSize = 15
   const [courses, setCourses] = useState<CourseRef[]>([])
   const [systemSources, setSystemSources] = useState<AssessmentSourceItem[]>([])
-  const [uploadCourseId, setUploadCourseId] = useState(requestedCourseId)
-  const [filterCourseId, setFilterCourseId] = useState(requestedCourseId)
+
+  const [filterCourseId, setFilterCourseId] = useState(requestedCourseId || 'all')
+  const [filterCategory, setFilterCategory] = useState('all')
+  const [filterType, setFilterType] = useState('all')
+  const [filterStatus, setFilterStatus] = useState('all')
+  const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+
   const [loading, setLoading] = useState(true)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+
+  const [uploadOpen, setUploadOpen] = useState(false)
+  const [uploadCourseId, setUploadCourseId] = useState(requestedCourseId)
   const [file, setFile] = useState<File | null>(null)
   const [title, setTitle] = useState('')
   const [category, setCategory] = useState('lecture_note')
@@ -50,52 +79,77 @@ export default function TeacherMaterialsPage({ initialCourseId }: { initialCours
   const courseInitialized = useRef(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
+  useTeacherModalLock(uploadOpen, () => { if (!pending) setUploadOpen(false) })
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300)
+    return () => window.clearTimeout(timer)
+  }, [search])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    void (async () => {
+      try {
+        const [courseRes, sourcesRes] = await Promise.allSettled([
+          contentRequest<{ items: CourseRef[] }>('/api/v1/teacher/courses', { signal: controller.signal }),
+          contentRequest<unknown>('/api/v1/teacher/workspace/assessment-sources', { signal: controller.signal }),
+        ])
+        if (controller.signal.aborted) return
+        if (courseRes.status === 'fulfilled') {
+          const list = Array.isArray(courseRes.value?.items) ? courseRes.value.items : []
+          setCourses(list)
+          const firstApproved = list.find(course => course.status.toLowerCase() === 'approved')
+          if (!courseInitialized.current) {
+            const selectedApproved = list.find(course => course.id === requestedCourseId && course.status.toLowerCase() === 'approved')
+            setUploadCourseId(selectedApproved?.id ?? firstApproved?.id ?? '')
+            setFilterCourseId(selectedApproved?.id ?? 'all')
+            courseInitialized.current = true
+          }
+        }
+        if (sourcesRes.status === 'fulfilled') {
+          setSystemSources(expectArray<AssessmentSourceItem>(sourcesRes.value, 'học liệu hệ thống Toán 12'))
+        }
+      } catch {
+        // handled by main loader
+      }
+    })()
+    return () => controller.abort()
+  }, [requestedCourseId])
+
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)
     setError(null)
     try {
-      const [courseRes, materialRes, sourcesRes] = await Promise.allSettled([
-        contentRequest<{ items: CourseRef[] }>('/api/v1/teacher/courses', { signal }),
-        contentRequest<unknown>('/api/v1/teacher/workspace/materials', { signal }),
-        contentRequest<unknown>('/api/v1/teacher/workspace/assessment-sources', { signal }),
-      ])
+      const qs = new URLSearchParams({
+        page: String(page),
+        pageSize: String(pageSize),
+      })
+      if (filterCourseId !== 'all') qs.set('courseId', filterCourseId)
+      if (filterCategory !== 'all') qs.set('category', filterCategory)
+      if (filterType !== 'all') qs.set('materialType', filterType)
+      if (filterStatus !== 'all') qs.set('status', filterStatus)
+      if (debouncedSearch) qs.set('search', debouncedSearch)
+
+      const res = await contentRequest<unknown>(`/api/v1/teacher/workspace/materials?${qs.toString()}`, { signal })
       if (signal?.aborted) return
-
-      const errors: string[] = []
-      if (courseRes.status === 'fulfilled') {
-        const list = Array.isArray(courseRes.value?.items) ? courseRes.value.items : []
-        setCourses(list)
-        const firstApproved = list.find(course => course.status.toLowerCase() === 'approved')
-        if (!courseInitialized.current) {
-          const selectedApproved = list.find(course => course.id === requestedCourseId && course.status.toLowerCase() === 'approved')
-          setUploadCourseId(selectedApproved?.id ?? firstApproved?.id ?? '')
-          setFilterCourseId(selectedApproved?.id ?? '')
-          courseInitialized.current = true
+      const paged = expectPaged<MaterialItem>(res, 'thư viện học liệu')
+      if (paged.items.length === 0 && page > 1) {
+        const lastValid = paged.total > 0 ? Math.max(1, Math.ceil(paged.total / pageSize)) : 1
+        if (lastValid !== page) {
+          setTotal(paged.total)
+          setPage(lastValid)
+          return
         }
-      } else if (!(courseRes.reason instanceof DOMException && courseRes.reason.name === 'AbortError')) {
-        errors.push('khóa học')
       }
-
-      if (materialRes.status === 'fulfilled') {
-        setMaterials(expectArray<MaterialItem>(materialRes.value, 'thư viện học liệu'))
-      } else if (!(materialRes.reason instanceof DOMException && materialRes.reason.name === 'AbortError')) {
-        errors.push('thư viện học liệu')
-      }
-
-      if (sourcesRes.status === 'fulfilled') {
-        setSystemSources(expectArray<AssessmentSourceItem>(sourcesRes.value, 'học liệu hệ thống Toán 12'))
-      }
-
-      if (errors.length > 0) {
-        setError(`Không tải được dữ liệu: ${errors.join(', ')}.`)
-      }
+      setMaterials(paged.items)
+      setTotal(paged.total)
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
       setError(err instanceof Error ? err.message : 'Không tải được thư viện học liệu.')
     } finally {
       if (!signal?.aborted) setLoading(false)
     }
-  }, [requestedCourseId])
+  }, [page, filterCourseId, filterCategory, filterType, filterStatus, debouncedSearch])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -103,9 +157,13 @@ export default function TeacherMaterialsPage({ initialCourseId }: { initialCours
     return () => controller.abort()
   }, [load])
 
-  const visibleMaterials = useMemo(
-    () => materials.filter(item => !filterCourseId || item.courseId === filterCourseId),
-    [materials, filterCourseId]
+  const approvedCourses = useMemo(
+    () => courses.filter(c => c.status.toLowerCase() === 'approved'),
+    [courses]
+  )
+  const courseNameById = useMemo(
+    () => new Map(courses.map(c => [c.id, c.title])),
+    [courses]
   )
 
   const uploadFile = async () => {
@@ -138,7 +196,7 @@ export default function TeacherMaterialsPage({ initialCourseId }: { initialCours
       setFile(null)
       setTitle('')
       if (fileInputRef.current) fileInputRef.current.value = ''
-      setFilterCourseId(uploadCourseId)
+      setUploadOpen(false)
       setNotice('Đã tải học liệu lên khóa học.')
       await load()
     } catch (err) {
@@ -148,43 +206,53 @@ export default function TeacherMaterialsPage({ initialCourseId }: { initialCours
     }
   }
 
-  const downloadMaterial = async (material: MaterialItem) => {
-    if (pending || material.isRevoked) return
-    if (material.category === 'external_link' && material.storagePathOrUrl?.startsWith('https://')) {
-      window.open(material.storagePathOrUrl, '_blank', 'noopener,noreferrer')
-      return
+  const downloadFile = async (item: MaterialItem) => {
+    setError(null)
+    try {
+      const response = await authenticatedFetch(`/api/v1/teacher/workspace/materials/${encodeURIComponent(item.id)}/download`, new AbortController().signal)
+      if (!response.ok) throw new Error('Không thể tải tệp học liệu.')
+      const blob = await response.blob()
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = item.fileName || item.title
+      document.body.appendChild(link)
+      link.click()
+      link.remove()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể tải xuống học liệu.')
     }
+  }
+
+  const publishLecture = async (id: string) => {
+    if (pending) return
     setPending(true)
     setError(null)
-    setNotice(null)
     try {
-      const response = await authenticatedFetch(`/api/v1/teacher/workspace/materials/${encodeURIComponent(material.id)}/download`, AbortSignal.timeout(30000))
-      if (!response.ok) throw new Error(response.status === 403 ? 'Bạn không có quyền tải tệp này.' : `Không tải được tệp (${response.status}).`)
-      const objectUrl = URL.createObjectURL(await response.blob())
-      const anchor = document.createElement('a')
-      anchor.href = objectUrl
-      anchor.download = material.fileName || material.title
-      document.body.append(anchor)
-      anchor.click()
-      anchor.remove()
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000)
+      await contentRequest(`/api/v1/teacher/workspace/materials/${encodeURIComponent(id)}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'published' }),
+      })
+      setNotice('Đã xuất bản bài giảng.')
+      await load()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể tải học liệu.')
+      setError(err instanceof Error ? err.message : 'Không thể xuất bản bài giảng.')
     } finally {
       setPending(false)
     }
   }
 
-  const revokeMaterial = async (id: string) => {
+  const revoke = async (id: string) => {
     if (pending) return
     setPending(true)
     setError(null)
-    setNotice(null)
     try {
       await contentRequest(`/api/v1/teacher/workspace/materials/${encodeURIComponent(id)}`, { method: 'DELETE' })
-      setMaterials(current => current.map(item => item.id === id ? { ...item, isRevoked: true } : item))
-      setNotice('Đã thu hồi quyền truy cập học liệu.')
       setConfirmRevoke(null)
+      setNotice('Đã thu hồi học liệu khỏi khóa học.')
+      await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể thu hồi học liệu.')
     } finally {
@@ -192,226 +260,256 @@ export default function TeacherMaterialsPage({ initialCourseId }: { initialCours
     }
   }
 
-  const selectedCourseName = courses.find(course => course.id === filterCourseId)?.title
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
 
   return (
-    <div className="teacher-page teacher-materials">
+    <section className="teacher-page">
       <header className="cm-header">
         <div>
           <h1>Học liệu</h1>
-          <p>Quản lý tài liệu gắn trực tiếp với khóa học và tra cứu học liệu Toán 12 hệ thống đã xuất bản.</p>
+          <p>Soạn bài giảng trực tiếp với công thức Toán 12 hoặc tải lên tài liệu cho khóa học của bạn.</p>
         </div>
-        <button type="button" className="cm-btn" onClick={() => void load()} disabled={loading}>
-          <RefreshCw size={16} className={loading ? 'spin' : ''} /> Làm mới
-        </button>
-      </header>
-
-      {error && (
-        <div className="cm-alert cm-alert-error" role="alert">
-          <AlertTriangle size={18} />
-          <div>
-            <strong>Không thể hoàn tất thao tác</strong>
-            <div>{error}</div>
-          </div>
-        </div>
-      )}
-      {notice && (
-        <div className="cm-alert cm-alert-success" role="status">
-          <Check size={18} />
-          <div>{notice}</div>
-        </div>
-      )}
-
-      <section className="cm-card teacher-material-upload">
-        <div className="cm-card-title">Tải học liệu lên khóa học</div>
-        <div className="cm-grid-2">
-          <div className="cm-form-group">
-            <label htmlFor="material-class">Khóa học <span aria-hidden="true">*</span></label>
-            <select
-              id="material-class"
-              className="cm-select"
-              value={uploadCourseId}
-              onChange={event => setUploadCourseId(event.target.value)}
-            >
-              <option value="">Chọn khóa học</option>
-              {courses.filter(course => course.status.toLowerCase() === 'approved').map(course => <option value={course.id} key={course.id}>{course.title}</option>)}
-            </select>
-          </div>
-          <div className="cm-form-group">
-            <label htmlFor="material-title">Tên học liệu <span aria-hidden="true">*</span></label>
-            <input
-              id="material-title"
-              className="cm-input"
-              maxLength={200}
-              value={title}
-              onChange={event => setTitle(event.target.value)}
-            />
-          </div>
-          <div className="cm-form-group">
-            <label htmlFor="material-category">Loại học liệu</label>
-            <select
-              id="material-category"
-              className="cm-select"
-              value={category}
-              onChange={event => setCategory(event.target.value)}
-            >
-              <option value="lecture_note">Bài giảng</option>
-              <option value="worksheet">Phiếu bài tập</option>
-              <option value="reference">Tài liệu tham khảo</option>
-            </select>
-          </div>
-          <div className="cm-form-group">
-            <span className="teacher-file-label">Tệp (tối đa 15 MB) <span aria-hidden="true">*</span></span>
-            <label className="teacher-file-picker" htmlFor="material-file">
-              <span className="cm-btn cm-btn-sm">Chọn tệp</span>
-              <span className="teacher-file-name">{file?.name ?? 'Chưa chọn tệp'}</span>
-              <input
-                ref={fileInputRef}
-                id="material-file"
-                className="teacher-file-native"
-                type="file"
-                aria-label="Chọn tệp học liệu. PDF, PNG, JPEG, WebP, Markdown hoặc văn bản thuần; tối đa 15 MB."
-                accept=".pdf,.png,.jpg,.jpeg,.webp,.md,.txt,application/pdf,image/png,image/jpeg,image/webp,text/markdown,text/plain"
-                disabled={!uploadCourseId || pending}
-                onChange={event => {
-                  setFile(event.target.files?.[0] ?? null)
-                  setError(null)
-                }}
-              />
-            </label>
-          </div>
-        </div>
-        {file && <p className="teacher-file-meta">{file.name} · {sizeLabel(file.size)}</p>}
-        <div className="teacher-modal-actions">
+        <div className="cm-actions">
+          <button type="button" className="cm-btn" onClick={() => void load()} disabled={loading}>
+            <RefreshCw size={16} /> Làm mới
+          </button>
           <button
             type="button"
             className="cm-btn cm-btn-primary"
-            disabled={!uploadCourseId || !title.trim() || !file || pending}
-            onClick={() => void uploadFile()}
+            disabled={approvedCourses.length === 0}
+            onClick={() => onCreateLecture?.(filterCourseId !== 'all' ? filterCourseId : approvedCourses[0]?.id)}
           >
-            <UploadCloud size={16} />{pending ? 'Đang tải lên…' : 'Tải lên học liệu'}
+            <Plus size={16} /> Tạo bài giảng
           </button>
         </div>
-      </section>
+      </header>
 
-      <section className="teacher-section">
-        <div className="teacher-section-title">
-          <h2>Thư viện học liệu khóa học</h2>
-          <div className="cm-actions">
-            <select
-              className="cm-select"
-              aria-label="Lọc học liệu theo khóa học"
-              value={filterCourseId}
-              onChange={event => setFilterCourseId(event.target.value)}
-            >
-              <option value="">Tất cả khóa học</option>
-              {courses.map(course => <option value={course.id} key={course.id}>{course.title}</option>)}
-            </select>
-            <span className="teacher-result-count">{loading ? 'Đang tải…' : `${visibleMaterials.length} tài liệu`}</span>
+      {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={16} />{error}</div>}
+      {notice && <div className="cm-alert cm-alert-success" role="status"><Check size={16} />{notice}</div>}
+
+      <div className="studio-method-cards">
+        <button
+          type="button"
+          className="studio-method-card"
+          disabled={approvedCourses.length === 0}
+          onClick={() => onCreateLecture?.(filterCourseId !== 'all' ? filterCourseId : approvedCourses[0]?.id)}
+        >
+          <span className="studio-method-icon"><PenLine size={20} /></span>
+          <div>
+            <strong>Soạn bài giảng</strong>
+            <p>Tạo nội dung trực tiếp, chèn công thức toán học LaTeX, bảng biểu, hình ảnh và ví dụ minh họa.</p>
           </div>
+        </button>
+
+        <button
+          type="button"
+          className="studio-method-card"
+          disabled={approvedCourses.length === 0}
+          onClick={() => { setError(null); setUploadOpen(true) }}
+        >
+          <span className="studio-method-icon"><UploadCloud size={20} /></span>
+          <div>
+            <strong>Tải lên học liệu</strong>
+            <p>Tải lên tài liệu PDF, hình ảnh minh họa, Markdown hoặc văn bản thuần (tối đa 15 MB).</p>
+          </div>
+        </button>
+      </div>
+
+      <div className="cm-panel">
+        <div className="cm-filters studio-filters-row">
+          <label className="cm-search">
+            <Search size={16} />
+            <input
+              value={search}
+              onChange={e => { setSearch(e.target.value); setPage(1) }}
+              placeholder="Tìm kiếm học liệu…"
+            />
+          </label>
+          <select className="cm-select" value={filterCourseId} onChange={e => { setFilterCourseId(e.target.value); setPage(1) }}>
+            <option value="all">Tất cả khóa học</option>
+            {courses.map(course => <option key={course.id} value={course.id}>{course.title}</option>)}
+          </select>
+          <select className="cm-select" value={filterType} onChange={e => { setFilterType(e.target.value); setPage(1) }}>
+            <option value="all">Tất cả phương thức</option>
+            <option value="lecture">Bài giảng soạn trực tiếp</option>
+            <option value="file">Tệp tải lên</option>
+          </select>
+          <select className="cm-select" value={filterCategory} onChange={e => { setFilterCategory(e.target.value); setPage(1) }}>
+            <option value="all">Tất cả phân loại</option>
+            <option value="lecture_note">Bài giảng</option>
+            <option value="worksheet">Phiếu bài tập</option>
+            <option value="reference">Tài liệu tham khảo</option>
+          </select>
+          <select className="cm-select" value={filterStatus} onChange={e => { setFilterStatus(e.target.value); setPage(1) }}>
+            <option value="all">Tất cả trạng thái</option>
+            <option value="published">Đã xuất bản</option>
+            <option value="draft">Bản nháp</option>
+            <option value="revoked">Đã thu hồi</option>
+          </select>
         </div>
-        {selectedCourseName && <p className="teacher-muted">Đang xem học liệu của khóa học {selectedCourseName}.</p>}
-        <div className="cm-table-wrap">
-          <table className="cm-table teacher-material-table">
-            <thead>
-              <tr>
-                <th>Tên học liệu</th>
-                <th>Tệp</th>
-                <th>Loại</th>
-                <th>Dung lượng</th>
-                <th>Đã thêm</th>
-                <th>Trạng thái</th>
-                <th>Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr><td colSpan={7}>Đang tải học liệu…</td></tr>
-              ) : visibleMaterials.length === 0 ? (
-                <tr><td colSpan={7}>{materials.length ? 'Khóa học này chưa có học liệu.' : 'Chưa có học liệu. Chọn khóa học và tải tài liệu đầu tiên lên.'}</td></tr>
-              ) : (
-                visibleMaterials.map(item => (
-                  <tr key={item.id}>
-                    <td><strong>{item.title}</strong></td>
-                    <td>{item.fileName}</td>
-                    <td>{categoryLabel(item.category)}</td>
-                    <td>{item.category === 'external_link' ? 'Liên kết' : sizeLabel(item.fileSizeBytes)}</td>
-                    <td>{dateLabel(item.createdAt)}</td>
-                    <td>
-                      <span className={`cm-badge ${teacherStatusClass(item.isRevoked ? 'revoked' : 'active')}`}>
-                        {teacherStatusLabel(item.isRevoked ? 'revoked' : 'active')}
+
+        {loading ? (
+          <p style={{ padding: '16px 0' }}>Đang tải thư viện học liệu…</p>
+        ) : materials.length === 0 ? (
+          <div className="cm-empty">
+            Chưa có học liệu phù hợp. Hãy soạn bài giảng mới hoặc tải tệp lên khóa học.
+          </div>
+        ) : (
+          <>
+            <div className="studio-material-list">
+              {materials.map(item => {
+                const isLecture = item.materialType === 'lecture'
+                const effectiveStatus = item.isRevoked ? 'revoked' : (item.status || 'published')
+                const courseTitle = item.courseName || (item.courseId ? courseNameById.get(item.courseId) : null) || 'Khóa học'
+                return (
+                  <article key={item.id} className="studio-material-row">
+                    <div className="studio-material-main">
+                      <span className="studio-material-icon">
+                        {isLecture ? <PenLine size={18} /> : <FileText size={18} />}
                       </span>
-                    </td>
-                    <td>
+                      <div>
+                        <strong>{item.title}</strong>
+                        <p className="studio-material-sub">
+                          {isLecture ? 'Bài giảng soạn trực tiếp' : `Tệp · ${sizeLabel(item.fileSizeBytes)}`}
+                          {' · '}{categoryLabel(item.category)}
+                          {' · '}{courseTitle}
+                          {' · '}{dateLabel(item.updatedAt || item.createdAt)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="studio-material-right">
+                      <span className={`cm-badge ${teacherStatusClass(effectiveStatus)}`}>
+                        {teacherStatusLabel(effectiveStatus)}
+                      </span>
                       <div className="cm-actions">
-                        {!item.isRevoked && (
-                          <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => void downloadMaterial(item)}>
-                            {item.category === 'external_link' ? <><ExternalLink size={14} /> Mở liên kết</> : <><Download size={14} /> Tải xuống</>}
+                        {isLecture ? (
+                          <>
+                            <button type="button" className="cm-btn cm-btn-sm" onClick={() => onEditLecture?.(item.id)}>
+                              <Edit3 size={14} /> Chỉnh sửa
+                            </button>
+                            {effectiveStatus === 'draft' && (
+                              <button type="button" className="cm-btn cm-btn-primary cm-btn-sm" disabled={pending} onClick={() => void publishLecture(item.id)}>
+                                <Send size={14} /> Xuất bản
+                              </button>
+                            )}
+                          </>
+                        ) : item.category === 'external_link' && item.storagePathOrUrl ? (
+                          <a className="cm-btn cm-btn-sm" href={item.storagePathOrUrl} target="_blank" rel="noopener noreferrer">
+                            <ExternalLink size={14} /> Mở liên kết
+                          </a>
+                        ) : (
+                          <button type="button" className="cm-btn cm-btn-sm" onClick={() => void downloadFile(item)}>
+                            <Download size={14} /> Tải về
                           </button>
                         )}
-                        {!item.isRevoked && (confirmRevoke === item.id ? (
-                          <>
-                            <button type="button" className="cm-btn cm-btn-sm cm-btn-danger" disabled={pending} onClick={() => void revokeMaterial(item.id)}>
-                              Xác nhận thu hồi
+                        {!item.isRevoked && (
+                          confirmRevoke === item.id ? (
+                            <>
+                              <button type="button" className="cm-btn cm-btn-danger cm-btn-sm" disabled={pending} onClick={() => void revoke(item.id)}>Xác nhận</button>
+                              <button type="button" className="cm-btn cm-btn-sm" onClick={() => setConfirmRevoke(null)}>Hủy</button>
+                            </>
+                          ) : (
+                            <button type="button" className="cm-btn cm-btn-sm" onClick={() => setConfirmRevoke(item.id)} aria-label="Thu hồi học liệu">
+                              <Trash2 size={14} />
                             </button>
-                            <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => setConfirmRevoke(null)}>
-                              Huỷ
-                            </button>
-                          </>
-                        ) : (
-                          <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => setConfirmRevoke(item.id)}>
-                            <Trash2 size={14} /> Thu hồi
-                          </button>
-                        ))}
+                          )
+                        )}
                       </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+
+            <div className="cm-pagination">
+              <span>Hiển thị {materials.length} / {total} học liệu</span>
+              <div className="cm-actions">
+                <button type="button" className="cm-btn cm-btn-sm" disabled={page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}>
+                  <ChevronLeft size={14} /> Trước
+                </button>
+                <span>Trang {page} / {totalPages}</span>
+                <button type="button" className="cm-btn cm-btn-sm" disabled={page >= totalPages} onClick={() => setPage(p => Math.min(totalPages, p + 1))}>
+                  Sau <ChevronRight size={14} />
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      <section className="cm-panel">
+        <div className="teacher-panel-head">
+          <div>
+            <h2>Học liệu hệ thống Toán 12 đã xuất bản</h2>
+            <p>Nguồn bài học và đề mẫu chính thức do Content Manager phát hành cho Toán 12 GDPT 2018.</p>
+          </div>
+          <BookOpen size={18} aria-hidden="true" />
         </div>
+        {systemSources.length === 0 ? (
+          <div className="cm-empty">Chưa có học liệu hệ thống Toán 12 nào được xuất bản.</div>
+        ) : (
+          <div className="teacher-list">
+            {systemSources.slice(0, 8).map(source => (
+              <article key={source.id} className="teacher-list-item">
+                <div>
+                  <strong>{source.title}</strong>
+                  <p>{source.lessonTitle || 'Chuyên đề Toán 12'} · {source.questionCount} câu · {source.durationMinutes} phút</p>
+                </div>
+                <span className="cm-badge cm-badge-success">Đã xuất bản</span>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
-      <section className="cm-card teacher-section">
-        <div className="cm-card-title">
-          <span><BookOpen size={16} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />Học liệu hệ thống Toán 12 đã xuất bản</span>
-          <span className="cm-badge cm-badge-success">{systemSources.length} nguồn sẵn sàng</span>
+      {uploadOpen && (
+        <div className="cm-modal-backdrop" role="dialog" aria-modal="true" aria-label="Tải lên học liệu">
+          <div className="cm-modal" style={{ maxWidth: 540 }}>
+            <div className="cm-modal-header">
+              <h2>Tải lên học liệu</h2>
+              <button type="button" className="cm-btn cm-btn-sm" disabled={pending} onClick={() => setUploadOpen(false)} aria-label="Đóng">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="cm-form">
+              <label className="cm-field">
+                <span>Khóa học *</span>
+                <select className="cm-select" value={uploadCourseId} onChange={e => setUploadCourseId(e.target.value)}>
+                  {approvedCourses.length === 0 && <option value="">Chưa có khóa học đã duyệt</option>}
+                  {approvedCourses.map(course => <option key={course.id} value={course.id}>{course.title}</option>)}
+                </select>
+              </label>
+              <label className="cm-field">
+                <span>Tên học liệu *</span>
+                <input className="cm-input" maxLength={200} value={title} onChange={e => setTitle(e.target.value)} placeholder="Ví dụ: Đề cương ôn tập chương 1" />
+              </label>
+              <label className="cm-field">
+                <span>Phân loại</span>
+                <select className="cm-select" value={category} onChange={e => setCategory(e.target.value)}>
+                  <option value="lecture_note">Bài giảng</option>
+                  <option value="worksheet">Phiếu bài tập</option>
+                  <option value="reference">Tài liệu tham khảo</option>
+                </select>
+              </label>
+              <label className="cm-field">
+                <span>Chọn tệp (PDF, PNG, JPEG, WebP, Markdown, TXT · tối đa 15 MB) *</span>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".pdf,.png,.jpg,.jpeg,.webp,.md,.txt"
+                  onChange={e => setFile(e.target.files?.[0] ?? null)}
+                />
+              </label>
+            </div>
+            <div className="cm-actions" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
+              <button type="button" className="cm-btn" disabled={pending} onClick={() => setUploadOpen(false)}>Hủy</button>
+              <button type="button" className="cm-btn cm-btn-primary" disabled={pending || !file || !uploadCourseId || !title.trim()} onClick={() => void uploadFile()}>
+                <UploadCloud size={16} /> {pending ? 'Đang tải lên…' : 'Tải lên'}
+              </button>
+            </div>
+          </div>
         </div>
-        <p className="teacher-muted" style={{ marginBottom: 12 }}>
-          Chỉ hiển thị các bộ đề mẫu Toán 12 đã xuất bản và đạt chuẩn từ Content Manager (bản nháp/chưa xuất bản được ẩn tự động).
-        </p>
-        <div className="cm-table-wrap">
-          <table className="cm-table">
-            <thead>
-              <tr>
-                <th>Đề mẫu hệ thống</th>
-                <th>Bài học Toán 12</th>
-                <th>Số câu hỏi</th>
-                <th>Thời lượng</th>
-                <th>Trạng thái</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr><td colSpan={5}>Đang tải học liệu hệ thống…</td></tr>
-              ) : systemSources.length === 0 ? (
-                <tr><td colSpan={5}>Chưa có bộ đề Toán 12 hệ thống nào được xuất bản.</td></tr>
-              ) : (
-                systemSources.map(src => (
-                  <tr key={src.id}>
-                    <td><strong>{src.title}</strong></td>
-                    <td>{src.lessonTitle || '—'}</td>
-                    <td>{src.questionCount} câu</td>
-                    <td>{src.durationMinutes} phút</td>
-                    <td><span className="cm-badge cm-badge-success">Đã xuất bản</span></td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </div>
+      )}
+    </section>
   )
 }

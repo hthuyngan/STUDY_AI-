@@ -29,6 +29,8 @@ public class AssessmentAttempt
     public int SchemaVersion { get; set; } = 1;
     public bool IsFinalized { get; set; } = false;
     public DateTimeOffset? FinalizedAt { get; set; }
+    public string GradingStatus { get; set; } = "auto_graded"; // auto_graded, pending_review, graded
+    public string? TeacherFeedback { get; set; }
     public byte[] RowVersion { get; set; } = Array.Empty<byte>();
 
     public ICollection<AssessmentResponse> Responses { get; set; } = new List<AssessmentResponse>();

@@ -226,6 +226,10 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
                     AssignmentTitle = assignment.Title,
                     StudentId = mySub.StudentId,
                     Content = mySub.Content,
+                    AnswersJson = mySub.AnswersJson,
+                    QuestionGradesJson = mySub.QuestionGradesJson,
+                    AttachmentUrl = mySub.AttachmentUrl,
+                    AttachmentName = mySub.AttachmentName,
                     SubmittedAt = mySub.SubmittedAt,
                     Status = mySub.Status,
                     Score = mySub.Score,
@@ -235,6 +239,23 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
                 };
             }
         }
+
+        var rawQuestions = await _db.TeacherAssessmentQuestions.AsNoTracking()
+            .Where(q => q.OwnerType == "assignment" && q.OwnerId == assignment.Id)
+            .OrderBy(q => q.OrderIndex)
+            .ToListAsync(cancellationToken);
+        var hideSolutions = !IsTeacherRole(userRole) && mySubmissionDto?.Status != "graded";
+        var questionDtos = rawQuestions.Select(q =>
+        {
+            var dtoQ = TeacherWorkspaceService.ToQuestionDto(q);
+            if (hideSolutions)
+            {
+                dtoQ.CorrectAnswer = string.Empty;
+                dtoQ.AcceptedAnswers = new List<string>();
+                dtoQ.Explanation = null;
+            }
+            return dtoQ;
+        }).ToList();
 
         return new AssignmentDto
         {
@@ -261,6 +282,7 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
             CreatedAt = assignment.CreatedAt,
             UpdatedAt = assignment.UpdatedAt,
             MySubmission = mySubmissionDto,
+            Questions = questionDtos,
         };
     }
 
@@ -360,21 +382,33 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
 
         var teacher = await _db.Users.FindAsync(new object[] { userId }, cancellationToken);
         var now = _clock.UtcNow;
+        var desiredStatus = string.Equals(dto.Status, "draft", StringComparison.OrdinalIgnoreCase) ? "draft" : "active";
+        var effectiveMax = dto.Questions != null && dto.Questions.Count > 0 && dto.MaxScore <= 0
+            ? Math.Round(dto.Questions.Sum(q => q.Points > 0 ? q.Points : 1.0), 2)
+            : dto.MaxScore;
+        var assignmentId = $"asg-{Guid.NewGuid():N}"[..12];
         var assignment = new Assignment
         {
-            Id = $"asg-{Guid.NewGuid():N}"[..12],
+            Id = assignmentId,
             CourseId = course.Id,
             Title = dto.Title.Trim(),
             Description = dto.Description?.Trim(),
             Instructions = dto.Instructions?.Trim(),
             DueDate = dto.DueDate == default ? now.AddDays(7) : dto.DueDate,
-            MaxScore = dto.MaxScore,
-            Status = "active",
+            MaxScore = effectiveMax,
+            Status = desiredStatus,
             CreatedByTeacherId = userId,
             CreatedAt = now,
             UpdatedAt = now,
         };
         _db.Assignments.Add(assignment);
+        var savedQuestions = new List<TeacherAssessmentQuestionDto>();
+        if (dto.Questions != null && dto.Questions.Count > 0)
+        {
+            var entities = TeacherWorkspaceService.BuildQuestionEntities("assignment", assignmentId, dto.Questions, now);
+            _db.TeacherAssessmentQuestions.AddRange(entities);
+            savedQuestions = entities.Select(TeacherWorkspaceService.ToQuestionDto).ToList();
+        }
         await _db.SaveChangesAsync(cancellationToken);
 
         return new AssignmentDto
@@ -396,6 +430,7 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
             TotalStudents = await _db.CourseEnrollments.CountAsync(e => e.CourseId == course.Id && (e.Status == "active" || e.Status == "settled"), cancellationToken),
             CreatedAt = assignment.CreatedAt,
             UpdatedAt = assignment.UpdatedAt,
+            Questions = savedQuestions,
         };
     }
 
@@ -435,7 +470,24 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
         if (!string.IsNullOrWhiteSpace(dto.Status)) assignment.Status = dto.Status.Trim();
 
         assignment.UpdatedAt = _clock.UtcNow;
+        if (dto.Questions != null)
+        {
+            var existingQs = await _db.TeacherAssessmentQuestions
+                .Where(q => q.OwnerType == "assignment" && q.OwnerId == assignment.Id)
+                .ToListAsync(cancellationToken);
+            _db.TeacherAssessmentQuestions.RemoveRange(existingQs);
+            if (dto.Questions.Count > 0)
+            {
+                var entities = TeacherWorkspaceService.BuildQuestionEntities("assignment", assignment.Id, dto.Questions, assignment.UpdatedAt);
+                _db.TeacherAssessmentQuestions.AddRange(entities);
+            }
+        }
         await _db.SaveChangesAsync(cancellationToken);
+
+        var updatedQs = await _db.TeacherAssessmentQuestions.AsNoTracking()
+            .Where(q => q.OwnerType == "assignment" && q.OwnerId == assignment.Id)
+            .OrderBy(q => q.OrderIndex)
+            .ToListAsync(cancellationToken);
 
         return new AssignmentDto
         {
@@ -453,6 +505,7 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
             TotalStudents = await _db.CourseEnrollments.CountAsync(e => e.CourseId == assignment.CourseId && (e.Status == "active" || e.Status == "settled"), cancellationToken),
             CreatedAt = assignment.CreatedAt,
             UpdatedAt = assignment.UpdatedAt,
+            Questions = updatedQs.Select(TeacherWorkspaceService.ToQuestionDto).ToList(),
         };
     }
 

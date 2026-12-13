@@ -58,6 +58,7 @@ public interface IApplicationDbContext
     DbSet<AiKnowledgeChunk> AiKnowledgeChunks { get; }
     DbSet<ContentErrorReport> ContentErrorReports { get; }
     DbSet<TeacherExam> TeacherExams { get; }
+    DbSet<TeacherAssessmentQuestion> TeacherAssessmentQuestions { get; }
     DbSet<ClassroomMaterial> ClassroomMaterials { get; }
     DbSet<ClassroomAnnouncement> ClassroomAnnouncements { get; }
     DbSet<SubscriptionPlan> SubscriptionPlans { get; }

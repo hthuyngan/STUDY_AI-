@@ -65,7 +65,7 @@ export const sendAiMessage = (id: string, message: string, lessonId?: string | n
 export const getAssignments = (signal: AbortSignal) => request<Assignment[]>('assignments', signal)
 export const getAssignmentsPaged = (params: { page: number; pageSize: number }, signal: AbortSignal) => request<{ items: Assignment[]; totalCount: number; page: number; pageSize: number; totalPages: number }>(`assignments?${query(params)}`, signal)
 export const getAssignment = (id: string, signal: AbortSignal) => request<Assignment>(`assignments/${encodeURIComponent(id)}`, signal)
-export const submitAssignment = (id: string, content: string, saveAsDraft = false) => request<unknown>(`assignments/${encodeURIComponent(id)}/submissions`, AbortSignal.timeout(20000), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content, saveAsDraft }) })
+export const submitAssignment = (id: string, content: string, saveAsDraft = false, extra?: { answersJson?: string; attachmentUrl?: string; attachmentName?: string }) => request<unknown>(`assignments/${encodeURIComponent(id)}/submissions`, AbortSignal.timeout(20000), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content, saveAsDraft, ...extra }) })
 export const getMistakes = (signal: AbortSignal) => request<Mistake[]>('learner/workspace/mistakes', signal)
 export const resolveMistake = (id: string) => request<void>(`learner/workspace/mistakes/${encodeURIComponent(id)}/resolve`, AbortSignal.timeout(15000), { method: 'PATCH' })
 export const getMyTickets = (params: { page: number; pageSize: number }, signal: AbortSignal) => request<{ items: unknown[]; page: number; pageSize: number; total: number }>(`support/tickets?${query(params)}`, signal)

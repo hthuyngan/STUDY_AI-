@@ -103,6 +103,62 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         }).ToList();
     }
 
+    public async Task<List<TeacherAssessmentQuestionDto>> GetSourceAssessmentQuestionsAsync(string sourceAssessmentId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(sourceAssessmentId))
+            throw new ValidationException("SourceAssessmentId", "Mã đề mẫu không hợp lệ.");
+        var src = await QueryAssessmentsWithFullGraph()
+            .FirstOrDefaultAsync(a => a.Id == sourceAssessmentId.Trim() && a.Status == "published", ct)
+            ?? throw new NotFoundException("Không tìm thấy đề mẫu đã xuất bản.");
+
+        var result = new List<TeacherAssessmentQuestionDto>();
+        if (src.AssessmentQuestions.Count > 0)
+        {
+            var idx = 0;
+            foreach (var link in src.AssessmentQuestions.OrderBy(aq => aq.OrderIndex))
+            {
+                if (link.Question == null || link.Question.IsDeleted) continue;
+                var optionsJson = link.PinnedOptionsJson ?? link.Question.OptionsJson;
+                var correct = link.PinnedCorrectAnswer ?? link.Question.CorrectAnswer;
+                var qType = link.PinnedQuestionType ?? link.Question.Type;
+                result.Add(new TeacherAssessmentQuestionDto
+                {
+                    Id = $"tq-{Guid.NewGuid():N}",
+                    OrderIndex = idx++,
+                    QuestionType = NormalizeTeacherQuestionType(qType),
+                    Prompt = link.Question.Prompt,
+                    ImageUrl = link.Question.ImageUrl,
+                    Options = ParseStringList(optionsJson),
+                    CorrectAnswer = correct,
+                    AcceptedAnswers = ParseAcceptedAnswers(link.Question.MetadataJson),
+                    Points = link.Points > 0 ? link.Points : 1.0,
+                    Explanation = link.Question.Explanation
+                });
+            }
+        }
+        else
+        {
+            var idx = 0;
+            foreach (var q in src.Questions.Where(q => !q.IsDeleted && q.Status == "published").OrderBy(q => q.OrderIndex))
+            {
+                result.Add(new TeacherAssessmentQuestionDto
+                {
+                    Id = $"tq-{Guid.NewGuid():N}",
+                    OrderIndex = idx++,
+                    QuestionType = NormalizeTeacherQuestionType(q.Type),
+                    Prompt = q.Prompt,
+                    ImageUrl = q.ImageUrl,
+                    Options = ParseStringList(q.OptionsJson),
+                    CorrectAnswer = q.CorrectAnswer,
+                    AcceptedAnswers = ParseAcceptedAnswers(q.MetadataJson),
+                    Points = 1.0,
+                    Explanation = q.Explanation
+                });
+            }
+        }
+        return result;
+    }
+
     public async Task<List<TeacherExamDto>> GetExamsAsync(string teacherUserId, bool isAdmin, string? classroomId = null, CancellationToken ct = default)
     {
         var query = _db.TeacherExams.AsNoTracking().AsQueryable();
@@ -167,6 +223,66 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         return new StudyAI.Common.Utilities.PagedResult<TeacherExamDto>(items, total, safePage, safePageSize);
     }
 
+    public async Task<TeacherExamDetailDto> GetExamDetailAsync(string examId, string teacherUserId, bool isAdmin, CancellationToken ct = default)
+    {
+        var entity = await _db.TeacherExams.AsNoTracking().FirstOrDefaultAsync(e => e.Id == examId, ct)
+            ?? throw new NotFoundException("Không tìm thấy đề kiểm tra.");
+        if (!isAdmin)
+        {
+            var ownsCourse = entity.CourseId != null
+                ? await _db.TeacherCourses.AsNoTracking().AnyAsync(c => c.Id == entity.CourseId && c.TeacherId == teacherUserId, ct)
+                : entity.TeacherId == teacherUserId;
+            if (!ownsCourse)
+                throw new ForbiddenException("Bạn không có quyền truy cập đề kiểm tra này.");
+        }
+
+        var scopeName = entity.CourseId == null
+            ? await _db.Classrooms.AsNoTracking().Where(c => c.Id == entity.ClassroomId).Select(c => c.Name).FirstOrDefaultAsync(ct)
+            : await _db.TeacherCourses.AsNoTracking().Where(c => c.Id == entity.CourseId).Select(c => c.Title).FirstOrDefaultAsync(ct);
+
+        var customQuestions = await _db.TeacherAssessmentQuestions.AsNoTracking()
+            .Where(q => q.OwnerType == "exam" && q.OwnerId == entity.Id)
+            .OrderBy(q => q.OrderIndex)
+            .ToListAsync(ct);
+
+        List<TeacherAssessmentQuestionDto> questions;
+        if (customQuestions.Count > 0)
+        {
+            questions = customQuestions.Select(ToQuestionDto).ToList();
+        }
+        else if (!string.IsNullOrWhiteSpace(entity.SourceAssessmentId))
+        {
+            questions = await GetSourceAssessmentQuestionsAsync(entity.SourceAssessmentId, ct);
+        }
+        else
+        {
+            questions = new List<TeacherAssessmentQuestionDto>();
+        }
+
+        return new TeacherExamDetailDto
+        {
+            Id = entity.Id,
+            ClassroomId = entity.ClassroomId,
+            CourseId = entity.CourseId,
+            ScopeName = scopeName ?? string.Empty,
+            SourceAssessmentId = entity.SourceAssessmentId,
+            LinkedAssignmentId = entity.LinkedAssignmentId,
+            Title = entity.Title,
+            Description = entity.Description,
+            Instructions = entity.Instructions,
+            DurationMinutes = entity.DurationMinutes,
+            ShuffleQuestions = entity.ShuffleQuestions,
+            OpenAt = entity.OpenAt?.ToString("o"),
+            CloseAt = entity.CloseAt?.ToString("o"),
+            PublishResults = entity.PublishResults,
+            Status = entity.Status,
+            QuestionCount = questions.Count,
+            TotalPoints = Math.Round(questions.Sum(q => q.Points), 2),
+            CreatedAt = entity.CreatedAt.ToString("o"),
+            Questions = questions
+        };
+    }
+
     public async Task<TeacherExamDto> CreateExamAsync(CreateTeacherExamRequestDto req, string teacherUserId, bool isAdmin, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(req.Title))
@@ -187,41 +303,137 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         if (course.Status != "approved")
             throw new ValidationException("CourseId", "Chỉ được tạo đề cho khóa học đã được duyệt.");
 
-        if (string.IsNullOrWhiteSpace(req.SourceAssessmentId))
-            throw new ValidationException("SourceAssessmentId", "Đề kiểm tra bắt buộc phải gắn với một đề mẫu Content đã xuất bản.");
+        var hasQuestions = req.Questions != null && req.Questions.Count > 0;
+        var hasSource = !string.IsNullOrWhiteSpace(req.SourceAssessmentId);
+        var desiredStatus = string.Equals(req.Status, "published", StringComparison.OrdinalIgnoreCase) ? "published" : "draft";
 
-        var sourceId = req.SourceAssessmentId.Trim();
-        var src = await QueryAssessmentsWithFullGraph()
-            .FirstOrDefaultAsync(a => a.Id == sourceId, ct)
-            ?? throw new NotFoundException("Không tìm thấy đề mẫu Content.");
-        if (src.Status != "published")
-            throw new ValidationException("SourceAssessmentId", "Chỉ được sao chép đề mẫu đã xuất bản.");
-        var readiness = Features.Content.AssessmentPublicationReadiness.Evaluate(src);
-        if (readiness.Count > 0)
-            throw new ValidationException("SourceAssessmentId", "Đề mẫu chưa sẵn sàng sử dụng: " + string.Join(" ", readiness.Select(x => x.Message)));
+        if (desiredStatus == "published" && !hasSource && !hasQuestions)
+            throw new ValidationException("Questions", "Đề kiểm tra phải có ít nhất 1 câu hỏi hoặc gắn đề mẫu trước khi xuất bản.");
+
+        if (hasSource)
+        {
+            var sourceId = req.SourceAssessmentId!.Trim();
+            var src = await QueryAssessmentsWithFullGraph()
+                .FirstOrDefaultAsync(a => a.Id == sourceId, ct)
+                ?? throw new NotFoundException("Không tìm thấy đề mẫu Content.");
+            if (src.Status != "published")
+                throw new ValidationException("SourceAssessmentId", "Chỉ được sao chép đề mẫu đã xuất bản.");
+            var readiness = Features.Content.AssessmentPublicationReadiness.Evaluate(src);
+            if (readiness.Count > 0)
+                throw new ValidationException("SourceAssessmentId", "Đề mẫu chưa sẵn sàng sử dụng: " + string.Join(" ", readiness.Select(x => x.Message)));
+        }
 
         var now = DateTimeOffset.UtcNow;
+        var examId = $"texam-{Guid.NewGuid():N}";
         var entity = new TeacherExam
         {
-            Id = $"texam-{Guid.NewGuid():N}",
+            Id = examId,
             ClassroomId = null,
             CourseId = course.Id,
             TeacherId = course.TeacherId,
-            SourceAssessmentId = req.SourceAssessmentId?.Trim(),
+            SourceAssessmentId = hasSource ? req.SourceAssessmentId!.Trim() : null,
             Title = req.Title.Trim(),
+            Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description.Trim(),
+            Instructions = string.IsNullOrWhiteSpace(req.Instructions) ? null : req.Instructions.Trim(),
             DurationMinutes = req.DurationMinutes,
             ShuffleQuestions = req.ShuffleQuestions,
             OpenAt = req.OpenAt,
             CloseAt = req.CloseAt,
-            PublishResults = false,
-            Status = "draft",
+            PublishResults = req.PublishResults,
+            Status = desiredStatus,
             CreatedAt = now,
             UpdatedAt = now
         };
 
         _db.TeacherExams.Add(entity);
+        if (hasQuestions)
+        {
+            var normalized = BuildQuestionEntities("exam", examId, req.Questions!, now);
+            _db.TeacherAssessmentQuestions.AddRange(normalized);
+        }
+
         await _db.SaveChangesAsync(ct);
+        if (desiredStatus == "published")
+        {
+            await EnsureLinkedAssignmentForExamAsync(entity, ct);
+        }
         return ToDto(entity, course.Title);
+    }
+
+    public async Task<TeacherExamDetailDto> UpdateExamAsync(string examId, UpdateTeacherExamRequestDto req, string teacherUserId, bool isAdmin, CancellationToken ct = default)
+    {
+        var entity = await _db.TeacherExams.FirstOrDefaultAsync(e => e.Id == examId, ct)
+            ?? throw new NotFoundException("Không tìm thấy đề kiểm tra.");
+        if (entity.CourseId is null)
+            throw new CourseScopeRequiredException("Đề Classroom lịch sử chỉ đọc; đề mới phải thuộc một khóa học.");
+        if (!isAdmin)
+        {
+            var ownsCourse = await _db.TeacherCourses.AnyAsync(c => c.Id == entity.CourseId && c.TeacherId == teacherUserId, ct);
+            if (!ownsCourse)
+                throw new ForbiddenException("Bạn không có quyền chỉnh sửa đề kiểm tra của khóa học này.");
+        }
+        if (string.IsNullOrWhiteSpace(req.Title))
+            throw new ValidationException("Title", "Tiêu đề đề kiểm tra không được để trống.");
+        if (req.DurationMinutes < 5 || req.DurationMinutes > 240)
+            throw new ValidationException("DurationMinutes", "Thời lượng kiểm tra phải từ 5 đến 240 phút.");
+        if (req.OpenAt.HasValue && req.CloseAt.HasValue && req.CloseAt <= req.OpenAt)
+            throw new ValidationException("CloseAt", "Thời điểm đóng đề phải sau thời điểm mở đề.");
+
+        var nextStatus = (req.Status ?? entity.Status).Trim().ToLowerInvariant();
+        if (!AllowedExamStatuses.Contains(nextStatus))
+            throw new ValidationException("Status", "Trạng thái đề kiểm tra không hợp lệ.");
+        if (entity.Status == "closed" && nextStatus != "closed")
+            throw new ValidationException("Status", "Không thể mở lại đề kiểm tra đã đóng.");
+        if (entity.Status == "published" && nextStatus == "draft")
+            throw new ValidationException("Status", "Không thể chuyển đề đã phát hành về bản nháp.");
+
+        var targetCourseId = string.IsNullOrWhiteSpace(req.CourseId) ? entity.CourseId : req.CourseId.Trim();
+        if (targetCourseId != entity.CourseId)
+        {
+            var targetCourse = await _db.TeacherCourses.AsNoTracking().FirstOrDefaultAsync(c => c.Id == targetCourseId, ct)
+                ?? throw new NotFoundException("Không tìm thấy khóa học.");
+            if (!isAdmin && targetCourse.TeacherId != teacherUserId)
+                throw new ForbiddenException("Bạn không có quyền chuyển đề sang khóa học khác.");
+            if (targetCourse.Status != "approved")
+                throw new ValidationException("CourseId", "Chỉ được gắn đề vào khóa học đã được duyệt.");
+            entity.CourseId = targetCourse.Id;
+        }
+
+        if (nextStatus == "published" && (req.Questions == null || req.Questions.Count == 0) && string.IsNullOrWhiteSpace(entity.SourceAssessmentId))
+            throw new ValidationException("Questions", "Đề kiểm tra phải có ít nhất 1 câu hỏi trước khi xuất bản.");
+
+        var now = DateTimeOffset.UtcNow;
+        entity.Title = req.Title.Trim();
+        entity.Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description.Trim();
+        entity.Instructions = string.IsNullOrWhiteSpace(req.Instructions) ? null : req.Instructions.Trim();
+        entity.DurationMinutes = req.DurationMinutes;
+        entity.ShuffleQuestions = req.ShuffleQuestions;
+        entity.OpenAt = req.OpenAt;
+        entity.CloseAt = req.CloseAt;
+        entity.PublishResults = req.PublishResults;
+        entity.Status = nextStatus;
+        entity.UpdatedAt = now;
+
+        if (req.Questions != null)
+        {
+            var existingQuestions = await _db.TeacherAssessmentQuestions
+                .Where(q => q.OwnerType == "exam" && q.OwnerId == entity.Id)
+                .ToListAsync(ct);
+            _db.TeacherAssessmentQuestions.RemoveRange(existingQuestions);
+            if (req.Questions.Count > 0)
+            {
+                var normalized = BuildQuestionEntities("exam", entity.Id, req.Questions, now);
+                _db.TeacherAssessmentQuestions.AddRange(normalized);
+                // Once teacher edits custom questions, this exam uses its own question set
+                entity.SourceAssessmentId = null;
+            }
+        }
+
+        await _db.SaveChangesAsync(ct);
+        if (nextStatus == "published")
+            await EnsureLinkedAssignmentForExamAsync(entity, ct);
+
+        return await GetExamDetailAsync(entity.Id, teacherUserId, isAdmin, ct);
     }
 
     public async Task<TeacherExamDto> UpdateExamStatusAsync(string examId, UpdateTeacherExamStatusRequestDto req, string teacherUserId, bool isAdmin, CancellationToken ct = default)
@@ -247,18 +459,22 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         if (entity.Status == "published" && nextStatus == "draft")
             throw new ValidationException("Status", "Không thể chuyển đề đã phát hành về bản nháp.");
 
-        // Prevent publishing an exam without a published source assessment that contains at least 1 question
+        // Prevent publishing an exam without either custom questions or a published source assessment
         if (nextStatus == "published")
         {
-            if (string.IsNullOrWhiteSpace(entity.SourceAssessmentId))
-                throw new ValidationException("SourceAssessmentId", "Không thể phát hành đề kiểm tra khi chưa gắn đề mẫu có câu hỏi.");
-            var src = await QueryAssessmentsWithFullGraph()
-                .FirstOrDefaultAsync(a => a.Id == entity.SourceAssessmentId, ct);
-            if (src == null || src.Status != "published")
-                throw new ValidationException("SourceAssessmentId", "Đề mẫu nguồn chưa được xuất bản.");
-            var readiness = Features.Content.AssessmentPublicationReadiness.Evaluate(src);
-            if (readiness.Count > 0)
-                throw new ValidationException("SourceAssessmentId", "Đề mẫu chưa sẵn sàng sử dụng: " + string.Join(" ", readiness.Select(x => x.Message)));
+            var customCount = await _db.TeacherAssessmentQuestions.CountAsync(q => q.OwnerType == "exam" && q.OwnerId == entity.Id, ct);
+            if (customCount == 0)
+            {
+                if (string.IsNullOrWhiteSpace(entity.SourceAssessmentId))
+                    throw new ValidationException("Questions", "Không thể phát hành đề kiểm tra khi chưa có câu hỏi hoặc đề mẫu.");
+                var src = await QueryAssessmentsWithFullGraph()
+                    .FirstOrDefaultAsync(a => a.Id == entity.SourceAssessmentId, ct);
+                if (src == null || src.Status != "published")
+                    throw new ValidationException("SourceAssessmentId", "Đề mẫu nguồn chưa được xuất bản.");
+                var readiness = Features.Content.AssessmentPublicationReadiness.Evaluate(src);
+                if (readiness.Count > 0)
+                    throw new ValidationException("SourceAssessmentId", "Đề mẫu chưa sẵn sàng sử dụng: " + string.Join(" ", readiness.Select(x => x.Message)));
+            }
         }
 
         entity.Status = nextStatus;
@@ -335,8 +551,270 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             query = query.Where(m => m.CourseId == courseId.Trim());
 
         return await query.OrderByDescending(m => m.CreatedAt).ThenBy(m => m.Id)
-            .Select(m => ToDto(m))
+            .Select(m => ToDto(m, m.CourseId == null
+                ? null
+                : _db.TeacherCourses.Where(c => c.Id == m.CourseId).Select(c => c.Title).FirstOrDefault()))
             .ToListAsync(ct);
+    }
+
+    public async Task<StudyAI.Common.Utilities.PagedResult<ClassroomMaterialDto>> GetMaterialsPagedAsync(
+        string teacherUserId,
+        bool isAdmin,
+        string? courseId = null,
+        string? category = null,
+        string? materialType = null,
+        string? status = null,
+        string? search = null,
+        int page = 1,
+        int pageSize = 20,
+        CancellationToken ct = default)
+    {
+        var safePage = Math.Max(1, page);
+        var safePageSize = Math.Clamp(pageSize, 1, 100);
+        var query = _db.ClassroomMaterials.AsNoTracking().AsQueryable();
+
+        if (!isAdmin)
+            query = query.Where(m =>
+                (m.CourseId != null && _db.TeacherCourses.Any(c => c.Id == m.CourseId && c.TeacherId == teacherUserId)) ||
+                (m.CourseId == null && m.TeacherId == teacherUserId));
+        if (!string.IsNullOrWhiteSpace(courseId) && courseId != "all")
+            query = query.Where(m => m.CourseId == courseId.Trim());
+        if (!string.IsNullOrWhiteSpace(category) && category != "all")
+            query = query.Where(m => m.Category == category.Trim().ToLowerInvariant());
+        if (!string.IsNullOrWhiteSpace(materialType) && materialType != "all")
+            query = query.Where(m => m.MaterialType == materialType.Trim().ToLowerInvariant());
+        if (!string.IsNullOrWhiteSpace(status) && status != "all")
+        {
+            var s = status.Trim().ToLowerInvariant();
+            if (s == "revoked")
+                query = query.Where(m => m.IsRevoked || m.Status == "revoked");
+            else
+                query = query.Where(m => !m.IsRevoked && m.Status == s);
+        }
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(m => m.Title.ToLower().Contains(term) || m.FileName.ToLower().Contains(term));
+        }
+
+        var total = await query.CountAsync(ct);
+        var items = await query.OrderByDescending(m => m.UpdatedAt).ThenByDescending(m => m.CreatedAt).ThenBy(m => m.Id)
+            .Skip((safePage - 1) * safePageSize)
+            .Take(safePageSize)
+            .Select(m => ToDto(m, m.CourseId == null
+                ? null
+                : _db.TeacherCourses.Where(c => c.Id == m.CourseId).Select(c => c.Title).FirstOrDefault()))
+            .ToListAsync(ct);
+
+        return new StudyAI.Common.Utilities.PagedResult<ClassroomMaterialDto>(items, total, safePage, safePageSize);
+    }
+
+    public async Task<ClassroomMaterialDetailDto> GetMaterialDetailAsync(string materialId, string userId, bool isAdmin, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(userId)) throw new UnauthorizedException();
+        var entity = await _db.ClassroomMaterials.AsNoTracking().FirstOrDefaultAsync(m => m.Id == materialId, ct)
+            ?? throw new NotFoundException("Không tìm thấy học liệu.");
+
+        var isCourseOwner = entity.CourseId != null && await _db.TeacherCourses.AsNoTracking()
+            .AnyAsync(c => c.Id == entity.CourseId && c.TeacherId == userId, ct);
+        var isOwner = isAdmin || (entity.CourseId != null ? isCourseOwner : entity.TeacherId == userId);
+
+        if (!isOwner)
+        {
+            if (entity.IsRevoked || !string.Equals(entity.Status, "published", StringComparison.OrdinalIgnoreCase))
+                throw new ForbiddenException("Học liệu chưa được xuất bản hoặc đã bị thu hồi.");
+            var isEnrolled = entity.CourseId != null && await _db.CourseEnrollments.AsNoTracking()
+                .AnyAsync(e => e.CourseId == entity.CourseId && e.StudentId == userId && (e.Status == "active" || e.Status == "settled"), ct);
+            if (!isEnrolled)
+                throw new ForbiddenException("Bạn không có quyền truy cập học liệu của khóa học này.");
+        }
+
+        var courseName = entity.CourseId == null ? null : await _db.TeacherCourses.AsNoTracking()
+            .Where(c => c.Id == entity.CourseId).Select(c => c.Title).FirstOrDefaultAsync(ct);
+        return ToDetailDto(entity, courseName);
+    }
+
+    public async Task<ClassroomMaterialDetailDto> CreateLectureAsync(UpsertLectureRequestDto req, string teacherUserId, bool isAdmin, CancellationToken ct = default)
+    {
+        ValidateLectureRequest(req);
+        var scope = await ResolveTeachingScopeAsync(null, req.CourseId, teacherUserId, isAdmin, ct);
+        var sanitizedHtml = StudyAI.Common.Security.HtmlSanitizer.Sanitize(req.ContentHtml);
+        if (string.IsNullOrWhiteSpace(sanitizedHtml))
+            throw new ValidationException("ContentHtml", "Nội dung bài giảng không được để trống.");
+
+        var status = string.Equals(req.Status, "published", StringComparison.OrdinalIgnoreCase) ? "published" : "draft";
+        var category = AllowedUploadCategories.Contains(req.Category?.Trim() ?? "") ? req.Category!.Trim().ToLowerInvariant() : "lecture_note";
+        var now = DateTimeOffset.UtcNow;
+        var id = $"cmat-{Guid.NewGuid():N}";
+        var byteLen = System.Text.Encoding.UTF8.GetByteCount(sanitizedHtml);
+
+        var entity = new ClassroomMaterial
+        {
+            Id = id,
+            ClassroomId = null,
+            CourseId = scope.CourseId,
+            TeacherId = scope.TeacherId,
+            Title = req.Title.Trim(),
+            Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description.Trim(),
+            Category = category,
+            MaterialType = "lecture",
+            ContentHtml = sanitizedHtml,
+            Status = status,
+            FileName = $"{id}.html",
+            MimeType = "text/html",
+            FileSizeBytes = byteLen,
+            StoragePathOrUrl = $"/api/v1/teacher/workspace/materials/{id}",
+            IsRevoked = false,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+
+        _db.ClassroomMaterials.Add(entity);
+        await _db.SaveChangesAsync(ct);
+        var courseName = await _db.TeacherCourses.AsNoTracking().Where(c => c.Id == entity.CourseId).Select(c => c.Title).FirstOrDefaultAsync(ct);
+        return ToDetailDto(entity, courseName);
+    }
+
+    public async Task<ClassroomMaterialDetailDto> UpdateLectureAsync(string materialId, UpsertLectureRequestDto req, string teacherUserId, bool isAdmin, CancellationToken ct = default)
+    {
+        ValidateLectureRequest(req);
+        var entity = await _db.ClassroomMaterials.FirstOrDefaultAsync(m => m.Id == materialId, ct)
+            ?? throw new NotFoundException("Không tìm thấy bài giảng.");
+        if (!string.Equals(entity.MaterialType, "lecture", StringComparison.OrdinalIgnoreCase))
+            throw new ValidationException("MaterialType", "Chỉ có thể chỉnh sửa nội dung cho bài giảng soạn trực tiếp.");
+
+        var scope = await ResolveTeachingScopeAsync(null, req.CourseId, teacherUserId, isAdmin, ct);
+        if (!isAdmin && entity.TeacherId != teacherUserId && entity.CourseId != scope.CourseId)
+            throw new ForbiddenException("Bạn không có quyền chỉnh sửa bài giảng này.");
+
+        var sanitizedHtml = StudyAI.Common.Security.HtmlSanitizer.Sanitize(req.ContentHtml);
+        if (string.IsNullOrWhiteSpace(sanitizedHtml))
+            throw new ValidationException("ContentHtml", "Nội dung bài giảng không được để trống.");
+
+        var status = string.Equals(req.Status, "published", StringComparison.OrdinalIgnoreCase) ? "published" : "draft";
+        var category = AllowedUploadCategories.Contains(req.Category?.Trim() ?? "") ? req.Category!.Trim().ToLowerInvariant() : entity.Category;
+
+        entity.CourseId = scope.CourseId;
+        entity.Title = req.Title.Trim();
+        entity.Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description.Trim();
+        entity.Category = category;
+        entity.ContentHtml = sanitizedHtml;
+        entity.Status = status;
+        entity.IsRevoked = false;
+        entity.FileSizeBytes = System.Text.Encoding.UTF8.GetByteCount(sanitizedHtml);
+        entity.UpdatedAt = DateTimeOffset.UtcNow;
+
+        await _db.SaveChangesAsync(ct);
+        var courseName = await _db.TeacherCourses.AsNoTracking().Where(c => c.Id == entity.CourseId).Select(c => c.Title).FirstOrDefaultAsync(ct);
+        return ToDetailDto(entity, courseName);
+    }
+
+    public async Task<ClassroomMaterialDto> UpdateMaterialStatusAsync(string materialId, UpdateMaterialStatusRequestDto req, string teacherUserId, bool isAdmin, CancellationToken ct = default)
+    {
+        var entity = await _db.ClassroomMaterials.FirstOrDefaultAsync(m => m.Id == materialId, ct)
+            ?? throw new NotFoundException("Không tìm thấy học liệu.");
+        var canManage = isAdmin || (entity.CourseId != null
+            ? await _db.TeacherCourses.AnyAsync(c => c.Id == entity.CourseId && c.TeacherId == teacherUserId, ct)
+            : entity.TeacherId == teacherUserId);
+        if (!canManage)
+            throw new ForbiddenException("Bạn không có quyền cập nhật trạng thái học liệu này.");
+
+        var next = (req.Status ?? string.Empty).Trim().ToLowerInvariant();
+        if (next is not ("draft" or "published" or "revoked"))
+            throw new ValidationException("Status", "Trạng thái học liệu không hợp lệ.");
+
+        entity.Status = next;
+        entity.IsRevoked = next == "revoked";
+        entity.UpdatedAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        return ToDto(entity);
+    }
+
+    public async Task<UploadedMediaDto> UploadMediaAsync(IFormFile file, string userId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(userId)) throw new UnauthorizedException();
+        if (file == null || file.Length <= 0)
+            throw new ValidationException("File", "Vui lòng chọn tệp để tải lên.");
+        if (file.Length > 10 * 1024 * 1024)
+            throw new ValidationException("File", "Dung lượng tệp tối đa 10 MB.");
+
+        var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf"
+        };
+        var mime = (file.ContentType ?? "application/octet-stream").Split(';')[0].Trim().ToLowerInvariant();
+        if (!allowed.Contains(mime))
+            throw new ValidationException("MimeType", "Chỉ hỗ trợ ảnh (PNG, JPEG, WebP, GIF) hoặc PDF.");
+
+        using var ms = new MemoryStream();
+        await file.CopyToAsync(ms, ct);
+        var bytes = ms.ToArray();
+        ValidateMagicBytes(mime, bytes);
+
+        var id = $"tmed-{Guid.NewGuid():N}";
+        var root = Path.Combine(AppContext.BaseDirectory, "App_Data", "uploads", "teacher-media");
+        Directory.CreateDirectory(root);
+        var ext = mime switch
+        {
+            "image/png" => ".png",
+            "image/jpeg" => ".jpg",
+            "image/webp" => ".webp",
+            "image/gif" => ".gif",
+            "application/pdf" => ".pdf",
+            _ => ".bin"
+        };
+        var safeFileName = Path.GetFileName(file.FileName ?? $"media{ext}").Trim();
+        var fullPath = Path.Combine(root, $"{id}{ext}");
+        await File.WriteAllBytesAsync(fullPath, bytes, ct);
+
+        return new UploadedMediaDto
+        {
+            Id = id,
+            Url = $"/api/v1/teacher/workspace/uploads/{id}",
+            FileName = safeFileName,
+            MimeType = mime,
+            SizeBytes = bytes.LongLength
+        };
+    }
+
+    public Task<(Stream Stream, string MimeType, string FileName)> GetMediaAsync(string mediaId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(mediaId) || !Regex.IsMatch(mediaId, @"^tmed-[a-f0-9]{32}$"))
+            throw new NotFoundException("Không tìm thấy tệp.");
+        var root = Path.Combine(AppContext.BaseDirectory, "App_Data", "uploads", "teacher-media");
+        if (!Directory.Exists(root))
+            throw new NotFoundException("Không tìm thấy tệp.");
+
+        var candidates = new (string Ext, string Mime)[]
+        {
+            (".png", "image/png"),
+            (".jpg", "image/jpeg"),
+            (".webp", "image/webp"),
+            (".gif", "image/gif"),
+            (".pdf", "application/pdf")
+        };
+        foreach (var (ext, mime) in candidates)
+        {
+            var fullPath = Path.Combine(root, $"{mediaId}{ext}");
+            if (File.Exists(fullPath))
+            {
+                Stream stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                return Task.FromResult((stream, mime, $"{mediaId}{ext}"));
+            }
+        }
+        throw new NotFoundException("Không tìm thấy tệp.");
+    }
+
+    private static void ValidateLectureRequest(UpsertLectureRequestDto req)
+    {
+        if (string.IsNullOrWhiteSpace(req.Title))
+            throw new ValidationException("Title", "Tên bài giảng không được để trống.");
+        if (req.Title.Trim().Length > 200)
+            throw new ValidationException("Title", "Tên bài giảng tối đa 200 ký tự.");
+        if (req.Description?.Trim().Length > 1000)
+            throw new ValidationException("Description", "Mô tả tối đa 1.000 ký tự.");
+        if (string.IsNullOrWhiteSpace(req.CourseId))
+            throw new ValidationException("CourseId", "Vui lòng chọn khóa học liên kết.");
     }
 
     public async Task<ClassroomMaterialDto> CreateMaterialAsync(CreateClassroomMaterialRequestDto req, string teacherUserId, bool isAdmin, CancellationToken ct = default)
@@ -508,6 +986,8 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             throw new ForbiddenException("Bạn không có quyền thu hồi tài liệu của lớp khác.");
 
         entity.IsRevoked = true;
+        entity.Status = "revoked";
+        entity.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
         return ToDto(entity);
     }
@@ -805,6 +1285,147 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         };
     }
 
+    private async Task EnsureLinkedAssignmentForExamAsync(TeacherExam entity, CancellationToken ct)
+    {
+        if (!string.IsNullOrWhiteSpace(entity.LinkedAssignmentId)) return;
+        var deterministicAssignId = $"assign-{entity.Id}";
+        if (deterministicAssignId.Length > 64) deterministicAssignId = deterministicAssignId[..64];
+        var existingAssign = await _db.Assignments.FirstOrDefaultAsync(a => a.Id == deterministicAssignId, ct);
+        if (existingAssign == null)
+        {
+            existingAssign = new Assignment
+            {
+                Id = deterministicAssignId,
+                ClassroomId = entity.ClassroomId,
+                CourseId = entity.CourseId,
+                Title = entity.Title,
+                Description = entity.Description ?? $"Đề kiểm tra Toán 12 ({entity.DurationMinutes} phút)",
+                Instructions = !string.IsNullOrWhiteSpace(entity.SourceAssessmentId)
+                    ? $"SourceAssessmentId:{entity.SourceAssessmentId}"
+                    : $"TeacherExamId:{entity.Id}",
+                DueDate = entity.CloseAt ?? DateTimeOffset.UtcNow.AddDays(7),
+                MaxScore = 10.0,
+                Status = "active",
+                CreatedByTeacherId = entity.TeacherId,
+                CreatedAt = DateTimeOffset.UtcNow,
+                UpdatedAt = DateTimeOffset.UtcNow
+            };
+            _db.Assignments.Add(existingAssign);
+        }
+        entity.LinkedAssignmentId = existingAssign.Id;
+        await _db.SaveChangesAsync(ct);
+    }
+
+    internal static List<TeacherAssessmentQuestion> BuildQuestionEntities(
+        string ownerType,
+        string ownerId,
+        IEnumerable<TeacherAssessmentQuestionDto> items,
+        DateTimeOffset now)
+    {
+        var result = new List<TeacherAssessmentQuestion>();
+        var idx = 0;
+        foreach (var item in items)
+        {
+            if (string.IsNullOrWhiteSpace(item.Prompt))
+                throw new ValidationException("Prompt", $"Câu {idx + 1}: Nội dung câu hỏi không được để trống.");
+            if (item.Points <= 0)
+                throw new ValidationException("Points", $"Câu {idx + 1}: Điểm số phải lớn hơn 0.");
+
+            var qType = NormalizeTeacherQuestionType(item.QuestionType);
+            var options = item.Options ?? new List<string>();
+            var correct = (item.CorrectAnswer ?? string.Empty).Trim();
+
+            if (qType == "multiple-choice")
+            {
+                if (options.Count < 2 || options.Any(string.IsNullOrWhiteSpace))
+                    throw new ValidationException("Options", $"Câu {idx + 1}: Câu trắc nghiệm cần đầy đủ các phương án.");
+                if (string.IsNullOrWhiteSpace(correct))
+                    throw new ValidationException("CorrectAnswer", $"Câu {idx + 1}: Vui lòng chọn đáp án đúng.");
+            }
+            else if (qType == "true-false-group")
+            {
+                if (options.Count == 0 || options.Any(string.IsNullOrWhiteSpace))
+                    throw new ValidationException("Options", $"Câu {idx + 1}: Câu đúng/sai nhiều ý cần nhập nội dung các mệnh đề.");
+                if (string.IsNullOrWhiteSpace(correct))
+                    throw new ValidationException("CorrectAnswer", $"Câu {idx + 1}: Vui lòng chọn đáp án đúng/sai cho từng ý.");
+            }
+            else if (qType == "true-false" || qType == "short-answer")
+            {
+                if (string.IsNullOrWhiteSpace(correct))
+                    throw new ValidationException("CorrectAnswer", $"Câu {idx + 1}: Vui lòng nhập đáp án đúng.");
+            }
+
+            result.Add(new TeacherAssessmentQuestion
+            {
+                Id = string.IsNullOrWhiteSpace(item.Id) || !item.Id.StartsWith("tq-", StringComparison.Ordinal)
+                    ? $"tq-{Guid.NewGuid():N}"
+                    : item.Id,
+                OwnerType = ownerType,
+                OwnerId = ownerId,
+                OrderIndex = idx++,
+                QuestionType = qType,
+                Prompt = item.Prompt.Trim(),
+                ImageUrl = string.IsNullOrWhiteSpace(item.ImageUrl) ? null : StudyAI.Common.Security.HtmlSanitizer.SanitizeUrl(item.ImageUrl, allowRelative: true),
+                OptionsJson = JsonSerializer.Serialize(options.Select(o => o.Trim()).ToList()),
+                CorrectAnswer = correct,
+                AcceptedAnswersJson = item.AcceptedAnswers != null && item.AcceptedAnswers.Count > 0
+                    ? JsonSerializer.Serialize(item.AcceptedAnswers.Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim()).ToList())
+                    : null,
+                Points = Math.Round(item.Points, 2),
+                Explanation = string.IsNullOrWhiteSpace(item.Explanation) ? null : item.Explanation.Trim(),
+                CreatedAt = now,
+                UpdatedAt = now
+            });
+        }
+        return result;
+    }
+
+    internal static TeacherAssessmentQuestionDto ToQuestionDto(TeacherAssessmentQuestion q) => new()
+    {
+        Id = q.Id,
+        OrderIndex = q.OrderIndex,
+        QuestionType = q.QuestionType,
+        Prompt = q.Prompt,
+        ImageUrl = q.ImageUrl,
+        Options = ParseStringList(q.OptionsJson),
+        CorrectAnswer = q.CorrectAnswer,
+        AcceptedAnswers = ParseAcceptedAnswers(q.AcceptedAnswersJson),
+        Points = q.Points,
+        Explanation = q.Explanation
+    };
+
+    private static string NormalizeTeacherQuestionType(string? raw) => (raw ?? string.Empty).Trim().ToLowerInvariant() switch
+    {
+        "multiple_choice" or "multiple-choice" or "single-choice" or "single_choice" => "multiple-choice",
+        "true_false" or "true-false" => "true-false",
+        "true_false_group" or "true-false-group" => "true-false-group",
+        "short_answer" or "short-answer" => "short-answer",
+        "essay" => "essay",
+        _ => "multiple-choice"
+    };
+
+    private static List<string> ParseStringList(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return new List<string>();
+        try { return JsonSerializer.Deserialize<List<string>>(json) ?? new List<string>(); }
+        catch { return new List<string>(); }
+    }
+
+    private static List<string> ParseAcceptedAnswers(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return new List<string>();
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind == JsonValueKind.Array)
+                return doc.RootElement.EnumerateArray().Select(x => x.GetString() ?? "").Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
+            if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("acceptedAnswers", out var arr) && arr.ValueKind == JsonValueKind.Array)
+                return arr.EnumerateArray().Select(x => x.GetString() ?? "").Where(s => !string.IsNullOrWhiteSpace(s)).ToList();
+        }
+        catch { }
+        return new List<string>();
+    }
+
     private static TeacherExamDto ToDto(TeacherExam e, string? scopeName = null) => new()
     {
         Id = e.Id,
@@ -814,6 +1435,8 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         SourceAssessmentId = e.SourceAssessmentId,
         LinkedAssignmentId = e.LinkedAssignmentId,
         Title = e.Title,
+        Description = e.Description,
+        Instructions = e.Instructions,
         DurationMinutes = e.DurationMinutes,
         ShuffleQuestions = e.ShuffleQuestions,
         OpenAt = e.OpenAt?.ToString("o"),
@@ -823,20 +1446,47 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         CreatedAt = e.CreatedAt.ToString("o")
     };
 
-    private static ClassroomMaterialDto ToDto(ClassroomMaterial m) => new()
+    private static ClassroomMaterialDto ToDto(ClassroomMaterial m, string? courseName = null) => new()
     {
         Id = m.Id,
         ClassroomId = m.ClassroomId,
         CourseId = m.CourseId,
+        CourseName = courseName,
         Title = m.Title,
         Category = m.Category,
+        MaterialType = string.IsNullOrWhiteSpace(m.MaterialType) ? "file" : m.MaterialType,
+        Description = m.Description,
+        Status = m.IsRevoked ? "revoked" : (string.IsNullOrWhiteSpace(m.Status) ? "published" : m.Status),
         FileName = m.FileName,
         MimeType = m.MimeType,
         FileSizeBytes = m.FileSizeBytes,
         FileHashSha256 = m.FileHashSha256,
         StoragePathOrUrl = m.StoragePathOrUrl,
         IsRevoked = m.IsRevoked,
-        CreatedAt = m.CreatedAt.ToString("o")
+        CreatedAt = m.CreatedAt.ToString("o"),
+        UpdatedAt = m.UpdatedAt.ToString("o")
+    };
+
+    private static ClassroomMaterialDetailDto ToDetailDto(ClassroomMaterial m, string? courseName = null) => new()
+    {
+        Id = m.Id,
+        ClassroomId = m.ClassroomId,
+        CourseId = m.CourseId,
+        CourseName = courseName,
+        Title = m.Title,
+        Category = m.Category,
+        MaterialType = string.IsNullOrWhiteSpace(m.MaterialType) ? "file" : m.MaterialType,
+        Description = m.Description,
+        Status = m.IsRevoked ? "revoked" : (string.IsNullOrWhiteSpace(m.Status) ? "published" : m.Status),
+        ContentHtml = m.ContentHtml,
+        FileName = m.FileName,
+        MimeType = m.MimeType,
+        FileSizeBytes = m.FileSizeBytes,
+        FileHashSha256 = m.FileHashSha256,
+        StoragePathOrUrl = m.StoragePathOrUrl,
+        IsRevoked = m.IsRevoked,
+        CreatedAt = m.CreatedAt.ToString("o"),
+        UpdatedAt = m.UpdatedAt.ToString("o")
     };
 
     private static ClassroomAnnouncementDto ToDto(ClassroomAnnouncement a) => new()

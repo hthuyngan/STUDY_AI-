@@ -74,10 +74,21 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
     {
         if (string.IsNullOrEmpty(userId)) throw new UnauthorizedException();
 
-        if (string.IsNullOrWhiteSpace(dto.Content) || dto.Content.Length > 20000)
+        var hasStructuredAnswers = !string.IsNullOrWhiteSpace(dto.AnswersJson);
+        if (!hasStructuredAnswers && (string.IsNullOrWhiteSpace(dto.Content) || dto.Content.Length > 20000))
         {
             throw new ValidationException("Nội dung bài làm phải có từ 1 đến 20.000 ký tự");
         }
+        if (dto.Content?.Length > 20000)
+        {
+            throw new ValidationException("Nội dung bài làm tối đa 20.000 ký tự");
+        }
+        var safeAttachmentUrl = string.IsNullOrWhiteSpace(dto.AttachmentUrl)
+            ? null
+            : StudyAI.Common.Security.HtmlSanitizer.SanitizeUrl(dto.AttachmentUrl, allowRelative: true);
+        var safeAttachmentName = string.IsNullOrWhiteSpace(dto.AttachmentName)
+            ? null
+            : Path.GetFileName(dto.AttachmentName.Trim());
 
         var assignment = await _db.Assignments
             .Include(a => a.Classroom)
@@ -109,6 +120,56 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             throw new ValidationException("Hạn nộp bài tập đã kết thúc");
 
         var status = dto.SaveAsDraft ? "draft" : "submitted";
+        var effectiveContent = string.IsNullOrWhiteSpace(dto.Content) && hasStructuredAnswers
+            ? "[Bài làm theo cấu trúc câu hỏi]"
+            : dto.Content.Trim();
+
+        string? questionGradesJson = null;
+        double? autoScore = null;
+        if (!dto.SaveAsDraft && hasStructuredAnswers)
+        {
+            var questions = await _db.TeacherAssessmentQuestions.AsNoTracking()
+                .Where(q => q.OwnerType == "assignment" && q.OwnerId == assignmentId)
+                .OrderBy(q => q.OrderIndex)
+                .ToListAsync(cancellationToken);
+            if (questions.Count > 0)
+            {
+                Dictionary<string, string> answerMap;
+                try { answerMap = JsonSerializer.Deserialize<Dictionary<string, string>>(dto.AnswersJson!) ?? new(); }
+                catch { answerMap = new(); }
+
+                var gradeMap = new Dictionary<string, object>();
+                double earned = 0;
+                double totalPts = 0;
+                bool hasEssay = false;
+                foreach (var q in questions)
+                {
+                    totalPts += q.Points;
+                    var ans = answerMap.GetValueOrDefault(q.Id)?.Trim() ?? string.Empty;
+                    if (q.QuestionType == "essay")
+                    {
+                        hasEssay = true;
+                        gradeMap[q.Id] = new { pointsEarned = (double?)null, maxPoints = q.Points, isCorrect = (bool?)null, isEssay = true, feedback = (string?)null };
+                    }
+                    else
+                    {
+                        bool correct = EvaluateStructuredAnswer(q, ans);
+                        double pts = correct ? q.Points : 0d;
+                        earned += pts;
+                        gradeMap[q.Id] = new { pointsEarned = (double?)pts, maxPoints = q.Points, isCorrect = (bool?)correct, isEssay = false, feedback = (string?)null };
+                    }
+                }
+                questionGradesJson = JsonSerializer.Serialize(gradeMap);
+                if (!hasEssay)
+                {
+                    autoScore = totalPts > 0
+                        ? Math.Round(earned / totalPts * assignment.MaxScore, 2)
+                        : 0d;
+                    status = "graded";
+                }
+            }
+        }
+
         var existingSubmission = await _db.AssignmentSubmissions
             .FirstOrDefaultAsync(s => s.AssignmentId == assignmentId && s.StudentId == userId, cancellationToken);
 
@@ -122,9 +183,18 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             if (dto.SaveAsDraft && existingSubmission.Status != "draft")
                 throw new ConflictException("Bài đã nộp. Hãy nộp lại để cập nhật bài làm.");
 
-            existingSubmission.Content = dto.Content.Trim();
+            existingSubmission.Content = effectiveContent;
+            existingSubmission.AnswersJson = dto.AnswersJson;
+            existingSubmission.QuestionGradesJson = questionGradesJson;
+            existingSubmission.AttachmentUrl = safeAttachmentUrl;
+            existingSubmission.AttachmentName = safeAttachmentName;
             existingSubmission.SubmittedAt = now;
             existingSubmission.Status = status;
+            if (autoScore.HasValue)
+            {
+                existingSubmission.Score = autoScore.Value;
+                existingSubmission.GradedAt = now;
+            }
 
             try
             {
@@ -142,6 +212,10 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
                 AssignmentTitle = assignment.Title,
                 StudentId = existingSubmission.StudentId,
                 Content = existingSubmission.Content,
+                AnswersJson = existingSubmission.AnswersJson,
+                QuestionGradesJson = existingSubmission.QuestionGradesJson,
+                AttachmentUrl = existingSubmission.AttachmentUrl,
+                AttachmentName = existingSubmission.AttachmentName,
                 SubmittedAt = existingSubmission.SubmittedAt,
                 Status = existingSubmission.Status,
                 Score = existingSubmission.Score,
@@ -158,9 +232,15 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             Id = $"sub-{Guid.NewGuid():N}"[..12],
             AssignmentId = assignmentId,
             StudentId = userId,
-            Content = dto.Content.Trim(),
+            Content = effectiveContent,
+            AnswersJson = dto.AnswersJson,
+            QuestionGradesJson = questionGradesJson,
+            AttachmentUrl = safeAttachmentUrl,
+            AttachmentName = safeAttachmentName,
             SubmittedAt = now,
             Status = status,
+            Score = autoScore,
+            GradedAt = autoScore.HasValue ? now : null,
         };
 
         _db.AssignmentSubmissions.Add(submission);
@@ -182,10 +262,15 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             StudentName = student?.DisplayName ?? student?.Email ?? "Học sinh",
             StudentEmail = student?.Email,
             Content = submission.Content,
+            AnswersJson = submission.AnswersJson,
+            QuestionGradesJson = submission.QuestionGradesJson,
+            AttachmentUrl = submission.AttachmentUrl,
+            AttachmentName = submission.AttachmentName,
             SubmittedAt = submission.SubmittedAt,
             Status = submission.Status,
-            Score = null,
+            Score = submission.Score,
             Feedback = null,
+            GradedAt = submission.GradedAt,
         };
     }
 
@@ -219,6 +304,10 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             StudentName = submission.Student?.DisplayName ?? submission.Student?.Email ?? "Học sinh",
             StudentEmail = submission.Student?.Email,
             Content = submission.Content,
+            AnswersJson = submission.AnswersJson,
+            QuestionGradesJson = submission.QuestionGradesJson,
+            AttachmentUrl = submission.AttachmentUrl,
+            AttachmentName = submission.AttachmentName,
             SubmittedAt = submission.SubmittedAt,
             Status = submission.Status,
             Score = submission.Score,
@@ -262,6 +351,10 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             StudentName = s.Student?.DisplayName ?? s.Student?.Email ?? "Học sinh",
             StudentEmail = s.Student?.Email,
             Content = s.Content,
+            AnswersJson = s.AnswersJson,
+            QuestionGradesJson = s.QuestionGradesJson,
+            AttachmentUrl = s.AttachmentUrl,
+            AttachmentName = s.AttachmentName,
             SubmittedAt = s.SubmittedAt,
             Status = s.Status,
             Score = s.Score,
@@ -320,6 +413,8 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
 
         submission.Score = dto.Score;
         submission.Feedback = dto.Feedback?.Trim();
+        if (dto.QuestionGradesJson != null)
+            submission.QuestionGradesJson = dto.QuestionGradesJson;
         submission.Status = "graded";
         submission.GradedAt = now;
         submission.GradedByTeacherId = userId;
@@ -430,6 +525,10 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             StudentName = submission.Student?.DisplayName ?? submission.Student?.Email ?? "Học sinh",
             StudentEmail = submission.Student?.Email,
             Content = submission.Content,
+            AnswersJson = submission.AnswersJson,
+            QuestionGradesJson = submission.QuestionGradesJson,
+            AttachmentUrl = submission.AttachmentUrl,
+            AttachmentName = submission.AttachmentName,
             SubmittedAt = submission.SubmittedAt,
             Status = submission.Status,
             Score = submission.Score,
@@ -613,5 +712,45 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             .Select(s => new StudentCourseGradeDto(s.AssignmentId, s.Assignment!.Title, s.Score!.Value,
                 s.Assignment.MaxScore, s.Feedback, s.GradedAt))
             .ToListAsync(cancellationToken);
+    }
+
+    private static bool EvaluateStructuredAnswer(TeacherAssessmentQuestion q, string answer)
+    {
+        if (string.IsNullOrWhiteSpace(answer) || string.IsNullOrWhiteSpace(q.CorrectAnswer)) return false;
+        var correct = q.CorrectAnswer.Trim();
+        if (q.QuestionType == "multiple-choice")
+        {
+            List<string> opts;
+            try { opts = JsonSerializer.Deserialize<List<string>>(q.OptionsJson) ?? new(); }
+            catch { opts = new(); }
+            var idx = correct.Length == 1 && char.IsLetter(correct[0]) ? char.ToUpperInvariant(correct[0]) - 'A' : -1;
+            if (idx >= 0 && idx < opts.Count) correct = opts[idx];
+            return string.Equals(answer.Trim(), correct.Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+        if (q.QuestionType == "true-false")
+        {
+            return string.Equals(answer.Trim(), correct, StringComparison.OrdinalIgnoreCase);
+        }
+        if (q.QuestionType == "true-false-group")
+        {
+            var actual = answer.Split(',', StringSplitOptions.TrimEntries);
+            var expected = correct.Split(',', StringSplitOptions.TrimEntries);
+            return actual.Length == expected.Length && actual.Zip(expected).All(p => string.Equals(p.First, p.Second, StringComparison.OrdinalIgnoreCase));
+        }
+        if (q.QuestionType == "short-answer")
+        {
+            var candidates = new List<string> { correct };
+            if (!string.IsNullOrWhiteSpace(q.AcceptedAnswersJson))
+            {
+                try
+                {
+                    var extra = JsonSerializer.Deserialize<List<string>>(q.AcceptedAnswersJson);
+                    if (extra != null) candidates.AddRange(extra);
+                }
+                catch { }
+            }
+            return candidates.Any(c => string.Equals(answer.Trim(), c.Trim(), StringComparison.OrdinalIgnoreCase));
+        }
+        return false;
     }
 }

@@ -8,6 +8,8 @@ import type { AuthUser } from '../auth'
 import TeacherOverviewPage from './TeacherOverviewPage'
 import TeacherSchedulePage from './TeacherSchedulePage'
 import TeacherAssessmentWorkspace from './TeacherAssessmentWorkspace'
+import TeacherExamEditorPage from './TeacherExamEditorPage'
+import TeacherLectureEditorPage from './TeacherLectureEditorPage'
 import TeacherMaterialsPage from './TeacherMaterialsPage'
 import TeacherAnalyticsPage from './TeacherAnalyticsPage'
 import TeacherAiAssistantPage from './TeacherAiAssistantPage'
@@ -117,18 +119,86 @@ function AccountMenu({ user, onLogout }: { user: AuthUser; onLogout: () => Promi
   )
 }
 
+type LectureRoute = { mode: 'new'; courseId?: string } | { mode: 'edit'; materialId: string } | null
+type AssessmentEditorRoute = { kind: 'exam' | 'assignment'; mode: 'new'; courseId?: string; sourceId?: string } | { kind: 'exam' | 'assignment'; mode: 'edit'; itemId: string } | null
+
+function parseLectureRoute(): LectureRoute {
+  const parts = location.pathname.replace(/^\/teacher\/?/, '').split('/').filter(Boolean)
+  if (parts[0] === 'materials' && parts[1] === 'new') {
+    return { mode: 'new', courseId: new URLSearchParams(location.search).get('courseId') ?? undefined }
+  }
+  if (parts[0] === 'materials' && parts[1] && parts[2] === 'edit') {
+    return { mode: 'edit', materialId: decodeURIComponent(parts[1]) }
+  }
+  return null
+}
+
+function parseAssessmentEditorRoute(): AssessmentEditorRoute {
+  const parts = location.pathname.replace(/^\/teacher\/?/, '').split('/').filter(Boolean)
+  const qs = new URLSearchParams(location.search)
+  if (parts[0] === 'assessment' && parts[1] === 'new') {
+    const kind = qs.get('kind') === 'assignment' ? 'assignment' : 'exam'
+    return { kind, mode: 'new', courseId: qs.get('courseId') ?? undefined, sourceId: qs.get('sourceId') ?? undefined }
+  }
+  if (parts[0] === 'assessment' && (parts[1] === 'exam' || parts[1] === 'assignment') && parts[2] && parts[3] === 'edit') {
+    return { kind: parts[1], mode: 'edit', itemId: decodeURIComponent(parts[2]) }
+  }
+  return null
+}
+
 export default function TeacherShell({ user, onLogout }: { user: AuthUser; onLogout: () => Promise<void> }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [activeView, setActiveView] = useState<TeacherView>(parseTeacherRoute)
   const [courseDetailId, setCourseDetailId] = useState<string | null>(parseCourseDetailRoute)
+  const [lectureRoute, setLectureRoute] = useState<LectureRoute>(parseLectureRoute)
+  const [assessmentEditorRoute, setAssessmentEditorRoute] = useState<AssessmentEditorRoute>(parseAssessmentEditorRoute)
+  const [editorDirty, setEditorDirty] = useState(false)
+
+  const confirmLeaveDirty = () => {
+    if (!editorDirty) return true
+    const ok = window.confirm('Bạn có thay đổi chưa lưu. Rời khỏi trang soạn thảo?')
+    if (ok) setEditorDirty(false)
+    return ok
+  }
+
   const navigate = (view: TeacherView) => {
+    if (!confirmLeaveDirty()) return
     const assessmentTab = view === 'assignments' ? 'assignments' : view === 'grading' ? 'submissions' : view === 'question-bank' ? 'questions' : null
     const normalizedView = assessmentTab ? 'assessment' : view
     setActiveView(normalizedView)
     setCourseDetailId(null)
+    setLectureRoute(null)
+    setAssessmentEditorRoute(null)
     const nextUrl = assessmentTab ? `/teacher/assessment?tab=${assessmentTab}` : `/teacher/${view}`
     if (`${location.pathname}${location.search}` !== nextUrl) window.history.pushState({}, '', nextUrl)
     setMenuOpen(false)
+  }
+
+  const openLectureNew = (courseId?: string) => {
+    setActiveView('materials')
+    setLectureRoute({ mode: 'new', courseId })
+    const q = courseId ? `?courseId=${encodeURIComponent(courseId)}` : ''
+    window.history.pushState({}, '', `/teacher/materials/new${q}`)
+  }
+
+  const openLectureEdit = (materialId: string) => {
+    setActiveView('materials')
+    setLectureRoute({ mode: 'edit', materialId })
+    window.history.pushState({}, '', `/teacher/materials/${encodeURIComponent(materialId)}/edit`)
+  }
+
+  const openAssessmentNew = (kind: 'assignment' | 'exam', courseId?: string) => {
+    setActiveView('assessment')
+    setAssessmentEditorRoute({ kind, mode: 'new', courseId })
+    const qs = new URLSearchParams({ kind })
+    if (courseId) qs.set('courseId', courseId)
+    window.history.pushState({}, '', `/teacher/assessment/new?${qs.toString()}`)
+  }
+
+  const openAssessmentEdit = (kind: 'assignment' | 'exam', itemId: string) => {
+    setActiveView('assessment')
+    setAssessmentEditorRoute({ kind, mode: 'edit', itemId })
+    window.history.pushState({}, '', `/teacher/assessment/${kind}/${encodeURIComponent(itemId)}/edit`)
   }
   const openCourseDetail = (courseId: string, tab?: string) => {
     setActiveView('courses')
@@ -148,6 +218,9 @@ export default function TeacherShell({ user, onLogout }: { user: AuthUser; onLog
     const onPop = () => {
       setActiveView(parseTeacherRoute())
       setCourseDetailId(parseCourseDetailRoute())
+      setLectureRoute(parseLectureRoute())
+      setAssessmentEditorRoute(parseAssessmentEditorRoute())
+      setEditorDirty(false)
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
@@ -224,8 +297,36 @@ export default function TeacherShell({ user, onLogout }: { user: AuthUser; onLog
           />
         ))}
         {activeView === 'wallet' && <StudentWalletPage />}
-        {activeView === 'assessment' && <TeacherAssessmentWorkspace initialCourseId={new URLSearchParams(location.search).get('courseId') ?? undefined} />}
-        {activeView === 'materials' && <TeacherMaterialsPage initialCourseId={new URLSearchParams(location.search).get('courseId') ?? undefined} />}
+        {activeView === 'assessment' && (assessmentEditorRoute ? (
+          <TeacherExamEditorPage
+            kind={assessmentEditorRoute.kind}
+            itemId={assessmentEditorRoute.mode === 'edit' ? assessmentEditorRoute.itemId : undefined}
+            initialCourseId={assessmentEditorRoute.mode === 'new' ? assessmentEditorRoute.courseId : undefined}
+            initialSourceId={assessmentEditorRoute.mode === 'new' ? assessmentEditorRoute.sourceId : undefined}
+            onBack={() => navigate('assessment')}
+            onDirtyChange={setEditorDirty}
+          />
+        ) : (
+          <TeacherAssessmentWorkspace
+            initialCourseId={new URLSearchParams(location.search).get('courseId') ?? undefined}
+            onCreateItem={openAssessmentNew}
+            onEditItem={openAssessmentEdit}
+          />
+        ))}
+        {activeView === 'materials' && (lectureRoute ? (
+          <TeacherLectureEditorPage
+            materialId={lectureRoute.mode === 'edit' ? lectureRoute.materialId : undefined}
+            initialCourseId={lectureRoute.mode === 'new' ? lectureRoute.courseId : undefined}
+            onBack={() => navigate('materials')}
+            onDirtyChange={setEditorDirty}
+          />
+        ) : (
+          <TeacherMaterialsPage
+            initialCourseId={new URLSearchParams(location.search).get('courseId') ?? undefined}
+            onCreateLecture={openLectureNew}
+            onEditLecture={openLectureEdit}
+          />
+        ))}
         {activeView === 'analytics' && <TeacherAnalyticsPage initialCourseId={new URLSearchParams(location.search).get('courseId') ?? undefined} onOpenSubmissions={courseId => {
           window.history.pushState({}, '', `/teacher/assessment?tab=submissions&courseId=${encodeURIComponent(courseId)}&status=submitted`)
           setActiveView('assessment')

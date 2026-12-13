@@ -26,6 +26,11 @@ public class TeacherWorkspaceController : ControllerBase
     public async Task<ActionResult<List<TeacherAssessmentSourceDto>>> GetPublishedAssessmentSources(CancellationToken ct = default)
         => Ok(await _service.GetPublishedAssessmentSourcesAsync(ct));
 
+    [HttpGet("assessment-sources/{sourceAssessmentId}/questions")]
+    [Authorize(Roles = "teacher,admin")]
+    public async Task<ActionResult<List<TeacherAssessmentQuestionDto>>> GetSourceAssessmentQuestions(string sourceAssessmentId, CancellationToken ct = default)
+        => Ok(await _service.GetSourceAssessmentQuestionsAsync(sourceAssessmentId, ct));
+
     [HttpGet("exams")]
     [Authorize(Roles = "teacher,admin")]
     public async Task<IActionResult> GetExams(
@@ -47,6 +52,11 @@ public class TeacherWorkspaceController : ControllerBase
         return Ok(await _service.GetExamsAsync(CurrentUserId, IsAdmin, scopeId, ct));
     }
 
+    [HttpGet("exams/{examId}")]
+    [Authorize(Roles = "teacher,admin")]
+    public async Task<ActionResult<TeacherExamDetailDto>> GetExamDetail(string examId, CancellationToken ct = default)
+        => Ok(await _service.GetExamDetailAsync(examId, CurrentUserId, IsAdmin, ct));
+
     [HttpPost("exams")]
     [Authorize(Roles = "teacher,admin")]
     public async Task<ActionResult<TeacherExamDto>> CreateExam([FromBody] CreateTeacherExamRequestDto req, CancellationToken ct)
@@ -55,6 +65,11 @@ public class TeacherWorkspaceController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, created);
     }
 
+    [HttpPut("exams/{examId}")]
+    [Authorize(Roles = "teacher,admin")]
+    public async Task<ActionResult<TeacherExamDetailDto>> UpdateExam(string examId, [FromBody] UpdateTeacherExamRequestDto req, CancellationToken ct)
+        => Ok(await _service.UpdateExamAsync(examId, req, CurrentUserId, IsAdmin, ct));
+
     [HttpPatch("exams/{examId}/status")]
     [Authorize(Roles = "teacher,admin")]
     public async Task<ActionResult<TeacherExamDto>> UpdateExamStatus(string examId, [FromBody] UpdateTeacherExamStatusRequestDto req, CancellationToken ct)
@@ -62,11 +77,63 @@ public class TeacherWorkspaceController : ControllerBase
 
     [HttpGet("materials")]
     [Authorize(Roles = "teacher,admin")]
-    public async Task<ActionResult<List<ClassroomMaterialDto>>> GetMaterials([FromQuery] string? classroomId = null, [FromQuery] string? courseId = null, CancellationToken ct = default)
+    public async Task<IActionResult> GetMaterials(
+        [FromQuery] string? classroomId = null,
+        [FromQuery] string? courseId = null,
+        [FromQuery] string? category = null,
+        [FromQuery] string? materialType = null,
+        [FromQuery] string? status = null,
+        [FromQuery] string? search = null,
+        [FromQuery] int? page = null,
+        [FromQuery] int? pageSize = null,
+        CancellationToken ct = default)
     {
         if (!string.IsNullOrWhiteSpace(classroomId) && !string.IsNullOrWhiteSpace(courseId))
             return BadRequest(new { code = "single_scope_required", detail = "Chỉ truyền một phạm vi khóa học." });
+        if (page.HasValue || pageSize.HasValue || !string.IsNullOrWhiteSpace(category) || !string.IsNullOrWhiteSpace(materialType) || !string.IsNullOrWhiteSpace(status) || !string.IsNullOrWhiteSpace(search))
+            return Ok(await _service.GetMaterialsPagedAsync(CurrentUserId, IsAdmin, courseId ?? classroomId, category, materialType, status, search, page ?? 1, pageSize ?? 20, ct));
         return Ok(await _service.GetMaterialsAsync(CurrentUserId, IsAdmin, classroomId, ct, courseId));
+    }
+
+    [HttpGet("materials/{materialId}")]
+    [Authorize(Roles = "teacher,admin,learner")]
+    public async Task<ActionResult<ClassroomMaterialDetailDto>> GetMaterialDetail(string materialId, CancellationToken ct = default)
+        => Ok(await _service.GetMaterialDetailAsync(materialId, CurrentUserId, IsAdmin, ct));
+
+    [HttpPost("lectures")]
+    [Authorize(Roles = "teacher,admin")]
+    public async Task<ActionResult<ClassroomMaterialDetailDto>> CreateLecture([FromBody] UpsertLectureRequestDto req, CancellationToken ct)
+    {
+        var created = await _service.CreateLectureAsync(req, CurrentUserId, IsAdmin, ct);
+        return StatusCode(StatusCodes.Status201Created, created);
+    }
+
+    [HttpPut("lectures/{materialId}")]
+    [Authorize(Roles = "teacher,admin")]
+    public async Task<ActionResult<ClassroomMaterialDetailDto>> UpdateLecture(string materialId, [FromBody] UpsertLectureRequestDto req, CancellationToken ct)
+        => Ok(await _service.UpdateLectureAsync(materialId, req, CurrentUserId, IsAdmin, ct));
+
+    [HttpPatch("materials/{materialId}/status")]
+    [Authorize(Roles = "teacher,admin")]
+    public async Task<ActionResult<ClassroomMaterialDto>> UpdateMaterialStatus(string materialId, [FromBody] UpdateMaterialStatusRequestDto req, CancellationToken ct)
+        => Ok(await _service.UpdateMaterialStatusAsync(materialId, req, CurrentUserId, IsAdmin, ct));
+
+    [HttpPost("uploads/image")]
+    [Authorize(Roles = "teacher,admin,learner")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(11 * 1024 * 1024)]
+    public async Task<ActionResult<UploadedMediaDto>> UploadMedia([FromForm] IFormFile file, CancellationToken ct = default)
+    {
+        var uploaded = await _service.UploadMediaAsync(file, CurrentUserId, ct);
+        return StatusCode(StatusCodes.Status201Created, uploaded);
+    }
+
+    [HttpGet("uploads/{mediaId}")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetMedia(string mediaId, CancellationToken ct = default)
+    {
+        var (stream, mimeType, fileName) = await _service.GetMediaAsync(mediaId, ct);
+        return File(stream, mimeType);
     }
 
     [HttpPost("materials")]

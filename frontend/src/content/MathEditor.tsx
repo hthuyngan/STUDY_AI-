@@ -80,6 +80,7 @@ const KEYBOARD_GROUPS: KeyboardGroup[] = [
     keys: [
       { label: '→a', latex: '\\vec{#0}', title: 'Vector' },
       { label: '→AB', latex: '\\overrightarrow{#0}', title: 'Vector AB' },
+      { label: '(x;y;z)', latex: '(#0; #1; #2)', title: 'Tọa độ Oxyz' },
       { label: '⊥', latex: '\\perp', title: 'Vuông góc' },
       { label: '∥', latex: '\\parallel', title: 'Song song' },
       { label: '△', latex: '\\triangle ', title: 'Tam giác' },
@@ -121,6 +122,180 @@ interface MathModalState {
   latex: string
   rangeStart: number
   rangeEnd: number
+}
+
+export function MathFormulaDialog({
+  open,
+  initialLatex = '',
+  initialDisplayMode = false,
+  onClose,
+  onInsert,
+}: {
+  open: boolean
+  initialLatex?: string
+  initialDisplayMode?: boolean
+  onClose: () => void
+  onInsert: (wrappedLatex: string) => void
+}) {
+  const mathfieldRef = useRef<MathfieldElement | null>(null)
+  const [activeGroup, setActiveGroup] = useState('basic')
+  const [rawLatexMode, setRawLatexMode] = useState(false)
+  const [mathLiveReady, setMathLiveReady] = useState(false)
+  const [mathLiveLoading, setMathLiveLoading] = useState(false)
+  const [mathLiveError, setMathLiveError] = useState('')
+  const [mathLiveRetry, setMathLiveRetry] = useState(0)
+  const [latex, setLatex] = useState(initialLatex)
+  const [displayMode, setDisplayMode] = useState(initialDisplayMode)
+
+  useEffect(() => {
+    if (open) {
+      setLatex(initialLatex)
+      setDisplayMode(initialDisplayMode)
+    }
+  }, [open, initialLatex, initialDisplayMode])
+
+  useEffect(() => {
+    if (!open || rawLatexMode || mathLiveReady) return
+    let active = true
+    setMathLiveLoading(true)
+    setMathLiveError('')
+    void loadMathLive()
+      .then(() => { if (active) setMathLiveReady(true) })
+      .catch(() => { if (active) setMathLiveError('Không tải được trình soạn công thức. Vui lòng thử lại.') })
+      .finally(() => { if (active) setMathLiveLoading(false) })
+    return () => { active = false }
+  }, [open, rawLatexMode, mathLiveReady, mathLiveRetry])
+
+  useEffect(() => {
+    const mf = mathfieldRef.current
+    if (!mf || !open) return
+    if (mf.value !== latex) mf.value = latex
+  }, [open, rawLatexMode, mathLiveReady, latex])
+
+  useEffect(() => {
+    const mf = mathfieldRef.current
+    if (!mf || !open) return
+    const onInput = () => setLatex(mf.value)
+    mf.addEventListener('input', onInput)
+    return () => mf.removeEventListener('input', onInput)
+  }, [open, rawLatexMode, mathLiveReady])
+
+  if (!open) return null
+
+  const insertKey = (snippet: string) => {
+    if (rawLatexMode) {
+      setLatex(prev => prev + snippet)
+      return
+    }
+    const mf = mathfieldRef.current
+    if (mf) {
+      mf.executeCommand(['insert', snippet])
+      mf.focus()
+      setLatex(mf.value)
+    }
+  }
+
+  const commit = () => {
+    const trimmed = latex.trim()
+    if (!trimmed) {
+      onClose()
+      return
+    }
+    onInsert(displayMode ? `$$${trimmed}$$` : `$${trimmed}$`)
+    onClose()
+  }
+
+  return (
+    <div className="cm-modal-backdrop" role="dialog" aria-modal="true" aria-label="Trình soạn thảo công thức toán">
+      <div className="cm-modal">
+        <div className="cm-modal-header">
+          <h2>{displayMode ? 'Soạn công thức khối riêng' : 'Soạn công thức trong dòng'}</h2>
+          <button type="button" className="cm-btn cm-btn-sm" onClick={onClose} aria-label="Đóng">
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="cm-tabs" role="tablist">
+          {KEYBOARD_GROUPS.map(g => (
+            <button
+              key={g.id}
+              type="button"
+              role="tab"
+              aria-selected={activeGroup === g.id}
+              className={`cm-tab ${activeGroup === g.id ? 'active' : ''}`}
+              onClick={() => setActiveGroup(g.id)}
+            >
+              {g.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="math-keypad">
+          {KEYBOARD_GROUPS.find(g => g.id === activeGroup)?.keys.map(k => (
+            <button
+              key={k.title}
+              type="button"
+              className="cm-btn cm-btn-sm math-key"
+              title={k.title}
+              disabled={!rawLatexMode && !mathLiveReady}
+              onClick={() => insertKey(k.latex)}
+            >
+              {k.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="math-field-wrap">
+          <div className="math-field-header">
+            <span>Nhập trực tiếp vào từng ô công thức</span>
+            <button type="button" className="cm-btn cm-btn-sm" onClick={() => setRawLatexMode(v => !v)}>
+              <Code2 size={14} />
+              {rawLatexMode ? 'Chế độ trực quan' : 'LaTeX nâng cao'}
+            </button>
+          </div>
+
+          {rawLatexMode ? (
+            <textarea
+              className="cm-textarea"
+              rows={3}
+              value={latex}
+              onChange={e => setLatex(e.target.value)}
+              placeholder="Nhập mã LaTeX…"
+            />
+          ) : mathLiveReady ? (
+            // @ts-expect-error math-field is a custom element registered by mathlive
+            <math-field ref={mathfieldRef} className="mathlive-field" virtual-keyboard-mode="manual" />
+          ) : mathLiveError ? (
+            <div role="alert" className="cm-alert cm-alert-error">
+              {mathLiveError}{' '}
+              <button type="button" className="cm-btn cm-btn-sm" onClick={() => setMathLiveRetry(value => value + 1)}>
+                Tải lại trình soạn
+              </button>
+            </div>
+          ) : (
+            <p role="status" className="content-inline-state">
+              {mathLiveLoading ? 'Đang tải trình soạn công thức…' : 'Đang chuẩn bị trình soạn công thức…'}
+            </p>
+          )}
+        </div>
+
+        <div className="math-editor-preview">
+          <span className="math-preview-tag">Kết quả hiển thị</span>
+          <MathRenderer content={displayMode ? `$$${latex}$$` : `$${latex}$`} />
+        </div>
+
+        <div className="cm-actions" style={{ justifyContent: 'flex-end', marginTop: 14 }}>
+          <button type="button" className="cm-btn" onClick={() => setDisplayMode(v => !v)}>
+            {displayMode ? 'Chuyển thành trong dòng' : 'Chuyển thành khối riêng'}
+          </button>
+          <button type="button" className="cm-btn cm-btn-primary" onClick={commit}>
+            <Check size={16} />
+            Chèn công thức
+          </button>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export default function MathEditor({

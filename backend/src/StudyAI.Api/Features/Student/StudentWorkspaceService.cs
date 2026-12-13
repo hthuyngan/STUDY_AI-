@@ -175,14 +175,19 @@ public class StudentWorkspaceService : IStudentWorkspaceService
             .Select(a => new StudentCourseNoticeDto { Id = a.Id, Title = a.Title, Body = a.Body, IsPinned = a.IsPinned, CreatedAt = a.CreatedAt })
             .ToListAsync(ct);
         var materialRows = await _db.ClassroomMaterials.AsNoTracking()
-            .Where(m => m.CourseId == courseId && !m.IsRevoked)
+            .Where(m => m.CourseId == courseId && !m.IsRevoked && m.Status == "published")
             .OrderByDescending(m => m.CreatedAt)
-            .Select(m => new { m.Id, m.Title, m.Category, m.FileName, m.StoragePathOrUrl })
+            .Select(m => new { m.Id, m.Title, m.Category, m.MaterialType, m.Description, m.FileName, m.StoragePathOrUrl })
             .ToListAsync(ct);
         var materials = materialRows.Select(m => new StudentCourseMaterialDto
         {
-            Id = m.Id, Title = m.Title, Category = m.Category, FileName = m.FileName,
-            StoragePathOrUrl = string.Equals(m.Category, "external_link", StringComparison.OrdinalIgnoreCase)
+            Id = m.Id, Title = m.Title, Category = m.Category,
+            MaterialType = string.IsNullOrWhiteSpace(m.MaterialType) ? "file" : m.MaterialType,
+            Description = m.Description,
+            FileName = m.FileName,
+            StoragePathOrUrl = string.Equals(m.MaterialType, "lecture", StringComparison.OrdinalIgnoreCase)
+                ? $"/api/v1/learner/workspace/courses/{Uri.EscapeDataString(courseId)}/materials/{Uri.EscapeDataString(m.Id)}"
+                : string.Equals(m.Category, "external_link", StringComparison.OrdinalIgnoreCase)
                 ? (Uri.TryCreate(m.StoragePathOrUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps ? uri.AbsoluteUri : string.Empty)
                 : $"/api/v1/learner/workspace/courses/{Uri.EscapeDataString(courseId)}/materials/{Uri.EscapeDataString(m.Id)}/download"
         }).ToList();
@@ -233,6 +238,31 @@ public class StudentWorkspaceService : IStudentWorkspaceService
         {
             CourseId = course.Id, Title = course.Title, EnrollmentStatus = enrollment.Status,
             Notices = notices, Materials = materials, Assignments = assignments, Exams = exams, ExamResults = examResults
+        };
+    }
+
+    public async Task<StudentCourseMaterialDetailDto> GetCourseMaterialDetailAsync(string userId, string courseId, string materialId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(userId)) throw new UnauthorizedException();
+        var authorized = await _db.CourseEnrollments.AsNoTracking()
+            .AnyAsync(e => e.StudentId == userId && e.CourseId == courseId && (e.Status == "active" || e.Status == "settled"), ct);
+        if (!authorized) throw new NotFoundException("Không tìm thấy tài liệu của khóa học.");
+
+        var material = await _db.ClassroomMaterials.AsNoTracking()
+            .Where(m => m.Id == materialId && m.CourseId == courseId && !m.IsRevoked && m.Status == "published")
+            .SingleOrDefaultAsync(ct)
+            ?? throw new NotFoundException("Không tìm thấy bài giảng của khóa học.");
+
+        return new StudentCourseMaterialDetailDto
+        {
+            Id = material.Id,
+            CourseId = courseId,
+            Title = material.Title,
+            Category = material.Category,
+            MaterialType = string.IsNullOrWhiteSpace(material.MaterialType) ? "file" : material.MaterialType,
+            Description = material.Description,
+            ContentHtml = StudyAI.Common.Security.HtmlSanitizer.Sanitize(material.ContentHtml),
+            UpdatedAt = material.UpdatedAt
         };
     }
 

@@ -205,17 +205,55 @@ public class StudentPracticeService : ILearnerPracticeService
         if (!hasEnrollment)
             throw new NotFoundException("Không tìm thấy đề kiểm tra của khóa học.");
         var isCourseActive = await _db.TeacherCourses.AnyAsync(c => c.Id == exam.CourseId && (c.Status == "approved" || c.Status == "completed"), cancellationToken);
-        if (exam.Status != "published" || exam.OpenAt > now || exam.CloseAt <= now || exam.SourceAssessmentId == null || !isCourseActive)
+        var customQuestions = await _db.TeacherAssessmentQuestions.AsNoTracking()
+            .Where(q => q.OwnerType == "exam" && q.OwnerId == exam.Id)
+            .OrderBy(q => q.OrderIndex)
+            .ToListAsync(cancellationToken);
+        if (exam.Status != "published" || exam.OpenAt > now || exam.CloseAt <= now || (exam.SourceAssessmentId == null && customQuestions.Count == 0) || !isCourseActive)
             throw new ConflictException("Đề kiểm tra chưa mở hoặc đã hết hạn.");
         var previous = await _db.AssessmentAttempts.AsNoTracking()
-            .Where(a => a.UserId == userId && a.SuspendDataJson != null && a.SuspendDataJson.Contains(exam.Id) && a.AssessmentId == exam.SourceAssessmentId)
+            .Where(a => a.UserId == userId && a.SuspendDataJson != null && a.SuspendDataJson.Contains(exam.Id))
             .OrderByDescending(a => a.StartedAt).FirstOrDefaultAsync(cancellationToken);
         if (previous != null)
         {
             if (previous.CompletionStatus == "completed") throw new ConflictException("Bạn đã nộp đề kiểm tra này.");
             return await GetSessionAsync(userId, "learner", previous.Id, cancellationToken);
         }
-        return await CreatePublishedAssessmentSessionInternalAsync(userId, exam.SourceAssessmentId, exam, cancellationToken);
+        if (customQuestions.Count > 0)
+        {
+            var selected = customQuestions.Select(q =>
+            {
+                string? metaJson = null;
+                if (!string.IsNullOrWhiteSpace(q.AcceptedAnswersJson))
+                {
+                    try
+                    {
+                        var acc = JsonSerializer.Deserialize<List<string>>(q.AcceptedAnswersJson);
+                        if (acc != null && acc.Count > 0) metaJson = JsonSerializer.Serialize(new { acceptedAnswers = acc });
+                    }
+                    catch { }
+                }
+                var cq = new ContentQuestion
+                {
+                    Id = q.Id,
+                    SubjectId = ProductScope.SubjectId,
+                    Prompt = q.Prompt,
+                    OptionsJson = q.OptionsJson,
+                    CorrectAnswer = q.CorrectAnswer,
+                    Type = q.QuestionType,
+                    Explanation = q.Explanation,
+                    ImageUrl = q.ImageUrl,
+                    MetadataJson = metaJson,
+                    Status = "published"
+                };
+                return (cq, q.Points > 0 ? q.Points : 1.0, NormalizeQuestionType(q.QuestionType));
+            }).ToList();
+            var maxScore = selected.Sum(s => s.Item2);
+            return await PersistExamSessionAsync(userId, ProductScope.SubjectId, null, exam.Title,
+                "Đề kiểm tra của khóa học", Math.Clamp(exam.DurationMinutes, 1, 240),
+                selected, maxScore, null, exam.SourceAssessmentId ?? exam.Id, 50, cancellationToken, exam);
+        }
+        return await CreatePublishedAssessmentSessionInternalAsync(userId, exam.SourceAssessmentId!, exam, cancellationToken);
     }
 
     public async Task<PracticeSessionResponseDto> CreatePublishedAssessmentSessionAsync(string userId, string userGrade, string assessmentId, CancellationToken cancellationToken = default)
@@ -390,7 +428,7 @@ public class StudentPracticeService : ILearnerPracticeService
     }
 
     private static bool IsSupportedExamQuestionType(string? type) => NormalizeQuestionType(type) is
-        "multiple-choice" or "true-false" or "true-false-group" or "short-answer";
+        "multiple-choice" or "true-false" or "true-false-group" or "short-answer" or "essay";
 
     private static string CognitiveLevel(ContentQuestion question)
     {
@@ -1087,6 +1125,9 @@ public class StudentPracticeService : ILearnerPracticeService
         var questions = await _db.ContentQuestions.AsNoTracking()
             .Where(q => questionIds.Contains(q.Id))
             .ToListAsync(cancellationToken);
+        var customQuestions = await _db.TeacherAssessmentQuestions.AsNoTracking()
+            .Where(q => questionIds.Contains(q.Id))
+            .ToListAsync(cancellationToken);
 
         var snapshotQuestions = suspendNode["questionSnapshots"] as JsonObject;
         var blueprintId = suspendNode["blueprintId"]?.GetValue<string>();
@@ -1095,6 +1136,7 @@ public class StudentPracticeService : ILearnerPracticeService
         int correctCount = 0;
         int incorrectCount = 0;
         int unansweredCount = 0;
+        bool hasPendingEssay = false;
         double earnedPoints = 0;
         var maxPoints = suspendNode["scoreMax"]?.GetValue<double?>();
         var questionResults = new List<QuestionResultItemDto>();
@@ -1102,10 +1144,24 @@ public class StudentPracticeService : ILearnerPracticeService
         foreach (var qId in questionIds)
         {
             var q = questions.FirstOrDefault(x => x.Id == qId);
-            if (q == null) continue;
+            if (q == null)
+            {
+                var tq = customQuestions.FirstOrDefault(x => x.Id == qId);
+                if (tq != null)
+                {
+                    q = new ContentQuestion
+                    {
+                        Id = tq.Id, SubjectId = ProductScope.SubjectId, Prompt = tq.Prompt,
+                        OptionsJson = tq.OptionsJson, CorrectAnswer = tq.CorrectAnswer,
+                        Type = tq.QuestionType, Explanation = tq.Explanation, ImageUrl = tq.ImageUrl
+                    };
+                }
+            }
+            var questionSnapshot = snapshotQuestions?[qId] as JsonObject;
+            if (q == null && questionSnapshot == null) continue;
+            q ??= new ContentQuestion { Id = qId, SubjectId = ProductScope.SubjectId };
 
             var gradingQuestion = q;
-            var questionSnapshot = snapshotQuestions?[qId] as JsonObject;
             if (questionSnapshot != null)
             {
                 gradingQuestion = new ContentQuestion
@@ -1133,11 +1189,15 @@ public class StudentPracticeService : ILearnerPracticeService
             }
 
             bool isAnswered = !string.IsNullOrWhiteSpace(studentAns);
-            bool isCorrect = isAnswered && EvaluateAnswer(gradingQuestion, studentAns);
+            var normalizedType = NormalizeQuestionType(gradingQuestion.Type);
+            bool isEssay = normalizedType == "essay";
+            bool? isCorrectNullable = isEssay ? null : (isAnswered && EvaluateAnswer(gradingQuestion, studentAns));
+            bool isCorrect = isCorrectNullable == true;
             var questionPoints = questionSnapshot?["points"]?.GetValue<double>() ?? 1d;
-            var pointsEarned = isCorrect ? questionPoints : 0d;
-            if (isAnswered && !isCorrect && blueprintId == "moet_thpt_2025_official" &&
-                NormalizeQuestionType(gradingQuestion.Type) == "true-false-group")
+            double? pointsEarnedNullable = isEssay ? null : (isCorrect ? questionPoints : 0d);
+            double pointsEarned = pointsEarnedNullable ?? 0d;
+            if (!isEssay && isAnswered && !isCorrect && blueprintId == "moet_thpt_2025_official" &&
+                normalizedType == "true-false-group")
             {
                 var submittedParts = SplitAnswer(studentAns);
                 var correctParts = SplitAnswer(gradingQuestion.CorrectAnswer);
@@ -1145,11 +1205,13 @@ public class StudentPracticeService : ILearnerPracticeService
                 {
                     var matched = submittedParts.Zip(correctParts).Count(pair => pair.First == pair.Second);
                     pointsEarned = matched switch { 1 => 0.1, 2 => 0.25, 3 => 0.5, 4 => questionPoints, _ => 0 };
+                    pointsEarnedNullable = pointsEarned;
                 }
             }
             earnedPoints += pointsEarned;
 
-            if (!isAnswered) unansweredCount++;
+            if (isEssay) hasPendingEssay = true;
+            else if (!isAnswered) unansweredCount++;
             else if (isCorrect) correctCount++;
             else incorrectCount++;
 
@@ -1161,7 +1223,7 @@ public class StudentPracticeService : ILearnerPracticeService
                 Prompt = gradingQuestion.Prompt,
                 Options = SafeDeserializeStringList(questionSnapshot?["optionsJson"]?.GetValue<string>() ?? gradingQuestion.OptionsJson),
                 StudentAnswer = studentAns,
-                CorrectAnswer = ResolveCorrectAnswer(gradingQuestion),
+                CorrectAnswer = isEssay ? string.Empty : ResolveCorrectAnswer(gradingQuestion),
                 IsCorrect = isCorrect,
                 Explanation = gradingQuestion.Explanation,
                 Difficulty = gradingQuestion.Difficulty,
@@ -1185,7 +1247,8 @@ public class StudentPracticeService : ILearnerPracticeService
                     LastAnsweredAt = now,
                     ChangeCount = isAnswered ? 1 : 0,
                     TimeSpentMs = 0,
-                    IsCorrect = isCorrect
+                    IsCorrect = isCorrectNullable,
+                    PointsEarned = pointsEarnedNullable
                 };
                 attempt.Responses.Add(resp);
             }
@@ -1193,7 +1256,8 @@ public class StudentPracticeService : ILearnerPracticeService
             {
                 resp.SelectedOptionIdsJson = JsonSerializer.Serialize(new List<string> { studentAns });
                 resp.LastAnsweredAt = now;
-                resp.IsCorrect = isCorrect;
+                resp.IsCorrect = isCorrectNullable;
+                resp.PointsEarned = pointsEarnedNullable;
             }
         }
 
@@ -1208,7 +1272,8 @@ public class StudentPracticeService : ILearnerPracticeService
         bool passed = scoreScaled >= (passScorePercent.HasValue ? passScorePercent.Value / 10.0 : 5.0);
 
         attempt.CompletionStatus = "completed";
-        attempt.SuccessStatus = passed ? "passed" : "failed";
+        attempt.GradingStatus = hasPendingEssay ? "pending_review" : "auto_graded";
+        attempt.SuccessStatus = hasPendingEssay ? "unknown" : (passed ? "passed" : "failed");
         attempt.CompletedAt = now;
         attempt.LastActivityAt = now;
         attempt.ProgressMeasure = 1.0;
@@ -1339,6 +1404,18 @@ public class StudentPracticeService : ILearnerPracticeService
                 questionResults = JsonSerializer.Deserialize<List<QuestionResultItemDto>>(bdNode.ToJsonString()) ?? new();
             }
             catch { }
+        }
+        if (questionResults.Count > 0 && attempt.Responses != null && attempt.Responses.Count > 0)
+        {
+            var respByQ = attempt.Responses.ToDictionary(r => r.QuestionId, StringComparer.Ordinal);
+            foreach (var qr in questionResults)
+            {
+                if (respByQ.TryGetValue(qr.QuestionId, out var r))
+                {
+                    if (r.PointsEarned.HasValue) qr.PointsEarned = r.PointsEarned.Value;
+                    if (r.IsCorrect.HasValue) qr.IsCorrect = r.IsCorrect.Value;
+                }
+            }
         }
 
         if (questionResults.Count == 0)

@@ -16,32 +16,88 @@ public class TeacherAssessmentSourceDto
 public class TeacherExamDto
 {
     public string Id { get; set; } = string.Empty;
-    public string ClassroomId { get; set; } = string.Empty;
+    public string? ClassroomId { get; set; }
     public string? CourseId { get; set; }
     public string ScopeName { get; set; } = string.Empty;
     public string? SourceAssessmentId { get; set; }
     public string? LinkedAssignmentId { get; set; }
     public string Title { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string? Instructions { get; set; }
     public int DurationMinutes { get; set; }
     public bool ShuffleQuestions { get; set; }
     public string? OpenAt { get; set; }
     public string? CloseAt { get; set; }
     public bool PublishResults { get; set; }
     public string Status { get; set; } = string.Empty;
+    public int QuestionCount { get; set; }
+    public double TotalPoints { get; set; }
     public string CreatedAt { get; set; } = string.Empty;
+}
+
+public class TeacherAssessmentQuestionDto
+{
+    public string Id { get; set; } = string.Empty;
+    public int OrderIndex { get; set; }
+    public string QuestionType { get; set; } = "multiple-choice";
+    public string Prompt { get; set; } = string.Empty;
+    public string? ImageUrl { get; set; }
+    public List<string> Options { get; set; } = new();
+    public string CorrectAnswer { get; set; } = string.Empty;
+    public List<string> AcceptedAnswers { get; set; } = new();
+    public double Points { get; set; } = 1.0;
+    public string? Explanation { get; set; }
+}
+
+public class TeacherExamDetailDto : TeacherExamDto
+{
+    public List<TeacherAssessmentQuestionDto> Questions { get; set; } = new();
 }
 
 public class CreateTeacherExamRequestDto
 {
-    public string ClassroomId { get; set; } = string.Empty;
+    public string? ClassroomId { get; set; }
     public string? CourseId { get; set; }
     public string? SourceAssessmentId { get; set; }
     public string? LinkedAssignmentId { get; set; }
     public string Title { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string? Instructions { get; set; }
     public int DurationMinutes { get; set; } = 45;
     public bool ShuffleQuestions { get; set; } = true;
     public DateTimeOffset? OpenAt { get; set; }
     public DateTimeOffset? CloseAt { get; set; }
+    public bool PublishResults { get; set; } = false;
+    public string? Status { get; set; }
+    public List<TeacherAssessmentQuestionDto>? Questions { get; set; }
+}
+
+public class UpdateTeacherExamRequestDto
+{
+    public string? CourseId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string? Instructions { get; set; }
+    public int DurationMinutes { get; set; } = 45;
+    public bool ShuffleQuestions { get; set; } = true;
+    public DateTimeOffset? OpenAt { get; set; }
+    public DateTimeOffset? CloseAt { get; set; }
+    public bool PublishResults { get; set; }
+    public string Status { get; set; } = "draft";
+    public List<TeacherAssessmentQuestionDto> Questions { get; set; } = new();
+}
+
+public class GradeExamAttemptQuestionDto
+{
+    public string QuestionId { get; set; } = string.Empty;
+    public double PointsEarned { get; set; }
+    public string? Feedback { get; set; }
+}
+
+public class GradeExamAttemptRequestDto
+{
+    public string? TeacherFeedback { get; set; }
+    public List<GradeExamAttemptQuestionDto> Questions { get; set; } = new();
 }
 
 public class UpdateTeacherExamStatusRequestDto
@@ -55,8 +111,12 @@ public class ClassroomMaterialDto
     public string Id { get; set; } = string.Empty;
     public string? ClassroomId { get; set; }
     public string? CourseId { get; set; }
+    public string? CourseName { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Category { get; set; } = string.Empty;
+    public string MaterialType { get; set; } = "file"; // file, lecture, link
+    public string? Description { get; set; }
+    public string Status { get; set; } = "published"; // draft, published, revoked
     public string FileName { get; set; } = string.Empty;
     public string MimeType { get; set; } = string.Empty;
     public long FileSizeBytes { get; set; }
@@ -64,6 +124,36 @@ public class ClassroomMaterialDto
     public string StoragePathOrUrl { get; set; } = string.Empty;
     public bool IsRevoked { get; set; }
     public string CreatedAt { get; set; } = string.Empty;
+    public string UpdatedAt { get; set; } = string.Empty;
+}
+
+public class ClassroomMaterialDetailDto : ClassroomMaterialDto
+{
+    public string? ContentHtml { get; set; }
+}
+
+public class UpsertLectureRequestDto
+{
+    public string CourseId { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string? Description { get; set; }
+    public string Category { get; set; } = "lecture_note";
+    public string ContentHtml { get; set; } = string.Empty;
+    public string Status { get; set; } = "draft"; // draft, published
+}
+
+public class UpdateMaterialStatusRequestDto
+{
+    public string Status { get; set; } = string.Empty; // draft, published, revoked
+}
+
+public class UploadedMediaDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string Url { get; set; } = string.Empty;
+    public string FileName { get; set; } = string.Empty;
+    public string MimeType { get; set; } = string.Empty;
+    public long SizeBytes { get; set; }
 }
 
 public class CreateClassroomMaterialRequestDto

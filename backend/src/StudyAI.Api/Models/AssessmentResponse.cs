@@ -12,6 +12,8 @@ public class AssessmentResponse
     public int TimeSpentMs { get; set; } = 0;
     public bool? IsCorrect { get; set; }
     public bool IsMistakeResolved { get; set; } = false;
+    public double? PointsEarned { get; set; }
+    public string? TeacherFeedback { get; set; }
 
     public AssessmentAttempt? Attempt { get; set; }
 }

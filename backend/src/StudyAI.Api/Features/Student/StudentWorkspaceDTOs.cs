@@ -68,8 +68,22 @@ public sealed class StudentCourseMaterialDto
     public string Id { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string Category { get; set; } = string.Empty;
+    public string MaterialType { get; set; } = "file";
+    public string? Description { get; set; }
     public string FileName { get; set; } = string.Empty;
     public string StoragePathOrUrl { get; set; } = string.Empty;
+}
+
+public sealed class StudentCourseMaterialDetailDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string CourseId { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string Category { get; set; } = string.Empty;
+    public string MaterialType { get; set; } = "lecture";
+    public string? Description { get; set; }
+    public string? ContentHtml { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
 }
 
 public sealed class StudentCourseAssignmentDto
