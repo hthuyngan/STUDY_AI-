@@ -16,7 +16,7 @@ public sealed class ClassroomExamsService(StudyAIDbContext db) : IClassroomExams
         return await db.TeacherExams.AsNoTracking()
             .Where(e => e.Status == "published" && (
                 (e.CourseId != null && db.CourseEnrollments.Any(ce => ce.CourseId == e.CourseId && ce.StudentId == userId && (ce.Status == "active" || ce.Status == "settled"))) ||
-                (e.ClassroomId != null && db.ClassroomStudents.Any(s => s.ClassroomId == e.ClassroomId && s.StudentId == userId))))
+                (e.CourseId == null && e.ClassroomId != null && db.ClassroomStudents.Any(s => s.ClassroomId == e.ClassroomId && s.StudentId == userId))))
             .OrderByDescending(e => e.CreatedAt)
             .Select(e => new
             {

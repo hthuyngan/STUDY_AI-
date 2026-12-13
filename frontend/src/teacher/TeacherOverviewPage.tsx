@@ -132,7 +132,7 @@ export default function TeacherOverviewPage({ onNavigate }: { onNavigate: (view:
       </section>
       <section className="cm-card" aria-busy={loading}>
         <div className="cm-card-title"><span>Lịch sắp tới</span><button type="button" className="cm-btn cm-btn-sm" onClick={() => onNavigate('schedule')}>Mở lịch</button></div>
-        {loading ? <p className="content-inline-state">Đang tải lịch…</p> : upcoming.length === 0 ? <p className="content-inline-state">Chưa có sự kiện sắp tới trong lịch.</p> : <div className="cm-table-wrap teacher-inner-table"><table className="cm-table"><thead><tr><th>Sự kiện</th><th>Lớp</th><th>Thời gian</th></tr></thead><tbody>{upcoming.map(event => <tr key={`${event.kind}-${event.id}`}><td><strong>{event.title}</strong><small className="teacher-muted">{event.kind === 'assignment_due' ? 'Hạn nộp' : event.kind === 'exam_window' ? 'Kiểm tra' : event.kind}</small></td><td>{event.classroomName}</td><td>{dateTime(event.scheduledAt)}</td></tr>)}</tbody></table></div>}
+        {loading ? <p className="content-inline-state">Đang tải lịch…</p> : upcoming.length === 0 ? <p className="content-inline-state">Chưa có sự kiện sắp tới trong lịch.</p> : <div className="cm-table-wrap teacher-inner-table"><table className="cm-table"><thead><tr><th>Sự kiện</th><th>Lớp / khóa học</th><th>Thời gian</th></tr></thead><tbody>{upcoming.map(event => <tr key={`${event.kind}-${event.id}`}><td><strong>{event.title}</strong><small className="teacher-muted">{event.kind === 'assignment_due' ? 'Hạn nộp' : event.kind === 'exam_window' ? 'Kiểm tra' : event.kind}</small></td><td>{event.classroomName}</td><td>{dateTime(event.scheduledAt)}</td></tr>)}</tbody></table></div>}
       </section>
     </div>
 

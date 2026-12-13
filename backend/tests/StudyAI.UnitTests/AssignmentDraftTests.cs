@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json;
 using StudyAI.Common.Exceptions;
 using StudyAI.Common.Utilities;
 using StudyAI.Data;
 using StudyAI.Features.Teacher;
+using StudyAI.Features.Student;
 using StudyAI.Models;
 using Xunit;
 
@@ -10,6 +12,90 @@ namespace StudyAI.UnitTests;
 
 public class AssignmentDraftTests
 {
+    [Fact]
+    public async Task CourseAssignmentListingAndDetailsRequireCourseEnrollment()
+    {
+        var options = new DbContextOptionsBuilder<StudyAIDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new StudyAIDbContext(options);
+        db.Users.AddRange(
+            new User { Id = "enrolled", Role = "learner", Email = "enrolled@example.test" },
+            new User { Id = "legacy-learner", Role = "learner", Email = "legacy@example.test" },
+            new User { Id = "teacher", Role = "teacher", Email = "teacher@example.test" });
+        db.Classrooms.Add(new Classroom { Id = "legacy-class", TeacherId = "teacher", Name = "Lớp cũ" });
+        db.ClassroomStudents.Add(new ClassroomStudent { Id = "legacy-membership", ClassroomId = "legacy-class", StudentId = "legacy-learner" });
+        db.TeacherCourses.Add(new TeacherCourse { Id = "course", TeacherId = "teacher", Title = "Course", Status = "approved" });
+        db.CourseEnrollments.Add(new CourseEnrollment { CourseId = "course", StudentId = "enrolled", TeacherId = "teacher", Status = "active" });
+        db.Assignments.Add(new Assignment
+        {
+            Id = "course-assignment", CourseId = "course", ClassroomId = "legacy-class", CreatedByTeacherId = "teacher",
+            Title = "Course assignment", Status = "active", DueDate = DateTimeOffset.UtcNow.AddHours(1)
+        });
+        await db.SaveChangesAsync();
+
+        var service = new TeacherAssignmentsService(db, new UnusedAuditWriter(), new SystemClock(), new IdGenerator());
+
+        Assert.Equal(1, await db.Assignments.CountAsync());
+        Assert.Equal(1, await db.CourseEnrollments.CountAsync(e => e.StudentId == "enrolled" && e.CourseId == "course"));
+        Assert.Equal("course-assignment", Assert.Single(await service.ListAssignmentsAsync("enrolled", "learner")).Id);
+        Assert.Equal("course-assignment", (await service.GetAssignmentAsync("enrolled", "learner", "course-assignment")).Id);
+        Assert.Empty(await service.ListAssignmentsAsync("legacy-learner", "learner"));
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.GetAssignmentAsync("legacy-learner", "learner", "course-assignment"));
+    }
+
+    [Fact]
+    public async Task CourseExamListRequiresCourseEnrollmentEvenWhenLegacyClassroomMembershipExists()
+    {
+        var options = new DbContextOptionsBuilder<StudyAIDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new StudyAIDbContext(options);
+        db.Users.AddRange(
+            new User { Id = "enrolled", Role = "learner", Email = "enrolled@example.test" },
+            new User { Id = "legacy-learner", Role = "learner", Email = "legacy@example.test" });
+        db.Classrooms.Add(new Classroom { Id = "legacy-class", TeacherId = "teacher", Name = "Lớp cũ" });
+        db.ClassroomStudents.Add(new ClassroomStudent { Id = "legacy-membership", ClassroomId = "legacy-class", StudentId = "legacy-learner" });
+        db.TeacherCourses.Add(new TeacherCourse { Id = "course", TeacherId = "teacher", Title = "Course", Status = "approved" });
+        db.CourseEnrollments.Add(new CourseEnrollment { CourseId = "course", StudentId = "enrolled", TeacherId = "teacher", Status = "active" });
+        db.TeacherExams.Add(new TeacherExam
+        {
+            Id = "course-exam", CourseId = "course", ClassroomId = "legacy-class", TeacherId = "teacher",
+            Title = "Course exam", Status = "published"
+        });
+        await db.SaveChangesAsync();
+
+        var service = new ClassroomExamsService(db);
+        var enrolledExams = JsonSerializer.SerializeToElement(await service.ListAsync("enrolled", CancellationToken.None));
+        var legacyExams = JsonSerializer.SerializeToElement(await service.ListAsync("legacy-learner", CancellationToken.None));
+
+        Assert.Equal(1, enrolledExams.GetArrayLength());
+        Assert.Equal("course-exam", enrolledExams[0].GetProperty("Id").GetString());
+        Assert.Empty(legacyExams.EnumerateArray());
+    }
+
+    [Fact]
+    public async Task TeacherScheduleIncludesOwnedCourseDeadlinesAndExamsOnly()
+    {
+        var options = new DbContextOptionsBuilder<StudyAIDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new StudyAIDbContext(options);
+        db.TeacherCourses.AddRange(
+            new TeacherCourse { Id = "owned-course", TeacherId = "teacher", Title = "Khóa của tôi", Status = "approved" },
+            new TeacherCourse { Id = "other-course", TeacherId = "other-teacher", Title = "Khóa khác", Status = "approved" });
+        db.Assignments.AddRange(
+            new Assignment { Id = "owned-assignment", CourseId = "owned-course", CreatedByTeacherId = "teacher", Title = "Hạn bài", DueDate = DateTimeOffset.UtcNow.AddDays(1) },
+            new Assignment { Id = "other-assignment", CourseId = "other-course", CreatedByTeacherId = "other-teacher", Title = "Không thuộc tôi", DueDate = DateTimeOffset.UtcNow.AddDays(1) });
+        db.TeacherExams.AddRange(
+            new TeacherExam { Id = "owned-exam", CourseId = "owned-course", TeacherId = "teacher", Title = "Kiểm tra khóa", Status = "published" },
+            new TeacherExam { Id = "other-exam", CourseId = "other-course", TeacherId = "other-teacher", Title = "Không thuộc tôi", Status = "published" });
+        await db.SaveChangesAsync();
+
+        var schedule = await new TeacherWorkspaceService(db, null!).GetScheduleAsync("teacher", isAdmin: false);
+
+        Assert.Equal(2, schedule.Count);
+        Assert.Contains(schedule, item => item.Id == "owned-assignment" && item.ClassroomName == "Khóa của tôi");
+        Assert.Contains(schedule, item => item.Id == "owned-exam" && item.ClassroomName == "Khóa của tôi");
+    }
+
     [Fact]
     public async Task CourseOnlyAssignment_AllowsEnrolledLearnerToSubmit()
     {

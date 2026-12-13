@@ -64,14 +64,16 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
         }
         else if (IsTeacherRole(userRole))
         {
-            query = query.Where(a => a.CreatedByTeacherId == userId || (a.Classroom != null && a.Classroom.TeacherId == userId));
+            query = query.Where(a => a.CreatedByTeacherId == userId ||
+                (a.Classroom != null && a.Classroom.TeacherId == userId) ||
+                (a.CourseId != null && _db.TeacherCourses.Any(c => c.Id == a.CourseId && c.TeacherId == userId)));
         }
         else
         {
             query = query.Where(a =>
                 a.Status != "draft" &&
                 ((a.CourseId != null && _db.CourseEnrollments.Any(ce => ce.StudentId == userId && ce.CourseId == a.CourseId && (ce.Status == "active" || ce.Status == "settled"))) ||
-                 (a.ClassroomId != null && _db.ClassroomStudents.Any(cs => cs.StudentId == userId && cs.ClassroomId == a.ClassroomId))) &&
+                 (a.CourseId == null && a.ClassroomId != null && _db.ClassroomStudents.Any(cs => cs.StudentId == userId && cs.ClassroomId == a.ClassroomId))) &&
                 !_db.TeacherExams.Any(e => e.LinkedAssignmentId == a.Id));
         }
 
@@ -188,11 +190,12 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
 
         if (!IsAdminRole(userRole))
         {
-            if (IsTeacherRole(userRole) && assignment.CreatedByTeacherId != userId && assignment.Classroom?.TeacherId != userId)
+            if (IsTeacherRole(userRole) && assignment.CreatedByTeacherId != userId && assignment.Classroom?.TeacherId != userId &&
+                (assignment.CourseId == null || !await _db.TeacherCourses.AnyAsync(c => c.Id == assignment.CourseId && c.TeacherId == userId, cancellationToken)))
             {
                 throw new ForbiddenException("Bạn không có quyền truy cập bài tập này.");
             }
-            if (!IsTeacherRole(userRole) && !(assignment.Classroom?.Students.Any(s => s.StudentId == userId) ?? false))
+            if (!IsTeacherRole(userRole) && !await HasAssignmentEnrollmentAsync(assignment, userId, cancellationToken))
             {
                 throw new ForbiddenException("Bạn không thuộc lớp học có bài tập này.");
             }
@@ -244,6 +247,17 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
             UpdatedAt = assignment.UpdatedAt,
             MySubmission = mySubmissionDto,
         };
+    }
+
+    private async Task<bool> HasAssignmentEnrollmentAsync(Assignment assignment, string userId, CancellationToken cancellationToken)
+    {
+        if (assignment.CourseId != null)
+        {
+            return await _db.CourseEnrollments.AnyAsync(e => e.CourseId == assignment.CourseId && e.StudentId == userId &&
+                (e.Status == "active" || e.Status == "settled"), cancellationToken);
+        }
+
+        return assignment.Classroom?.Students.Any(s => s.StudentId == userId) ?? false;
     }
 
     public async Task<AssignmentDto> CreateClassroomAssignmentAsync(

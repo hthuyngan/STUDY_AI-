@@ -200,12 +200,14 @@ public class StudentPracticeService : ILearnerPracticeService
         var now = _clock.UtcNow;
         var exam = await _db.TeacherExams.AsNoTracking().FirstOrDefaultAsync(e => e.Id == examId, cancellationToken)
             ?? throw new NotFoundException("Không tìm thấy đề kiểm tra của khóa học.");
-        var hasEnrollment = (exam.CourseId != null && await _db.CourseEnrollments.AnyAsync(ce => ce.CourseId == exam.CourseId && ce.StudentId == userId && (ce.Status == "active" || ce.Status == "settled"), cancellationToken))
-            || (exam.ClassroomId != null && await _db.ClassroomStudents.AnyAsync(s => s.ClassroomId == exam.ClassroomId && s.StudentId == userId, cancellationToken));
+        var hasEnrollment = exam.CourseId != null
+            ? await _db.CourseEnrollments.AnyAsync(ce => ce.CourseId == exam.CourseId && ce.StudentId == userId && (ce.Status == "active" || ce.Status == "settled"), cancellationToken)
+            : exam.ClassroomId != null && await _db.ClassroomStudents.AnyAsync(s => s.ClassroomId == exam.ClassroomId && s.StudentId == userId, cancellationToken);
         if (!hasEnrollment)
             throw new NotFoundException("Không tìm thấy đề kiểm tra của khóa học.");
-        var isCourseActive = (exam.CourseId != null && await _db.TeacherCourses.AnyAsync(c => c.Id == exam.CourseId && (c.Status == "approved" || c.Status == "completed"), cancellationToken))
-            || (exam.ClassroomId != null && await _db.Classrooms.AnyAsync(c => c.Id == exam.ClassroomId && c.Status == "active", cancellationToken));
+        var isCourseActive = exam.CourseId != null
+            ? await _db.TeacherCourses.AnyAsync(c => c.Id == exam.CourseId && (c.Status == "approved" || c.Status == "completed"), cancellationToken)
+            : exam.ClassroomId != null && await _db.Classrooms.AnyAsync(c => c.Id == exam.ClassroomId && c.Status == "active", cancellationToken);
         if (exam.Status != "published" || exam.OpenAt > now || exam.CloseAt <= now || exam.SourceAssessmentId == null || !isCourseActive)
             throw new ConflictException("Đề kiểm tra chưa mở hoặc đã hết hạn.");
         var previous = await _db.AssessmentAttempts.AsNoTracking()

@@ -191,10 +191,10 @@ public class StudentAssessmentService : ILearnerAssessmentService
                     {
                         var hasClassroomExamAccess = await (
                             from exam in _db.TeacherExams.AsNoTracking()
-                            join cs in _db.ClassroomStudents.AsNoTracking() on exam.ClassroomId equals cs.ClassroomId
                             where exam.SourceAssessmentId == assessmentEntity.Id &&
                                   exam.Status == "published" &&
-                                  cs.StudentId == userId
+                                  ((exam.CourseId != null && _db.CourseEnrollments.Any(ce => ce.CourseId == exam.CourseId && ce.StudentId == userId && (ce.Status == "active" || ce.Status == "settled"))) ||
+                                   (exam.CourseId == null && exam.ClassroomId != null && _db.ClassroomStudents.Any(cs => cs.ClassroomId == exam.ClassroomId && cs.StudentId == userId)))
                             select exam.Id
                         ).AnyAsync(cancellationToken);
 
