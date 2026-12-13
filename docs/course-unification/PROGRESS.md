@@ -408,6 +408,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Students can open another Course while an earlier detail request is still pending. Request sequencing prevents a slow response from replacing the latest selected Course and prevents its workspace response from overwriting a later workspace.
 - Verification: focused race case PASS; complete targeted `pagination.test.tsx` PASS (26/26), frontend typecheck and targeted ESLint PASS, production build PASS, and `git diff --check` PASS.
 - Authenticated browser QA remains unavailable in this Cloud environment; SQL and payment verification are still Local tasks.
+- Course material downloads now show an in-progress state, prevent duplicate downloads until the request completes, and render a retryable-context error within the selected Course's materials section. The error is tied to its Course so it does not leak into another Course dialog.
+- Verification: focused download workflow PASS; `pagination.test.tsx` PASS (31/31), frontend typecheck, targeted ESLint and production build PASS. The existing deferred MathLive chunk warning remains.
 
 ## Teacher assessment Course terminology — 2026-12-13
 

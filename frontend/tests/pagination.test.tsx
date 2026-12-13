@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import * as authModule from '../src/auth'
 
 const contentMocks = vi.hoisted(() => ({
   contentRequest: vi.fn(),
@@ -43,6 +44,7 @@ import TeacherCoursesPage from '../src/teacher/TeacherCoursesPage'
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  vi.restoreAllMocks()
 })
 
 describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
@@ -326,6 +328,29 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     await act(async () => resolvers['course-1']({ id: 'course-1', title: 'Khóa Toán một', description: '', subject: 'Toán', grade: '12', priceVnd: 0 }))
     expect(dialog.textContent).toContain('Khóa Toán hai')
     expect(dialog.textContent).not.toContain('Khóa Toán một')
+  })
+
+  it('Student Course material downloads show progress and keep failures inside the material section', async () => {
+    let rejectDownload: (reason: Error) => void = () => undefined
+    const authFetch = vi.spyOn(authModule, 'authenticatedFetch').mockImplementation(() => new Promise<Response>((_, reject) => { rejectDownload = reject as (reason: Error) => void }))
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/student/courses') return { items: [] }
+      if (url === '/api/v1/student/courses/enrolled') return { items: [{ enrollmentId: 'enr-1', courseId: 'course-1', title: 'Toán nâng cao', description: '', subject: 'Toán', grade: '12', tuitionVnd: 0, status: 'active', enrolledAt: '2026-12-01T00:00:00Z' }] }
+      if (url === '/api/v1/student/courses/course-1') return { id: 'course-1', title: 'Toán nâng cao', description: '', subject: 'Toán', grade: '12', priceVnd: 0 }
+      if (url === '/api/v1/student/courses/course-1/workspace') return { courseId: 'course-1', title: 'Toán nâng cao', enrollmentStatus: 'active', notices: [], materials: [{ id: 'material-1', title: 'Tài liệu chương 1', category: 'lecture_note', fileName: 'chuong-1.pdf', storagePathOrUrl: '/api/v1/learner/workspace/courses/course-1/materials/material-1/download' }], assignments: [], exams: [], examResults: [] }
+      return {}
+    })
+    render(<StudentCoursesPage initialTab="mine" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem nội dung khóa học' }))
+    await screen.findByRole('dialog')
+    fireEvent.click(screen.getByRole('button', { name: /Học liệu/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tải xuống' }))
+    expect(screen.getByRole('button', { name: 'Đang tải…' }).hasAttribute('disabled')).toBe(true)
+    expect(screen.getByRole('status').textContent).toContain('Đang tải học liệu')
+    await act(async () => rejectDownload(new Error('Tệp tạm thời không khả dụng')))
+    expect((await screen.findByRole('alert')).textContent).toContain('Tệp tạm thời không khả dụng')
+    expect(authFetch).toHaveBeenCalledWith('/api/v1/learner/workspace/courses/course-1/materials/material-1/download', expect.anything())
+    expect(screen.getByRole('button', { name: 'Tải xuống' }).hasAttribute('disabled')).toBe(false)
   })
 
   it('Opening an enrolled Course from discovery opens learning content without offering enrollment', async () => {
