@@ -80,4 +80,3 @@ Full SQL IntegrationTests: 304 passed, 24 failed, 328 total; final regression re
 # Local acceptance continuation — 2026-12-13
 
 Single-answer shuffle and grading fixes passed targeted tests and were committed as `ede5e312`. The approved paid Course API flow through material, assignment, grading and settlement passed isolated SQL test 1/1 and was committed as `f4d7274f`; exam release, full regression and performance remain outstanding. SePay direct CLI authentication remains blocked by masked authorization; proxy-based payload/idempotency checks passed. See `docs/course-unification/PROGRESS.md` and `docs/course-unification/FINAL_IMPLEMENTATION_REPORT.md` for evidence and limitations.
-
