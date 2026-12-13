@@ -122,6 +122,8 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     fireEvent.click(openCourse)
     await waitFor(() => expect(contentMocks.contentRequest).toHaveBeenCalledWith('/api/v1/student/courses/course-1/workspace'))
     await screen.findByRole('dialog')
+    fireEvent.click(screen.getByRole('button', { name: 'Học liệu' }))
+    expect(document.activeElement?.getAttribute('data-course-section')).toBe('materials')
     expect(screen.getByRole('link', { name: 'Mở liên kết' }).getAttribute('href')).toBe('https://example.test/lesson')
     expect(screen.getByText('Liên kết không khả dụng')).toBeTruthy()
     expect(screen.queryByText(/Số dư ví còn thiếu/)).toBeNull()
