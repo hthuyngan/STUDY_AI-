@@ -58,28 +58,32 @@ export default function TeacherOverviewPage({ onNavigate }: { onNavigate: (view:
       if (signal?.aborted) return
 
       const errors: string[] = []
+      const formatReason = (label: string, reason: unknown) => {
+        const detail = reason instanceof Error ? reason.message : ''
+        return detail ? `${label} (${detail})` : label
+      }
       if (courseRes.status === 'fulfilled') {
         setCourses(expectArray<CourseSummary>(courseRes.value.items, 'khóa học'))
       } else if (!(courseRes.reason instanceof DOMException && courseRes.reason.name === 'AbortError')) {
-        errors.push('khóa học')
+        errors.push(formatReason('khóa học', courseRes.reason))
       }
 
       if (alertRes.status === 'fulfilled') {
         setAlerts(expectArray<AlertItem>(alertRes.value, 'cảnh báo học tập'))
       } else if (!(alertRes.reason instanceof DOMException && alertRes.reason.name === 'AbortError')) {
-        errors.push('cảnh báo học tập')
+        errors.push(formatReason('cảnh báo học tập', alertRes.reason))
       }
 
       if (scheduleRes.status === 'fulfilled') {
         setSchedule(expectArray<ScheduleEvent>(scheduleRes.value, 'lịch giảng dạy'))
       } else if (!(scheduleRes.reason instanceof DOMException && scheduleRes.reason.name === 'AbortError')) {
-        errors.push('lịch giảng dạy')
+        errors.push(formatReason('lịch giảng dạy', scheduleRes.reason))
       }
 
       if (submissionRes.status === 'fulfilled') {
         setSubmissions(expectArray<SubmissionItem>(submissionRes.value, 'bài nộp'))
       } else if (!(submissionRes.reason instanceof DOMException && submissionRes.reason.name === 'AbortError')) {
-        errors.push('bài nộp')
+        errors.push(formatReason('bài nộp', submissionRes.reason))
       }
 
       if (errors.length > 0) {
