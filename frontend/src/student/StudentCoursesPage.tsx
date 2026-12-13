@@ -71,6 +71,7 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
   const [error, setError] = useState('')
   const [selected, setSelected] = useState<Course | null>(null)
   const [selectedIsEnrolled, setSelectedIsEnrolled] = useState(false)
+  const [selectedEnrollmentStatus, setSelectedEnrollmentStatus] = useState<string | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [enrolling, setEnrolling] = useState(false)
   const [notice, setNotice] = useState('')
@@ -195,6 +196,7 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
       setNotice('')
       setSelected(detail)
       setSelectedIsEnrolled(!!enrollment)
+      setSelectedEnrollmentStatus(enrollment?.status ?? null)
       if (wallet) setWalletBalance(wallet.balanceVnd)
       if (enrollment) await loadCourseWorkspace(id)
     } catch (e) {
@@ -226,6 +228,7 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
       await contentRequest(`/api/v1/student/courses/${encodeURIComponent(selected.id)}/enroll`, { method: 'POST' })
       setNotice('Đăng ký thành công. Học phí được giữ an toàn đến khi khóa học hoàn thành.')
       setSelectedIsEnrolled(true)
+      setSelectedEnrollmentStatus('active')
       await loadEnrollments()
       await load()
       const wallet = await contentRequest<{ balanceVnd: number }>('/api/v1/wallet').catch(() => null)
@@ -343,7 +346,7 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
               <section data-course-section="assignments" tabIndex={-1}><h3>Bài tập ({workspace.assignments.length})</h3>{workspace.assignments.length ? <ul>{workspace.assignments.map(item => <li key={item.id}><strong>{item.title}</strong> · Hạn {fmtDate(item.dueDate)} · {submissionLabel(item.submissionStatus)}{item.score != null && ` · ${item.score}/${item.maxScore}`}{item.feedback && <p>{item.feedback}</p>}{item.description && <p>{item.description}</p>}{openAssignment && <button type="button" className="cm-btn cm-btn-sm" onClick={() => openAssignment(item.id)}>{item.submissionStatus ? 'Xem bài nộp' : 'Mở và nộp bài'}</button>}</li>)}</ul> : <p className="student-muted">Chưa có bài tập.</p>}</section>
               <section data-course-section="exams" tabIndex={-1}><h3>Kiểm tra ({workspace.exams.length})</h3>{workspace.exams.length ? <ul>{workspace.exams.map(item => { const windowState = examWindowState(item, clockNow); return <li key={item.id}><strong>{item.title}</strong> · {fmtDate(item.openAt)} – {fmtDate(item.closeAt)} · {item.durationMinutes} phút · {windowState.label} · {item.resultsPublished ? 'Đã công bố kết quả' : 'Chưa công bố kết quả'}{openExams && <button type="button" className="cm-btn cm-btn-sm" aria-label={`Kiểm tra ${item.title}: ${windowState.label}`} disabled={!windowState.available} onClick={() => openExams(item.id, selected.id)}>{windowState.available ? 'Mở bài kiểm tra này' : windowState.label}</button>}</li> })}</ul> : <p className="student-muted">Chưa có bài kiểm tra.</p>}{workspace.examResults.length > 0 && <><h4>Kết quả kiểm tra đã công bố</h4><ul>{workspace.examResults.map((result, index) => <li key={`${result.examId}-${result.attemptNumber}-${index}`}><strong>{result.examTitle}</strong> · Lần {result.attemptNumber}: {result.score}/{result.maxScore} · {fmtDate(result.completedAt)}</li>)}</ul></>}</section>
             </div>}
-            <p><strong>Học phí:</strong> {new Intl.NumberFormat('vi-VN').format(selected.priceVnd)} ₫{walletBalance !== null ? ` · Số dư ví: ${new Intl.NumberFormat('vi-VN').format(walletBalance)} ₫` : ''}</p>
+            <p><strong>{selectedIsEnrolled ? 'Học phí khóa học:' : 'Giá khóa học:'}</strong> {new Intl.NumberFormat('vi-VN').format(selected.priceVnd)} ₫{selectedIsEnrolled ? ` · ${selectedEnrollmentStatus === 'settled' ? 'Đã quyết toán khi khóa học hoàn thành.' : 'Đã được giữ an toàn đến khi khóa học hoàn thành.'}` : walletBalance !== null ? ` · Số dư ví: ${new Intl.NumberFormat('vi-VN').format(walletBalance)} ₫` : ''}</p>
             {!workspace && !selectedIsEnrolled && !notice && walletBalance !== null && selected.priceVnd > walletBalance && (
               <p role="alert" className="cm-alert cm-alert-error">
                 Số dư ví còn thiếu {new Intl.NumberFormat('vi-VN').format(selected.priceVnd - walletBalance)} ₫.{' '}

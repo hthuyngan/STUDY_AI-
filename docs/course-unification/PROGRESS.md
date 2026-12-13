@@ -335,3 +335,5 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 
 - Separated enrolled Course detail loading from its learning workspace request. If workspace content temporarily fails, enrolled students can still open the Course details and retry the workspace; the retry does not expose enrollment or payment actions. Exam availability refreshes every 15 seconds only while a Course workspace dialog is open, so upcoming and expired actions update in place and the timer is cleaned up on close.
 - Verification: relevant `pagination.test.tsx` Course/teacher flow regression PASS (13/13), including workspace failure/retry with no re-enrollment action; frontend typecheck, targeted ESLint and `git diff --check` PASS. No API, SQL or database behavior changed.
+- Enrolled Course details now label tuition as already held or settled based on the persisted enrollment status, rather than showing the learner's wallet balance alongside it as if payment were still pending. Discovery still shows price and current wallet balance before enrollment.
+- Verification: targeted enrolled-Course Vitest PASS (1/1), frontend typecheck and targeted ESLint PASS.

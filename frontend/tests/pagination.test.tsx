@@ -154,6 +154,7 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     await screen.findByLabelText('Không gian học tập khóa học')
     expect(screen.queryByRole('button', { name: /Đăng ký và thanh toán/ })).toBeNull()
     expect(screen.queryByText(/Số dư ví còn thiếu/)).toBeNull()
+    expect(screen.getByText(/Đã được giữ an toàn đến khi khóa học hoàn thành/)).toBeTruthy()
   })
 
   it('An enrolled Course remains accessible when its workspace is temporarily unavailable', async () => {
