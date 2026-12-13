@@ -53,7 +53,7 @@ export default function TeacherMaterialsPage() {
     setLoading(true)
     setError(null)
     try {
-      const [classRes, materialRes, sourcesRes] = await Promise.allSettled([
+      const [courseRes, materialRes, sourcesRes] = await Promise.allSettled([
         contentRequest<{ items: CourseRef[] }>('/api/v1/teacher/courses', { signal }),
         contentRequest<unknown>('/api/v1/teacher/workspace/materials', { signal }),
         contentRequest<unknown>('/api/v1/teacher/workspace/assessment-sources', { signal }),
@@ -61,8 +61,8 @@ export default function TeacherMaterialsPage() {
       if (signal?.aborted) return
 
       const errors: string[] = []
-      if (classRes.status === 'fulfilled') {
-        const list = Array.isArray(classRes.value?.items) ? classRes.value.items : []
+      if (courseRes.status === 'fulfilled') {
+        const list = Array.isArray(courseRes.value?.items) ? courseRes.value.items : []
         setCourses(list)
         const firstApproved = list.find(course => course.status.toLowerCase() === 'approved')
         if (!courseInitialized.current && firstApproved) {
@@ -70,8 +70,8 @@ export default function TeacherMaterialsPage() {
           setFilterCourseId('')
           courseInitialized.current = true
         }
-      } else if (!(classRes.reason instanceof DOMException && classRes.reason.name === 'AbortError')) {
-        errors.push('lớp giảng dạy')
+      } else if (!(courseRes.reason instanceof DOMException && courseRes.reason.name === 'AbortError')) {
+        errors.push('khóa học')
       }
 
       if (materialRes.status === 'fulfilled') {

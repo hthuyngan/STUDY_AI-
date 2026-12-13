@@ -306,7 +306,7 @@ public class AssignmentDraftTests
         });
         await db.SaveChangesAsync();
 
-        var service = new ClassroomExamsService(db);
+        var service = new CourseExamsService(db);
         var enrolledExams = JsonSerializer.SerializeToElement(await service.ListAsync("enrolled", CancellationToken.None));
         var legacyExams = JsonSerializer.SerializeToElement(await service.ListAsync("legacy-learner", CancellationToken.None));
 
@@ -316,7 +316,23 @@ public class AssignmentDraftTests
     }
 
     [Fact]
-    public async Task TeacherScheduleIncludesOwnedCourseDeadlinesAndExamsOnly()
+    public async Task CourseExamSessionDoesNotStartStandaloneClassroomExam()
+    {
+        var options = new DbContextOptionsBuilder<StudyAIDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new StudyAIDbContext(options);
+        db.Classrooms.Add(new Classroom { Id = "legacy-class", TeacherId = "teacher", Name = "Lớp cũ", Status = "active" });
+        db.ClassroomStudents.Add(new ClassroomStudent { Id = "legacy-membership", ClassroomId = "legacy-class", StudentId = "learner" });
+        db.TeacherExams.Add(new TeacherExam { Id = "legacy-exam", ClassroomId = "legacy-class", TeacherId = "teacher", Title = "Đề lớp cũ", Status = "published" });
+        await db.SaveChangesAsync();
+
+        var service = new StudentPracticeService(db, new SystemClock(), new IdGenerator());
+
+        await Assert.ThrowsAsync<StudyAI.Common.Exceptions.NotFoundException>(() => service.CreateCourseExamSessionAsync("learner", "legacy-exam"));
+    }
+
+    [Fact]
+    public async Task TeacherScheduleIncludesOwnedCourseDeadlinesExamsAndRecurringSessionsOnly()
     {
         var options = new DbContextOptionsBuilder<StudyAIDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
@@ -325,7 +341,7 @@ public class AssignmentDraftTests
             new Classroom { Id = "owned-class", TeacherId = "teacher", Name = "Lớp của tôi" },
             new Classroom { Id = "other-class", TeacherId = "other-teacher", Name = "Lớp khác" });
         db.TeacherCourses.AddRange(
-            new TeacherCourse { Id = "owned-course", TeacherId = "teacher", Title = "Khóa của tôi", Status = "approved", StartDate = DateTimeOffset.UtcNow.AddDays(2), EndDate = DateTimeOffset.UtcNow.AddDays(30) },
+            new TeacherCourse { Id = "owned-course", TeacherId = "teacher", Title = "Khóa của tôi", Status = "approved", StartDate = DateTimeOffset.UtcNow.AddDays(2), EndDate = DateTimeOffset.UtcNow.AddDays(30), ScheduleJson = "{\"version\":1,\"recurringSlots\":[{\"weekday\":1,\"startTime\":\"19:00\",\"endTime\":\"20:00\",\"delivery\":\"online\"}]}" },
             new TeacherCourse { Id = "other-course", TeacherId = "other-teacher", Title = "Khóa khác", Status = "approved", StartDate = DateTimeOffset.UtcNow.AddDays(2) });
         db.Assignments.AddRange(
             new Assignment { Id = "owned-assignment", CourseId = "owned-course", CreatedByTeacherId = "teacher", Title = "Hạn bài", DueDate = DateTimeOffset.UtcNow.AddDays(1) },
@@ -341,13 +357,14 @@ public class AssignmentDraftTests
 
         var schedule = await new TeacherWorkspaceService(db, null!).GetScheduleAsync("teacher", isAdmin: false);
 
-        Assert.Equal(6, schedule.Count);
+        Assert.True(schedule.Count > 6);
         Assert.Contains(schedule, item => item.Id == "owned-assignment" && item.ClassroomName == "Khóa của tôi");
         Assert.Contains(schedule, item => item.Id == "owned-exam" && item.ClassroomName == "Khóa của tôi");
         Assert.Contains(schedule, item => item.Id == "linked-course-assignment" && item.ClassroomName == "Khóa của tôi");
         Assert.Contains(schedule, item => item.Id == "linked-course-exam" && item.ClassroomName == "Khóa của tôi");
         Assert.Contains(schedule, item => item.Id == "owned-course:start" && item.Kind == "course_start");
         Assert.Contains(schedule, item => item.Id == "owned-course:end" && item.Kind == "course_end");
+        Assert.Contains(schedule, item => item.Kind == "course_session" && item.ClassroomId == "owned-course" && item.Details == "Trực tuyến");
         Assert.DoesNotContain(schedule, item => item.Id is "foreign-course-assignment" or "foreign-course-exam");
         Assert.DoesNotContain(schedule, item => item.Id.StartsWith("other-course:", StringComparison.Ordinal));
     }

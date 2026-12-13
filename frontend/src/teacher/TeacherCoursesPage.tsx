@@ -31,8 +31,10 @@ type CourseForm = {
   maxStudents: string
   startDate: string
   endDate: string
-  schedule: string
+  scheduleSlots: ScheduleSlot[]
+  scheduleNotes: string
 }
+type ScheduleSlot = { weekday: number; startTime: string; endTime: string; delivery: 'online' | 'in_person' | 'hybrid'; location: string }
 type Enrollment = { id: number; studentName: string; studentGrade?: string | null; tuitionVnd: number; status: string; enrolledAt: string; resolvedAt?: string | null }
 
 const blankForm: CourseForm = {
@@ -43,7 +45,22 @@ const blankForm: CourseForm = {
   maxStudents: '',
   startDate: '',
   endDate: '',
-  schedule: '',
+  scheduleSlots: [],
+  scheduleNotes: '',
+}
+const weekdays = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật']
+function readSchedule(value?: string | null): Pick<CourseForm, 'scheduleSlots' | 'scheduleNotes'> {
+  if (!value) return { scheduleSlots: [], scheduleNotes: '' }
+  try {
+    const parsed = JSON.parse(value) as { version?: number; recurringSlots?: ScheduleSlot[]; legacyNote?: string | null }
+    if (parsed.version === 1 && Array.isArray(parsed.recurringSlots)) return { scheduleSlots: parsed.recurringSlots, scheduleNotes: parsed.legacyNote ?? '' }
+  } catch { /* preserve older free-form schedule text below */ }
+  return { scheduleSlots: [], scheduleNotes: value }
+}
+function formatSchedule(value?: string | null) {
+  const { scheduleSlots, scheduleNotes } = readSchedule(value)
+  const entries = scheduleSlots.map(slot => `${weekdays[slot.weekday - 1] ?? 'Ngày chưa xác định'} ${slot.startTime}–${slot.endTime}${slot.delivery === 'online' ? ' · Trực tuyến' : slot.delivery === 'in_person' ? ` · Trực tiếp${slot.location ? ` · ${slot.location}` : ''}` : ` · Kết hợp${slot.location ? ` · ${slot.location}` : ''}`}`)
+  return [...entries, scheduleNotes].filter(Boolean).join('\n')
 }
 
 const formatPrice = (value: number) => `${new Intl.NumberFormat('vi-VN').format(value)} ₫`
@@ -124,7 +141,7 @@ export default function TeacherCoursesPage() {
       maxStudents: course.maxStudents ? String(course.maxStudents) : '',
       startDate: toLocalDateTimeInput(course.startDate),
       endDate: toLocalDateTimeInput(course.endDate),
-      schedule: course.scheduleJson ?? '',
+      ...readSchedule(course.scheduleJson),
     })
     setError(null)
     setModalOpen(true)
@@ -159,6 +176,10 @@ export default function TeacherCoursesPage() {
       setError('Thời gian kết thúc phải sau thời gian bắt đầu.')
       return
     }
+    if (form.scheduleSlots.some(slot => !slot.startTime || !slot.endTime || slot.endTime <= slot.startTime || (slot.delivery !== 'online' && slot.location.length > 200))) {
+      setError('Kiểm tra giờ bắt đầu, giờ kết thúc và địa điểm của từng buổi học.')
+      return
+    }
 
     const body = {
       title: trimmedTitle,
@@ -170,7 +191,9 @@ export default function TeacherCoursesPage() {
       maxStudents: maxStudentsNum,
       startDate: startDate?.toISOString() ?? null,
       endDate: endDate?.toISOString() ?? null,
-      scheduleJson: form.schedule.trim() || null,
+      scheduleJson: form.scheduleSlots.length || form.scheduleNotes.trim()
+        ? JSON.stringify({ version: 1, recurringSlots: form.scheduleSlots, legacyNote: form.scheduleNotes.trim() || null })
+        : null,
     }
 
     setBusy(true)
@@ -352,7 +375,7 @@ export default function TeacherCoursesPage() {
                       <td>
                         <strong>{formatDate(course.startDate)} – {formatDate(course.endDate)}</strong>
                         <small className="teacher-muted">{course.maxStudents ? `Tối đa ${course.maxStudents} học viên` : 'Chưa giới hạn sĩ số'}</small>
-                        {course.scheduleJson && <small className="teacher-muted" style={{ whiteSpace: 'pre-wrap' }}>{course.scheduleJson}</small>}
+                        {course.scheduleJson && <small className="teacher-muted" style={{ whiteSpace: 'pre-wrap' }}>{formatSchedule(course.scheduleJson)}</small>}
                       </td>
                       <td>{formatPrice(course.priceVnd)}</td>
                       <td>
@@ -513,11 +536,20 @@ export default function TeacherCoursesPage() {
                   <small>Khóa học không nhận đăng ký mới từ thời điểm kết thúc.</small>
                 </div>
               </div>
-              <div className="cm-form-group">
-                <label htmlFor="course-schedule">Lịch học dự kiến (không bắt buộc)</label>
-                <textarea id="course-schedule" className="cm-textarea" rows={3} maxLength={2000} placeholder="Ví dụ: Thứ 2 và Thứ 5, 19:00–20:30 · Học trực tuyến" value={form.schedule} onChange={event => setForm(c => ({ ...c, schedule: event.target.value }))} disabled={busy} />
-                <small>Ghi rõ ngày, giờ và hình thức học để học viên xem trước khi đăng ký.</small>
-              </div>
+              <fieldset className="cm-form-group" style={{ border: 0, padding: 0, margin: 0 }}>
+                <legend>Lịch giảng dạy hằng tuần (không bắt buộc)</legend>
+                <small>Thêm buổi học theo ngày, giờ và hình thức. Lịch là thông tin hiển thị cho học viên; không tạo cuộc họp tự động.</small>
+                {form.scheduleSlots.map((slot, index) => <div className="cm-grid-2" key={`schedule-${index}`}>
+                  <label className="teacher-field">Ngày<select className="cm-select" value={slot.weekday} onChange={event => setForm(current => ({ ...current, scheduleSlots: current.scheduleSlots.map((item, i) => i === index ? { ...item, weekday: Number(event.target.value) } : item) }))} disabled={busy}>{weekdays.map((day, dayIndex) => <option key={day} value={dayIndex + 1}>{day}</option>)}</select></label>
+                  <label className="teacher-field">Hình thức<select className="cm-select" value={slot.delivery} onChange={event => setForm(current => ({ ...current, scheduleSlots: current.scheduleSlots.map((item, i) => i === index ? { ...item, delivery: event.target.value as ScheduleSlot['delivery'] } : item) }))} disabled={busy}><option value="online">Trực tuyến</option><option value="in_person">Trực tiếp</option><option value="hybrid">Kết hợp</option></select></label>
+                  <label className="teacher-field">Bắt đầu<input className="cm-input" type="time" value={slot.startTime} onChange={event => setForm(current => ({ ...current, scheduleSlots: current.scheduleSlots.map((item, i) => i === index ? { ...item, startTime: event.target.value } : item) }))} required disabled={busy} /></label>
+                  <label className="teacher-field">Kết thúc<input className="cm-input" type="time" value={slot.endTime} onChange={event => setForm(current => ({ ...current, scheduleSlots: current.scheduleSlots.map((item, i) => i === index ? { ...item, endTime: event.target.value } : item) }))} required disabled={busy} /></label>
+                  {slot.delivery !== 'online' && <label className="teacher-field">Địa điểm hoặc hướng dẫn<input className="cm-input" maxLength={200} value={slot.location} onChange={event => setForm(current => ({ ...current, scheduleSlots: current.scheduleSlots.map((item, i) => i === index ? { ...item, location: event.target.value } : item) }))} disabled={busy} /></label>}
+                  <button type="button" className="cm-btn cm-btn-sm" onClick={() => setForm(current => ({ ...current, scheduleSlots: current.scheduleSlots.filter((_, i) => i !== index) }))} disabled={busy}>Xóa buổi {index + 1}</button>
+                </div>)}
+                <button type="button" className="cm-btn cm-btn-sm" onClick={() => setForm(current => ({ ...current, scheduleSlots: [...current.scheduleSlots, { weekday: 1, startTime: '19:00', endTime: '20:30', delivery: 'online', location: '' }] }))} disabled={busy || form.scheduleSlots.length >= 14}><Plus size={14} /> Thêm buổi học</button>
+                <label className="teacher-field">Ghi chú lịch cũ / bổ sung<textarea className="cm-textarea" rows={2} maxLength={1500} value={form.scheduleNotes} onChange={event => setForm(current => ({ ...current, scheduleNotes: event.target.value }))} disabled={busy} /></label>
+              </fieldset>
               <div className="cm-form-group">
                 <label htmlFor="course-objectives">Mục tiêu học tập</label>
                 <input

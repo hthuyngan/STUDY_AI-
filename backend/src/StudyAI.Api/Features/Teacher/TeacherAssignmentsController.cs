@@ -103,17 +103,9 @@ public class TeacherAssignmentsController : ControllerBase
 
     [HttpPost("api/v1/classrooms/{id}/assignments")]
     [Authorize(Roles = "teacher,admin")]
-    public async Task<IActionResult> CreateClassroomAssignment(string id, [FromBody] CreateAssignmentRequestDto dto, CancellationToken cancellationToken = default)
+    public Task<IActionResult> CreateClassroomAssignment(string id, [FromBody] CreateAssignmentRequestDto dto, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var result = await _assignmentsService.CreateClassroomAssignmentAsync(CurrentUserId, CurrentUserRole, id, dto, cancellationToken);
-            return CreatedAtAction(nameof(GetAssignment), new { id = result.Id }, result);
-        }
-        catch (UnauthorizedException) { return Unauthorized(); }
-        catch (NotFoundException ex) { return NotFound(new { message = ex.Message }); }
-        catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message }); }
-        catch (ValidationException ex) { return BadRequest(new { message = ex.Message }); }
+        return Task.FromResult<IActionResult>(StatusCode(StatusCodes.Status410Gone, new { code = "course_scope_required", detail = "Tạo bài tập trong một khóa học đã được duyệt." }));
     }
 
     [HttpPost("api/v1/teacher/courses/{id}/assignments")]

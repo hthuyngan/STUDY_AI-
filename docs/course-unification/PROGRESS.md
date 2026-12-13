@@ -2,8 +2,20 @@
 
 Updated: 2026-12-13 (Asia/Bangkok).
 Branch: `feature/unified-course-content-management` (existing branch; no new worktree).
-Owner: Codex Cloud per the user's explicit handoff from Codex Local. Antigravity is not participating.
-Latest Codex Cloud checkpoint: `f38e569` (pushed; teacher Course roster privacy/localization verified, not completion of P00–P14).
+Owner: Codex Cloud as the single writer per repository `AGENTS.md`.
+Starting checkpoint for this continuation: `53c342e` (pushed; SePay readiness and advisory fix recorded, not completion of P00–P14).
+
+## Course-only consumers, schedule and role workbench continuation — 2026-12-13
+
+- Teacher dashboard and schedule now use owned Course summaries rather than the legacy classroom catalog. Added an owner-scoped summary endpoint and Course analytics endpoint; dashboard metrics and analytics are based on actual enrollment, assignment, submission, grade and published-exam rows. The old classroom-only at-risk/recommendation screen was replaced with honest Course-scoped metrics; no placeholder risk data is shown.
+- Replaced the teacher free-form schedule input for new/edited data with structured recurring weekly sessions (weekday, start/end, delivery mode, location). Server validation rejects invalid weekday/time/delivery and caps slots; existing free-form schedule values remain readable and are wrapped/preserved when edited. Teacher calendar expands authored sessions through a 90-day window in `Asia/Ho_Chi_Minh`; student catalog/enrolled views render the schedule in Vietnamese.
+- Learner exam list/session routes are now named Course exams and expose exams tied to a current Course enrollment. Closed Course exams remain visible in the result-release check, so published results remain accessible after the exam is closed. Legacy Classroom membership no longer grants access to this Course exam list.
+- Teacher course workbench no longer links to the standalone Classroom management page; the old `/teacher/classrooms` URL resolves to Course management. Assignment filters, schedule/dashboard labels and materials use Course scope. Historical Classroom data can still be read through compatibility projections where needed.
+- Content Manager course list now projects the teacher display name without exposing email/teacher IDs in the table; course detail returns display name only. Content Manager review remains role-restricted by the API, separate from Admin.
+- Retired standalone Classroom writes with explicit 410 Course-scope responses for Classroom creation/edit/delete, roster edits/transfers, assignment creation, exam creation/status changes, material/announcement scope and AI assistant context. Historical Classroom reads remain available for compatibility; the unused standalone Classroom teacher page was removed.
+- Course-only learner practice now rejects legacy Classroom exams and requires an active/settled Course enrollment and approved/completed Course. Route discovery expectations were updated for the Course exam/session API and new teacher summary/analytics routes.
+- Verification in this continuation: frontend typecheck PASS, full Vitest PASS (26/26), full ESLint PASS with 5 existing warnings, production build PASS with large-chunk warning, and `git diff --check` PASS. Backend build and targeted tests could not run in this resumed container because `dotnet` is unavailable; previous passing results below belong to an earlier environment/checkpoint and do not verify these new backend edits. No DB was accessed.
+- Source completion remains open: perform a phase-by-phase P00–P12 gap audit, verify all four role frontends and Admin/Content Manager RBAC, finish any remaining Course roster/material/notice/assignment/submission/grade/exam consumers, and review SePay implementation. SQL Integration, actual migration execution, and provider Sandbox are explicitly deferred by the user to Local. Continue Cloud implementation before any handoff.
 
 ## Cloud continuation — payments readiness, advisory fix, Local migration artifact (2026-12-13)
 

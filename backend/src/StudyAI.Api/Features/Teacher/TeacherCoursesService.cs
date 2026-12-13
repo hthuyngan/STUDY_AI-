@@ -162,7 +162,7 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
         var course = await db.TeacherCourses.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
         if (course is null) return CourseWorkflowResult<AdminCourseDetail>.NotFound();
         var teacher = await db.Users.AsNoTracking().Where(u => u.Id == course.TeacherId)
-            .Select(u => new { u.Id, u.DisplayName, u.Email }).FirstOrDefaultAsync(cancellationToken);
+            .Select(u => new { u.DisplayName }).FirstOrDefaultAsync(cancellationToken);
         return CourseWorkflowResult<AdminCourseDetail>.Success(new AdminCourseDetail(course, teacher));
     }
 
@@ -206,6 +206,8 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
             return "Tên khối lớp tối đa 32 ký tự.";
         if ((request.ScheduleJson?.Trim().Length ?? 0) > 2000)
             return "Mô tả lịch học tối đa 2.000 ký tự.";
+        if (!IsValidStructuredSchedule(request.ScheduleJson))
+            return "Lịch học phải có tối đa 14 buổi hợp lệ, giờ kết thúc sau giờ bắt đầu và hình thức học được hỗ trợ.";
         if (request.PriceVnd < 0 || request.PriceVnd > 100_000_000m || decimal.Truncate(request.PriceVnd) != request.PriceVnd)
             return "Giá khóa học phải là số nguyên từ 0 đến 100.000.000 VND.";
         if (request.MaxStudents is <= 0 or > 10000)
@@ -213,6 +215,39 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
         if (request.StartDate.HasValue && request.EndDate.HasValue && request.EndDate <= request.StartDate)
             return "Ngày kết thúc phải sau ngày bắt đầu.";
         return null;
+    }
+
+    private static bool IsValidStructuredSchedule(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || !value.TrimStart().StartsWith('{')) return true;
+        try
+        {
+            using var document = JsonDocument.Parse(value);
+            var root = document.RootElement;
+            if (!root.TryGetProperty("version", out var version) || version.GetInt32() != 1 ||
+                !root.TryGetProperty("recurringSlots", out var slots) || slots.ValueKind != JsonValueKind.Array || slots.GetArrayLength() > 14)
+                return false;
+            foreach (var slot in slots.EnumerateArray())
+            {
+                if (!slot.TryGetProperty("weekday", out var weekday) || weekday.GetInt32() is < 1 or > 7 ||
+                    !slot.TryGetProperty("startTime", out var start) || start.ValueKind != JsonValueKind.String ||
+                    !slot.TryGetProperty("endTime", out var end) || end.ValueKind != JsonValueKind.String ||
+                    !slot.TryGetProperty("delivery", out var delivery) || delivery.ValueKind != JsonValueKind.String)
+                    return false;
+                if (!TimeOnly.TryParseExact(start.GetString(), "HH:mm", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var startTime) ||
+                    !TimeOnly.TryParseExact(end.GetString(), "HH:mm", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var endTime) ||
+                    endTime <= startTime || delivery.GetString() is not ("online" or "in_person" or "hybrid"))
+                    return false;
+                if (slot.TryGetProperty("location", out var location) && location.ValueKind == JsonValueKind.String && location.GetString()!.Length > 200)
+                    return false;
+            }
+            if (root.TryGetProperty("legacyNote", out var note) && note.ValueKind == JsonValueKind.String && note.GetString()!.Length > 1500)
+                return false;
+            return true;
+        }
+        catch (JsonException) { return false; }
+        catch (InvalidOperationException) { return false; }
+        catch (FormatException) { return false; }
     }
 
     private static void Apply(TeacherCourse course, SaveCourseRequest request)

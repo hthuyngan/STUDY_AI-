@@ -7,7 +7,6 @@ import {
 import type { AuthUser } from '../auth'
 import TeacherOverviewPage from './TeacherOverviewPage'
 import TeacherSchedulePage from './TeacherSchedulePage'
-import TeacherClassroomsPage from './TeacherClassroomsPage'
 import TeacherAssessmentWorkspace from './TeacherAssessmentWorkspace'
 import TeacherMaterialsPage from './TeacherMaterialsPage'
 import TeacherAnalyticsPage from './TeacherAnalyticsPage'
@@ -21,13 +20,12 @@ import '../content/content.css'
 import './teacher.css'
 
 export type TeacherView =
-  | 'overview' | 'schedule' | 'classrooms' | 'courses' | 'wallet' | 'assignments' | 'materials'
+  | 'overview' | 'schedule' | 'courses' | 'wallet' | 'assignments' | 'materials'
   | 'grading' | 'analytics' | 'ai-assistant' | 'support' | 'question-bank' | 'profile' | 'assessment'
 
 export const TEACHER_VIEW_LABELS: Record<TeacherView, string> = {
   overview: 'Tổng quan',
   schedule: 'Lịch giảng dạy',
-  classrooms: 'Lớp học',
   courses: 'Khóa học của tôi',
   wallet: 'Ví của tôi',
   assessment: 'Bài tập và kiểm tra',
@@ -62,6 +60,7 @@ const NAV_GROUPS: { label: string; items: { view: TeacherView; label: string; ic
 
 function parseTeacherRoute(): TeacherView {
   const path = location.pathname.replace(/^\/teacher\/?/, '').split('/')[0]
+  if (path === 'classrooms') return 'courses'
   if (['assignments', 'grading', 'question-bank'].includes(path)) return 'assessment'
   if (path && path in TEACHER_VIEW_LABELS) return path as TeacherView
   const view = new URLSearchParams(location.search).get('view')
@@ -137,7 +136,7 @@ export default function TeacherShell({ user, onLogout }: { user: AuthUser; onLog
       <a className="brand" href="/teacher/overview"><span className="brand-mark"><GraduationCap size={24} aria-hidden="true" /></span><span>AI TUTOR<small>Không gian giảng dạy</small></span></a>
       <button type="button" className="mobile-close icon-button" aria-label="Đóng menu" onClick={() => setMenuOpen(false)}><X size={18} /></button>
       <div className="sidebar-content">
-        <div className="workspace"><span className="workspace-icon"><School size={18} aria-hidden="true" /></span><div>Lớp học của tôi<small>Không gian giáo viên</small></div></div>
+        <div className="workspace"><span className="workspace-icon"><School size={18} aria-hidden="true" /></span><div>Khóa học của tôi<small>Không gian giáo viên</small></div></div>
         <nav aria-label="Các trang giảng dạy">{NAV_GROUPS.map(group => <div key={group.label}>
           <p className="nav-label">{group.label}</p>
           {group.items.map(item => {
@@ -159,7 +158,6 @@ export default function TeacherShell({ user, onLogout }: { user: AuthUser; onLog
       <main id="teacher-main" className="teacher-main">
         {activeView === 'overview' && <TeacherOverviewPage onNavigate={navigate} />}
         {activeView === 'schedule' && <TeacherSchedulePage />}
-        {activeView === 'classrooms' && <TeacherClassroomsPage />}
         {activeView === 'courses' && <TeacherCoursesPage />}
         {activeView === 'wallet' && <StudentWalletPage />}
         {activeView === 'assessment' && <TeacherAssessmentWorkspace />}

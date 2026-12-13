@@ -33,15 +33,9 @@ public class TeacherClassroomsController : ControllerBase
 
     [HttpPost]
     [Authorize(Roles = "teacher,admin")]
-    public async Task<IActionResult> CreateClassroom([FromBody] CreateClassroomRequestDto dto, CancellationToken cancellationToken = default)
+    public Task<IActionResult> CreateClassroom([FromBody] CreateClassroomRequestDto dto, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var result = await _classroomsService.CreateClassroomAsync(CurrentUserId, dto, cancellationToken);
-            return CreatedAtAction(nameof(GetClassroom), new { id = result.Id }, result);
-        }
-        catch (UnauthorizedException) { return Unauthorized(); }
-        catch (ValidationException ex) { return BadRequest(new { message = ex.Message }); }
+        return Task.FromResult<IActionResult>(StatusCode(StatusCodes.Status410Gone, new { code = "course_scope_required", detail = "Tạo khóa học thay cho lớp độc lập." }));
     }
 
     [HttpGet("{id}")]
@@ -61,38 +55,16 @@ public class TeacherClassroomsController : ControllerBase
 
     [HttpPut("{id}")]
     [Authorize(Roles = "teacher,admin")]
-    public async Task<IActionResult> UpdateClassroom(string id, [FromBody] UpdateClassroomRequestDto dto, CancellationToken cancellationToken = default)
+    public Task<IActionResult> UpdateClassroom(string id, [FromBody] UpdateClassroomRequestDto dto, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var result = await _classroomsService.UpdateClassroomAsync(CurrentUserId, CurrentUserRole, id, dto, cancellationToken);
-            return Ok(result);
-        }
-        catch (UnauthorizedException) { return Unauthorized(); }
-        catch (NotFoundException ex) { return NotFound(new { message = ex.Message }); }
-        catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message }); }
-        catch (ConflictException ex) { return Conflict(new { message = ex.Message }); }
-        catch (ValidationException ex) { return BadRequest(new { message = ex.Message }); }
+        return Task.FromResult<IActionResult>(StatusCode(StatusCodes.Status410Gone, new { code = "course_scope_required", detail = "Quản lý khóa học trong không gian Khóa học." }));
     }
 
     [HttpDelete("{id}")]
     [Authorize(Roles = "teacher,admin")]
-    public async Task<IActionResult> DeleteClassroom(string id, CancellationToken cancellationToken = default)
+    public Task<IActionResult> DeleteClassroom(string id, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var result = await _classroomsService.DeleteClassroomAsync(CurrentUserId, CurrentUserRole, id, cancellationToken);
-            if (result.IsArchived)
-            {
-                return Ok(new { message = result.Message, archived = true });
-            }
-            return NoContent();
-        }
-        catch (UnauthorizedException) { return Unauthorized(); }
-        catch (NotFoundException ex) { return NotFound(new { message = ex.Message }); }
-        catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message }); }
-        catch (ConflictException ex) { return Conflict(new { message = ex.Message }); }
-        catch (ValidationException ex) { return BadRequest(new { message = ex.Message }); }
+        return Task.FromResult<IActionResult>(StatusCode(StatusCodes.Status410Gone, new { code = "course_scope_required", detail = "Lưu trữ hoặc hủy khóa học trong không gian Khóa học." }));
     }
 
     [HttpGet("{id}/activities")]
@@ -109,14 +81,8 @@ public class TeacherClassroomsController : ControllerBase
 
     [HttpPost("{id}/activities")]
     [Authorize(Roles = "teacher,admin")]
-    public async Task<IActionResult> AddClassActivity(string id, [FromBody] JsonObject payload, CancellationToken cancellationToken = default)
+    public Task<IActionResult> AddClassActivity(string id, [FromBody] JsonObject payload, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var result = await _classroomsService.AddClassActivityAsync(CurrentUserId, CurrentUserRole, id, payload, cancellationToken);
-            return Ok(result);
-        }
-        catch (NotFoundException ex) { return NotFound(new { message = ex.Message }); }
-        catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message }); }
+        return Task.FromResult<IActionResult>(StatusCode(StatusCodes.Status410Gone, new { code = "course_scope_required", detail = "Gắn hoạt động mới với một khóa học." }));
     }
 }

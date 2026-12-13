@@ -177,7 +177,7 @@ builder.Services.AddScoped<ITeachingRecommendationService, TeachingRecommendatio
 builder.Services.AddScoped<StudyAI.Features.Student.IWalletQueryService, StudyAI.Features.Student.WalletQueryService>();
 builder.Services.AddScoped<ITeacherQuestionBankService, TeacherQuestionBankService>();
 builder.Services.AddScoped<ITeacherExamResultsService, TeacherExamResultsService>();
-builder.Services.AddScoped<StudyAI.Features.Student.IClassroomExamsService, StudyAI.Features.Student.ClassroomExamsService>();
+builder.Services.AddScoped<StudyAI.Features.Student.ICourseExamsService, StudyAI.Features.Student.CourseExamsService>();
 builder.Services.AddScoped<StudyAI.Features.Payments.IPaymentsQueryService, StudyAI.Features.Payments.PaymentsQueryService>();
 builder.Services.AddScoped<StudyAI.Features.Student.ISubscriptionsService, StudyAI.Features.Student.SubscriptionsService>();
 

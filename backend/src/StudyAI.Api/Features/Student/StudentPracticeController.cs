@@ -61,11 +61,11 @@ public class StudentPracticeController : ControllerBase
         catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { detail = ex.Message }); }
     }
 
-    [HttpPost("sessions/classrooms/{examId}")]
+    [HttpPost("sessions/courses/{examId}")]
     [Authorize(Roles = "learner")]
-    public async Task<IActionResult> CreateClassroomExam(string examId, CancellationToken ct = default)
+    public async Task<IActionResult> CreateCourseExam(string examId, CancellationToken ct = default)
     {
-        try { return Ok(await _practiceService.CreateClassroomExamSessionAsync(CurrentUserId, examId, ct)); }
+        try { return Ok(await _practiceService.CreateCourseExamSessionAsync(CurrentUserId, examId, ct)); }
         catch (NotFoundException ex) { return NotFound(new { detail = ex.Message }); }
         catch (ConflictException ex) { return Conflict(new { detail = ex.Message }); }
     }

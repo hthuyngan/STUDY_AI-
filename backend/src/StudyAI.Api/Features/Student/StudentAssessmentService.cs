@@ -189,7 +189,7 @@ public class StudentAssessmentService : ILearnerAssessmentService
                                   string.Equals(callerRole, "teacher", StringComparison.OrdinalIgnoreCase);
                     if (!isStaff)
                     {
-                        var hasClassroomExamAccess = await (
+                        var hasCourseExamAccess = await (
                             from exam in _db.TeacherExams.AsNoTracking()
                             where exam.SourceAssessmentId == assessmentEntity.Id &&
                                   exam.Status == "published" &&
@@ -198,7 +198,7 @@ public class StudentAssessmentService : ILearnerAssessmentService
                             select exam.Id
                         ).AnyAsync(cancellationToken);
 
-                        if (!hasClassroomExamAccess)
+                        if (!hasCourseExamAccess)
                             throw new ForbiddenException("Bạn chưa được giao đề kiểm tra này trong lớp học.");
                     }
                 }

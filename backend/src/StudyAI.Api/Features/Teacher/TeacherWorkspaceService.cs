@@ -54,34 +54,20 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         _configuration = configuration;
     }
 
-    private async Task<Classroom> VerifyOwnedClassroomAsync(string classroomId, string teacherUserId, bool isAdmin, CancellationToken ct)
-    {
-        var cls = await _db.Classrooms.AsNoTracking().FirstOrDefaultAsync(c => c.Id == classroomId, ct)
-            ?? throw new NotFoundException("Không tìm thấy lớp học.");
-        if (!isAdmin && cls.TeacherId != teacherUserId)
-            throw new ForbiddenException("Bạn không có quyền truy cập lớp học của giáo viên khác.");
-        return cls;
-    }
-
     private async Task<(string? ClassroomId, string? CourseId, string TeacherId)> ResolveTeachingScopeAsync(
         string? classroomId, string? courseId, string teacherUserId, bool isAdmin, CancellationToken ct)
     {
         var hasClassroom = !string.IsNullOrWhiteSpace(classroomId);
         var hasCourse = !string.IsNullOrWhiteSpace(courseId);
-        if (hasClassroom == hasCourse)
-            throw new ValidationException("TeachingScope", "Chọn chính xác một lớp học hoặc khóa học.");
-        if (hasCourse)
-        {
-            var course = await _db.TeacherCourses.AsNoTracking().FirstOrDefaultAsync(c => c.Id == courseId!.Trim(), ct)
-                ?? throw new NotFoundException("Không tìm thấy khóa học.");
-            if (!isAdmin && course.TeacherId != teacherUserId)
-                throw new ForbiddenException("Bạn không có quyền truy cập khóa học của giáo viên khác.");
-            if (!isAdmin && !string.Equals(course.Status, "approved", StringComparison.OrdinalIgnoreCase))
-                throw new ForbiddenException("Khóa học chưa được duyệt để đăng học liệu.");
-            return (null, course.Id, course.TeacherId);
-        }
-        var cls = await VerifyOwnedClassroomAsync(classroomId!.Trim(), teacherUserId, isAdmin, ct);
-        return (cls.Id, null, cls.TeacherId);
+        if (hasClassroom || !hasCourse)
+            throw new ValidationException("CourseId", "Chọn một khóa học; tạo học liệu, thông báo và đề mới trong phạm vi Course.");
+        var course = await _db.TeacherCourses.AsNoTracking().FirstOrDefaultAsync(c => c.Id == courseId!.Trim(), ct)
+            ?? throw new NotFoundException("Không tìm thấy khóa học.");
+        if (!isAdmin && course.TeacherId != teacherUserId)
+            throw new ForbiddenException("Bạn không có quyền truy cập khóa học của giáo viên khác.");
+        if (!isAdmin && !string.Equals(course.Status, "approved", StringComparison.OrdinalIgnoreCase))
+            throw new ForbiddenException("Khóa học chưa được duyệt để đăng học liệu.");
+        return (null, course.Id, course.TeacherId);
     }
 
     private IQueryable<ContentAssessment> QueryAssessmentsWithFullGraph() =>
@@ -187,25 +173,15 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             throw new ValidationException("CloseAt", "Thời điểm đóng đề phải sau thời điểm mở đề.");
 
         var hasCourse = !string.IsNullOrWhiteSpace(req.CourseId);
-        var hasClassroom = !string.IsNullOrWhiteSpace(req.ClassroomId);
-        if (hasCourse == hasClassroom)
-            throw new ValidationException("Scope", "Chọn đúng một khóa học đã được duyệt hoặc một lớp cũ.");
+        if (!hasCourse || !string.IsNullOrWhiteSpace(req.ClassroomId))
+            throw new ValidationException("CourseId", "Chọn một khóa học đã được duyệt để tạo đề mới.");
 
-        TeacherCourse? course = null;
-        Classroom? cls = null;
-        if (hasCourse)
-        {
-            course = await _db.TeacherCourses.FirstOrDefaultAsync(c => c.Id == req.CourseId!.Trim(), ct)
-                ?? throw new NotFoundException("Không tìm thấy khóa học.");
-            if (!isAdmin && course.TeacherId != teacherUserId)
-                throw new ForbiddenException("Bạn không có quyền tạo đề cho khóa học này.");
-            if (course.Status != "approved")
-                throw new ValidationException("CourseId", "Chỉ được tạo đề cho khóa học đã được duyệt.");
-        }
-        else
-        {
-            cls = await VerifyOwnedClassroomAsync(req.ClassroomId, teacherUserId, isAdmin, ct);
-        }
+        var course = await _db.TeacherCourses.FirstOrDefaultAsync(c => c.Id == req.CourseId!.Trim(), ct)
+            ?? throw new NotFoundException("Không tìm thấy khóa học.");
+        if (!isAdmin && course.TeacherId != teacherUserId)
+            throw new ForbiddenException("Bạn không có quyền tạo đề cho khóa học này.");
+        if (course.Status != "approved")
+            throw new ValidationException("CourseId", "Chỉ được tạo đề cho khóa học đã được duyệt.");
 
         if (string.IsNullOrWhiteSpace(req.SourceAssessmentId))
             throw new ValidationException("SourceAssessmentId", "Đề kiểm tra bắt buộc phải gắn với một đề mẫu Content đã xuất bản.");
@@ -224,9 +200,9 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         var entity = new TeacherExam
         {
             Id = $"texam-{Guid.NewGuid():N}",
-            ClassroomId = cls?.Id,
-            CourseId = course?.Id,
-            TeacherId = course?.TeacherId ?? cls!.TeacherId,
+            ClassroomId = null,
+            CourseId = course.Id,
+            TeacherId = course.TeacherId,
             SourceAssessmentId = req.SourceAssessmentId?.Trim(),
             Title = req.Title.Trim(),
             DurationMinutes = req.DurationMinutes,
@@ -241,13 +217,15 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
 
         _db.TeacherExams.Add(entity);
         await _db.SaveChangesAsync(ct);
-        return ToDto(entity, course?.Title ?? cls?.Name);
+        return ToDto(entity, course.Title);
     }
 
     public async Task<TeacherExamDto> UpdateExamStatusAsync(string examId, UpdateTeacherExamStatusRequestDto req, string teacherUserId, bool isAdmin, CancellationToken ct = default)
     {
         var entity = await _db.TeacherExams.FirstOrDefaultAsync(e => e.Id == examId, ct)
             ?? throw new NotFoundException("Không tìm thấy đề kiểm tra.");
+        if (entity.CourseId is null)
+            throw new ConflictException("Đề Classroom lịch sử chỉ đọc; đề mới phải thuộc một khóa học.");
         if (!isAdmin && entity.TeacherId != teacherUserId)
             throw new ForbiddenException("Bạn không có quyền chỉnh sửa đề kiểm tra của lớp khác.");
 
@@ -577,7 +555,7 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         var ownedIds = ownedClasses.Keys.ToHashSet();
         var ownedCourses = await _db.TeacherCourses.AsNoTracking()
             .Where(c => isAdmin || c.TeacherId == teacherUserId)
-            .Select(c => new { c.Id, c.Title, c.StartDate, c.EndDate })
+            .Select(c => new { c.Id, c.Title, c.StartDate, c.EndDate, c.ScheduleJson })
             .ToDictionaryAsync(c => c.Id, c => c, ct);
         var courseMilestones = ownedCourses.Values.SelectMany(course => new[]
         {
@@ -594,6 +572,7 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
                 ScheduledAt = course.EndDate.Value.ToString("o"), Status = "scheduled"
             } : null
         }).Where(item => item is not null).Cast<TeacherScheduleItemDto>();
+        var courseSessions = ownedCourses.Values.SelectMany(course => ExpandRecurringCourseSessions(course.Id, course.Title, course.StartDate, course.EndDate, course.ScheduleJson)).ToList();
         var ownedCourseIds = ownedCourses.Keys.ToHashSet();
 
         var assignmentRows = await _db.Assignments.AsNoTracking()
@@ -611,7 +590,7 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             Id = a.Id,
             Kind = "assignment_due",
             Title = a.Title,
-            ClassroomId = a.ClassroomId,
+            ClassroomId = a.CourseId ?? a.ClassroomId,
             ClassroomName = a.CourseId != null ? ownedCourses.GetValueOrDefault(a.CourseId)?.Title ?? "Khóa học" : ownedClasses.GetValueOrDefault(a.ClassroomId ?? string.Empty, string.Empty),
             ScheduledAt = a.DueDate.ToString("o"),
             Status = a.Status
@@ -622,15 +601,62 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             Id = e.Id,
             Kind = "exam_window",
             Title = e.Title,
-            ClassroomId = e.ClassroomId,
+            ClassroomId = e.CourseId ?? e.ClassroomId,
             ClassroomName = e.CourseId != null ? ownedCourses.GetValueOrDefault(e.CourseId)?.Title ?? "Khóa học" : ownedClasses.GetValueOrDefault(e.ClassroomId ?? string.Empty, string.Empty),
             ScheduledAt = (e.OpenAt ?? e.CreatedAt).ToString("o"),
             Status = e.Status
         });
 
-        return assignments.Concat(exams).Concat(courseMilestones)
+        return assignments.Concat(exams).Concat(courseMilestones).Concat(courseSessions)
             .OrderBy(i => i.ScheduledAt)
             .ToList();
+    }
+
+    private static IEnumerable<TeacherScheduleItemDto> ExpandRecurringCourseSessions(string courseId, string courseTitle, DateTimeOffset? startDate, DateTimeOffset? endDate, string? scheduleJson)
+    {
+        if (string.IsNullOrWhiteSpace(scheduleJson)) return [];
+        try
+        {
+            using var document = JsonDocument.Parse(scheduleJson);
+            var root = document.RootElement;
+            if (!root.TryGetProperty("version", out var version) || version.GetInt32() != 1 ||
+                !root.TryGetProperty("recurringSlots", out var slots) || slots.ValueKind != JsonValueKind.Array) return [];
+            var zone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh");
+            var today = TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).Date;
+            var rangeStart = startDate.HasValue ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(startDate.Value, zone).DateTime) : DateOnly.FromDateTime(today);
+            var rangeEnd = endDate.HasValue ? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(endDate.Value, zone).DateTime) : DateOnly.FromDateTime(today.AddDays(90));
+            var start = rangeStart > DateOnly.FromDateTime(today) ? rangeStart : DateOnly.FromDateTime(today);
+            var end = rangeEnd < DateOnly.FromDateTime(today.AddDays(90)) ? rangeEnd : DateOnly.FromDateTime(today.AddDays(90));
+            var result = new List<TeacherScheduleItemDto>();
+            foreach (var slot in slots.EnumerateArray())
+            {
+                if (!slot.TryGetProperty("weekday", out var weekday) || weekday.GetInt32() is < 1 or > 7 ||
+                    !slot.TryGetProperty("startTime", out var startTimeNode) || !slot.TryGetProperty("endTime", out var endTimeNode)) continue;
+                if (!TimeOnly.TryParse(startTimeNode.GetString(), out var startTime) || !TimeOnly.TryParse(endTimeNode.GetString(), out var endTime)) continue;
+                var localDate = start;
+                while (((int)localDate.DayOfWeek + 6) % 7 + 1 != weekday.GetInt32()) localDate = localDate.AddDays(1);
+                for (; localDate <= end; localDate = localDate.AddDays(7))
+                {
+                    var localStart = localDate.ToDateTime(startTime, DateTimeKind.Unspecified);
+                    var scheduledAt = new DateTimeOffset(localStart, zone.GetUtcOffset(localStart));
+                    var delivery = slot.TryGetProperty("delivery", out var deliveryNode) ? deliveryNode.GetString() : null;
+                    var location = slot.TryGetProperty("location", out var locationNode) ? locationNode.GetString() : null;
+                    var details = delivery == "online" ? "Trực tuyến" : delivery == "in_person" ? "Trực tiếp" : "Kết hợp";
+                    if (!string.IsNullOrWhiteSpace(location)) details += $" · {location}";
+                    result.Add(new TeacherScheduleItemDto
+                    {
+                        Id = $"{courseId}:session:{localDate:yyyyMMdd}:{weekday}:{startTime:HHmm}",
+                        Kind = "course_session", Title = $"Buổi học · {courseTitle}", ClassroomId = courseId,
+                        ClassroomName = courseTitle, ScheduledAt = scheduledAt.ToString("o"), Status = "scheduled", Details = details
+                    });
+                }
+            }
+            return result;
+        }
+        catch (Exception ex) when (ex is JsonException or TimeZoneNotFoundException or InvalidTimeZoneException or InvalidOperationException or FormatException)
+        {
+            return [];
+        }
     }
 
     private static bool IsSafeStorageUrl(string? url)
@@ -656,27 +682,20 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
 
         var courseId = req.CourseId?.Trim();
         var classroomId = req.ClassroomId?.Trim();
-        if (!string.IsNullOrWhiteSpace(courseId) && !string.IsNullOrWhiteSpace(classroomId))
-            throw new ValidationException("CourseId", "Chỉ chọn một khóa học hoặc một lớp học làm ngữ cảnh.");
-        var course = string.IsNullOrWhiteSpace(courseId)
-            ? null
-            : await _db.TeacherCourses.AsNoTracking().FirstOrDefaultAsync(c => c.Id == courseId, ct)
-                ?? throw new NotFoundException("Không tìm thấy khóa học.");
-        if (course is not null && !isAdmin && course.TeacherId != teacherUserId)
+        if (string.IsNullOrWhiteSpace(courseId) || !string.IsNullOrWhiteSpace(classroomId))
+            throw new ValidationException("CourseId", "AI Trợ giảng chỉ hỗ trợ ngữ cảnh khóa học.");
+        var course = await _db.TeacherCourses.AsNoTracking().FirstOrDefaultAsync(c => c.Id == courseId, ct)
+            ?? throw new NotFoundException("Không tìm thấy khóa học.");
+        if (!isAdmin && course.TeacherId != teacherUserId)
             throw new ForbiddenException("Bạn không có quyền truy cập khóa học của giáo viên khác.");
-        if (course is not null && course.Status != "approved")
+        if (course.Status != "approved")
             throw new ValidationException("CourseId", "Chỉ khóa học đã được duyệt mới dùng được làm ngữ cảnh giảng dạy.");
-        var cls = course is null
-            ? await VerifyOwnedClassroomAsync(classroomId ?? string.Empty, teacherUserId, isAdmin, ct)
-            : null;
-        var scopeId = course?.Id ?? cls!.Id;
-        var scopeName = course?.Title ?? cls!.Name;
-        var grade = string.IsNullOrWhiteSpace(course?.Grade ?? cls?.Grade) ? "12" : (course?.Grade ?? cls?.Grade)!.Trim();
-        var subject = string.IsNullOrWhiteSpace(course?.Subject ?? cls?.Subject) ? "Toán" : (course?.Subject ?? cls?.Subject)!.Trim();
-        var studentCount = course is null
-            ? await _db.ClassroomStudents.AsNoTracking().CountAsync(cs => cs.ClassroomId == scopeId, ct)
-            : await _db.CourseEnrollments.AsNoTracking().CountAsync(e => e.CourseId == scopeId && (e.Status == "active" || e.Status == "settled"), ct);
-        var assignmentCount = await _db.Assignments.AsNoTracking().CountAsync(a => course != null ? a.CourseId == scopeId : a.CourseId == null && a.ClassroomId == scopeId, ct);
+        var scopeId = course!.Id;
+        var scopeName = course.Title;
+        var grade = string.IsNullOrWhiteSpace(course.Grade) ? "12" : course.Grade.Trim();
+        var subject = string.IsNullOrWhiteSpace(course.Subject) ? "Toán" : course.Subject.Trim();
+        var studentCount = await _db.CourseEnrollments.AsNoTracking().CountAsync(e => e.CourseId == scopeId && (e.Status == "active" || e.Status == "settled"), ct);
+        var assignmentCount = await _db.Assignments.AsNoTracking().CountAsync(a => a.CourseId == scopeId, ct);
 
         var dailyQuota = _configuration?.GetValue<int?>("Ai:TeacherDailyQuota") ?? 50;
         var monthlyQuota = _configuration?.GetValue<int?>("Ai:TeacherMonthlyQuota") ?? 500;
@@ -702,13 +721,13 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             var isFake = _llmProvider is FakeLlmProvider;
             return new TeacherAiAssistantResponseDto
             {
-                Content = $"[Bản nháp gợi ý cho {(course is null ? "lớp" : "khóa học")} {scopeName} — {subject} lớp {grade} ({studentCount} học sinh, {assignmentCount} bài tập)]\n" +
+                Content = $"[Bản nháp gợi ý cho khóa học {scopeName} — {subject} lớp {grade} ({studentCount} học sinh, {assignmentCount} bài tập)]\n" +
                           $"Chế độ: {mode}\nYêu cầu: {trimmedPrompt}\n\n" +
                           "Lưu ý: Nhà cung cấp LLM chưa được cấu hình API key thực tế tại hệ thống Admin; đây là khung soạn thảo an toàn để giáo viên hoàn thiện trước khi công bố.",
                 RequiresTeacherConfirmation = true,
                 ClassroomName = scopeName,
-                CourseId = course?.Id,
-                CourseName = course?.Title,
+                CourseId = course.Id,
+                CourseName = course.Title,
                 StudentCount = studentCount,
                 Provider = _llmProvider.ProviderName,
                 Status = isFake ? "draft_only" : "unavailable",
@@ -716,7 +735,7 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             };
         }
 
-        var systemPrompt = $"Bạn là AI Trợ giảng môn {subject} lớp {grade}. Chế độ: {mode}. {(course is null ? "Lớp học" : "Khóa học")}: {scopeName} ({studentCount} học sinh, {assignmentCount} bài tập). " +
+        var systemPrompt = $"Bạn là AI Trợ giảng môn {subject} lớp {grade}. Chế độ: {mode}. Khóa học: {scopeName} ({studentCount} học sinh, {assignmentCount} bài tập). " +
                            "Chỉ hỗ trợ soạn giáo án, sinh bài tập/câu hỏi, ma trận đề và gợi ý nhận xét. Tuyệt đối không bịa điểm số.";
         var sw = Stopwatch.StartNew();
         LlmCompletionResponse llmResp;
@@ -750,7 +769,7 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         }
         if (_auditWriter != null)
         {
-            await _auditWriter.WriteStaffAuditAsync("teacher_ai_assistant", course is null ? "classroom" : "course", scopeId, null, JsonSerializer.Serialize(new { mode, grade, subject, provider = _llmProvider.ProviderName }), ct);
+            await _auditWriter.WriteStaffAuditAsync("teacher_ai_assistant", "course", scopeId, null, JsonSerializer.Serialize(new { mode, grade, subject, provider = _llmProvider.ProviderName }), ct);
         }
 
         return new TeacherAiAssistantResponseDto
@@ -758,8 +777,8 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             Content = llmResp.Content,
             RequiresTeacherConfirmation = true,
             ClassroomName = scopeName,
-            CourseId = course?.Id,
-            CourseName = course?.Title,
+            CourseId = course.Id,
+            CourseName = course.Title,
             StudentCount = studentCount,
             Provider = _llmProvider.ProviderName,
             Status = "completed",

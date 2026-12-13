@@ -32,6 +32,7 @@ vi.mock('../src/content/MathEditor', () => ({ default: ({ label, value, onChange
 
 import ContentAssessmentsPage from '../src/content/ContentAssessmentsPage'
 import TeacherAssignmentsPage from '../src/teacher/TeacherAssignmentsPage'
+import TeacherAnalyticsPage from '../src/teacher/TeacherAnalyticsPage'
 import TeacherGradingPage from '../src/teacher/TeacherGradingPage'
 import TeacherExamResultsPage from '../src/teacher/TeacherExamResultsPage'
 import { Assignments as StudentAssignmentsPage } from '../src/student/StudentSelfServicePages'
@@ -43,6 +44,19 @@ afterEach(() => {
 })
 
 describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
+  it('Teacher analytics reads course enrollment and grading metrics from the owned Course API', async () => {
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12', status: 'approved' }] }
+      if (url === '/api/v1/teacher/courses/course-1/analytics') return { courseId: 'course-1', title: 'Toán 12', status: 'approved', enrolledStudents: 12, activeAssignments: 4, assignmentsWithSubmissions: 3, submissionsAwaitingGrade: 2, gradedSubmissions: 8, averagePublishedScore: 7.5, publishedExams: 1 }
+      return { items: [] }
+    })
+    render(<TeacherAnalyticsPage />)
+    await screen.findByText('12')
+    expect(screen.getByText('3 bài đã có bài nộp')).toBeTruthy()
+    expect(contentMocks.contentRequest).toHaveBeenCalledWith('/api/v1/teacher/courses/course-1/analytics', expect.anything())
+    expect(contentMocks.contentRequest).not.toHaveBeenCalledWith('/api/v1/teacher/classrooms', expect.anything())
+  })
+
   it('Student course workspace separates discovery from enrolled courses and loads real enrollment records', async () => {
     contentMocks.contentRequest.mockImplementation(async (url: string) => {
       if (url === '/api/v1/student/courses') return { items: [{ id: 'course-1', title: 'Toán nâng cao', description: 'Đại số', subject: 'Toán', grade: '12', priceVnd: 250000, teacherName: 'Cô An', startDate: '2027-01-10T00:00:00Z', maxStudents: 20, enrolledCount: 4 }] }
@@ -151,7 +165,7 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
 
   it('TeacherAssignmentsPage uses server-side pagination for assignments & exams and passes filters to backend', async () => {
     contentMocks.contentRequest.mockImplementation(async (url: string) => {
-      if (url === '/api/v1/teacher/classrooms') return [{ id: 'cls1', name: 'Toán 12A1' }]
+      if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12A1', status: 'approved' }] }
       if (url === '/api/v1/teacher/workspace/assessment-sources') return []
       if (url.startsWith('/api/v1/assignments')) {
         const parsed = new URL(url, 'http://localhost')
@@ -189,10 +203,10 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     fireEvent.click(screen.getByRole('button', { name: /Trang sau/i }))
     await screen.findByText('Bài tập trang 2')
 
-    fireEvent.change(screen.getByLabelText('Lọc lớp hoặc khóa học'), { target: { value: 'cls1' } })
+    fireEvent.change(screen.getByLabelText('Lọc theo khóa học'), { target: { value: 'course-1' } })
     await waitFor(() => {
       expect(contentMocks.contentRequest).toHaveBeenCalledWith(
-        expect.stringContaining('page=1&pageSize=20&status=non-archived&classroomId=cls1'),
+        expect.stringContaining('page=1&pageSize=20&status=non-archived&classroomId=course-1'),
         expect.anything(),
       )
     })

@@ -110,6 +110,7 @@ public class TeacherScheduleItemDto
     public string ClassroomName { get; set; } = string.Empty;
     public string ScheduledAt { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
+    public string? Details { get; set; }
 }
 
 public class TeacherAiAssistantRequestDto

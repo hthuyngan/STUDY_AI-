@@ -75,16 +75,19 @@ public sealed class TeacherCourseSelfPublishTests
     {
         await using var db = CreateDb();
         var service = new TeacherCoursesService(db, new CapturingAuditWriter());
-        const string schedule = "Thứ 3, 18:00–19:30 · Học trực tuyến";
+        const string schedule = "{\"version\":1,\"recurringSlots\":[{\"weekday\":2,\"startTime\":\"18:00\",\"endTime\":\"19:30\",\"delivery\":\"online\",\"location\":\"\"}],\"legacyNote\":null}";
 
         var created = await service.CreateAsync("teacher", new SaveCourseRequest(
             "Lớp Toán", "Mô tả", "Toán", "12", 0, ScheduleJson: schedule), CancellationToken.None);
         var invalid = await service.CreateAsync("teacher", new SaveCourseRequest(
             "Lớp quá dài", null, "Toán", "12", 0, ScheduleJson: new string('x', 2001)), CancellationToken.None);
+        var invalidTime = await service.CreateAsync("teacher", new SaveCourseRequest(
+            "Lịch không hợp lệ", null, "Toán", "12", 0, ScheduleJson: "{\"version\":1,\"recurringSlots\":[{\"weekday\":2,\"startTime\":\"20:00\",\"endTime\":\"19:30\",\"delivery\":\"online\"}]}"), CancellationToken.None);
 
         Assert.Equal(CourseWorkflowStatus.Success, created.Status);
         Assert.Equal(schedule, created.Value!.ScheduleJson);
         Assert.Equal(CourseWorkflowStatus.Invalid, invalid.Status);
+        Assert.Equal(CourseWorkflowStatus.Invalid, invalidTime.Status);
         Assert.Single(await db.TeacherCourses.ToListAsync());
     }
 

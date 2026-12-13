@@ -180,34 +180,31 @@ public class StudentPracticeService : ILearnerPracticeService
         return await PersistExamSessionAsync(userId, blueprint.SubjectId, null, "Đề thi thử theo cấu trúc", "Đề được tạo từ blueprint; không phải đề thi chính thức", blueprint.DurationMinutes, selected, blueprint.MaxScore, blueprint.BlueprintId, null, null, cancellationToken);
     }
 
-    public async Task<PracticeSessionResponseDto> CreateClassroomExamSessionAsync(string userId, string examId, CancellationToken cancellationToken = default)
+    public async Task<PracticeSessionResponseDto> CreateCourseExamSessionAsync(string userId, string examId, CancellationToken cancellationToken = default)
     {
         if (_db is DbContext context && context.Database.IsRelational())
         {
             return await context.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
             {
                 await using var transaction = await context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
-                var session = await CreateClassroomExamSessionCoreAsync(userId, examId, cancellationToken);
+                var session = await CreateCourseExamSessionCoreAsync(userId, examId, cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
                 return session;
             });
         }
-        return await CreateClassroomExamSessionCoreAsync(userId, examId, cancellationToken);
+        return await CreateCourseExamSessionCoreAsync(userId, examId, cancellationToken);
     }
 
-    private async Task<PracticeSessionResponseDto> CreateClassroomExamSessionCoreAsync(string userId, string examId, CancellationToken cancellationToken)
+    private async Task<PracticeSessionResponseDto> CreateCourseExamSessionCoreAsync(string userId, string examId, CancellationToken cancellationToken)
     {
         var now = _clock.UtcNow;
         var exam = await _db.TeacherExams.AsNoTracking().FirstOrDefaultAsync(e => e.Id == examId, cancellationToken)
             ?? throw new NotFoundException("Không tìm thấy đề kiểm tra của khóa học.");
-        var hasEnrollment = exam.CourseId != null
-            ? await _db.CourseEnrollments.AnyAsync(ce => ce.CourseId == exam.CourseId && ce.StudentId == userId && (ce.Status == "active" || ce.Status == "settled"), cancellationToken)
-            : exam.ClassroomId != null && await _db.ClassroomStudents.AnyAsync(s => s.ClassroomId == exam.ClassroomId && s.StudentId == userId, cancellationToken);
+        if (exam.CourseId is null) throw new NotFoundException("Không tìm thấy đề kiểm tra của khóa học.");
+        var hasEnrollment = await _db.CourseEnrollments.AnyAsync(ce => ce.CourseId == exam.CourseId && ce.StudentId == userId && (ce.Status == "active" || ce.Status == "settled"), cancellationToken);
         if (!hasEnrollment)
             throw new NotFoundException("Không tìm thấy đề kiểm tra của khóa học.");
-        var isCourseActive = exam.CourseId != null
-            ? await _db.TeacherCourses.AnyAsync(c => c.Id == exam.CourseId && (c.Status == "approved" || c.Status == "completed"), cancellationToken)
-            : exam.ClassroomId != null && await _db.Classrooms.AnyAsync(c => c.Id == exam.ClassroomId && c.Status == "active", cancellationToken);
+        var isCourseActive = await _db.TeacherCourses.AnyAsync(c => c.Id == exam.CourseId && (c.Status == "approved" || c.Status == "completed"), cancellationToken);
         if (exam.Status != "published" || exam.OpenAt > now || exam.CloseAt <= now || exam.SourceAssessmentId == null || !isCourseActive)
             throw new ConflictException("Đề kiểm tra chưa mở hoặc đã hết hạn.");
         var previous = await _db.AssessmentAttempts.AsNoTracking()

@@ -34,46 +34,22 @@ public class TeacherStudentsController : ControllerBase
 
     [HttpPost("students")]
     [Authorize(Roles = "teacher,admin")]
-    public async Task<IActionResult> EnrollStudent(string id, [FromBody] EnrollStudentRequestDto dto, CancellationToken cancellationToken = default)
+    public Task<IActionResult> EnrollStudent(string id, [FromBody] EnrollStudentRequestDto dto, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var result = await _studentsService.EnrollStudentAsync(CurrentUserId, CurrentUserRole, id, dto, cancellationToken);
-            return CreatedAtAction(nameof(GetClassroomStudents), new { id }, result);
-        }
-        catch (UnauthorizedException) { return Unauthorized(); }
-        catch (NotFoundException ex) { return NotFound(new { message = ex.Message }); }
-        catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message }); }
-        catch (ValidationException ex) { return BadRequest(new { message = ex.Message }); }
-        catch (ConflictException ex) { return Conflict(new { message = ex.Message }); }
+        return Task.FromResult<IActionResult>(StatusCode(StatusCodes.Status410Gone, new { code = "course_enrollment_required", detail = "Học sinh đăng ký khóa học trực tiếp; không thể thêm vào lớp độc lập." }));
     }
 
     [HttpDelete("students/{studentId}")]
     [Authorize(Roles = "teacher,admin")]
-    public async Task<IActionResult> RemoveStudent(string id, string studentId, CancellationToken cancellationToken = default)
+    public Task<IActionResult> RemoveStudent(string id, string studentId, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            await _studentsService.RemoveStudentAsync(CurrentUserId, CurrentUserRole, id, studentId, cancellationToken);
-            return NoContent();
-        }
-        catch (UnauthorizedException) { return Unauthorized(); }
-        catch (NotFoundException ex) { return NotFound(new { message = ex.Message }); }
-        catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message }); }
+        return Task.FromResult<IActionResult>(StatusCode(StatusCodes.Status410Gone, new { code = "course_enrollment_required", detail = "Trạng thái đăng ký thuộc về hồ sơ khóa học." }));
     }
 
     [HttpPost("transfer-student")]
     [Authorize(Roles = "teacher,admin")]
-    public async Task<IActionResult> TransferStudent(string id, [FromBody] TransferStudentRequestDto dto, CancellationToken cancellationToken = default)
+    public Task<IActionResult> TransferStudent(string id, [FromBody] TransferStudentRequestDto dto, CancellationToken cancellationToken = default)
     {
-        try
-        {
-            var result = await _studentsService.TransferStudentAsync(CurrentUserId, CurrentUserRole, id, dto, cancellationToken);
-            return Ok(result);
-        }
-        catch (UnauthorizedException) { return Unauthorized(); }
-        catch (NotFoundException ex) { return NotFound(new { message = ex.Message }); }
-        catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message }); }
-        catch (ValidationException ex) { return BadRequest(new { message = ex.Message }); }
+        return Task.FromResult<IActionResult>(StatusCode(StatusCodes.Status410Gone, new { code = "course_enrollment_required", detail = "Chuyển học sinh giữa các lớp độc lập đã ngừng hoạt động." }));
     }
 }
