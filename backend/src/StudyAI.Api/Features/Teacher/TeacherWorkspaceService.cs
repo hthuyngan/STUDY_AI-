@@ -102,7 +102,10 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         if (!isAdmin)
             query = query.Where(e => e.TeacherId == teacherUserId);
         if (!string.IsNullOrWhiteSpace(classroomId))
-            query = query.Where(e => e.ClassroomId == classroomId.Trim());
+        {
+            var scopeId = classroomId.Trim();
+            query = query.Where(e => e.CourseId != null ? e.CourseId == scopeId : e.ClassroomId == scopeId);
+        }
 
         return await query.OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id)
             .Select(e => ToDto(e, e.CourseId == null
@@ -128,7 +131,10 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         if (!isAdmin)
             query = query.Where(e => e.TeacherId == teacherUserId);
         if (!string.IsNullOrWhiteSpace(classroomId) && classroomId != "all")
-            query = query.Where(e => e.ClassroomId == classroomId.Trim());
+        {
+            var scopeId = classroomId.Trim();
+            query = query.Where(e => e.CourseId != null ? e.CourseId == scopeId : e.ClassroomId == scopeId);
+        }
         if (!string.IsNullOrWhiteSpace(status) && status != "all")
             query = query.Where(e => e.Status == status.Trim());
         if (!string.IsNullOrWhiteSpace(search))
@@ -159,7 +165,26 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         if (req.OpenAt.HasValue && req.CloseAt.HasValue && req.CloseAt <= req.OpenAt)
             throw new ValidationException("CloseAt", "Thời điểm đóng đề phải sau thời điểm mở đề.");
 
-        var cls = await VerifyOwnedClassroomAsync(req.ClassroomId, teacherUserId, isAdmin, ct);
+        var hasCourse = !string.IsNullOrWhiteSpace(req.CourseId);
+        var hasClassroom = !string.IsNullOrWhiteSpace(req.ClassroomId);
+        if (hasCourse == hasClassroom)
+            throw new ValidationException("Scope", "Chọn đúng một khóa học đã được duyệt hoặc một lớp cũ.");
+
+        TeacherCourse? course = null;
+        Classroom? cls = null;
+        if (hasCourse)
+        {
+            course = await _db.TeacherCourses.FirstOrDefaultAsync(c => c.Id == req.CourseId!.Trim(), ct)
+                ?? throw new NotFoundException("Không tìm thấy khóa học.");
+            if (!isAdmin && course.TeacherId != teacherUserId)
+                throw new ForbiddenException("Bạn không có quyền tạo đề cho khóa học này.");
+            if (course.Status != "approved")
+                throw new ValidationException("CourseId", "Chỉ được tạo đề cho khóa học đã được duyệt.");
+        }
+        else
+        {
+            cls = await VerifyOwnedClassroomAsync(req.ClassroomId, teacherUserId, isAdmin, ct);
+        }
 
         if (string.IsNullOrWhiteSpace(req.SourceAssessmentId))
             throw new ValidationException("SourceAssessmentId", "Đề kiểm tra bắt buộc phải gắn với một đề mẫu Content đã xuất bản.");
@@ -178,8 +203,9 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         var entity = new TeacherExam
         {
             Id = $"texam-{Guid.NewGuid():N}",
-            ClassroomId = cls.Id,
-            TeacherId = cls.TeacherId,
+            ClassroomId = cls?.Id,
+            CourseId = course?.Id,
+            TeacherId = course?.TeacherId ?? cls!.TeacherId,
             SourceAssessmentId = req.SourceAssessmentId?.Trim(),
             Title = req.Title.Trim(),
             DurationMinutes = req.DurationMinutes,
@@ -194,7 +220,7 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
 
         _db.TeacherExams.Add(entity);
         await _db.SaveChangesAsync(ct);
-        return ToDto(entity);
+        return ToDto(entity, course?.Title ?? cls?.Name);
     }
 
     public async Task<TeacherExamDto> UpdateExamStatusAsync(string examId, UpdateTeacherExamStatusRequestDto req, string teacherUserId, bool isAdmin, CancellationToken ct = default)

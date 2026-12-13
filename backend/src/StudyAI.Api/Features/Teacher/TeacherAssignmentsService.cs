@@ -39,7 +39,7 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
 
         if (!string.IsNullOrWhiteSpace(classroomId) && classroomId != "all")
         {
-            query = query.Where(a => a.ClassroomId == classroomId);
+            query = query.Where(a => a.CourseId != null ? a.CourseId == classroomId : a.ClassroomId == classroomId);
         }
 
         if (!string.IsNullOrWhiteSpace(status) && status != "all")
@@ -55,7 +55,8 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
             var term = search.Trim().ToLower();
             query = query.Where(a =>
                 a.Title.ToLower().Contains(term) ||
-                (a.Classroom != null && a.Classroom.Name.ToLower().Contains(term)));
+                (a.Classroom != null && a.Classroom.Name.ToLower().Contains(term)) ||
+                (a.CourseId != null && _db.TeacherCourses.Any(c => c.Id == a.CourseId && c.Title.ToLower().Contains(term))));
         }
 
         if (IsAdminRole(userRole))
@@ -80,13 +81,15 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
         return query;
     }
 
-    private static IQueryable<AssignmentDto> ProjectAssignments(IQueryable<Assignment> query, string userId, bool includeMySubmission)
+    private IQueryable<AssignmentDto> ProjectAssignments(IQueryable<Assignment> query, string userId, bool includeMySubmission)
     {
         return query.Select(a => new AssignmentDto
         {
             Id = a.Id,
             ClassroomId = a.ClassroomId,
+            CourseId = a.CourseId,
             ClassroomName = a.Classroom != null ? a.Classroom.Name : null,
+            CourseName = a.CourseId == null ? null : _db.TeacherCourses.Where(c => c.Id == a.CourseId).Select(c => c.Title).FirstOrDefault(),
             Subject = a.Classroom != null ? a.Classroom.Subject : null,
             Grade = a.Classroom != null ? a.Classroom.Grade : null,
             Title = a.Title,
@@ -98,7 +101,9 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
             CreatedByTeacherId = a.CreatedByTeacherId,
             CreatedByTeacherName = a.CreatedByTeacher != null ? a.CreatedByTeacher.DisplayName : "Giáo viên",
             SubmissionsCount = a.Submissions.Count(s => s.Status != "draft"),
-            TotalStudents = a.Classroom != null ? a.Classroom.Students.Count() : 0,
+            TotalStudents = a.CourseId != null
+                ? _db.CourseEnrollments.Count(e => e.CourseId == a.CourseId && (e.Status == "active" || e.Status == "settled"))
+                : a.Classroom != null ? a.Classroom.Students.Count() : 0,
             CreatedAt = a.CreatedAt,
             UpdatedAt = a.UpdatedAt,
             MySubmission = includeMySubmission

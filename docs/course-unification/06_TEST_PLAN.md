@@ -11,7 +11,7 @@ Use targeted tests after each source change, including impacted dependent behavi
 
 Finance, RBAC, migration and concurrency changes also require targeted SQL Server integration in their implementation batch. Use only verified, owned `StudyAIDb_Clean_{GUID}` test databases; reuse only with documented ownership and isolation. `StudyAIDb` and unknown databases remain prohibited.
 
-No tests were run while preparing this handoff. The implementation owner must run only affected tests with an explicitly isolated `StudyAIDb_Clean_{GUID}` target. Never run tests or browser automation against `StudyAIDb`.
+Verification status is recorded per implementation batch in `PROGRESS.md`. Run affected unit/UI tests immediately; SQL-backed checks must use a verified owned `StudyAIDb_Clean_{GUID}` target. Never run tests or browser automation against `StudyAIDb`.
 
 ## Course and access
 

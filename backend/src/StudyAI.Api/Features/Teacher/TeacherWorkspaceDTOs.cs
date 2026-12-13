@@ -34,6 +34,7 @@ public class TeacherExamDto
 public class CreateTeacherExamRequestDto
 {
     public string ClassroomId { get; set; } = string.Empty;
+    public string? CourseId { get; set; }
     public string? SourceAssessmentId { get; set; }
     public string? LinkedAssignmentId { get; set; }
     public string Title { get; set; } = string.Empty;

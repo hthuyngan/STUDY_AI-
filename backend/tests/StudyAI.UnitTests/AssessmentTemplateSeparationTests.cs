@@ -304,6 +304,25 @@ public class AssessmentTemplateSeparationTests
             createdExams.Add(pub);
         }
 
+        db.TeacherCourses.AddRange(
+            new TeacherCourse { Id = "course_owned", TeacherId = "t_1", Title = "Toán 12 - Khóa", Status = "approved" },
+            new TeacherCourse { Id = "course_foreign", TeacherId = "t_other", Title = "Khóa khác", Status = "approved" });
+        await db.SaveChangesAsync();
+        var courseExam = await teacherSvc.CreateExamAsync(new CreateTeacherExamRequestDto
+        {
+            CourseId = "course_owned",
+            SourceAssessmentId = tCur.Id,
+            Title = "Đề kiểm tra theo khóa",
+            DurationMinutes = 30
+        }, "t_1", isAdmin: false);
+        Assert.Equal("course_owned", courseExam.CourseId);
+        Assert.Null((await db.TeacherExams.SingleAsync(e => e.Id == courseExam.Id)).ClassroomId);
+        Assert.Equal("Toán 12 - Khóa", courseExam.ScopeName);
+        await Assert.ThrowsAsync<ForbiddenException>(() => teacherSvc.CreateExamAsync(new CreateTeacherExamRequestDto
+        {
+            CourseId = "course_foreign", SourceAssessmentId = tCur.Id, Title = "Không được phép"
+        }, "t_1", isAdmin: false));
+
         // 3. Student outside classroom is blocked from starting or submitting exam template
         var studentAsmSvc = new StudentAssessmentService(db, clock, ids);
         await Assert.ThrowsAsync<ForbiddenException>(() => studentAsmSvc.CreateAttemptAsync("s_out", "s_out", false, new AssessmentAttemptCreateDto

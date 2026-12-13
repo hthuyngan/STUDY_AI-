@@ -154,7 +154,7 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     fireEvent.click(screen.getByRole('button', { name: /Trang sau/i }))
     await screen.findByText('Bài tập trang 2')
 
-    fireEvent.change(screen.getByLabelText('Lọc lớp'), { target: { value: 'cls1' } })
+    fireEvent.change(screen.getByLabelText('Lọc lớp hoặc khóa học'), { target: { value: 'cls1' } })
     await waitFor(() => {
       expect(contentMocks.contentRequest).toHaveBeenCalledWith(
         expect.stringContaining('page=1&pageSize=20&status=non-archived&classroomId=cls1'),

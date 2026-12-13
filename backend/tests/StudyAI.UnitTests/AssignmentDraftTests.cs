@@ -100,6 +100,11 @@ public class AssignmentDraftTests
         Assert.Equal(1, await db.CourseEnrollments.CountAsync(e => e.StudentId == "enrolled" && e.CourseId == "course"));
         Assert.Equal("course-assignment", Assert.Single(await service.ListAssignmentsAsync("enrolled", "learner")).Id);
         Assert.Equal("course-assignment", (await service.GetAssignmentAsync("enrolled", "learner", "course-assignment")).Id);
+        var courseScoped = await service.ListAssignmentsPagedAsync("teacher", "teacher", classroomId: "course", page: 1, pageSize: 20);
+        var courseAssignment = Assert.Single(courseScoped.Items);
+        Assert.Equal("course", courseAssignment.CourseId);
+        Assert.Equal("Course", courseAssignment.CourseName);
+        Assert.Equal(1, courseAssignment.TotalStudents);
         Assert.Empty(await service.ListAssignmentsAsync("legacy-learner", "learner"));
         await Assert.ThrowsAsync<ForbiddenException>(() => service.GetAssignmentAsync("legacy-learner", "learner", "course-assignment"));
     }
