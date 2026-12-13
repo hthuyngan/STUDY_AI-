@@ -9,6 +9,40 @@ namespace StudyAI.IntegrationTests;
 public sealed class CourseAssignmentSqlIntegrationTests(StudyAIApiFixture fixture) : IClassFixture<StudyAIApiFixture>
 {
     [Fact]
+    public async Task LegacyClassroomRosterCannotSubmitCourseOnlyAssignment()
+    {
+        using var scope = fixture.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+        DatabaseSafetyGuard.EnsureSafeTestDatabase(db.Database.GetConnectionString(), nameof(CourseAssignmentSqlIntegrationTests));
+        Assert.Matches("^StudyAIDb_Clean_(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$", db.Database.GetDbConnection().Database);
+
+        var suffix = Guid.NewGuid().ToString("N");
+        var teacherId = $"roster-teacher-{suffix}";
+        var learnerId = $"roster-learner-{suffix}";
+        var classroomId = $"roster-class-{suffix}";
+        var courseId = $"roster-course-{suffix}";
+        var assignmentId = $"roster-assignment-{suffix}";
+        db.Users.AddRange(
+            new StudyAI.Models.User { Id = teacherId, Role = "teacher", Email = $"{teacherId}@example.test" },
+            new StudyAI.Models.User { Id = learnerId, Role = "learner", Email = $"{learnerId}@example.test" });
+        db.Classrooms.Add(new StudyAI.Models.Classroom { Id = classroomId, TeacherId = teacherId, Name = "Legacy classroom" });
+        db.ClassroomStudents.Add(new StudyAI.Models.ClassroomStudent { Id = $"membership-{suffix}", ClassroomId = classroomId, StudentId = learnerId });
+        db.TeacherCourses.Add(new StudyAI.Models.TeacherCourse { Id = courseId, TeacherId = teacherId, Title = "Course", Status = "approved" });
+        db.Assignments.Add(new StudyAI.Models.Assignment
+        {
+            Id = assignmentId, CourseId = courseId, ClassroomId = classroomId, CreatedByTeacherId = teacherId,
+            Title = "Course assignment", Status = "active", DueDate = DateTimeOffset.UtcNow.AddDays(1)
+        });
+        await db.SaveChangesAsync();
+
+        var service = new TeacherSubmissionsService(db, scope.ServiceProvider.GetRequiredService<IAuditWriter>(),
+            scope.ServiceProvider.GetRequiredService<IClock>(), new IdGenerator());
+        await Assert.ThrowsAsync<StudyAI.Common.Exceptions.NotFoundException>(() =>
+            service.SubmitAssignmentAsync(learnerId, "learner", assignmentId, new CreateSubmissionRequestDto { Content = "Denied" }));
+        Assert.Empty(await db.AssignmentSubmissions.AsNoTracking().Where(s => s.AssignmentId == assignmentId).ToListAsync());
+    }
+
+    [Fact]
     public async Task CourseSubmissionReadAndGradeRejectStaleCreatorAndLegacyClassroomOwnership()
     {
         using var scope = fixture.Services.CreateScope();
