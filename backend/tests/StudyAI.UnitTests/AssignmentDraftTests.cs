@@ -325,8 +325,8 @@ public class AssignmentDraftTests
             new Classroom { Id = "owned-class", TeacherId = "teacher", Name = "Lớp của tôi" },
             new Classroom { Id = "other-class", TeacherId = "other-teacher", Name = "Lớp khác" });
         db.TeacherCourses.AddRange(
-            new TeacherCourse { Id = "owned-course", TeacherId = "teacher", Title = "Khóa của tôi", Status = "approved" },
-            new TeacherCourse { Id = "other-course", TeacherId = "other-teacher", Title = "Khóa khác", Status = "approved" });
+            new TeacherCourse { Id = "owned-course", TeacherId = "teacher", Title = "Khóa của tôi", Status = "approved", StartDate = DateTimeOffset.UtcNow.AddDays(2), EndDate = DateTimeOffset.UtcNow.AddDays(30) },
+            new TeacherCourse { Id = "other-course", TeacherId = "other-teacher", Title = "Khóa khác", Status = "approved", StartDate = DateTimeOffset.UtcNow.AddDays(2) });
         db.Assignments.AddRange(
             new Assignment { Id = "owned-assignment", CourseId = "owned-course", CreatedByTeacherId = "teacher", Title = "Hạn bài", DueDate = DateTimeOffset.UtcNow.AddDays(1) },
             new Assignment { Id = "other-assignment", CourseId = "other-course", CreatedByTeacherId = "other-teacher", Title = "Không thuộc tôi", DueDate = DateTimeOffset.UtcNow.AddDays(1) },
@@ -341,12 +341,15 @@ public class AssignmentDraftTests
 
         var schedule = await new TeacherWorkspaceService(db, null!).GetScheduleAsync("teacher", isAdmin: false);
 
-        Assert.Equal(4, schedule.Count);
+        Assert.Equal(6, schedule.Count);
         Assert.Contains(schedule, item => item.Id == "owned-assignment" && item.ClassroomName == "Khóa của tôi");
         Assert.Contains(schedule, item => item.Id == "owned-exam" && item.ClassroomName == "Khóa của tôi");
         Assert.Contains(schedule, item => item.Id == "linked-course-assignment" && item.ClassroomName == "Khóa của tôi");
         Assert.Contains(schedule, item => item.Id == "linked-course-exam" && item.ClassroomName == "Khóa của tôi");
+        Assert.Contains(schedule, item => item.Id == "owned-course:start" && item.Kind == "course_start");
+        Assert.Contains(schedule, item => item.Id == "owned-course:end" && item.Kind == "course_end");
         Assert.DoesNotContain(schedule, item => item.Id is "foreign-course-assignment" or "foreign-course-exam");
+        Assert.DoesNotContain(schedule, item => item.Id.StartsWith("other-course:", StringComparison.Ordinal));
     }
 
     [Fact]

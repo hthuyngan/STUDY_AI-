@@ -548,8 +548,23 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         var ownedIds = ownedClasses.Keys.ToHashSet();
         var ownedCourses = await _db.TeacherCourses.AsNoTracking()
             .Where(c => isAdmin || c.TeacherId == teacherUserId)
-            .Select(c => new { c.Id, c.Title })
-            .ToDictionaryAsync(c => c.Id, c => c.Title, ct);
+            .Select(c => new { c.Id, c.Title, c.StartDate, c.EndDate })
+            .ToDictionaryAsync(c => c.Id, c => c, ct);
+        var courseMilestones = ownedCourses.Values.SelectMany(course => new[]
+        {
+            course.StartDate.HasValue ? new TeacherScheduleItemDto
+            {
+                Id = $"{course.Id}:start", Kind = "course_start", Title = course.Title,
+                ClassroomId = course.Id, ClassroomName = course.Title,
+                ScheduledAt = course.StartDate.Value.ToString("o"), Status = "scheduled"
+            } : null,
+            course.EndDate.HasValue ? new TeacherScheduleItemDto
+            {
+                Id = $"{course.Id}:end", Kind = "course_end", Title = course.Title,
+                ClassroomId = course.Id, ClassroomName = course.Title,
+                ScheduledAt = course.EndDate.Value.ToString("o"), Status = "scheduled"
+            } : null
+        }).Where(item => item is not null).Cast<TeacherScheduleItemDto>();
         var ownedCourseIds = ownedCourses.Keys.ToHashSet();
 
         var assignmentRows = await _db.Assignments.AsNoTracking()
@@ -568,7 +583,7 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             Kind = "assignment_due",
             Title = a.Title,
             ClassroomId = a.ClassroomId,
-            ClassroomName = a.CourseId != null ? ownedCourses.GetValueOrDefault(a.CourseId, "Khóa học") : ownedClasses.GetValueOrDefault(a.ClassroomId ?? string.Empty, string.Empty),
+            ClassroomName = a.CourseId != null ? ownedCourses.GetValueOrDefault(a.CourseId)?.Title ?? "Khóa học" : ownedClasses.GetValueOrDefault(a.ClassroomId ?? string.Empty, string.Empty),
             ScheduledAt = a.DueDate.ToString("o"),
             Status = a.Status
         });
@@ -579,12 +594,12 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             Kind = "exam_window",
             Title = e.Title,
             ClassroomId = e.ClassroomId,
-            ClassroomName = e.CourseId != null ? ownedCourses.GetValueOrDefault(e.CourseId, "Khóa học") : ownedClasses.GetValueOrDefault(e.ClassroomId ?? string.Empty, string.Empty),
+            ClassroomName = e.CourseId != null ? ownedCourses.GetValueOrDefault(e.CourseId)?.Title ?? "Khóa học" : ownedClasses.GetValueOrDefault(e.ClassroomId ?? string.Empty, string.Empty),
             ScheduledAt = (e.OpenAt ?? e.CreatedAt).ToString("o"),
             Status = e.Status
         });
 
-        return assignments.Concat(exams)
+        return assignments.Concat(exams).Concat(courseMilestones)
             .OrderBy(i => i.ScheduledAt)
             .ToList();
     }
