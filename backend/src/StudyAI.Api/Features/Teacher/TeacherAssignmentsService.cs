@@ -330,6 +330,65 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
         };
     }
 
+    public async Task<AssignmentDto> CreateCourseAssignmentAsync(
+        string userId,
+        string userRole,
+        string courseId,
+        CreateAssignmentRequestDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(userId)) throw new UnauthorizedException();
+        var course = await _db.TeacherCourses.FirstOrDefaultAsync(c => c.Id == courseId, cancellationToken);
+        if (course == null) throw new NotFoundException("Không tìm thấy khóa học.");
+        if (!IsAdminRole(userRole) && course.TeacherId != userId)
+            throw new ForbiddenException("Bạn không có quyền giao bài trong khóa học này.");
+        if (!string.Equals(course.Status, "approved", StringComparison.OrdinalIgnoreCase))
+            throw new ValidationException("Chỉ có thể giao bài trong khóa học đã được duyệt.");
+        if (string.IsNullOrWhiteSpace(dto.Title)) throw new ValidationException("Tiêu đề bài tập không được để trống.");
+        if (dto.MaxScore <= 0 || double.IsNaN(dto.MaxScore) || double.IsInfinity(dto.MaxScore))
+            throw new ValidationException("Điểm tối đa phải lớn hơn 0.");
+
+        var teacher = await _db.Users.FindAsync(new object[] { userId }, cancellationToken);
+        var now = _clock.UtcNow;
+        var assignment = new Assignment
+        {
+            Id = $"asg-{Guid.NewGuid():N}"[..12],
+            CourseId = course.Id,
+            Title = dto.Title.Trim(),
+            Description = dto.Description?.Trim(),
+            Instructions = dto.Instructions?.Trim(),
+            DueDate = dto.DueDate == default ? now.AddDays(7) : dto.DueDate,
+            MaxScore = dto.MaxScore,
+            Status = "active",
+            CreatedByTeacherId = userId,
+            CreatedAt = now,
+            UpdatedAt = now,
+        };
+        _db.Assignments.Add(assignment);
+        await _db.SaveChangesAsync(cancellationToken);
+
+        return new AssignmentDto
+        {
+            Id = assignment.Id,
+            CourseId = course.Id,
+            CourseName = course.Title,
+            Subject = course.Subject,
+            Grade = course.Grade,
+            Title = assignment.Title,
+            Description = assignment.Description,
+            Instructions = assignment.Instructions,
+            DueDate = assignment.DueDate,
+            MaxScore = assignment.MaxScore,
+            Status = assignment.Status,
+            CreatedByTeacherId = userId,
+            CreatedByTeacherName = teacher?.DisplayName ?? "Giáo viên",
+            SubmissionsCount = 0,
+            TotalStudents = await _db.CourseEnrollments.CountAsync(e => e.CourseId == course.Id && (e.Status == "active" || e.Status == "settled"), cancellationToken),
+            CreatedAt = assignment.CreatedAt,
+            UpdatedAt = assignment.UpdatedAt,
+        };
+    }
+
     public async Task<AssignmentDto> UpdateAssignmentAsync(
         string userId,
         string userRole,

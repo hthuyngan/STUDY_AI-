@@ -47,6 +47,36 @@ public class AssignmentDraftTests
     }
 
     [Fact]
+    public async Task CourseAssignmentCreationRequiresOwnedApprovedCourse()
+    {
+        var options = new DbContextOptionsBuilder<StudyAIDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new StudyAIDbContext(options);
+        db.Users.Add(new User { Id = "teacher", Role = "teacher", Email = "teacher@example.test" });
+        db.TeacherCourses.AddRange(
+            new TeacherCourse { Id = "owned", TeacherId = "teacher", Title = "Khóa của tôi", Subject = "Toán", Grade = "12", Status = "approved" },
+            new TeacherCourse { Id = "foreign", TeacherId = "other", Title = "Khóa khác", Status = "approved" },
+            new TeacherCourse { Id = "draft", TeacherId = "teacher", Title = "Bản nháp", Status = "draft" });
+        await db.SaveChangesAsync();
+        var service = new TeacherAssignmentsService(db, new UnusedAuditWriter(), new SystemClock(), new IdGenerator());
+
+        var created = await service.CreateCourseAssignmentAsync("teacher", "teacher", "owned", new CreateAssignmentRequestDto
+        {
+            Title = "  Bài Course-only  ", Description = " Nội dung ", DueDate = DateTimeOffset.UtcNow.AddDays(2), MaxScore = 20
+        });
+
+        Assert.Equal("owned", created.CourseId);
+        Assert.Equal(string.Empty, created.ClassroomId);
+        Assert.Equal("Khóa của tôi", created.CourseName);
+        Assert.Equal("Bài Course-only", created.Title);
+        Assert.Equal("Nội dung", created.Description);
+        Assert.Equal(0, created.TotalStudents);
+        Assert.Equal("owned", (await db.Assignments.SingleAsync()).CourseId);
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.CreateCourseAssignmentAsync("teacher", "teacher", "foreign", new CreateAssignmentRequestDto { Title = "Unauthorized" }));
+        await Assert.ThrowsAsync<ValidationException>(() => service.CreateCourseAssignmentAsync("teacher", "teacher", "draft", new CreateAssignmentRequestDto { Title = "Not published" }));
+    }
+
+    [Fact]
     public async Task CourseOnlyExamMistakesHideAnswersUntilCourseResultsAreReleased()
     {
         var options = new DbContextOptionsBuilder<StudyAIDbContext>()

@@ -115,4 +115,19 @@ public class TeacherAssignmentsController : ControllerBase
         catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message }); }
         catch (ValidationException ex) { return BadRequest(new { message = ex.Message }); }
     }
+
+    [HttpPost("api/v1/teacher/courses/{id}/assignments")]
+    [Authorize(Roles = "teacher,admin")]
+    public async Task<IActionResult> CreateCourseAssignment(string id, [FromBody] CreateAssignmentRequestDto dto, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var result = await _assignmentsService.CreateCourseAssignmentAsync(CurrentUserId, CurrentUserRole, id, dto, cancellationToken);
+            return CreatedAtAction(nameof(GetAssignment), new { id = result.Id }, result);
+        }
+        catch (UnauthorizedException) { return Unauthorized(); }
+        catch (NotFoundException ex) { return NotFound(new { message = ex.Message }); }
+        catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message }); }
+        catch (ValidationException ex) { return BadRequest(new { message = ex.Message }); }
+    }
 }
