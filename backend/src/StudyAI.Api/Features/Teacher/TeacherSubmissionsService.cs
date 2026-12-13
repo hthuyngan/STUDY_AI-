@@ -42,7 +42,12 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
     private async Task<bool> IsAssignmentOpenAsync(Assignment assignment, CancellationToken ct)
     {
         if (assignment.CourseId != null)
-            return await _db.TeacherCourses.AnyAsync(c => c.Id == assignment.CourseId && c.Status == "approved", ct);
+        {
+            var now = _clock.UtcNow;
+            return await _db.TeacherCourses.AnyAsync(c => c.Id == assignment.CourseId && c.Status == "approved" &&
+                (!c.StartDate.HasValue || c.StartDate.Value <= now) &&
+                (!c.EndDate.HasValue || c.EndDate.Value > now), ct);
+        }
 
         return assignment.ClassroomId != null && assignment.Classroom?.Status == "active";
     }

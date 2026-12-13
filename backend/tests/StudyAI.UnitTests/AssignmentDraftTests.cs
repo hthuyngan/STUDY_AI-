@@ -390,6 +390,32 @@ public class AssignmentDraftTests
     }
 
     [Fact]
+    public async Task CourseAssignment_CannotBeSubmittedBeforeTeachingStarts()
+    {
+        var options = new DbContextOptionsBuilder<StudyAIDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new StudyAIDbContext(options);
+        var clock = new SystemClock();
+        db.Users.Add(new User { Id = "learner", Role = "learner", Email = "learner@example.test" });
+        db.TeacherCourses.Add(new TeacherCourse
+        {
+            Id = "course", TeacherId = "teacher", Title = "Toán 12", Status = "approved",
+            StartDate = clock.UtcNow.AddDays(1)
+        });
+        db.CourseEnrollments.Add(new CourseEnrollment { CourseId = "course", StudentId = "learner", TeacherId = "teacher", Status = "active" });
+        db.Assignments.Add(new Assignment
+        {
+            Id = "assignment", CourseId = "course", Title = "Bài tập", Status = "active", DueDate = clock.UtcNow.AddDays(2)
+        });
+        await db.SaveChangesAsync();
+
+        var service = new TeacherSubmissionsService(db, new UnusedAuditWriter(), clock, new IdGenerator());
+        await Assert.ThrowsAsync<ValidationException>(() => service.SubmitAssignmentAsync("learner", "learner", "assignment",
+            new CreateSubmissionRequestDto { Content = "Nộp trước ngày khai giảng" }));
+        Assert.Empty(await db.AssignmentSubmissions.ToListAsync());
+    }
+
+    [Fact]
     public async Task CourseAssignment_DoesNotAcceptLegacyClassroomRosterAsCourseEnrollment()
     {
         var options = new DbContextOptionsBuilder<StudyAIDbContext>()
