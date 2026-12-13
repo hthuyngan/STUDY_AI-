@@ -64,3 +64,5 @@
 - 2026-12-13: Course-only teacher materials/announcements vertical slice added: Course ownership and approval checks, CourseId filtering/persistence, Course Enrollment download authorization, and teacher materials UI selection/filter by Course. API build, frontend typecheck/ESLint, and focused SQL Server integration (1/1) pass on fixture-owned StudyAIDb_Clean_{GUID}. Full milestones remain open.
 
 - 2026-12-13: Course-first teacher grading and exam-result filters now avoid the teacher Classroom catalog API; grading supports returned historical labels, while exam results use Course scope names. Targeted Vitest 1/1 for each consumer, frontend typecheck, targeted ESLint, and diff check passed. M02 Browser QA and remaining P00–P14 work remain open.
+
+- 2026-12-13: Teacher Courses now support an editable optional schedule description persisted through ScheduleJson and shown in the teacher list; the student catalog/detail already surfaces it. Backend validation caps it at 2,000 characters. Targeted TeacherCourseSelfPublishTests 4/4, frontend typecheck, targeted ESLint, and diff check passed; no DB/migration used. This is not recurring-calendar/reminder support.

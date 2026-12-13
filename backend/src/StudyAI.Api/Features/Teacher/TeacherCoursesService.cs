@@ -204,6 +204,8 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
             return "Tên môn học tối đa 100 ký tự.";
         if ((request.Grade?.Trim().Length ?? 0) > 32)
             return "Tên khối lớp tối đa 32 ký tự.";
+        if ((request.ScheduleJson?.Trim().Length ?? 0) > 2000)
+            return "Mô tả lịch học tối đa 2.000 ký tự.";
         if (request.PriceVnd < 0 || request.PriceVnd > 100_000_000m || decimal.Truncate(request.PriceVnd) != request.PriceVnd)
             return "Giá khóa học phải là số nguyên từ 0 đến 100.000.000 VND.";
         if (request.MaxStudents is <= 0 or > 10000)

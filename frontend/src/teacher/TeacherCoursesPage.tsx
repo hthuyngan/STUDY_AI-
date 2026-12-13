@@ -17,6 +17,7 @@ type Course = {
   rejectionReason?: string | null
   startDate?: string | null
   endDate?: string | null
+  scheduleJson?: string | null
   submittedAt?: string | null
   publishedAt?: string | null
   updatedAt: string
@@ -30,6 +31,7 @@ type CourseForm = {
   maxStudents: string
   startDate: string
   endDate: string
+  schedule: string
 }
 type Enrollment = { id: number; studentId: string; tuitionVnd: number; status: string; enrolledAt: string }
 
@@ -41,6 +43,7 @@ const blankForm: CourseForm = {
   maxStudents: '',
   startDate: '',
   endDate: '',
+  schedule: '',
 }
 
 const formatPrice = (value: number) => `${new Intl.NumberFormat('vi-VN').format(value)} ₫`
@@ -113,6 +116,7 @@ export default function TeacherCoursesPage() {
       maxStudents: course.maxStudents ? String(course.maxStudents) : '',
       startDate: toLocalDateTimeInput(course.startDate),
       endDate: toLocalDateTimeInput(course.endDate),
+      schedule: course.scheduleJson ?? '',
     })
     setError(null)
     setModalOpen(true)
@@ -158,6 +162,7 @@ export default function TeacherCoursesPage() {
       maxStudents: maxStudentsNum,
       startDate: startDate?.toISOString() ?? null,
       endDate: endDate?.toISOString() ?? null,
+      scheduleJson: form.schedule.trim() || null,
     }
 
     setBusy(true)
@@ -339,6 +344,7 @@ export default function TeacherCoursesPage() {
                       <td>
                         <strong>{formatDate(course.startDate)} – {formatDate(course.endDate)}</strong>
                         <small className="teacher-muted">{course.maxStudents ? `Tối đa ${course.maxStudents} học viên` : 'Chưa giới hạn sĩ số'}</small>
+                        {course.scheduleJson && <small className="teacher-muted" style={{ whiteSpace: 'pre-wrap' }}>{course.scheduleJson}</small>}
                       </td>
                       <td>{formatPrice(course.priceVnd)}</td>
                       <td>
@@ -498,6 +504,11 @@ export default function TeacherCoursesPage() {
                   <input id="course-end-date" className="cm-input" type="datetime-local" value={form.endDate} onChange={event => setForm(c => ({ ...c, endDate: event.target.value }))} disabled={busy} />
                   <small>Khóa học không nhận đăng ký mới từ thời điểm kết thúc.</small>
                 </div>
+              </div>
+              <div className="cm-form-group">
+                <label htmlFor="course-schedule">Lịch học dự kiến (không bắt buộc)</label>
+                <textarea id="course-schedule" className="cm-textarea" rows={3} maxLength={2000} placeholder="Ví dụ: Thứ 2 và Thứ 5, 19:00–20:30 · Học trực tuyến" value={form.schedule} onChange={event => setForm(c => ({ ...c, schedule: event.target.value }))} disabled={busy} />
+                <small>Ghi rõ ngày, giờ và hình thức học để học viên xem trước khi đăng ký.</small>
               </div>
               <div className="cm-form-group">
                 <label htmlFor="course-objectives">Mục tiêu học tập</label>

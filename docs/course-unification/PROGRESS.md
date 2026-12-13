@@ -199,3 +199,9 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Teacher exam results now rely on the Course-aware exam API for scope labels and no longer fetch the legacy Classroom catalog. Course exams display their supplied Course name; historical Classroom records retain a generic historical label when no scope name is provided.
 - Verification: focused pagination/browser-component Vitest for exam results across six pages PASS (1/1; 5 unrelated tests filtered); frontend typecheck and ESLint on the changed files PASS; `git diff --check` PASS. No backend/database change.
 - Remaining: verify the actual four-role browser flow and complete M02; Course result aggregation and other P00–P14 requirements remain open.
+
+## Teacher Course schedule editing — 2026-12-13
+
+- Teacher Course create/edit now exposes an optional schedule description, persists it through the existing `ScheduleJson` field, and shows it in the Course list. Student catalog/detail already carries and renders that field, so the same real schedule context reaches learners before enrollment. Server validation caps the description at 2,000 characters.
+- Verification: targeted `TeacherCourseSelfPublishTests` PASS (4/4), including schedule persistence in the published catalog and oversized input rejection; frontend typecheck and ESLint on `TeacherCoursesPage.tsx` PASS; `git diff --check` PASS. No migration or database access.
+- Scope is a schedule description only; it does not provide recurring calendar events/reminders. Actual teaching dates, assignment due dates and exam windows continue to populate the teacher calendar. Browser QA and M02 remain open.

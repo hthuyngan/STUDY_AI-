@@ -48,6 +48,7 @@ public sealed class TeacherCourseSelfPublishTests
         course.Status = "approved";
         course.MaxStudents = 12;
         course.LearningObjectives = "Solve quadratic equations";
+        course.ScheduleJson = "Thứ 2 và Thứ 5, 19:00–20:30 · Học trực tuyến";
         course.StartDate = DateTimeOffset.UtcNow.AddDays(5);
         course.EndDate = DateTimeOffset.UtcNow.AddDays(35);
         db.TeacherCourses.Add(course);
@@ -65,7 +66,26 @@ public sealed class TeacherCourseSelfPublishTests
         Assert.Equal(1, catalogCourse.EnrolledCount);
         Assert.Equal(12, catalogCourse.MaxStudents);
         Assert.Equal("Solve quadratic equations", catalogCourse.LearningObjectives);
+        Assert.Equal(course.ScheduleJson, catalogCourse.ScheduleJson);
         Assert.Equal(catalogCourse, detail);
+    }
+
+    [Fact]
+    public async Task CourseScheduleDescriptionIsBoundedAndPersisted()
+    {
+        await using var db = CreateDb();
+        var service = new TeacherCoursesService(db, new CapturingAuditWriter());
+        const string schedule = "Thứ 3, 18:00–19:30 · Học trực tuyến";
+
+        var created = await service.CreateAsync("teacher", new SaveCourseRequest(
+            "Lớp Toán", "Mô tả", "Toán", "12", 0, ScheduleJson: schedule), CancellationToken.None);
+        var invalid = await service.CreateAsync("teacher", new SaveCourseRequest(
+            "Lớp quá dài", null, "Toán", "12", 0, ScheduleJson: new string('x', 2001)), CancellationToken.None);
+
+        Assert.Equal(CourseWorkflowStatus.Success, created.Status);
+        Assert.Equal(schedule, created.Value!.ScheduleJson);
+        Assert.Equal(CourseWorkflowStatus.Invalid, invalid.Status);
+        Assert.Single(await db.TeacherCourses.ToListAsync());
     }
 
     private static StudyAIDbContext CreateDb() => new(new DbContextOptionsBuilder<StudyAIDbContext>()
