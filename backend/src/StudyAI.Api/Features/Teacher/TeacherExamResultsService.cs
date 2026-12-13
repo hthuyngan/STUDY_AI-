@@ -15,7 +15,13 @@ public sealed class TeacherExamResultsService(StudyAIDbContext db) : ITeacherExa
     {
         var exam = await db.TeacherExams.AsNoTracking().FirstOrDefaultAsync(e => e.Id == examId, ct);
         if (exam == null) return (false, false, null);
-        if (!isAdmin && exam.TeacherId != actorId) return (true, true, null);
+        if (!isAdmin)
+        {
+            var ownerId = exam.CourseId is { } courseId
+                ? await db.TeacherCourses.AsNoTracking().Where(c => c.Id == courseId).Select(c => c.TeacherId).SingleOrDefaultAsync(ct)
+                : exam.TeacherId;
+            if (ownerId is null || ownerId != actorId) return (true, true, null);
+        }
         var attempts = await db.AssessmentAttempts.AsNoTracking()
             .Where(a => a.AssessmentId == exam.SourceAssessmentId && a.SuspendDataJson != null && a.SuspendDataJson.Contains(examId))
             .OrderByDescending(a => a.StartedAt).ToListAsync(ct);

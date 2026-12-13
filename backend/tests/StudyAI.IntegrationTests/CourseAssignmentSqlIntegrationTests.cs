@@ -160,6 +160,41 @@ public sealed class CourseAssignmentSqlIntegrationTests(StudyAIApiFixture fixtur
     }
 
     [Fact]
+    public async Task CourseExamResultsAuthorizationUsesPersistedCourseOwnerOnSqlServer()
+    {
+        using var scope = fixture.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+        DatabaseSafetyGuard.EnsureSafeTestDatabase(db.Database.GetConnectionString(), nameof(CourseAssignmentSqlIntegrationTests));
+        Assert.Matches("^StudyAIDb_Clean_(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$", db.Database.GetDbConnection().Database);
+
+        var suffix = Guid.NewGuid().ToString("N");
+        var ownerId = $"exam-course-owner-{suffix}";
+        var staleId = $"exam-stale-teacher-{suffix}";
+        var courseId = $"exam-course-{suffix}";
+        var examId = $"exam-course-result-{suffix}";
+        db.Users.AddRange(
+            new StudyAI.Models.User { Id = ownerId, Role = "teacher", Email = $"{ownerId}@example.test" },
+            new StudyAI.Models.User { Id = staleId, Role = "teacher", Email = $"{staleId}@example.test" });
+        db.Classrooms.Add(new StudyAI.Models.Classroom { Id = $"legacy-{suffix}", TeacherId = staleId, Name = "Legacy class" });
+        db.TeacherCourses.Add(new StudyAI.Models.TeacherCourse { Id = courseId, TeacherId = ownerId, Title = "Course exam", Status = "approved" });
+        db.ContentAssessments.Add(new StudyAI.Models.ContentAssessment { Id = $"source-{suffix}", Title = "Course assessment", Status = "published" });
+        db.TeacherExams.Add(new StudyAI.Models.TeacherExam
+        {
+            Id = examId, CourseId = courseId, ClassroomId = $"legacy-{suffix}", TeacherId = staleId,
+            SourceAssessmentId = $"source-{suffix}", Title = "Course test", Status = "published"
+        });
+        await db.SaveChangesAsync();
+
+        var service = new TeacherExamResultsService(db);
+        var allowed = await service.ListAsync(examId, ownerId, false, default);
+        Assert.True(allowed.Found);
+        Assert.False(allowed.Forbidden);
+        var denied = await service.ListAsync(examId, staleId, false, default);
+        Assert.True(denied.Found);
+        Assert.True(denied.Forbidden);
+    }
+
+    [Fact]
     public async Task StudentCourseWorkspaceIsEnrollmentScopedAndFiltersPersistedContentOnSqlServer()
     {
         using var scope = fixture.Services.CreateScope();

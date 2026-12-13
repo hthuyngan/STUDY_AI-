@@ -153,3 +153,10 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - UI copy explicitly distinguishes teaching start from admission: enrollment may happen before `StartDate`; the existing service closes new enrollment at `EndDate`. No separate admission-opening field was invented because the approved domain model does not define one.
 - Verification: `npm run typecheck` PASS; targeted ESLint for `src/teacher/TeacherCoursesPage.tsx` PASS; `git diff --check` PASS. Existing service-level date validation and CourseFinance enrollment gate remain covered by earlier targeted tests; no source in those components changed in this slice. No DB was accessed.
 - Remaining: visible list/catalog date context, actual teaching-session schedule contract (ScheduleJson schema is not defined), Course-only result consumers, SQL transaction/concurrency evidence, P00–P14 work, M01–M04 regressions and four-role Browser QA.
+
+## Course-linked exam result authorization — 2026-12-13
+
+- Teacher exam-result access now derives ownership from the persisted Course when `CourseId` is present. A stale legacy `TeacherExam.TeacherId` cannot authorize a different teacher; legacy Classroom-scoped exams retain their current owner check and admins retain access.
+- Added focused unit and SQL Server regressions with a Course owner, a different stale legacy teacher, and a Course-linked exam retaining old Classroom/teacher fields.
+- Verification: `TeacherExamWorkflowTests` PASS (2/2); `CourseExamResultsAuthorizationUsesPersistedCourseOwnerOnSqlServer` PASS (1/1) against fixture-created and safety-asserted `StudyAIDb_Clean_{GUID}`. No production or unknown database accessed. Integration build emitted existing NU1903 cryptography package advisory and unrelated nullable warning; zero test failures.
+- Remaining P00–P14, Course-only outcome consumers, M01–M04 milestone regressions, Browser QA across four roles, and final acceptance remain open.

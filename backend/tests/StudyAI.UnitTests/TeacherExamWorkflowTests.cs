@@ -51,6 +51,31 @@ public sealed class TeacherExamWorkflowTests
         Assert.Single(items);
     }
 
+    [Fact]
+    public async Task CourseExamResultsUseCourseOwnerInsteadOfStaleLegacyTeacherId()
+    {
+        await using var db = CreateDb();
+        db.Users.AddRange(
+            new User { Id = "course-owner", Role = "teacher" },
+            new User { Id = "legacy-teacher", Role = "teacher" });
+        db.TeacherCourses.Add(new TeacherCourse { Id = "course-1", TeacherId = "course-owner", Title = "Course", Status = "approved" });
+        db.TeacherExams.Add(new TeacherExam
+        {
+            Id = "course-exam", CourseId = "course-1", ClassroomId = "old-classroom", TeacherId = "legacy-teacher",
+            SourceAssessmentId = "source-1", Title = "Course exam", Status = "published"
+        });
+        await db.SaveChangesAsync();
+
+        var service = new TeacherExamResultsService(db);
+        var owner = await service.ListAsync("course-exam", "course-owner", false, default);
+        Assert.True(owner.Found);
+        Assert.False(owner.Forbidden);
+
+        var staleTeacher = await service.ListAsync("course-exam", "legacy-teacher", false, default);
+        Assert.True(staleTeacher.Found);
+        Assert.True(staleTeacher.Forbidden);
+    }
+
     private static StudyAIDbContext CreateDb() => new(new DbContextOptionsBuilder<StudyAIDbContext>()
         .UseInMemoryDatabase(Guid.NewGuid().ToString("N")).Options);
 }
