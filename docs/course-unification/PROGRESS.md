@@ -359,6 +359,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 
 - Approved Courses in the teacher workbench now link directly to that Course's analytics. The selected Course ID is carried in the analytics route and preselects the matching metrics instead of defaulting to the first Course.
 - Verification: relevant teacher/student `pagination.test.tsx` regression PASS (18/18), frontend typecheck, targeted ESLint and `git diff --check` PASS. No API or database behavior changed.
+- Separated catalog and selected-metrics loading state so direct links with a Course ID do not show the no-data state while the analytics request is still pending.
+- Verification: focused teacher analytics Vitest PASS (2/2), frontend typecheck and targeted ESLint PASS.
 
 ## Teacher Course financial confirmation — 2026-12-13
 

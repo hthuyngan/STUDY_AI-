@@ -14,12 +14,13 @@ export default function TeacherAnalyticsPage({ onOpenSubmissions, initialCourseI
   const [courses, setCourses] = useState<Course[]>([])
   const [selectedId, setSelectedId] = useState('')
   const [analytics, setAnalytics] = useState<Analytics | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [coursesLoading, setCoursesLoading] = useState(true)
+  const [analyticsLoading, setAnalyticsLoading] = useState(false)
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
 
   const loadCourses = useCallback(async (signal?: AbortSignal) => {
-    setLoading(true); setError('')
+    setCoursesLoading(true); setError('')
     try {
       const result = await contentRequest<{ items: Course[] }>('/api/v1/teacher/courses', { signal })
       setCourses(result.items)
@@ -30,22 +31,23 @@ export default function TeacherAnalyticsPage({ onOpenSubmissions, initialCourseI
     } catch (reason) {
       if (reason instanceof DOMException && reason.name === 'AbortError') return
       setError(reason instanceof Error ? reason.message : 'Không tải được khóa học.')
-    } finally { if (!signal?.aborted) setLoading(false) }
+    } finally { if (!signal?.aborted) setCoursesLoading(false) }
   }, [initialCourseId])
 
   useEffect(() => { const controller = new AbortController(); void loadCourses(controller.signal); return () => controller.abort() }, [loadCourses])
   useEffect(() => {
-    if (!selectedId) { setAnalytics(null); return }
+    if (!selectedId) { setAnalytics(null); setAnalyticsLoading(false); return }
     const controller = new AbortController()
-    setLoading(true); setError('')
+    setAnalyticsLoading(true); setError('')
     void contentRequest<Analytics>(`/api/v1/teacher/courses/${encodeURIComponent(selectedId)}/analytics`, { signal: controller.signal })
       .then(setAnalytics)
       .catch(reason => { if (!(reason instanceof DOMException && reason.name === 'AbortError')) setError(reason instanceof Error ? reason.message : 'Không tải được phân tích khóa học.') })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
+      .finally(() => { if (!controller.signal.aborted) setAnalyticsLoading(false) })
     return () => controller.abort()
   }, [selectedId, reload])
 
   const refresh = () => { if (selectedId) setReload(value => value + 1); else void loadCourses() }
+  const loading = coursesLoading || analyticsLoading
 
   return <div className="teacher-page teacher-analytics">
     <header className="cm-header"><div><h1>Phân tích khóa học</h1><p>Số liệu được tổng hợp từ đăng ký, bài tập, bài nộp và đề đã phát hành trong khóa học.</p></div><div className="cm-actions"><select className="cm-select" aria-label="Chọn khóa học phân tích" value={selectedId} onChange={event => setSelectedId(event.target.value)} disabled={!courses.length}><option value="">Chọn khóa học</option>{courses.map(course => <option key={course.id} value={course.id}>{course.title}</option>)}</select><button type="button" className="cm-btn" onClick={refresh} disabled={loading}><RefreshCw size={16} className={loading ? 'spin' : ''} /> Làm mới</button></div></header>
