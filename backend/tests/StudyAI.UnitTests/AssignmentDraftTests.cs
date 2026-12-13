@@ -129,7 +129,9 @@ public class AssignmentDraftTests
 
         Assert.Equal("Khóa một", workspace.Title);
         Assert.Equal("notice-one", Assert.Single(workspace.Notices).Id);
-        Assert.Equal("material-one", Assert.Single(workspace.Materials).Id);
+        var material = Assert.Single(workspace.Materials);
+        Assert.Equal("material-one", material.Id);
+        Assert.Equal("/api/v1/learner/workspace/courses/course-one/materials/material-one/download", material.StoragePathOrUrl);
         Assert.Equal("assignment-one", Assert.Single(workspace.Assignments).Id);
         Assert.Contains(workspace.Exams, exam => exam.Id == "exam-one");
         Assert.Contains(workspace.Exams, exam => exam.Id == "exam-hidden");
@@ -139,6 +141,8 @@ public class AssignmentDraftTests
         Assert.Equal(8, releasedResult.Score);
         Assert.Equal(10, releasedResult.MaxScore);
         await Assert.ThrowsAsync<NotFoundException>(() => service.GetCourseWorkspaceAsync("legacy-only-learner", "course-one"));
+        await Assert.ThrowsAsync<NotFoundException>(() => service.DownloadCourseMaterialAsync("legacy-only-learner", "course-one", "material-one"));
+        await Assert.ThrowsAsync<NotFoundException>(() => service.DownloadCourseMaterialAsync("learner", "course-one", "material-two"));
     }
 
     [Fact]

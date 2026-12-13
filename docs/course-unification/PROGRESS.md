@@ -22,6 +22,7 @@ Starting checkpoint for this continuation: `53c342e` (pushed; SePay readiness an
 - Student Course workspace now returns a scoped learner download endpoint instead of the material's stored path/URL. The endpoint requires an active/settled enrollment for the requested Course, checks the material belongs to that Course and is not revoked, and serves only the server-side file selected from stored metadata.
 - Learner UI downloads with its authenticated fetch and browser blob handling; it does not navigate directly to internal storage paths. Added the route to controller route discovery coverage.
 - Verification: installed .NET SDK 10.0.100 under `/tmp` after the default installer channel returned 403; solution build PASS (42 existing warnings, 0 errors); Course/route/teacher-course targeted unit group PASS (24/24) after adding the live Course workspace, grade, assignment and material routes to the route contract; SePay adapter targeted tests PASS (3/3); NuGet vulnerability audit PASS (no vulnerable packages in API, UnitTests or IntegrationTests); frontend typecheck/Vitest PASS (26/26), full ESLint PASS (5 existing warnings), and production build PASS (large-chunk warning). No database or SQL Server was accessed.
+- Added targeted regression assertions that learner Course material links use the scoped endpoint, a non-enrolled learner is denied, and an enrolled learner cannot request a material belonging to a different Course; focused test PASS (1/1).
 
 ## Cloud continuation — payments readiness, advisory fix, Local migration artifact (2026-12-13)
 
