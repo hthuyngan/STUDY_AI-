@@ -31,20 +31,20 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
 
     private async Task<bool> HasAssignmentAccessAsync(Assignment assignment, string userId, CancellationToken ct)
     {
-        var courseAccess = assignment.CourseId != null &&
-            await _db.CourseEnrollments.AnyAsync(e => e.CourseId == assignment.CourseId && e.StudentId == userId &&
+        if (assignment.CourseId != null)
+            return await _db.CourseEnrollments.AnyAsync(e => e.CourseId == assignment.CourseId && e.StudentId == userId &&
                 (e.Status == "active" || e.Status == "settled"), ct);
-        var classroomAccess = assignment.ClassroomId != null &&
+
+        return assignment.ClassroomId != null &&
             await _db.ClassroomStudents.AnyAsync(s => s.ClassroomId == assignment.ClassroomId && s.StudentId == userId, ct);
-        return courseAccess || classroomAccess;
     }
 
     private async Task<bool> IsAssignmentOpenAsync(Assignment assignment, CancellationToken ct)
     {
-        var courseOpen = assignment.CourseId != null && await _db.TeacherCourses.AnyAsync(c =>
-            c.Id == assignment.CourseId && c.Status == "approved", ct);
-        var classroomOpen = assignment.ClassroomId != null && assignment.Classroom?.Status == "active";
-        return courseOpen || classroomOpen;
+        if (assignment.CourseId != null)
+            return await _db.TeacherCourses.AnyAsync(c => c.Id == assignment.CourseId && c.Status == "approved", ct);
+
+        return assignment.ClassroomId != null && assignment.Classroom?.Status == "active";
     }
 
     public async Task<SubmissionDto> SubmitAssignmentAsync(
@@ -429,6 +429,9 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             : await _db.Classrooms.AsNoTracking().Where(c => c.TeacherId == userId).ToListAsync(cancellationToken);
 
         var classroomIds = teacherClassrooms.Select(c => c.Id).ToList();
+        var courseIds = IsAdminRole(userRole)
+            ? await _db.TeacherCourses.AsNoTracking().Select(c => c.Id).ToListAsync(cancellationToken)
+            : await _db.TeacherCourses.AsNoTracking().Where(c => c.TeacherId == userId).Select(c => c.Id).ToListAsync(cancellationToken);
         if (!string.IsNullOrWhiteSpace(classId) && classId != "all")
         {
             if (!IsAdminRole(userRole) && !classroomIds.Contains(classId))
@@ -443,7 +446,9 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             .Include(s => s.Student)
             .Include(s => s.Assignment)
                 .ThenInclude(a => a!.Classroom)
-            .Where(s => s.Status != "draft" && s.Assignment != null && classroomIds.Contains(s.Assignment.ClassroomId))
+            .Where(s => s.Status != "draft" && s.Assignment != null &&
+                ((s.Assignment.ClassroomId != null && classroomIds.Contains(s.Assignment.ClassroomId)) ||
+                 (s.Assignment.CourseId != null && courseIds.Contains(s.Assignment.CourseId))))
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(assignmentId) && assignmentId != "all")
@@ -492,6 +497,9 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             : await _db.Classrooms.AsNoTracking().Where(c => c.TeacherId == userId).ToListAsync(cancellationToken);
 
         var classroomIds = teacherClassrooms.Select(c => c.Id).ToList();
+        var courseIds = IsAdminRole(userRole)
+            ? await _db.TeacherCourses.AsNoTracking().Select(c => c.Id).ToListAsync(cancellationToken)
+            : await _db.TeacherCourses.AsNoTracking().Where(c => c.TeacherId == userId).Select(c => c.Id).ToListAsync(cancellationToken);
         if (!string.IsNullOrWhiteSpace(classId) && classId != "all")
         {
             if (!IsAdminRole(userRole) && !classroomIds.Contains(classId))
@@ -506,7 +514,9 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             .Include(s => s.Student)
             .Include(s => s.Assignment)
                 .ThenInclude(a => a!.Classroom)
-            .Where(s => s.Assignment != null && classroomIds.Contains(s.Assignment.ClassroomId) && s.Score.HasValue)
+            .Where(s => s.Assignment != null &&
+                ((s.Assignment.ClassroomId != null && classroomIds.Contains(s.Assignment.ClassroomId)) ||
+                 (s.Assignment.CourseId != null && courseIds.Contains(s.Assignment.CourseId))) && s.Score.HasValue)
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(assignmentId) && assignmentId != "all")

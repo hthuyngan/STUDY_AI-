@@ -21,6 +21,17 @@ The phase plan must include all four role experiences, unit/integration/browser/
 
 ## Exit gates
 
+## Test execution strategy — approved Targeted Testing / Milestone Regression
+
+For each implementation batch, run only the targeted tests covering changed source, its affected business behavior and dependent consumers. Reuse valid build/test evidence while the relevant source and environment remain unchanged; do not repeat unrelated audits or builds. Do not rerun the full suites after each small change. Group related changes as complete vertical slices and use only owned, isolated `StudyAIDb_Clean_{GUID}` databases for SQL-backed tests, reusing them only when the fixture's ownership, isolation and reset contract is verified. Never weaken/skip tests or claim unverified checks passed.
+
+- M01 (P00–P06): full backend, SQL integration, migration, RBAC and course lifecycle regression.
+- M02 (P07–P11): frontend typecheck, lint, build, Vitest and four-role browser QA.
+- M03 (P12): financial integrity, payment security, SePay, wallet, enrollment and subscription regression.
+- M04 (P13–P14): full-stack regression, performance, security, cross-role E2E and final acceptance.
+
+High-risk finance, authorization, migration and concurrency changes require targeted SQL integration in the same feature batch, not deferred to a milestone. If a safe isolated target is unavailable, continue independent work and record the exact blocker.
+
 - Course lifecycle and manager-only moderation enforced in API and UI; learner enrollment and entitlement correct for free and paid courses.
 - All teaching capabilities and historical records remain reachable after migration; no active enrollments are lost or duplicated.
 - Payment event authenticity, idempotency, concurrency, amount/reference validation, reconciliation and failure/retry behavior demonstrated with provider's approved test mechanism.

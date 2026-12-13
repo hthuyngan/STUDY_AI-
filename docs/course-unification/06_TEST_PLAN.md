@@ -1,5 +1,16 @@
 # Test plan
 
+## Execution cadence (approved)
+
+Use targeted tests after each source change, including impacted dependent behavior. Group related changes into complete feature batches; reuse valid build/test evidence and safe owned isolated databases without repetitive provisioning or migration. Avoid full-suite runs after small edits. Never skip tests, weaken assertions, or report unverified checks as passing. At milestone boundaries run:
+
+- **M01 (P00–P06):** Full Backend, SQL Integration, Migration, RBAC, Course Lifecycle.
+- **M02 (P07–P11):** Frontend Typecheck, Lint, Build, Vitest, Browser QA for all four roles.
+- **M03 (P12):** Financial Integrity, Payment Security, SePay, Wallet, Enrollment, Subscription regression.
+- **M04 (P13–P14):** Full-stack regression, Performance, Security, Cross-role E2E, Final Acceptance.
+
+Finance, RBAC, migration and concurrency changes also require targeted SQL Server integration in their implementation batch. Use only verified, owned `StudyAIDb_Clean_{GUID}` test databases; reuse only with documented ownership and isolation. `StudyAIDb` and unknown databases remain prohibited.
+
 No tests were run while preparing this handoff. The implementation owner must run only affected tests with an explicitly isolated `StudyAIDb_Clean_{GUID}` target. Never run tests or browser automation against `StudyAIDb`.
 
 ## Course and access
