@@ -225,6 +225,7 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(screen.getByRole('link', { name: 'Mở liên kết' }).getAttribute('href')).toBe('https://example.test/lesson')
     expect(screen.getByText('Liên kết không khả dụng')).toBeTruthy()
     expect(screen.queryByText(/Số dư ví còn thiếu/)).toBeNull()
+    expect(screen.getByRole('dialog').textContent).toMatch(/\d{1,2}:\d{2}/)
     fireEvent.click(await screen.findByRole('button', { name: 'Kiểm tra Kiểm tra chương 1: Đang mở' }))
 
     expect(openExams).toHaveBeenCalledWith('exam-1', 'course-1')

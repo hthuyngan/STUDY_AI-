@@ -323,6 +323,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 
 - Learner Course workspace now shows whether each published exam is open, upcoming or past its close time. The start action is disabled outside the valid window, and its accessible name identifies the exam and its state. Invalid supplied timestamps fail closed in the UI; the API remains authoritative for exam access.
 - Verification: targeted Course workspace Vitest PASS (1/1), relevant `pagination.test.tsx` regression PASS (12/12), frontend typecheck PASS, targeted ESLint PASS, and `git diff --check` PASS. No API, SQL or database behavior changed.
+- Exam window labels and the open/close range now include local date and time, so same-day exams show the actual start/end time rather than date-only information.
+- Verification: focused Course exam workspace Vitest PASS (1/1), frontend typecheck and targeted ESLint PASS.
 - P09/P10 implementation continues; this slice does not claim either frontend milestone complete. Authenticated browser QA and broader P00–P14 acceptance remain open.
 - This read projection does not change enrollment, settlement or refund rules. Remaining SQL-backed roster query verification, Browser QA, M01/M02 and other P00–P14 gates remain open.
 
