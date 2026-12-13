@@ -32,6 +32,7 @@ public class TeacherGradingController : ControllerBase
             return Ok(result);
         }
         catch (UnauthorizedException) { return Unauthorized(); }
+        catch (CourseScopeRequiredException ex) { return StatusCode(StatusCodes.Status410Gone, new { code = "course_scope_required", detail = ex.Message }); }
         catch (NotFoundException ex) { return NotFound(new { message = ex.Message }); }
         catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message }); }
         catch (DbUpdateConcurrencyException) { return Conflict(new { message = "Bài làm vừa thay đổi. Hãy tải lại trước khi chấm." }); }

@@ -36,13 +36,7 @@ public class TeacherManagementAlertsAndAcademicTests
         var idGenerator = new IdGenerator();
         var auditWriter = new AuditWriter(context, currentUser, clock, idGenerator);
 
-        var analyticsService = new TeacherAnalyticsService(
-            context,
-            null!,
-            null!,
-            auditWriter,
-            clock,
-            idGenerator);
+        var analyticsService = new TeacherAnalyticsService(context, null!, null!);
 
         var teacherController = new TeacherAnalyticsController(analyticsService)
         {
@@ -159,15 +153,16 @@ public class TeacherManagementAlertsAndAcademicTests
     }
 
     [Fact]
-    public async Task GetAlerts_ReturnsAlertsForTeacherClassroomStudents()
+    public async Task GetAlerts_ReturnsOnlyPersistedAlertsWithoutWritingDuringRead()
     {
-        var (_, controller, _) = CreateContextAndControllers(teacherId: "usr_teacher_A");
+        var (context, controller, _) = CreateContextAndControllers(teacherId: "usr_teacher_A");
 
         var result = await controller.GetAlerts(CancellationToken.None);
 
         var okResult = Assert.IsType<OkObjectResult>(result);
         var alerts = Assert.IsAssignableFrom<System.Collections.IEnumerable>(okResult.Value);
-        Assert.NotEmpty(alerts);
+        Assert.Empty(alerts);
+        Assert.Empty(context.ClassroomAlerts);
     }
 
     [Fact]
@@ -257,41 +252,55 @@ public class TeacherManagementAlertsAndAcademicTests
     }
 
     [Fact]
-    public async Task UpdateAlert_PersistsResolvedStatus_AcrossSubsequentQueries()
+    public async Task ClassroomRemedialInterventionWrite_IsRetiredAndRequiresCourseScope()
+    {
+        var (_, controller, _) = CreateContextAndControllers(teacherId: "usr_teacher_A");
+        var result = await controller.AssignIntervention(new CreateRemedialInterventionRequestDto
+        {
+            ClassroomId = "cls_A",
+            TargetStudentIds = ["usr_student_1"],
+            Title = "Ôn tập",
+            TargetTopic = "Phương trình"
+        }, CancellationToken.None);
+
+        Assert.Equal(StatusCodes.Status410Gone, Assert.IsType<ObjectResult>(result.Result).StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateAlert_IsRetiredForLegacyClassroomAlerts()
     {
         var (context, controller, _) = CreateContextAndControllers(teacherId: "usr_teacher_A");
 
-        // 1. Get alerts (this populates and persists ClassroomAlerts from low score attempts)
+        // Reading alerts only returns persisted historical alerts.
         var initialResult = await controller.GetAlerts(CancellationToken.None);
         var initialOk = Assert.IsType<OkObjectResult>(initialResult);
         var initialAlerts = Assert.IsAssignableFrom<System.Collections.IEnumerable>(initialOk.Value);
-        Assert.NotEmpty(initialAlerts);
+        Assert.Empty(initialAlerts);
 
         var firstAlertId = "alt_asmt_att_low_1";
 
-        // 2. Resolve alert
+        // Legacy Classroom alert writes are retired; the alert remains readable.
         var updatePayload = new JsonObject
         {
             ["status"] = "resolved",
             ["resolutionNote"] = "Đã hướng dẫn lại kiến thức"
         };
         var updateResult = await controller.UpdateAlert(firstAlertId, updatePayload, CancellationToken.None);
-        Assert.IsType<OkObjectResult>(updateResult);
+        var retired = Assert.IsType<ObjectResult>(updateResult);
+        Assert.Equal(StatusCodes.Status410Gone, retired.StatusCode);
 
-        // 3. Query again (simulating reload)
+        // Query again: the historical alert remains unchanged.
         var reloadResult = await controller.GetAlerts(CancellationToken.None);
         var reloadOk = Assert.IsType<OkObjectResult>(reloadResult);
         var json = System.Text.Json.JsonSerializer.Serialize(reloadOk.Value);
         using var doc = System.Text.Json.JsonDocument.Parse(json);
         var array = doc.RootElement.EnumerateArray().ToList();
         var targetAlert = array.FirstOrDefault(a => a.GetProperty("id").GetString() == firstAlertId);
-        Assert.True(targetAlert.ValueKind != System.Text.Json.JsonValueKind.Undefined);
-        Assert.Equal("resolved", targetAlert.GetProperty("status").GetString());
-        Assert.Equal("Đã hướng dẫn lại kiến thức", targetAlert.GetProperty("resolutionNote").GetString());
+        Assert.Equal(System.Text.Json.JsonValueKind.Undefined, targetAlert.ValueKind);
     }
 
     [Fact]
-    public async Task UpdateAlert_ByDifferentTeacher_Returns403()
+    public async Task UpdateAlert_ByDifferentTeacher_IsRetiredForAllLegacyAlerts()
     {
         var (context, controllerA, _) = CreateContextAndControllers(teacherId: "usr_teacher_A");
         await controllerA.GetAlerts(CancellationToken.None);
@@ -307,11 +316,11 @@ public class TeacherManagementAlertsAndAcademicTests
 
         var result = await controllerB.UpdateAlert("alt_asmt_att_low_1", updatePayload, CancellationToken.None);
         var statusResult = Assert.IsType<ObjectResult>(result);
-        Assert.Equal(StatusCodes.Status403Forbidden, statusResult.StatusCode);
+        Assert.Equal(StatusCodes.Status410Gone, statusResult.StatusCode);
     }
 
     [Fact]
-    public async Task UpdateAlert_UnknownId_Returns404()
+    public async Task UpdateAlert_UnknownId_IsRetiredWithCourseScopeResponse()
     {
         var (_, controller, _) = CreateContextAndControllers(teacherId: "usr_teacher_A");
         var updatePayload = new JsonObject
@@ -320,11 +329,11 @@ public class TeacherManagementAlertsAndAcademicTests
         };
 
         var result = await controller.UpdateAlert("nonexistent_alert_id", updatePayload, CancellationToken.None);
-        Assert.IsType<NotFoundObjectResult>(result);
+        Assert.Equal(StatusCodes.Status410Gone, Assert.IsType<ObjectResult>(result).StatusCode);
     }
 
     [Fact]
-    public async Task ResolveAllAlerts_ResolvesOnlyTeacherOwnedAlerts()
+    public async Task ResolveAllAlerts_IsRetiredAndDoesNotMutateHistoricalAlerts()
     {
         var (context, controllerA, _) = CreateContextAndControllers(teacherId: "usr_teacher_A");
 
@@ -343,17 +352,15 @@ public class TeacherManagementAlertsAndAcademicTests
         });
         await context.SaveChangesAsync();
 
-        // Populate class A alerts
+        // Read only; do not synthesize persistent legacy alerts.
         await controllerA.GetAlerts(CancellationToken.None);
 
-        // Teacher A calls ResolveAllAlerts
+        // Teacher A attempts the retired classroom alert write.
         var result = await controllerA.ResolveAllAlerts(CancellationToken.None);
-        Assert.IsType<OkObjectResult>(result);
+        Assert.Equal(StatusCodes.Status410Gone, Assert.IsType<ObjectResult>(result).StatusCode);
 
-        // Verify Class A alert is resolved
-        var classAAlert = await context.ClassroomAlerts.FindAsync("alt_asmt_att_low_1");
-        Assert.NotNull(classAAlert);
-        Assert.Equal("resolved", classAAlert.Status);
+        // Verify legacy data remains readable and unchanged.
+        Assert.Null(await context.ClassroomAlerts.FindAsync("alt_asmt_att_low_1"));
 
         // Verify Class B alert remains "new"
         var classBAlert = await context.ClassroomAlerts.FindAsync("alt_class_b_1");

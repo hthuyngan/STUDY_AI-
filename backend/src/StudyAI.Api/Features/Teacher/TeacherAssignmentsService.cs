@@ -416,7 +416,10 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
             throw new NotFoundException("Không tìm thấy bài tập");
         }
 
-        if (!IsAdminRole(userRole) && assignment.CreatedByTeacherId != userId && assignment.Classroom?.TeacherId != userId)
+        if (assignment.CourseId == null)
+            throw new CourseScopeRequiredException("Bài tập Classroom lịch sử chỉ đọc; hãy tạo bài tập trong khóa học.");
+
+        if (!IsAdminRole(userRole) && !await _db.TeacherCourses.AnyAsync(c => c.Id == assignment.CourseId && c.TeacherId == userId, cancellationToken))
         {
             throw new ForbiddenException("Bạn không có quyền cập nhật bài tập này.");
         }
@@ -434,10 +437,8 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
         return new AssignmentDto
         {
             Id = assignment.Id,
-            ClassroomId = assignment.ClassroomId,
-            ClassroomName = assignment.Classroom?.Name,
-            Subject = assignment.Classroom?.Subject,
-            Grade = assignment.Classroom?.Grade,
+            CourseId = assignment.CourseId,
+            CourseName = await _db.TeacherCourses.Where(c => c.Id == assignment.CourseId).Select(c => c.Title).FirstOrDefaultAsync(cancellationToken),
             Title = assignment.Title,
             Description = assignment.Description,
             Instructions = assignment.Instructions,
@@ -446,7 +447,7 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
             Status = assignment.Status,
             CreatedByTeacherId = assignment.CreatedByTeacherId,
             SubmissionsCount = assignment.Submissions.Count(s => s.Status != "draft"),
-            TotalStudents = assignment.Classroom?.Students.Count ?? 0,
+            TotalStudents = await _db.CourseEnrollments.CountAsync(e => e.CourseId == assignment.CourseId && (e.Status == "active" || e.Status == "settled"), cancellationToken),
             CreatedAt = assignment.CreatedAt,
             UpdatedAt = assignment.UpdatedAt,
         };
@@ -470,7 +471,10 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
             throw new NotFoundException("Không tìm thấy bài tập");
         }
 
-        if (!IsAdminRole(userRole) && assignment.CreatedByTeacherId != userId && assignment.Classroom?.TeacherId != userId)
+        if (assignment.CourseId == null)
+            throw new CourseScopeRequiredException("Bài tập Classroom lịch sử chỉ đọc; hãy quản lý bài tập trong khóa học.");
+
+        if (!IsAdminRole(userRole) && !await _db.TeacherCourses.AnyAsync(c => c.Id == assignment.CourseId && c.TeacherId == userId, cancellationToken))
         {
             throw new ForbiddenException("Bạn không có quyền xóa bài tập này.");
         }

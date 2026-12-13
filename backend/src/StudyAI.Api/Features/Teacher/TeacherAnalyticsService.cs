@@ -1,4 +1,3 @@
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,24 +8,15 @@ public class TeacherAnalyticsService : ITeacherAnalyticsService
     private readonly IApplicationDbContext _db;
     private readonly ITeacherManagementService _teacherManagementService;
     private readonly ITeachingRecommendationService _recommendationService;
-    private readonly IAuditWriter _auditWriter;
-    private readonly IClock _clock;
-    private readonly IIdGenerator _idGenerator;
 
     public TeacherAnalyticsService(
         IApplicationDbContext db,
         ITeacherManagementService teacherManagementService,
-        ITeachingRecommendationService recommendationService,
-        IAuditWriter auditWriter,
-        IClock clock,
-        IIdGenerator idGenerator)
+        ITeachingRecommendationService recommendationService)
     {
         _db = db;
         _teacherManagementService = teacherManagementService;
         _recommendationService = recommendationService;
-        _auditWriter = auditWriter;
-        _clock = clock;
-        _idGenerator = idGenerator;
     }
 
     private static bool IsAdminRole(string userRole) =>
@@ -80,29 +70,12 @@ public class TeacherAnalyticsService : ITeacherAnalyticsService
         }
     }
 
-    public async Task<RemedialInterventionOutcomeDto> AssignInterventionAsync(
+    public Task<RemedialInterventionOutcomeDto> AssignInterventionAsync(
         string userId,
         string userRole,
         CreateRemedialInterventionRequestDto request,
         CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            return await _teacherManagementService.AssignRemedialInterventionAsync(userId, userRole, request, cancellationToken);
-        }
-        catch (KeyNotFoundException ex)
-        {
-            throw new NotFoundException(ex.Message);
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            throw new ForbiddenException(ex.Message);
-        }
-        catch (ArgumentException ex)
-        {
-            throw new ValidationException(ex.Message);
-        }
-    }
+        => throw new CourseScopeRequiredException("Can thiệp học tập kiểu Classroom đã ngừng; giao bài và hỗ trợ học tập trong phạm vi Course.");
 
     public async Task<List<RemedialInterventionOutcomeDto>> GetInterventionsAsync(
         string userId,
@@ -134,95 +107,6 @@ public class TeacherAnalyticsService : ITeacherAnalyticsService
             : await _db.Classrooms.Where(c => c.TeacherId == userId).Include(c => c.Students).ThenInclude(cs => cs.Student).ToListAsync(cancellationToken);
 
         var classroomIds = teacherClassrooms.Select(c => c.Id).Distinct().ToList();
-        var studentIds = teacherClassrooms.SelectMany(c => c.Students).Select(cs => cs.StudentId).Distinct().ToList();
-
-        // 1. Scan for any learning events not yet in ClassroomAlerts
-        var alertEvents = await _db.LearningEvents
-            .AsNoTracking()
-            .Where(e => e.Type == "learning_alert" && (studentIds.Contains(e.UserId) || string.IsNullOrEmpty(e.UserId)))
-            .OrderByDescending(e => e.Timestamp)
-            .Take(50)
-            .ToListAsync(cancellationToken);
-
-        var existingAlertIds = await _db.ClassroomAlerts
-            .Where(a => classroomIds.Contains(a.ClassroomId))
-            .Select(a => a.Id)
-            .ToListAsync(cancellationToken);
-
-        var newAlertsToAdd = new List<ClassroomAlert>();
-
-        foreach (var ev in alertEvents)
-        {
-            if (existingAlertIds.Contains(ev.Id)) continue;
-
-            var studentClass = teacherClassrooms.FirstOrDefault(c => c.Students.Any(cs => cs.StudentId == ev.UserId));
-            if (studentClass == null) continue;
-
-            var alert = new ClassroomAlert
-            {
-                Id = ev.Id,
-                ClassroomId = studentClass.Id,
-                StudentId = ev.UserId ?? string.Empty,
-                Severity = "high",
-                Type = "falling_behind",
-                Message = ev.PayloadJson ?? "Cần chú ý tiến độ học tập",
-                CreatedAt = ev.Timestamp,
-                UpdatedAt = ev.Timestamp,
-                Status = "new"
-            };
-            newAlertsToAdd.Add(alert);
-            existingAlertIds.Add(alert.Id);
-        }
-
-        // 2. Scan low score attempts
-        var lowScoreAttempts = await _db.AssessmentAttempts
-            .AsNoTracking()
-            .Where(a => studentIds.Contains(a.UserId) && a.ScoreScaled.HasValue && a.ScoreScaled.Value < 5.0)
-            .OrderByDescending(a => a.CompletedAt)
-            .Take(20)
-            .ToListAsync(cancellationToken);
-
-        foreach (var attempt in lowScoreAttempts)
-        {
-            var alertId = $"alt_asmt_{attempt.Id}";
-            if (existingAlertIds.Contains(alertId)) continue;
-
-            var studentClass = teacherClassrooms.FirstOrDefault(c => c.Students.Any(cs => cs.StudentId == attempt.UserId));
-            if (studentClass == null) continue;
-
-            var alert = new ClassroomAlert
-            {
-                Id = alertId,
-                ClassroomId = studentClass.Id,
-                StudentId = attempt.UserId,
-                Severity = (attempt.ScoreScaled ?? 0.0) < 3.5 ? "high" : "medium",
-                Type = "low_score",
-                Message = $"Điểm bài luyện tập '{attempt.AssessmentId}' dưới trung bình ({(attempt.ScoreScaled ?? 0.0):F1}/10.0)",
-                CreatedAt = attempt.CompletedAt ?? attempt.StartedAt,
-                UpdatedAt = attempt.CompletedAt ?? attempt.StartedAt,
-                Status = "new"
-            };
-            newAlertsToAdd.Add(alert);
-            existingAlertIds.Add(alert.Id);
-        }
-
-        if (newAlertsToAdd.Count > 0)
-        {
-            try
-            {
-                _db.ClassroomAlerts.AddRange(newAlertsToAdd);
-                await _db.SaveChangesAsync(cancellationToken);
-            }
-            catch (DbUpdateException)
-            {
-                foreach (var entry in newAlertsToAdd)
-                {
-                    _db.Entry(entry).State = EntityState.Detached;
-                }
-            }
-        }
-
-        // 3. Query all alerts from classroom_alerts for the teacher's classrooms
         var persistedAlerts = await _db.ClassroomAlerts
             .AsNoTracking()
             .Include(a => a.Student)
@@ -247,117 +131,19 @@ public class TeacherAnalyticsService : ITeacherAnalyticsService
         }).ToList();
     }
 
-    public async Task<TeacherAlertUpdateResultDto> UpdateAlertAsync(
+    public Task<TeacherAlertUpdateResultDto> UpdateAlertAsync(
         string userId,
         string userRole,
         string alertId,
         JsonObject payload,
         CancellationToken cancellationToken = default)
-    {
-        var status = payload["status"]?.ToString() ?? "resolved";
-        var note = payload["resolutionNote"]?.ToString() ?? "Đã xử lý";
+        => throw new CourseScopeRequiredException("Cảnh báo học tập gắn Classroom chỉ còn đọc lịch sử.");
 
-        var validStatuses = new[] { "new", "pending", "in_progress", "resolved", "dismissed" };
-        var normalizedStatus = status.Trim().ToLowerInvariant();
-        if (!validStatuses.Contains(normalizedStatus))
-        {
-            throw new ValidationException($"Trạng thái cảnh báo '{status}' không hợp lệ. Giá trị cho phép: new, pending, in_progress, resolved, dismissed.");
-        }
-
-        var alert = await _db.ClassroomAlerts
-            .Include(a => a.Classroom)
-            .FirstOrDefaultAsync(a => a.Id == alertId, cancellationToken);
-
-        if (alert == null)
-        {
-            throw new NotFoundException("Không tìm thấy cảnh báo học tập.");
-        }
-
-        if (!IsAdminRole(userRole) && alert.Classroom?.TeacherId != userId)
-        {
-            throw new ForbiddenException("Bạn không có quyền xử lý cảnh báo của lớp học khác.");
-        }
-
-        var now = _clock.UtcNow;
-        alert.Status = normalizedStatus;
-        alert.ResolutionNote = note;
-        if (normalizedStatus == "resolved")
-        {
-            alert.ResolvedByTeacherId = userId;
-            alert.ResolvedAt = now;
-        }
-        else
-        {
-            alert.ResolvedByTeacherId = null;
-            alert.ResolvedAt = null;
-        }
-        alert.UpdatedAt = now;
-
-        var log = new StaffAuditLog
-        {
-            Id = $"log_alt_{Guid.NewGuid():N}",
-            ActorUserId = userId,
-            Action = "alert_resolved",
-            TargetType = "learning_alert",
-            TargetId = alertId,
-            Payload = JsonSerializer.Serialize(new { status, resolutionNote = note, classroomId = alert.ClassroomId }),
-            CreatedAt = now
-        };
-        _db.StaffAuditLogs.Add(log);
-        await _db.SaveChangesAsync(cancellationToken);
-
-        return new TeacherAlertUpdateResultDto
-        {
-            Id = alert.Id,
-            Status = alert.Status,
-            ResolutionNote = alert.ResolutionNote
-        };
-    }
-
-    public async Task<TeacherAlertResolveAllResultDto> ResolveAllAlertsAsync(
+    public Task<TeacherAlertResolveAllResultDto> ResolveAllAlertsAsync(
         string userId,
         string userRole,
         CancellationToken cancellationToken = default)
-    {
-        var teacherClassrooms = IsAdminRole(userRole)
-            ? await _db.Classrooms.ToListAsync(cancellationToken)
-            : await _db.Classrooms.Where(c => c.TeacherId == userId).ToListAsync(cancellationToken);
-
-        var classroomIds = teacherClassrooms.Select(c => c.Id).Distinct().ToList();
-
-        var pendingAlerts = await _db.ClassroomAlerts
-            .Where(a => classroomIds.Contains(a.ClassroomId) && a.Status != "resolved")
-            .ToListAsync(cancellationToken);
-
-        var now = _clock.UtcNow;
-        foreach (var alert in pendingAlerts)
-        {
-            alert.Status = "resolved";
-            alert.ResolutionNote ??= "Đã giải quyết tất cả cảnh báo";
-            alert.ResolvedByTeacherId = userId;
-            alert.ResolvedAt = now;
-            alert.UpdatedAt = now;
-        }
-
-        var log = new StaffAuditLog
-        {
-            Id = $"log_alt_{Guid.NewGuid():N}",
-            ActorUserId = userId,
-            Action = "alerts_resolved_all",
-            TargetType = "learning_alert",
-            TargetId = "all",
-            Payload = JsonSerializer.Serialize(new { count = pendingAlerts.Count, classroomIds }),
-            CreatedAt = now
-        };
-        _db.StaffAuditLogs.Add(log);
-        await _db.SaveChangesAsync(cancellationToken);
-
-        return new TeacherAlertResolveAllResultDto
-        {
-            Success = true,
-            ResolvedCount = pendingAlerts.Count
-        };
-    }
+        => throw new CourseScopeRequiredException("Không thể xử lý hàng loạt cảnh báo Classroom đã lưu trữ.");
 
     public async Task<TeacherStudentAcademicDetailDto> GetStudentAcademicDetailAsync(
         string userId,

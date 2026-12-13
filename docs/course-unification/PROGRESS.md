@@ -5,6 +5,14 @@ Branch: `feature/unified-course-content-management` (existing branch; no new wor
 Owner: Codex Cloud as the single writer per repository `AGENTS.md`.
 Starting checkpoint for this continuation: `53c342e` (pushed; SePay readiness and advisory fix recorded, not completion of P00–P14).
 
+## Continue — retire remaining Classroom assignment writes — 2026-12-13
+
+- Classroom-scoped assignments are now historical read-only across update, delete, learner submission and teacher grading service methods. Controllers return `410 course_scope_required`; reads/history remain available.
+- Course assignment update/delete ownership is checked through persisted Course owner, not stale creator/Classroom fields. Update response now projects Course title and active/settled enrollment count.
+- Retired remaining legacy Classroom intervention/alert writes in both controller and service layers. Alert GET no longer synthesizes or persists alerts as a read side effect; it returns stored historical rows only.
+- Verification: targeted `AssignmentDraftTests` PASS (18/18); full backend unit suite PASS (501/501; EF InMemory unit tests only). One stale Classroom fixture was migrated to a Course enrollment after the test correctly surfaced the new policy. No SQL Server or database was accessed.
+- Continue P00–P14 implementation and milestone regression; SQL Integration/migration, SePay Sandbox and authenticated four-role Browser QA remain open.
+
 ## Course workflows, Content Manager, and payment hardening — 2026-12-13
 
 - Synchronized `origin/feature/unified-course-content-management` and confirmed remote tip `85188d3` is included in the local history. Current implementation continues from the merged branch tip without replacing workspace artifacts.

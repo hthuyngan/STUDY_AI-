@@ -57,18 +57,11 @@ public class TeacherAnalyticsController : ControllerBase
     }
 
     [HttpPost("interventions")]
-    public async Task<ActionResult<RemedialInterventionOutcomeDto>> AssignIntervention(
+    public Task<ActionResult<RemedialInterventionOutcomeDto>> AssignIntervention(
         [FromBody] CreateRemedialInterventionRequestDto request,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            var outcome = await _analyticsService.AssignInterventionAsync(CurrentUserId, CurrentUserRole, request, cancellationToken);
-            return Ok(outcome);
-        }
-        catch (NotFoundException ex) { return NotFound(new { message = ex.Message }); }
-        catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message }); }
-        catch (ValidationException ex) { return BadRequest(new { message = ex.Message }); }
+        return Task.FromResult<ActionResult<RemedialInterventionOutcomeDto>>(StatusCode(StatusCodes.Status410Gone, new { code = "course_scope_required", detail = "Can thiệp học tập kiểu Classroom đã ngừng; giao bài và hỗ trợ học tập trong phạm vi Course." }));
     }
 
     [HttpGet("classrooms/{classroomId}/interventions")]
@@ -91,23 +84,15 @@ public class TeacherAnalyticsController : ControllerBase
     }
 
     [HttpPut("alerts/{alertId}")]
-    public async Task<IActionResult> UpdateAlert(string alertId, [FromBody] JsonObject payload, CancellationToken cancellationToken)
+    public Task<IActionResult> UpdateAlert(string alertId, [FromBody] JsonObject payload, CancellationToken cancellationToken)
     {
-        try
-        {
-            var result = await _analyticsService.UpdateAlertAsync(CurrentUserId, CurrentUserRole, alertId, payload, cancellationToken);
-            return Ok(result);
-        }
-        catch (NotFoundException ex) { return NotFound(new { detail = ex.Message }); }
-        catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { detail = ex.Message }); }
-        catch (ValidationException ex) { return BadRequest(new { detail = ex.Message }); }
+        return Task.FromResult<IActionResult>(StatusCode(StatusCodes.Status410Gone, new { code = "course_scope_required", detail = "Cảnh báo học tập gắn Classroom chỉ còn đọc lịch sử; thông báo Course được quản lý trong không gian khóa học." }));
     }
 
     [HttpPost("alerts/resolve-all")]
-    public async Task<IActionResult> ResolveAllAlerts(CancellationToken cancellationToken)
+    public Task<IActionResult> ResolveAllAlerts(CancellationToken cancellationToken)
     {
-        var result = await _analyticsService.ResolveAllAlertsAsync(CurrentUserId, CurrentUserRole, cancellationToken);
-        return Ok(result);
+        return Task.FromResult<IActionResult>(StatusCode(StatusCodes.Status410Gone, new { code = "course_scope_required", detail = "Không thể xử lý hàng loạt cảnh báo Classroom đã lưu trữ." }));
     }
 
     [HttpGet("students/{studentId}/academic-detail")]

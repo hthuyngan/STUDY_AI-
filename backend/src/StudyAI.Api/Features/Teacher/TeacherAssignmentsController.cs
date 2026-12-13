@@ -52,6 +52,7 @@ public class TeacherAssignmentsController : ControllerBase
             return Ok(result);
         }
         catch (UnauthorizedException) { return Unauthorized(); }
+        catch (CourseScopeRequiredException ex) { return StatusCode(StatusCodes.Status410Gone, new { code = "course_scope_required", detail = ex.Message }); }
         catch (NotFoundException ex) { return NotFound(new { message = ex.Message }); }
         catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message }); }
     }
@@ -66,6 +67,7 @@ public class TeacherAssignmentsController : ControllerBase
             return Ok(result);
         }
         catch (UnauthorizedException) { return Unauthorized(); }
+        catch (CourseScopeRequiredException ex) { return StatusCode(StatusCodes.Status410Gone, new { code = "course_scope_required", detail = ex.Message }); }
         catch (NotFoundException ex) { return NotFound(new { message = ex.Message }); }
         catch (ForbiddenException ex) { return StatusCode(StatusCodes.Status403Forbidden, new { message = ex.Message }); }
     }

@@ -492,11 +492,11 @@ public class AssignmentDraftTests
         db.Users.AddRange(
             new User { Id = "learner", Role = "learner", Email = "learner@example.test" },
             new User { Id = "teacher", Role = "teacher", Email = "teacher@example.test" });
-        db.Classrooms.Add(new Classroom { Id = "class", TeacherId = "teacher", Name = "Toán 12" });
-        db.ClassroomStudents.Add(new ClassroomStudent { Id = "membership", ClassroomId = "class", StudentId = "learner" });
+        db.TeacherCourses.Add(new TeacherCourse { Id = "course", TeacherId = "teacher", Title = "Toán 12", Status = "approved" });
+        db.CourseEnrollments.Add(new CourseEnrollment { CourseId = "course", StudentId = "learner", TeacherId = "teacher", Status = "active" });
         db.Assignments.Add(new Assignment
         {
-            Id = "assignment", ClassroomId = "class", CreatedByTeacherId = "teacher",
+            Id = "assignment", CourseId = "course", CreatedByTeacherId = "teacher",
             Title = "Bài tập", Status = "active", DueDate = clock.UtcNow.AddHours(1)
         });
         await db.SaveChangesAsync();
@@ -521,6 +521,39 @@ public class AssignmentDraftTests
         Assert.Equal(submitted.Content, Assert.Single(await service.GetAssignmentSubmissionsAsync("teacher", "teacher", "assignment")).Content);
         await Assert.ThrowsAsync<ConflictException>(() =>
             service.SubmitAssignmentAsync("learner", "learner", "assignment", draftRequest));
+    }
+
+    [Fact]
+    public async Task LegacyClassroomAssignmentWritesAreReadOnly()
+    {
+        var options = new DbContextOptionsBuilder<StudyAIDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new StudyAIDbContext(options);
+        var clock = new SystemClock();
+        db.Users.Add(new User { Id = "learner", Role = "learner", Email = "learner@example.test" });
+        db.Classrooms.Add(new Classroom { Id = "legacy", TeacherId = "teacher", Name = "Lớp cũ" });
+        db.ClassroomStudents.Add(new ClassroomStudent { Id = "membership", ClassroomId = "legacy", StudentId = "learner" });
+        db.Assignments.Add(new Assignment
+        {
+            Id = "legacy-assignment", ClassroomId = "legacy", CreatedByTeacherId = "teacher",
+            Title = "Bài lịch sử", Status = "active", DueDate = clock.UtcNow.AddDays(1)
+        });
+        db.AssignmentSubmissions.Add(new AssignmentSubmission
+        {
+            Id = "submission", AssignmentId = "legacy-assignment", StudentId = "learner",
+            Content = "Bài đã nộp", Status = "submitted", SubmittedAt = clock.UtcNow
+        });
+        await db.SaveChangesAsync();
+
+        var assignments = new TeacherAssignmentsService(db, new UnusedAuditWriter(), clock, new IdGenerator());
+        var submissions = new TeacherSubmissionsService(db, new UnusedAuditWriter(), clock, new IdGenerator());
+        await Assert.ThrowsAsync<CourseScopeRequiredException>(() => assignments.UpdateAssignmentAsync("teacher", "teacher", "legacy-assignment", new UpdateAssignmentRequestDto { Title = "Sửa" }));
+        await Assert.ThrowsAsync<CourseScopeRequiredException>(() => assignments.DeleteAssignmentAsync("teacher", "teacher", "legacy-assignment"));
+        await Assert.ThrowsAsync<CourseScopeRequiredException>(() => submissions.SubmitAssignmentAsync("learner", "learner", "legacy-assignment", new CreateSubmissionRequestDto { Content = "Nộp mới" }));
+        await Assert.ThrowsAsync<CourseScopeRequiredException>(() => submissions.GradeSubmissionAsync("teacher", "teacher", "legacy-assignment", "submission", new GradeSubmissionRequestDto { Score = 8 }));
+
+        Assert.Equal("Bài lịch sử", (await db.Assignments.SingleAsync()).Title);
+        Assert.Equal("Bài đã nộp", (await db.AssignmentSubmissions.SingleAsync()).Content);
     }
 
     private sealed class UnusedAuditWriter : IAuditWriter

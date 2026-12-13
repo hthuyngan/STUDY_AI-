@@ -87,6 +87,8 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
         {
             throw new NotFoundException("Không tìm thấy bài tập");
         }
+        if (assignment.CourseId == null)
+            throw new CourseScopeRequiredException("Bài tập Classroom lịch sử chỉ đọc; học sinh chỉ có thể nộp bài trong khóa học.");
         if (await _db.TeacherExams.AnyAsync(e => e.LinkedAssignmentId == assignmentId, cancellationToken))
             throw new ValidationException("Đề kiểm tra được nộp qua phiên thi, không qua bài tập tự luận.");
 
@@ -284,6 +286,9 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             .FirstOrDefaultAsync(a => a.Id == assignmentId, cancellationToken);
 
         if (assignment == null) throw new NotFoundException("Không tìm thấy bài tập");
+
+        if (assignment.CourseId == null)
+            throw new CourseScopeRequiredException("Bài tập Classroom lịch sử chỉ đọc; chỉ có thể chấm bài trong khóa học.");
 
         if (!await CanManageAssignmentAsync(assignment, userId, userRole, cancellationToken))
         {
