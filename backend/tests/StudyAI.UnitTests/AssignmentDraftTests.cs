@@ -149,6 +149,7 @@ public class AssignmentDraftTests
         db.AssessmentAttempts.AddRange(
             new AssessmentAttempt { Id = "attempt-released", UserId = "learner", AssessmentId = "assessment-released", CompletedAt = DateTimeOffset.UtcNow, CompletionStatus = "completed", ScoreRaw = 8, ScoreMax = 10, AttemptNumber = 1, SuspendDataJson = "{\"teacherExamId\":\"exam-one\"}" },
             new AssessmentAttempt { Id = "self-study", UserId = "learner", AssessmentId = "assessment-released", CompletedAt = DateTimeOffset.UtcNow, CompletionStatus = "completed", ScoreRaw = 7, ScoreMax = 10 },
+            new AssessmentAttempt { Id = "legacy-data", UserId = "learner", AssessmentId = "assessment-released", CompletedAt = DateTimeOffset.UtcNow, CompletionStatus = "completed", ScoreRaw = 6, ScoreMax = 10, SuspendDataJson = "[]" },
             new AssessmentAttempt { Id = "attempt-hidden", UserId = "learner", AssessmentId = "assessment-hidden", CompletedAt = DateTimeOffset.UtcNow, CompletionStatus = "completed", ScoreRaw = 9, ScoreMax = 10 },
             new AssessmentAttempt { Id = "attempt-other-learner", UserId = "other-learner", AssessmentId = "assessment-released", CompletedAt = DateTimeOffset.UtcNow, CompletionStatus = "completed", ScoreRaw = 10, ScoreMax = 10 });
         await db.SaveChangesAsync();

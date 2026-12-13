@@ -222,8 +222,8 @@ public class StudentWorkspaceService : IStudentWorkspaceService
             try
             {
                 using var data = JsonDocument.Parse(attempt.SuspendDataJson ?? "{}");
-                if (!data.RootElement.TryGetProperty("teacherExamId", out var id) || id.ValueKind != JsonValueKind.String ||
-                    !examsById.TryGetValue(id.GetString()!, out var exam) || exam.AssessmentId != attempt.AssessmentId) continue;
+                if (data.RootElement.ValueKind != JsonValueKind.Object || !data.RootElement.TryGetProperty("teacherExamId", out var id) || id.ValueKind != JsonValueKind.String ||
+                    id.GetString() is not { Length: > 0 } examId || !examsById.TryGetValue(examId, out var exam) || exam.AssessmentId != attempt.AssessmentId) continue;
                 examResults.Add(new StudentCourseExamResultDto { ExamId = exam.Id, ExamTitle = exam.Title, AttemptNumber = attempt.AttemptNumber, Score = attempt.Score, MaxScore = attempt.ScoreMax, CompletedAt = attempt.CompletedAt });
             }
             catch (JsonException) { }

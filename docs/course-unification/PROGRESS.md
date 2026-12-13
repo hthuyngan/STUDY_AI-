@@ -31,6 +31,7 @@ Owner: Codex Cloud as the single writer per repository `AGENTS.md`.
 - Learner discovery now checks actual enrollment before opening a Course; existing learners enter the workspace without seeing a second enrollment/payment action. Failed enrollment lookup is surfaced and does not assume the learner is unenrolled. Typecheck, changed-file ESLint and targeted Vitest PASS (11/11).
 - A successful enrollment now offers a direct action to enter its Course workspace; the success state remains visible if reloading the workspace fails. Typecheck, changed-file ESLint and targeted Vitest PASS (12/12).
 - The learner Course workspace now has keyboard-accessible shortcuts to its notices, materials, assignments and exams, and displays Vietnamese submission states. Typecheck, changed-file ESLint and targeted Vitest PASS (12/12).
+- Course exam result projection now ignores legacy attempt data that is not a JSON object or lacks a valid exam ID instead of failing the workspace. Targeted Course workspace unit test PASS (1/1, EF InMemory).
 Starting checkpoint for this continuation: `53c342e` (pushed; SePay readiness and advisory fix recorded, not completion of P00–P14).
 
 ## Continue — retire remaining Classroom assignment writes — 2026-12-13
