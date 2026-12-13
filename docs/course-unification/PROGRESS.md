@@ -410,6 +410,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Authenticated browser QA remains unavailable in this Cloud environment; SQL and payment verification are still Local tasks.
 - Course material downloads now show an in-progress state, prevent duplicate downloads until the request completes, and render a retryable-context error within the selected Course's materials section. The error is tied to its Course so it does not leak into another Course dialog.
 - Verification: focused download workflow PASS; `pagination.test.tsx` PASS (31/31), frontend typecheck, targeted ESLint and production build PASS. The existing deferred MathLive chunk warning remains.
+- Assignment actions in the learner Course workspace now distinguish new, draft, submitted and graded work: “Mở và nộp bài”, “Tiếp tục bản nháp”, “Xem bài đã nộp” and “Xem nhận xét”.
+- Verification: focused assignment-state case PASS; `pagination.test.tsx` PASS (32/32), frontend typecheck, targeted ESLint and production build PASS.
 
 ## Teacher assessment Course terminology — 2026-12-13
 

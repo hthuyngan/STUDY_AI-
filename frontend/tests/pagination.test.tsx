@@ -303,6 +303,31 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(document.activeElement).toBe(openCourse)
   })
 
+  it('Student Course workspace offers the right next action for each assignment state', async () => {
+    const openAssignment = vi.fn()
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/student/courses') return { items: [] }
+      if (url === '/api/v1/student/courses/enrolled') return { items: [{ enrollmentId: 'enr-1', courseId: 'course-1', title: 'Toán nâng cao', description: '', subject: 'Toán', grade: '12', tuitionVnd: 0, status: 'active', enrolledAt: '2026-12-01T00:00:00Z' }] }
+      if (url === '/api/v1/student/courses/course-1') return { id: 'course-1', title: 'Toán nâng cao', description: '', subject: 'Toán', grade: '12', priceVnd: 0 }
+      if (url === '/api/v1/student/courses/course-1/workspace') return { courseId: 'course-1', title: 'Toán nâng cao', enrollmentStatus: 'active', notices: [], materials: [], assignments: [
+        { id: 'new', title: 'Bài mới', dueDate: '2026-12-30T10:00:00Z', maxScore: 10, status: 'active' },
+        { id: 'draft', title: 'Bản đang làm', dueDate: '2026-12-30T10:00:00Z', maxScore: 10, status: 'active', submissionStatus: 'draft' },
+        { id: 'submitted', title: 'Đã gửi', dueDate: '2026-12-30T10:00:00Z', maxScore: 10, status: 'active', submissionStatus: 'submitted' },
+        { id: 'graded', title: 'Đã chấm', dueDate: '2026-12-30T10:00:00Z', maxScore: 10, status: 'active', submissionStatus: 'graded', score: 9, feedback: 'Tốt' },
+      ], exams: [], examResults: [] }
+      return {}
+    })
+    render(<StudentCoursesPage initialTab="mine" openAssignment={openAssignment} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem nội dung khóa học' }))
+    await screen.findByRole('dialog')
+    expect(screen.getByRole('button', { name: 'Mở và nộp bài · Bài mới' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Tiếp tục bản nháp · Bản đang làm' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Xem bài đã nộp · Đã gửi' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Xem nhận xét · Đã chấm' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục bản nháp · Bản đang làm' }))
+    expect(openAssignment).toHaveBeenCalledWith('draft')
+  })
+
   it('Student Course detail ignores a slower response from an earlier selected Course', async () => {
     const resolvers: Record<string, (course: unknown) => void> = {}
     contentMocks.contentRequest.mockImplementation((url: string) => {
