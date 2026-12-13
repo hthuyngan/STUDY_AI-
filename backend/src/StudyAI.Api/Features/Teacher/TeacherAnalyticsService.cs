@@ -371,7 +371,13 @@ public class TeacherAnalyticsService : ITeacherAnalyticsService
                 cs.StudentId == studentId && cs.Classroom != null && cs.Classroom.TeacherId == userId,
                 cancellationToken);
 
-            if (!teachesStudent && studentId != userId)
+            var teachesEnrolledCourseStudent = await _db.CourseEnrollments.AnyAsync(enrollment =>
+                enrollment.StudentId == studentId &&
+                (enrollment.Status == "active" || enrollment.Status == "settled") &&
+                _db.TeacherCourses.Any(course => course.Id == enrollment.CourseId && course.TeacherId == userId),
+                cancellationToken);
+
+            if (!teachesStudent && !teachesEnrolledCourseStudent && studentId != userId)
             {
                 throw new ForbiddenException("Bạn không có quyền xem thông tin học vụ của học viên này.");
             }
@@ -384,6 +390,14 @@ public class TeacherAnalyticsService : ITeacherAnalyticsService
         var classroomStudent = await _db.ClassroomStudents
             .Include(cs => cs.Classroom)
             .FirstOrDefaultAsync(cs => cs.StudentId == studentId, cancellationToken);
+
+        var courseEnrollment = await (
+            from enrollment in _db.CourseEnrollments.AsNoTracking()
+            join course in _db.TeacherCourses.AsNoTracking() on enrollment.CourseId equals course.Id
+            where enrollment.StudentId == studentId && (enrollment.Status == "active" || enrollment.Status == "settled")
+            orderby enrollment.EnrolledAt descending
+            select new { enrollment.CourseId, course.Title })
+            .FirstOrDefaultAsync(cancellationToken);
 
         var progresses = await _db.LessonProgresses
             .AsNoTracking()
@@ -443,8 +457,8 @@ public class TeacherAnalyticsService : ITeacherAnalyticsService
                 Name = student.DisplayName ?? string.Empty,
                 Code = student.Id,
                 Email = student.Email ?? string.Empty,
-                ClassId = classroomStudent?.ClassroomId ?? "",
-                ClassName = classroomStudent?.Classroom?.Name ?? "Chưa phân lớp",
+                ClassId = classroomStudent?.ClassroomId ?? courseEnrollment?.CourseId ?? "",
+                ClassName = classroomStudent?.Classroom?.Name ?? courseEnrollment?.Title ?? "Chưa phân lớp",
                 Progress = Math.Round(avgProgress),
                 AverageScore = Math.Round(avgScore, 1),
                 LastActive = attempts.FirstOrDefault()?.CompletedAt?.ToString("o") ?? student.UpdatedAt.ToString("o")

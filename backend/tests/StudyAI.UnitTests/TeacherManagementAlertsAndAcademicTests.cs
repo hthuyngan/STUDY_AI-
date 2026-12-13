@@ -193,6 +193,31 @@ public class TeacherManagementAlertsAndAcademicTests
     }
 
     [Fact]
+    public async Task GetStudentAcademicDetail_ForCourseOnlyEnrollee_AllowsOwningTeacherAndShowsCourse()
+    {
+        var (context, controller, _) = CreateContextAndControllers(teacherId: "usr_teacher_A");
+        context.ClassroomStudents.RemoveRange(context.ClassroomStudents.Where(x => x.StudentId == "usr_student_2"));
+        context.TeacherCourses.Add(new TeacherCourse
+        {
+            Id = "course_A", TeacherId = "usr_teacher_A", Title = "Đại số 11", Subject = "Toán", Grade = "11"
+        });
+        context.CourseEnrollments.Add(new CourseEnrollment
+        {
+            CourseId = "course_A", StudentId = "usr_student_2", TeacherId = "usr_teacher_A",
+            TuitionVnd = 250000, Status = "active", EnrolledAt = DateTimeOffset.UtcNow
+        });
+        await context.SaveChangesAsync();
+
+        var result = await controller.GetStudentAcademicDetail("usr_student_2", CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(result);
+        var json = System.Text.Json.JsonSerializer.Serialize(ok.Value);
+        var node = System.Text.Json.Nodes.JsonNode.Parse(json)!;
+        Assert.Equal("course_A", node["student"]!["classId"]!.GetValue<string>());
+        Assert.Equal("Đại số 11", node["student"]!["className"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task GetStudentAcademicDetail_WithNoHistory_ReturnsHonestEmptyCollections()
     {
         // Student 2 has no progress/attempts yet. Teacher B views Student 2.
