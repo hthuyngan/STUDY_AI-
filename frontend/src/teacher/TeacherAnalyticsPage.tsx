@@ -16,6 +16,7 @@ export default function TeacherAnalyticsPage() {
   const [analytics, setAnalytics] = useState<Analytics | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [reload, setReload] = useState(0)
 
   const loadCourses = useCallback(async (signal?: AbortSignal) => {
     setLoading(true); setError('')
@@ -39,11 +40,13 @@ export default function TeacherAnalyticsPage() {
       .catch(reason => { if (!(reason instanceof DOMException && reason.name === 'AbortError')) setError(reason instanceof Error ? reason.message : 'Không tải được phân tích khóa học.') })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [selectedId])
+  }, [selectedId, reload])
+
+  const refresh = () => { if (selectedId) setReload(value => value + 1); else void loadCourses() }
 
   return <div className="teacher-page teacher-analytics">
-    <header className="cm-header"><div><h1>Phân tích khóa học</h1><p>Số liệu được tổng hợp từ đăng ký, bài tập, bài nộp và đề đã phát hành trong khóa học.</p></div><div className="cm-actions"><select className="cm-select" aria-label="Chọn khóa học phân tích" value={selectedId} onChange={event => setSelectedId(event.target.value)} disabled={!courses.length}><option value="">Chọn khóa học</option>{courses.map(course => <option key={course.id} value={course.id}>{course.title}</option>)}</select><button type="button" className="cm-btn" onClick={() => void loadCourses()} disabled={loading}><RefreshCw size={16} className={loading ? 'spin' : ''} /> Làm mới</button></div></header>
-    {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={18} /><div><strong>Không tải được phân tích</strong><div>{error}</div><button type="button" className="cm-btn cm-btn-sm" onClick={() => void loadCourses()}>Thử lại</button></div></div>}
+    <header className="cm-header"><div><h1>Phân tích khóa học</h1><p>Số liệu được tổng hợp từ đăng ký, bài tập, bài nộp và đề đã phát hành trong khóa học.</p></div><div className="cm-actions"><select className="cm-select" aria-label="Chọn khóa học phân tích" value={selectedId} onChange={event => setSelectedId(event.target.value)} disabled={!courses.length}><option value="">Chọn khóa học</option>{courses.map(course => <option key={course.id} value={course.id}>{course.title}</option>)}</select><button type="button" className="cm-btn" onClick={refresh} disabled={loading}><RefreshCw size={16} className={loading ? 'spin' : ''} /> Làm mới</button></div></header>
+    {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={18} /><div><strong>Không tải được phân tích</strong><div>{error}</div><button type="button" className="cm-btn cm-btn-sm" onClick={refresh}>Thử lại</button></div></div>}
     {loading && <p className="content-inline-state" role="status">Đang tải dữ liệu khóa học…</p>}
     {!loading && !error && !courses.length && <section className="cm-card content-inline-state"><BarChart3 size={20} />Bạn chưa có khóa học để phân tích.</section>}
     {!loading && !error && analytics && <>

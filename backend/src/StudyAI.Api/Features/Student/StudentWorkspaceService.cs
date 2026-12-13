@@ -198,30 +198,29 @@ public class StudentWorkspaceService : IStudentWorkspaceService
                 DurationMinutes = e.DurationMinutes, ResultsPublished = e.PublishResults
             }).ToListAsync(ct);
 
-        // Exam attempts are learner-visible only after the exact Course exam releases results.
-        // Resolve via its source assessment; never infer Course access from legacy Classroom fields.
         var releasedExams = await _db.TeacherExams.AsNoTracking()
-            .Where(e => e.CourseId == courseId && e.Status == "published" && e.PublishResults && e.SourceAssessmentId != null)
+            .Where(e => e.CourseId == courseId && (e.Status == "published" || e.Status == "closed") && e.PublishResults && e.SourceAssessmentId != null)
             .Select(e => new { e.Id, e.Title, AssessmentId = e.SourceAssessmentId! })
             .ToListAsync(ct);
-        var assessmentToExam = releasedExams.ToDictionary(e => e.AssessmentId, e => e);
+        var examsById = releasedExams.ToDictionary(e => e.Id, StringComparer.Ordinal);
         var releasedAssessmentIds = releasedExams.Select(e => e.AssessmentId).ToList();
-        var examAttemptRows = releasedAssessmentIds.Count == 0
-            ? new List<(string AssessmentId, int AttemptNumber, double Score, double MaxScore, DateTimeOffset CompletedAt)>()
-            : (await _db.AssessmentAttempts.AsNoTracking()
+        var examAttemptRows = releasedAssessmentIds.Count == 0 ? [] : await _db.AssessmentAttempts.AsNoTracking()
                 .Where(a => a.UserId == userId && a.CompletedAt != null && a.ScoreRaw != null && releasedAssessmentIds.Contains(a.AssessmentId))
                 .OrderByDescending(a => a.CompletedAt)
-                .Select(a => new { a.AssessmentId, a.AttemptNumber, Score = a.ScoreRaw!.Value, a.ScoreMax, CompletedAt = a.CompletedAt!.Value })
-                .ToListAsync(ct)).Select(a => (AssessmentId: a.AssessmentId, AttemptNumber: a.AttemptNumber, Score: a.Score, MaxScore: a.ScoreMax, CompletedAt: a.CompletedAt)).ToList();
-        var examResults = examAttemptRows.Select(a => new StudentCourseExamResultDto
+                .Select(a => new { a.AssessmentId, a.AttemptNumber, Score = a.ScoreRaw!.Value, a.ScoreMax, CompletedAt = a.CompletedAt!.Value, a.SuspendDataJson })
+                .ToListAsync(ct);
+        var examResults = new List<StudentCourseExamResultDto>();
+        foreach (var attempt in examAttemptRows)
         {
-            ExamId = assessmentToExam[a.AssessmentId].Id,
-            ExamTitle = assessmentToExam[a.AssessmentId].Title,
-            AttemptNumber = a.AttemptNumber,
-            Score = a.Score,
-            MaxScore = a.MaxScore,
-            CompletedAt = a.CompletedAt
-        }).ToList();
+            try
+            {
+                using var data = JsonDocument.Parse(attempt.SuspendDataJson ?? "{}");
+                if (!data.RootElement.TryGetProperty("teacherExamId", out var id) || id.ValueKind != JsonValueKind.String ||
+                    !examsById.TryGetValue(id.GetString()!, out var exam) || exam.AssessmentId != attempt.AssessmentId) continue;
+                examResults.Add(new StudentCourseExamResultDto { ExamId = exam.Id, ExamTitle = exam.Title, AttemptNumber = attempt.AttemptNumber, Score = attempt.Score, MaxScore = attempt.ScoreMax, CompletedAt = attempt.CompletedAt });
+            }
+            catch (JsonException) { }
+        }
 
         return new StudentCourseWorkspaceDto
         {

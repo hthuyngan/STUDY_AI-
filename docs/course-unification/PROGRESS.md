@@ -3,6 +3,13 @@
 Updated: 2026-12-13 (Asia/Bangkok).
 Branch: `feature/unified-course-content-management` (existing branch; no new worktree).
 Owner: Codex Cloud as the single writer per repository `AGENTS.md`.
+
+## Student Course exam results — continuation
+
+- Course workspace results now resolve each attempt by its persisted teacher exam ID and matching source assessment. Shared exam templates no longer cause duplicate-key failures or turn self-study attempts into Course results; released closed exams remain visible.
+- Targeted `StudentCourseWorkspaceRequiresEnrollmentAndFiltersCourseContent` PASS (1/1, EF InMemory unit test). SQL verification remains open.
+- Learner Course page now refreshes the active tab, clears stale errors on tab change, and surfaces Course end date and schedule before enrollment. Teacher analytics retry reloads the selected Course analytics.
+- Frontend typecheck PASS and targeted pagination Vitest PASS (8/8).
 Starting checkpoint for this continuation: `53c342e` (pushed; SePay readiness and advisory fix recorded, not completion of P00–P14).
 
 ## Continue — retire remaining Classroom assignment writes — 2026-12-13

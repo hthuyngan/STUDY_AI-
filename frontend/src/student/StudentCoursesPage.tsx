@@ -209,17 +209,17 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
   return (
     <div className="student-page">
       <PageHeader
-        title="Khóa học giáo viên"
-        description="Danh sách khóa học Toán 12 đã được quản trị viên phê duyệt."
+        title={tab === 'mine' ? 'Khóa học của tôi' : 'Khám phá khóa học'}
+        description={tab === 'mine' ? 'Theo dõi nội dung và kết quả của các khóa học đã đăng ký.' : 'Khám phá các khóa học Toán 12 đã được phê duyệt.'}
         action={
-          <button type="button" className="cm-btn" onClick={() => void load()} disabled={loading}>
-            <RefreshCw size={15} className={loading ? 'spin' : ''} /> Làm mới
+          <button type="button" className="cm-btn" onClick={() => void (tab === 'mine' ? loadEnrollments() : load())} disabled={tab === 'mine' ? enrollmentsLoading : loading}>
+            <RefreshCw size={15} className={(tab === 'mine' ? enrollmentsLoading : loading) ? 'spin' : ''} /> Làm mới
           </button>
         }
       />
       <div role="tablist" aria-label="Khóa học" className="student-header-actions">
-        <button type="button" role="tab" aria-selected={tab === 'discover'} className={`cm-btn ${tab === 'discover' ? 'cm-btn-primary' : ''}`} onClick={() => setTab('discover')}>Khám phá khóa học</button>
-        <button type="button" role="tab" aria-selected={tab === 'mine'} className={`cm-btn ${tab === 'mine' ? 'cm-btn-primary' : ''}`} onClick={() => { setTab('mine'); void loadEnrollments() }}>Khóa học của tôi</button>
+        <button type="button" role="tab" aria-selected={tab === 'discover'} className={`cm-btn ${tab === 'discover' ? 'cm-btn-primary' : ''}`} onClick={() => { setError(''); setTab('discover') }}>Khám phá khóa học</button>
+        <button type="button" role="tab" aria-selected={tab === 'mine'} className={`cm-btn ${tab === 'mine' ? 'cm-btn-primary' : ''}`} onClick={() => { setError(''); setTab('mine'); void loadEnrollments() }}>Khóa học của tôi</button>
       </div>
       {tab === 'mine' && error && <ErrorState message={error} retry={() => void loadEnrollments()} />}
       {tab === 'mine' && (enrollmentsLoading ? <div className="student-surface student-loading" role="status">Đang tải khóa học đã đăng ký…</div> : !enrollments.length ? <div className="student-surface"><EmptyState icon={BookOpen} title="Bạn chưa đăng ký khóa học" description="Các khóa học đã thanh toán hoặc đăng ký thành công sẽ xuất hiện ở đây." /></div> : <div className="student-course-grid">{enrollments.map(course => <article className="student-surface student-course-card" key={course.enrollmentId}><div className="student-course-head"><span className="student-section-icon"><BookOpen size={18} /></span><strong>{course.status === 'settled' ? 'Đã hoàn tất' : 'Đang học'}</strong></div><h2>{course.title}</h2><p className="student-muted">{course.subject || 'Toán học'} · Lớp {course.grade || '12'} · {course.teacherName || 'Giáo viên'}</p><p className="student-course-desc">{course.description || 'Chưa có mô tả.'}</p><p className="student-muted">Bắt đầu {fmtDate(course.startDate)} · Đăng ký {fmtDate(course.enrolledAt)}</p>{course.scheduleJson && <p className="student-muted" style={{ whiteSpace: 'pre-wrap' }}>{scheduleText(course.scheduleJson)}</p>}<div className="student-header-actions"><button type="button" className="cm-btn cm-btn-sm" onClick={() => void openDetail(course.courseId, course)}>Xem nội dung khóa học</button><button type="button" className="cm-btn cm-btn-sm" aria-expanded={!!gradesOpen[course.courseId]} onClick={() => void toggleGrades(course.courseId)}>Bảng điểm</button></div>{gradesOpen[course.courseId] && <section aria-label={`Bảng điểm ${course.title}`} className="student-surface"><h3>Kết quả bài tập</h3>{gradesLoading === course.courseId ? <p role="status">Đang tải kết quả…</p> : !grades[course.courseId]?.length ? <p className="student-muted">Chưa có bài tập được chấm điểm.</p> : <ul>{grades[course.courseId].map(grade => <li key={grade.assignmentId}><strong>{grade.assignmentTitle}:</strong> {grade.score}/{grade.maxScore}{grade.gradedAt && <span className="student-muted"> · {fmtDate(grade.gradedAt)}</span>}{grade.feedback && <p>{grade.feedback}</p>}</li>)}</ul>}</section>}</article>)}</div>)}
@@ -247,6 +247,8 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
               <p className="student-muted">{course.subject || 'Toán học'} · Lớp {course.grade || '12'}</p>
               <p className="student-course-desc">{course.description || 'Chưa có mô tả.'}</p>
               <p className="student-muted">Giáo viên: {course.teacherName || 'Giáo viên'} · Bắt đầu {fmtDate(course.startDate)}</p>
+              {course.endDate && <p className="student-muted">Kết thúc {fmtDate(course.endDate)}</p>}
+              {course.scheduleJson && <p className="student-muted" style={{ whiteSpace: 'pre-wrap' }}>{scheduleText(course.scheduleJson)}</p>}
               <p className="student-muted">{course.enrolledCount ?? 0}{course.maxStudents ? ` / ${course.maxStudents}` : ''} học viên</p>
               {(enrollmentClosed(course) || courseIsFull(course)) && <p className="student-muted">{enrollmentClosed(course) ? 'Đã kết thúc, không nhận đăng ký mới.' : 'Đã đủ sĩ số.'}</p>}
               <button

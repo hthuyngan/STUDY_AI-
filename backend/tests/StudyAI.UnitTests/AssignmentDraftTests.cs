@@ -141,10 +141,12 @@ public class AssignmentDraftTests
             new Assignment { Id = "assignment-draft", CourseId = "course-one", Title = "Bản nháp", Status = "draft", DueDate = DateTimeOffset.UtcNow.AddDays(1) });
         db.TeacherExams.AddRange(
             new TeacherExam { Id = "exam-one", CourseId = "course-one", TeacherId = "teacher", Title = "Kiểm tra", Status = "published", SourceAssessmentId = "assessment-released", PublishResults = true },
+            new TeacherExam { Id = "exam-shared", CourseId = "course-one", TeacherId = "teacher", Title = "Đề dùng chung mẫu", Status = "closed", SourceAssessmentId = "assessment-released", PublishResults = true },
             new TeacherExam { Id = "exam-hidden", CourseId = "course-one", TeacherId = "teacher", Title = "Chưa công bố", Status = "published", SourceAssessmentId = "assessment-hidden", PublishResults = false },
             new TeacherExam { Id = "exam-draft", CourseId = "course-one", TeacherId = "teacher", Title = "Bản nháp", Status = "draft" });
         db.AssessmentAttempts.AddRange(
-            new AssessmentAttempt { Id = "attempt-released", UserId = "learner", AssessmentId = "assessment-released", CompletedAt = DateTimeOffset.UtcNow, CompletionStatus = "completed", ScoreRaw = 8, ScoreMax = 10, AttemptNumber = 1 },
+            new AssessmentAttempt { Id = "attempt-released", UserId = "learner", AssessmentId = "assessment-released", CompletedAt = DateTimeOffset.UtcNow, CompletionStatus = "completed", ScoreRaw = 8, ScoreMax = 10, AttemptNumber = 1, SuspendDataJson = "{\"teacherExamId\":\"exam-one\"}" },
+            new AssessmentAttempt { Id = "self-study", UserId = "learner", AssessmentId = "assessment-released", CompletedAt = DateTimeOffset.UtcNow, CompletionStatus = "completed", ScoreRaw = 7, ScoreMax = 10 },
             new AssessmentAttempt { Id = "attempt-hidden", UserId = "learner", AssessmentId = "assessment-hidden", CompletedAt = DateTimeOffset.UtcNow, CompletionStatus = "completed", ScoreRaw = 9, ScoreMax = 10 },
             new AssessmentAttempt { Id = "attempt-other-learner", UserId = "other-learner", AssessmentId = "assessment-released", CompletedAt = DateTimeOffset.UtcNow, CompletionStatus = "completed", ScoreRaw = 10, ScoreMax = 10 });
         await db.SaveChangesAsync();
