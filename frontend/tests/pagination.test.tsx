@@ -232,7 +232,11 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     fireEvent.change(screen.getByLabelText('Lọc theo khóa học'), { target: { value: 'course-1' } })
     await waitFor(() => {
       expect(contentMocks.contentRequest).toHaveBeenCalledWith(
-        expect.stringContaining('page=1&pageSize=20&status=non-archived&classroomId=course-1'),
+        expect.stringContaining('page=1&pageSize=20&status=non-archived&courseId=course-1'),
+        expect.anything(),
+      )
+      expect(contentMocks.contentRequest).toHaveBeenCalledWith(
+        expect.stringContaining('/api/v1/teacher/workspace/exams?page=1&pageSize=20&courseId=course-1'),
         expect.anything(),
       )
     })

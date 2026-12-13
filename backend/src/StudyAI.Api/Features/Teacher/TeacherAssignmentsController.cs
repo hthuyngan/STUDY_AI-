@@ -21,6 +21,7 @@ public class TeacherAssignmentsController : ControllerBase
     [HttpGet("api/v1/assignments")]
     public async Task<IActionResult> ListAssignments(
         [FromQuery] string? classroomId = null,
+        [FromQuery] string? courseId = null,
         [FromQuery] string? status = null,
         [FromQuery] string? search = null,
         [FromQuery] int? page = null,
@@ -29,15 +30,18 @@ public class TeacherAssignmentsController : ControllerBase
     {
         try
         {
+            if (!string.IsNullOrWhiteSpace(classroomId) && !string.IsNullOrWhiteSpace(courseId))
+                return BadRequest(new { code = "single_scope_required", detail = "Chỉ truyền một phạm vi khóa học." });
+            var scopeId = courseId ?? classroomId;
             if (page.HasValue || pageSize.HasValue)
             {
                 var paged = await _assignmentsService.ListAssignmentsPagedAsync(
-                    CurrentUserId, CurrentUserRole, classroomId, status, search,
+                    CurrentUserId, CurrentUserRole, scopeId, status, search,
                     page ?? 1, pageSize ?? 20, cancellationToken);
                 return Ok(paged);
             }
 
-            var result = await _assignmentsService.ListAssignmentsAsync(CurrentUserId, CurrentUserRole, classroomId, cancellationToken);
+            var result = await _assignmentsService.ListAssignmentsAsync(CurrentUserId, CurrentUserRole, scopeId, cancellationToken);
             return Ok(result);
         }
         catch (UnauthorizedException) { return Unauthorized(); }

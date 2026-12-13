@@ -30,17 +30,21 @@ public class TeacherWorkspaceController : ControllerBase
     [Authorize(Roles = "teacher,admin")]
     public async Task<IActionResult> GetExams(
         [FromQuery] string? classroomId = null,
+        [FromQuery] string? courseId = null,
         [FromQuery] string? status = null,
         [FromQuery] string? search = null,
         [FromQuery] int? page = null,
         [FromQuery] int? pageSize = null,
         CancellationToken ct = default)
     {
+        if (!string.IsNullOrWhiteSpace(classroomId) && !string.IsNullOrWhiteSpace(courseId))
+            return BadRequest(new { code = "single_scope_required", detail = "Chỉ truyền một phạm vi khóa học." });
+        var scopeId = courseId ?? classroomId;
         if (page.HasValue || pageSize.HasValue)
         {
-            return Ok(await _service.GetExamsPagedAsync(CurrentUserId, IsAdmin, classroomId, status, search, page ?? 1, pageSize ?? 20, ct));
+            return Ok(await _service.GetExamsPagedAsync(CurrentUserId, IsAdmin, scopeId, status, search, page ?? 1, pageSize ?? 20, ct));
         }
-        return Ok(await _service.GetExamsAsync(CurrentUserId, IsAdmin, classroomId, ct));
+        return Ok(await _service.GetExamsAsync(CurrentUserId, IsAdmin, scopeId, ct));
     }
 
     [HttpPost("exams")]

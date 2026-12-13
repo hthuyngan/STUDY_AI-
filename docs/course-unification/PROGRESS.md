@@ -14,6 +14,11 @@ Starting checkpoint for this continuation: `53c342e` (pushed; SePay readiness an
 - Verification: targeted Course/classroom-scope group PASS (54/54); full backend unit suite PASS (502/502; EF InMemory unit tests only). One stale Classroom fixture was migrated to a Course enrollment after the test correctly surfaced the new policy. No SQL Server or database was accessed.
 - Continue P00–P14 implementation and milestone regression; SQL Integration/migration, SePay Sandbox and authenticated four-role Browser QA remain open.
 
+## Course-scoped API consumers — 2026-12-13
+
+- Teacher assignment and exam list APIs now accept explicit `courseId`, reject requests that mix `courseId` and legacy `classroomId`, and retain the old query alias for compatibility. Teacher assignment workspace now sends Course scope explicitly.
+- Verification: backend unit suite PASS (502/502; EF InMemory only); frontend typecheck PASS, Vitest PASS (30/30), lint PASS with 5 existing warnings, production build PASS with existing large-chunk warning. No SQL Server/database access.
+
 ## Course workflows, Content Manager, and payment hardening — 2026-12-13
 
 - Synchronized `origin/feature/unified-course-content-management` and confirmed remote tip `85188d3` is included in the local history. Current implementation continues from the merged branch tip without replacing workspace artifacts.

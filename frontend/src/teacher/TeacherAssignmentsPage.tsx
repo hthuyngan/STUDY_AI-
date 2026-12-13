@@ -104,14 +104,14 @@ export default function TeacherAssignmentsPage() {
         pageSize: String(pageSize),
         status: statusFilter === 'all' ? 'non-archived' : statusFilter,
       })
-      if (classFilter !== 'all') aParams.set('classroomId', classFilter)
+      if (classFilter !== 'all') aParams.set('courseId', classFilter)
       if (debouncedSearch) aParams.set('search', debouncedSearch)
 
       const eParams = new URLSearchParams({
         page: String(examPage),
         pageSize: String(pageSize),
       })
-      if (classFilter !== 'all') eParams.set('classroomId', classFilter)
+      if (classFilter !== 'all') eParams.set('courseId', classFilter)
       if (statusFilter !== 'all') eParams.set('status', statusFilter)
       if (debouncedSearch) eParams.set('search', debouncedSearch)
 
