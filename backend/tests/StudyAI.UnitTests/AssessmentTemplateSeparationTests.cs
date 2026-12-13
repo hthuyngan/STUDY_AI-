@@ -322,6 +322,14 @@ public class AssessmentTemplateSeparationTests
         Assert.Equal("course_owned", courseExam.CourseId);
         Assert.Null((await db.TeacherExams.SingleAsync(e => e.Id == courseExam.Id)).ClassroomId);
         Assert.Equal("Toán 12 - Khóa", courseExam.ScopeName);
+        db.TeacherExams.Add(new TeacherExam
+        {
+            Id = "stale-owner-exam", CourseId = "course_owned", TeacherId = "t_other",
+            SourceAssessmentId = tCur.Id, Title = "Đề có owner cũ", Status = "draft"
+        });
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<ForbiddenException>(() => teacherSvc.UpdateExamStatusAsync(
+            "stale-owner-exam", new UpdateTeacherExamStatusRequestDto { Status = "published" }, "t_other", isAdmin: false));
         await Assert.ThrowsAsync<ForbiddenException>(() => teacherSvc.CreateExamAsync(new CreateTeacherExamRequestDto
         {
             CourseId = "course_foreign", SourceAssessmentId = tCur.Id, Title = "Không được phép"

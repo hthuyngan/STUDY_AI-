@@ -226,8 +226,12 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             ?? throw new NotFoundException("Không tìm thấy đề kiểm tra.");
         if (entity.CourseId is null)
             throw new CourseScopeRequiredException("Đề Classroom lịch sử chỉ đọc; đề mới phải thuộc một khóa học.");
-        if (!isAdmin && entity.TeacherId != teacherUserId)
-            throw new ForbiddenException("Bạn không có quyền chỉnh sửa đề kiểm tra của lớp khác.");
+        if (!isAdmin)
+        {
+            var ownsCourse = await _db.TeacherCourses.AnyAsync(c => c.Id == entity.CourseId && c.TeacherId == teacherUserId, ct);
+            if (!ownsCourse)
+                throw new ForbiddenException("Bạn không có quyền chỉnh sửa đề kiểm tra của khóa học này.");
+        }
 
         var nextStatus = (req.Status ?? string.Empty).Trim().ToLowerInvariant();
         if (!AllowedExamStatuses.Contains(nextStatus))
