@@ -14,11 +14,6 @@ public class StudentMistakeItemDto
     public string LastAttemptAt { get; set; } = string.Empty;
 }
 
-public class JoinClassroomRequestDto
-{
-    public string Code { get; set; } = string.Empty;
-}
-
 public class LearnerClassroomSummaryDto
 {
     public string Id { get; set; } = string.Empty;

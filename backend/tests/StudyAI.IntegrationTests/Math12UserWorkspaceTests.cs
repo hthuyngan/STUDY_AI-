@@ -36,7 +36,7 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
     }
 
     [Fact]
-    public async Task Learner_JoinClassroomByCode_And_Mistakes_WorkWithOwnership()
+    public async Task LegacyClassroomReadIsPreserved_JoinByCodeIsRetired_And_MistakesWorkWithOwnership()
     {
         var (student1Id, student1Token) = await RegisterLearnerAsync("stu1");
         var (_, student2Token) = await RegisterLearnerAsync("stu2");
@@ -68,6 +68,7 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
                 Status = "active"
             };
             db.Classrooms.Add(cls);
+            db.ClassroomStudents.Add(new ClassroomStudent { Id = $"legacy-membership-{Guid.NewGuid():N}", ClassroomId = cls.Id, StudentId = student1Id });
             db.ClassroomAnnouncements.Add(new ClassroomAnnouncement
             {
                 Id = $"ann-{Guid.NewGuid():N}",
@@ -80,15 +81,16 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
             await db.SaveChangesAsync();
         }
 
-        // Student 1 joins by code
+        // Legacy memberships remain readable, but the old join-by-code write path is retired.
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", student1Token);
         var joinResp = await _client.PostAsync("/api/v1/learner/workspace/classrooms/join", new StringContent(
-            JsonSerializer.Serialize(new JoinClassroomRequestDto { Code = code }),
+            JsonSerializer.Serialize(new { code }),
             Encoding.UTF8,
             "application/json"));
-        var joinBody = await joinResp.Content.ReadAsStringAsync();
-        Assert.True(joinResp.StatusCode == HttpStatusCode.OK, $"Expected 200 OK, got {(int)joinResp.StatusCode}: {joinBody}");
-        var joined = JsonSerializer.Deserialize<LearnerClassroomSummaryDto>(joinBody, JsonOpts)!;
+        Assert.Equal(HttpStatusCode.Gone, joinResp.StatusCode);
+        var student1Classes = JsonSerializer.Deserialize<List<LearnerClassroomSummaryDto>>(
+            await (await _client.GetAsync("/api/v1/learner/workspace/classrooms")).Content.ReadAsStringAsync(), JsonOpts)!;
+        var joined = Assert.Single(student1Classes);
         Assert.Equal("12A2 Toán", joined.Name);
         Assert.Single(joined.Announcements);
 
@@ -235,7 +237,18 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
-            var anyLesson = await db.ContentLessons.Include(l => l.Chapter).FirstAsync();
+            var existingLesson = await db.ContentLessons.Include(lesson => lesson.Chapter).FirstAsync();
+            var anyLesson = new ContentLesson
+            {
+                Id = $"les-r07-{Guid.NewGuid():N}",
+                ChapterId = existingLesson.ChapterId,
+                Title = "Bài kiểm tra R07",
+                Slug = $"r07-{Guid.NewGuid():N}",
+                OrderIndex = int.MaxValue,
+                Status = "published",
+                AuthorId = existingLesson.AuthorId
+            };
+            db.ContentLessons.Add(anyLesson);
             if (anyLesson.Chapter != null)
             {
                 anyLesson.Chapter.Status = "published";
@@ -355,23 +368,34 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
             Assert.Equal("failed", pDoc.RootElement.GetProperty("successStatus").GetString());
         }
 
-        // Invalid short join code returns 400 BadRequest
+        // Even invalid payloads cannot use the retired membership write route.
         var badJoin = await _client.PostAsync("/api/v1/learner/workspace/classrooms/join", new StringContent(
-            JsonSerializer.Serialize(new JoinClassroomRequestDto { Code = "AB" }), Encoding.UTF8, "application/json"));
-        Assert.Equal(HttpStatusCode.BadRequest, badJoin.StatusCode);
+            JsonSerializer.Serialize(new { code = "AB" }), Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.Gone, badJoin.StatusCode);
 
         // SYS-03 (R2): Targeted ContentAssessment scopes strictly to AssessmentId (does not leak other LessonId questions)
         var targetedAsmId = $"asm-sys03-{Guid.NewGuid():N}";
         var targetedQId = $"q-sys03-tf-{Guid.NewGuid():N}";
         var shortQId = $"q-sys03-sa-{Guid.NewGuid():N}";
+        var targetedLessonId = $"les-sys03-{Guid.NewGuid():N}";
         using (var scope = _factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
-            var anyLesson = await db.ContentLessons.FirstAsync();
+            var anyLesson = await db.ContentLessons.FirstAsync(lesson => lesson.Id == authLesId);
+            db.ContentLessons.Add(new ContentLesson
+            {
+                Id = targetedLessonId,
+                ChapterId = anyLesson.ChapterId,
+                Title = "Bài kiểm tra mục tiêu SYS-03",
+                Slug = $"sys03-{Guid.NewGuid():N}",
+                OrderIndex = int.MaxValue - 1,
+                Status = "published",
+                AuthorId = anyLesson.AuthorId
+            });
             db.ContentAssessments.Add(new ContentAssessment
             {
                 Id = targetedAsmId,
-                LessonId = authLesId,
+                LessonId = targetedLessonId,
                 Title = "Đề kiểm tra mục tiêu SYS-03",
                 Status = "published",
                 PassScore = 50
@@ -381,7 +405,7 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
                 {
                     Id = targetedQId,
                     AssessmentId = targetedAsmId,
-                    LessonId = authLesId,
+                    LessonId = targetedLessonId,
                     SubjectId = authSubjId,
                     ChapterId = anyLesson.ChapterId,
                     Type = "true-false-group",
@@ -394,7 +418,7 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
                 {
                     Id = shortQId,
                     AssessmentId = targetedAsmId,
-                    LessonId = authLesId,
+                    LessonId = targetedLessonId,
                     SubjectId = authSubjId,
                     ChapterId = anyLesson.ChapterId,
                     Type = "short-answer",
@@ -433,7 +457,7 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
         var leakPayload = new
         {
             assessmentId = targetedAsmId,
-            lessonId = authLesId,
+            lessonId = targetedLessonId,
             subjectId = authSubjId,
             responses = new Dictionary<string, object>
             {
@@ -447,7 +471,7 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
         var validTargetedPayload = new
         {
             assessmentId = targetedAsmId,
-            lessonId = authLesId,
+            lessonId = targetedLessonId,
             subjectId = authSubjId
         };
         var targetedResp = await _client.PostAsync("/api/v1/me/assessment-attempts", new StringContent(JsonSerializer.Serialize(validTargetedPayload), Encoding.UTF8, "application/json"));
@@ -496,7 +520,7 @@ public class Math12UserWorkspaceTests : IClassFixture<StudyAIApiFixture>
         var multiShortPayload = new
         {
             assessmentId = targetedAsmId,
-            lessonId = authLesId,
+            lessonId = targetedLessonId,
             subjectId = authSubjId
         };
         var multiShortResp = await _client.PostAsync("/api/v1/me/assessment-attempts", new StringContent(JsonSerializer.Serialize(multiShortPayload), Encoding.UTF8, "application/json"));

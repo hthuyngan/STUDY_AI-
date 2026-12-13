@@ -134,51 +134,6 @@ public class StudentWorkspaceService : IStudentWorkspaceService
         return null;
     }
 
-    public async Task<LearnerClassroomSummaryDto> JoinClassroomByCodeAsync(string userId, string code, CancellationToken ct = default)
-    {
-        if (string.IsNullOrWhiteSpace(userId))
-            throw new UnauthorizedException();
-        if (string.IsNullOrWhiteSpace(code))
-            throw new ValidationException("Code", "Mã lớp học không được để trống.");
-
-        var normalized = code.Trim();
-        if (normalized.Length < 4 || normalized.Length > 32)
-            throw new ValidationException("Code", "Mã lớp học phải có độ dài từ 4 đến 32 ký tự.");
-
-        var cls = await _db.Classrooms.FirstOrDefaultAsync(c => c.Code == normalized && c.Status == "active", ct)
-            ?? throw new NotFoundException("Không tìm thấy lớp học với mã này hoặc lớp đã đóng.");
-
-        if (!string.IsNullOrWhiteSpace(cls.Grade) && !string.Equals(cls.Grade.Trim(), "12", StringComparison.OrdinalIgnoreCase))
-            throw new ValidationException("Code", "Lớp học này không thuộc phạm vi Toán lớp 12.");
-
-        var existing = await _db.ClassroomStudents.FirstOrDefaultAsync(cs => cs.ClassroomId == cls.Id && cs.StudentId == userId, ct);
-        if (existing == null)
-        {
-            existing = new ClassroomStudent
-            {
-                Id = $"cs-{Guid.NewGuid():N}"[..12],
-                ClassroomId = cls.Id,
-                StudentId = userId,
-                EnrolledAt = DateTimeOffset.UtcNow
-            };
-            _db.ClassroomStudents.Add(existing);
-            try
-            {
-                await _db.SaveChangesAsync(ct);
-            }
-            catch (DbUpdateException)
-            {
-                // Concurrent join race: detach failed insert and re-read existing membership
-                _db.Entry(existing).State = EntityState.Detached;
-                existing = await _db.ClassroomStudents.AsNoTracking()
-                    .FirstOrDefaultAsync(cs => cs.ClassroomId == cls.Id && cs.StudentId == userId, ct)
-                    ?? throw new InvalidOperationException("Không thể ghi nhận tham gia lớp học.");
-            }
-        }
-
-        return await BuildClassroomSummaryAsync(cls, existing.EnrolledAt, ct);
-    }
-
     public async Task<List<LearnerClassroomSummaryDto>> GetMyClassroomsAsync(string userId, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(userId))
