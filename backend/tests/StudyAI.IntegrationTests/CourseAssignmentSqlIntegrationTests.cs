@@ -172,9 +172,11 @@ public sealed class CourseAssignmentSqlIntegrationTests(StudyAIApiFixture fixtur
         var staleId = $"exam-stale-teacher-{suffix}";
         var courseId = $"exam-course-{suffix}";
         var examId = $"exam-course-result-{suffix}";
+        var learnerId = $"exam-course-learner-{suffix}";
         db.Users.AddRange(
             new StudyAI.Models.User { Id = ownerId, Role = "teacher", Email = $"{ownerId}@example.test" },
-            new StudyAI.Models.User { Id = staleId, Role = "teacher", Email = $"{staleId}@example.test" });
+            new StudyAI.Models.User { Id = staleId, Role = "teacher", Email = $"{staleId}@example.test" },
+            new StudyAI.Models.User { Id = learnerId, Role = "learner", Email = $"{learnerId}@example.test" });
         db.Classrooms.Add(new StudyAI.Models.Classroom { Id = $"legacy-{suffix}", TeacherId = staleId, Name = "Legacy class" });
         db.TeacherCourses.Add(new StudyAI.Models.TeacherCourse { Id = courseId, TeacherId = ownerId, Title = "Course exam", Status = "approved" });
         db.ContentAssessments.Add(new StudyAI.Models.ContentAssessment { Id = $"source-{suffix}", Title = "Course assessment", Status = "published" });
@@ -183,12 +185,17 @@ public sealed class CourseAssignmentSqlIntegrationTests(StudyAIApiFixture fixtur
             Id = examId, CourseId = courseId, ClassroomId = $"legacy-{suffix}", TeacherId = staleId,
             SourceAssessmentId = $"source-{suffix}", Title = "Course test", Status = "published"
         });
+        db.AssessmentAttempts.AddRange(
+            new StudyAI.Models.AssessmentAttempt { Id = $"exam-complete-{suffix}", UserId = learnerId, AssessmentId = $"source-{suffix}", CompletionStatus = "completed", SuspendDataJson = $"{{\"teacherExamId\":\"{examId}\"}}" },
+            new StudyAI.Models.AssessmentAttempt { Id = $"exam-progress-{suffix}", UserId = learnerId, AssessmentId = $"source-{suffix}", CompletionStatus = "in_progress", SuspendDataJson = $"{{\"teacherExamId\":\"{examId}\"}}" });
         await db.SaveChangesAsync();
 
         var service = new TeacherExamResultsService(db);
         var allowed = await service.ListAsync(examId, ownerId, false, default);
         Assert.True(allowed.Found);
         Assert.False(allowed.Forbidden);
+        var results = Assert.IsAssignableFrom<IEnumerable<object>>(allowed.Items);
+        Assert.Single(results);
         var denied = await service.ListAsync(examId, staleId, false, default);
         Assert.True(denied.Found);
         Assert.True(denied.Forbidden);

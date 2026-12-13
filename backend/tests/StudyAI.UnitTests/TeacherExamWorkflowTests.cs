@@ -37,6 +37,18 @@ public sealed class TeacherExamWorkflowTests
             SuspendDataJson = "{\"teacherExamId\":\"texam-1\"}",
             StartedAt = DateTimeOffset.UtcNow
         });
+        db.AssessmentAttempts.Add(new AssessmentAttempt
+        {
+            Id = "att-in-progress",
+            AssessmentId = "asm-1",
+            UserId = "student-1",
+            CompletionStatus = "in_progress",
+            ScoreScaled = 0,
+            ScoreRaw = 0,
+            ScoreMax = 20,
+            SuspendDataJson = "{\"teacherExamId\":\"texam-1\"}",
+            StartedAt = DateTimeOffset.UtcNow
+        });
         await db.SaveChangesAsync();
 
         var service = new TeacherExamResultsService(db);

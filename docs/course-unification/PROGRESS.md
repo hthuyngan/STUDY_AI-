@@ -173,3 +173,10 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - The shared `StudyAIApiFixture` remains fail-closed: it validates caller-provided `StudyAIDb_Clean_{GUID}` databases, or creates a fresh ownership-manifest/token tracked `StudyAIDb_Clean_{GUID}`, validates the resolved configuration and DbContext connection, and only then migrates. Its owned-database cleanup remains unchanged.
 - Verification: targeted SQL Server integration filter for `FinancialLifecycleIntegrationTests` and `FinancialConcurrencyIntegrationTests` PASS (6/6, 0 skipped), including webhook/lifecycle and concurrent financial transaction cases. No `StudyAIDb`, legacy/unknown database, live payment, or real-money transaction was used. Existing NU1903 package advisory and unrelated CS8602 warning remain.
 - This is a test harness alignment fix; it does not close M03. Full financial/security regression and SePay provider sandbox verification remain outstanding.
+
+## Course exam result list completion filter — 2026-12-13
+
+- Teacher Course exam results now list completed attempts only; in-progress attempts no longer appear as learner results. Course ownership remains authoritative when an exam retains legacy Classroom/teacher fields, and the existing student-side publish-results gate remains unchanged.
+- Added regression assertions for completed versus in-progress attempts to the unit and Course-owned SQL Server tests.
+- Verification: `TeacherExamWorkflowTests` PASS (2/2); `CourseExamResultsAuthorizationUsesPersistedCourseOwnerOnSqlServer` PASS (1/1) on fixture-owned and DatabaseSafetyGuard-asserted `StudyAIDb_Clean_{GUID}`. No unrelated/protected DB accessed, no test skipped. Existing NU1903 and unrelated CS8602 warnings remain.
+- Remaining Course-only result aggregation, schedule/test UX, M01/M02/M04 and final acceptance remain open; this change does not claim milestone completion.

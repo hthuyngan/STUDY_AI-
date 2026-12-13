@@ -23,7 +23,8 @@ public sealed class TeacherExamResultsService(StudyAIDbContext db) : ITeacherExa
             if (ownerId is null || ownerId != actorId) return (true, true, null);
         }
         var attempts = await db.AssessmentAttempts.AsNoTracking()
-            .Where(a => a.AssessmentId == exam.SourceAssessmentId && a.SuspendDataJson != null && a.SuspendDataJson.Contains(examId))
+            .Where(a => a.AssessmentId == exam.SourceAssessmentId && a.CompletionStatus == "completed" &&
+                a.SuspendDataJson != null && a.SuspendDataJson.Contains(examId))
             .OrderByDescending(a => a.StartedAt).ToListAsync(ct);
         var items = attempts.Where(a => JsonNode.Parse(a.SuspendDataJson!)?["teacherExamId"]?.GetValue<string>() == examId)
             .Select(a => new
