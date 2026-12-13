@@ -120,4 +120,41 @@ public sealed class CourseAssignmentSqlIntegrationTests(StudyAIApiFixture fixtur
         await Assert.ThrowsAsync<StudyAI.Common.Exceptions.ForbiddenException>(() =>
             service.CreateCourseAssignmentAsync(teacherId, "teacher", foreignCourseId, new CreateAssignmentRequestDto { Title = "Denied" }));
     }
+
+    [Fact]
+    public async Task StudentCourseGradesAreEnrollmentScopedAndPersistedOnSqlServer()
+    {
+        using var scope = fixture.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+        DatabaseSafetyGuard.EnsureSafeTestDatabase(db.Database.GetConnectionString(), nameof(CourseAssignmentSqlIntegrationTests));
+        Assert.Matches("^StudyAIDb_Clean_(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$", db.Database.GetDbConnection().Database);
+
+        var suffix = Guid.NewGuid().ToString("N");
+        var learnerId = $"grades-learner-{suffix}";
+        var legacyLearnerId = $"grades-legacy-{suffix}";
+        var teacherId = $"grades-teacher-{suffix}";
+        var courseId = $"grades-course-{suffix}";
+        var classroomId = $"grades-class-{suffix}";
+        var assignmentId = $"grades-assignment-{suffix}";
+        db.Users.AddRange(
+            new StudyAI.Models.User { Id = learnerId, Role = "learner", Email = $"{learnerId}@example.test" },
+            new StudyAI.Models.User { Id = legacyLearnerId, Role = "learner", Email = $"{legacyLearnerId}@example.test" },
+            new StudyAI.Models.User { Id = teacherId, Role = "teacher", Email = $"{teacherId}@example.test" });
+        db.Classrooms.Add(new StudyAI.Models.Classroom { Id = classroomId, TeacherId = teacherId, Name = "Legacy class" });
+        db.ClassroomStudents.Add(new StudyAI.Models.ClassroomStudent { Id = $"grades-membership-{suffix}", ClassroomId = classroomId, StudentId = legacyLearnerId });
+        db.TeacherCourses.Add(new StudyAI.Models.TeacherCourse { Id = courseId, TeacherId = teacherId, Title = "Course grades", Status = "approved" });
+        db.CourseEnrollments.Add(new StudyAI.Models.CourseEnrollment { CourseId = courseId, StudentId = learnerId, TeacherId = teacherId, Status = "active" });
+        db.Assignments.Add(new StudyAI.Models.Assignment { Id = assignmentId, CourseId = courseId, ClassroomId = classroomId, CreatedByTeacherId = teacherId, Title = "Graded course work", MaxScore = 10 });
+        db.AssignmentSubmissions.Add(new StudyAI.Models.AssignmentSubmission { Id = $"grades-submission-{suffix}", AssignmentId = assignmentId, StudentId = learnerId, Content = "Answer", Status = "graded", Score = 8, Feedback = "Good" });
+        await db.SaveChangesAsync();
+
+        var service = new TeacherSubmissionsService(db, scope.ServiceProvider.GetRequiredService<IAuditWriter>(),
+            scope.ServiceProvider.GetRequiredService<IClock>(), new IdGenerator());
+        var result = await service.GetMyCourseGradesAsync(learnerId, courseId);
+
+        var grade = Assert.Single(result);
+        Assert.Equal(assignmentId, grade.AssignmentId);
+        Assert.Equal(8, grade.Score);
+        await Assert.ThrowsAsync<StudyAI.Common.Exceptions.NotFoundException>(() => service.GetMyCourseGradesAsync(legacyLearnerId, courseId));
+    }
 }

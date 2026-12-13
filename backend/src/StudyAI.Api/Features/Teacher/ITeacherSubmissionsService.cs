@@ -41,6 +41,8 @@ public class TeacherGradeListItemDto
     public string? Feedback { get; set; }
 }
 
+public sealed record StudentCourseGradeDto(string AssignmentId, string AssignmentTitle, double Score, double MaxScore, string? Feedback, DateTimeOffset? GradedAt);
+
 public interface ITeacherSubmissionsService
 {
     Task<SubmissionDto> SubmitAssignmentAsync(string userId, string userRole, string assignmentId, CreateSubmissionRequestDto dto, CancellationToken cancellationToken = default);
@@ -49,4 +51,5 @@ public interface ITeacherSubmissionsService
     Task<SubmissionDto> GradeSubmissionAsync(string userId, string userRole, string assignmentId, string submissionId, GradeSubmissionRequestDto dto, CancellationToken cancellationToken = default);
     Task<List<TeacherSubmissionListItemDto>> GetTeacherSubmissionsAsync(string userId, string userRole, string? classId = null, string? assignmentId = null, string? status = null, CancellationToken cancellationToken = default);
     Task<List<TeacherGradeListItemDto>> GetGradesAsync(string userId, string userRole, string? classId = null, string? assignmentId = null, CancellationToken cancellationToken = default);
+    Task<List<StudentCourseGradeDto>> GetMyCourseGradesAsync(string userId, string courseId, CancellationToken cancellationToken = default);
 }

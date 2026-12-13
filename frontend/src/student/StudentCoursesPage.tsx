@@ -26,6 +26,7 @@ type Enrollment = Pick<Course, 'title' | 'description' | 'subject' | 'grade' | '
   tuitionVnd: number
   enrolledAt: string
 }
+type CourseGrade = { assignmentId: string; assignmentTitle: string; score: number; maxScore: number; feedback?: string | null; gradedAt?: string | null }
 
 const fmtDate = (value?: string | null) =>
   value && Number.isFinite(Date.parse(value))
@@ -46,6 +47,9 @@ export default function StudentCoursesPage({ initialTab = 'discover' }: { initia
   const [tab, setTab] = useState<'discover' | 'mine'>(initialTab)
   const [enrollments, setEnrollments] = useState<Enrollment[]>([])
   const [enrollmentsLoading, setEnrollmentsLoading] = useState(false)
+  const [grades, setGrades] = useState<Record<string, CourseGrade[]>>({})
+  const [gradesOpen, setGradesOpen] = useState<Record<string, boolean>>({})
+  const [gradesLoading, setGradesLoading] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -79,6 +83,19 @@ export default function StudentCoursesPage({ initialTab = 'discover' }: { initia
   }, [])
 
   useEffect(() => { if (initialTab === 'mine') void loadEnrollments() }, [initialTab, loadEnrollments])
+
+  const toggleGrades = async (courseId: string) => {
+    if (gradesOpen[courseId]) { setGradesOpen(current => ({ ...current, [courseId]: false })); return }
+    setGradesOpen(current => ({ ...current, [courseId]: true }))
+    if (grades[courseId]) return
+    setGradesLoading(courseId)
+    try {
+      const result = await contentRequest<{ items: CourseGrade[] }>(`/api/v1/student/courses/${encodeURIComponent(courseId)}/grades`)
+      setGrades(current => ({ ...current, [courseId]: result.items }))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Không tải được kết quả học tập.')
+    } finally { setGradesLoading(null) }
+  }
 
   const openDetail = async (id: string) => {
     setDetailLoading(true)
@@ -133,7 +150,7 @@ export default function StudentCoursesPage({ initialTab = 'discover' }: { initia
         <button type="button" role="tab" aria-selected={tab === 'mine'} className={`cm-btn ${tab === 'mine' ? 'cm-btn-primary' : ''}`} onClick={() => { setTab('mine'); void loadEnrollments() }}>Khóa học của tôi</button>
       </div>
       {tab === 'mine' && error && <ErrorState message={error} retry={() => void loadEnrollments()} />}
-      {tab === 'mine' && (enrollmentsLoading ? <div className="student-surface student-loading" role="status">Đang tải khóa học đã đăng ký…</div> : !enrollments.length ? <div className="student-surface"><EmptyState icon={BookOpen} title="Bạn chưa đăng ký khóa học" description="Các khóa học đã thanh toán hoặc đăng ký thành công sẽ xuất hiện ở đây." /></div> : <div className="student-course-grid">{enrollments.map(course => <article className="student-surface student-course-card" key={course.enrollmentId}><div className="student-course-head"><span className="student-section-icon"><BookOpen size={18} /></span><strong>{course.status === 'settled' ? 'Đã hoàn tất' : 'Đang học'}</strong></div><h2>{course.title}</h2><p className="student-muted">{course.subject || 'Toán học'} · Lớp {course.grade || '12'} · {course.teacherName || 'Giáo viên'}</p><p className="student-course-desc">{course.description || 'Chưa có mô tả.'}</p><p className="student-muted">Bắt đầu {fmtDate(course.startDate)} · Đăng ký {fmtDate(course.enrolledAt)}</p><button type="button" className="cm-btn cm-btn-sm" onClick={() => void openDetail(course.courseId)}>Xem nội dung khóa học</button></article>)}</div>)}
+      {tab === 'mine' && (enrollmentsLoading ? <div className="student-surface student-loading" role="status">Đang tải khóa học đã đăng ký…</div> : !enrollments.length ? <div className="student-surface"><EmptyState icon={BookOpen} title="Bạn chưa đăng ký khóa học" description="Các khóa học đã thanh toán hoặc đăng ký thành công sẽ xuất hiện ở đây." /></div> : <div className="student-course-grid">{enrollments.map(course => <article className="student-surface student-course-card" key={course.enrollmentId}><div className="student-course-head"><span className="student-section-icon"><BookOpen size={18} /></span><strong>{course.status === 'settled' ? 'Đã hoàn tất' : 'Đang học'}</strong></div><h2>{course.title}</h2><p className="student-muted">{course.subject || 'Toán học'} · Lớp {course.grade || '12'} · {course.teacherName || 'Giáo viên'}</p><p className="student-course-desc">{course.description || 'Chưa có mô tả.'}</p><p className="student-muted">Bắt đầu {fmtDate(course.startDate)} · Đăng ký {fmtDate(course.enrolledAt)}</p><div className="student-header-actions"><button type="button" className="cm-btn cm-btn-sm" onClick={() => void openDetail(course.courseId)}>Xem nội dung khóa học</button><button type="button" className="cm-btn cm-btn-sm" aria-expanded={!!gradesOpen[course.courseId]} onClick={() => void toggleGrades(course.courseId)}>Bảng điểm</button></div>{gradesOpen[course.courseId] && <section aria-label={`Bảng điểm ${course.title}`} className="student-surface"><h3>Kết quả bài tập</h3>{gradesLoading === course.courseId ? <p role="status">Đang tải kết quả…</p> : !grades[course.courseId]?.length ? <p className="student-muted">Chưa có bài tập được chấm điểm.</p> : <ul>{grades[course.courseId].map(grade => <li key={grade.assignmentId}><strong>{grade.assignmentTitle}:</strong> {grade.score}/{grade.maxScore}{grade.gradedAt && <span className="student-muted"> · {fmtDate(grade.gradedAt)}</span>}{grade.feedback && <p>{grade.feedback}</p>}</li>)}</ul>}</section>}</article>)}</div>)}
       {tab === 'discover' && <>
       {error && <ErrorState message={error} retry={() => void load()} />}
       {loading && <div className="student-surface student-loading" role="status">Đang tải khóa học…</div>}

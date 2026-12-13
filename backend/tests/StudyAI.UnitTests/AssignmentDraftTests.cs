@@ -68,6 +68,34 @@ public class AssignmentDraftTests
     }
 
     [Fact]
+    public async Task StudentCourseGradesRequireEnrollmentAndReturnOnlyThatCoursesGradedWork()
+    {
+        var options = new DbContextOptionsBuilder<StudyAIDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new StudyAIDbContext(options);
+        db.TeacherCourses.AddRange(
+            new TeacherCourse { Id = "course-one", TeacherId = "teacher", Title = "Một", Status = "approved" },
+            new TeacherCourse { Id = "course-two", TeacherId = "teacher", Title = "Hai", Status = "approved" });
+        db.CourseEnrollments.Add(new CourseEnrollment { CourseId = "course-one", StudentId = "learner", TeacherId = "teacher", Status = "active" });
+        db.Assignments.AddRange(
+            new Assignment { Id = "assignment-one", CourseId = "course-one", Title = "Bài một", MaxScore = 20 },
+            new Assignment { Id = "assignment-two", CourseId = "course-two", Title = "Bài hai", MaxScore = 10 });
+        db.AssignmentSubmissions.AddRange(
+            new AssignmentSubmission { Id = "graded-one", AssignmentId = "assignment-one", StudentId = "learner", Status = "graded", Score = 17, Feedback = "Tốt" },
+            new AssignmentSubmission { Id = "graded-two", AssignmentId = "assignment-two", StudentId = "learner", Status = "graded", Score = 10 },
+            new AssignmentSubmission { Id = "ungraded", AssignmentId = "assignment-one", StudentId = "learner", Status = "submitted" });
+        await db.SaveChangesAsync();
+        var service = new TeacherSubmissionsService(db, new UnusedAuditWriter(), new SystemClock(), new IdGenerator());
+
+        var result = await service.GetMyCourseGradesAsync("learner", "course-one");
+
+        var grade = Assert.Single(result);
+        Assert.Equal("assignment-one", grade.AssignmentId);
+        Assert.Equal(17, grade.Score);
+        Assert.Equal("Tốt", grade.Feedback);
+        await Assert.ThrowsAsync<NotFoundException>(() => service.GetMyCourseGradesAsync("legacy-only-learner", "course-one"));
+    }
+
+    [Fact]
     public async Task CourseAssignmentManagementUsesCourseOwnerInsteadOfStaleCreatorOrClassroomLink()
     {
         var options = new DbContextOptionsBuilder<StudyAIDbContext>()

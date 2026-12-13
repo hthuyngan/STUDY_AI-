@@ -586,4 +586,22 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             Feedback = sub.Feedback
         }).ToList();
     }
+
+    public async Task<List<StudentCourseGradeDto>> GetMyCourseGradesAsync(
+        string userId,
+        string courseId,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(userId)) throw new UnauthorizedException();
+        var isEnrolled = await _db.CourseEnrollments.AsNoTracking().AnyAsync(e =>
+            e.StudentId == userId && e.CourseId == courseId && (e.Status == "active" || e.Status == "settled"), cancellationToken);
+        if (!isEnrolled) throw new NotFoundException("Không tìm thấy khóa học");
+
+        return await _db.AssignmentSubmissions.AsNoTracking()
+            .Where(s => s.StudentId == userId && s.Status == "graded" && s.Score.HasValue && s.Assignment != null && s.Assignment.CourseId == courseId)
+            .OrderByDescending(s => s.GradedAt ?? s.SubmittedAt)
+            .Select(s => new StudentCourseGradeDto(s.AssignmentId, s.Assignment!.Title, s.Score!.Value,
+                s.Assignment.MaxScore, s.Feedback, s.GradedAt))
+            .ToListAsync(cancellationToken);
+    }
 }
