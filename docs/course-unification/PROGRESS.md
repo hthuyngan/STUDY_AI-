@@ -344,6 +344,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 
 - Added accessible client-side Course catalog search over API-returned title, description, subject and teacher fields, with a match count and a clear recovery action when nothing matches. Search adapts to narrow screens and does not alter enrollment or API filtering.
 - Verification: relevant Course/teacher `pagination.test.tsx` regression PASS (14/14), frontend typecheck and targeted ESLint PASS. No API or database behavior changed.
+- Failed wallet refreshes now clear the previously displayed balance instead of reusing stale affordability information in Course discovery. When the current balance is unknown, the API remains authoritative at enrollment time.
+- Verification: focused Student Course wallet Vitest PASS (1/1), frontend typecheck and targeted ESLint PASS.
 
 ## Student Course grade retry state — 2026-12-13
 

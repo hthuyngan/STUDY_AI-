@@ -135,7 +135,7 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
         contentRequest<{ balanceVnd: number }>('/api/v1/wallet').catch(() => null),
       ])
       setItems(result.items)
-      if (wallet) setWalletBalance(wallet.balanceVnd)
+      setWalletBalance(wallet?.balanceVnd ?? null)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Không tải được khóa học.')
     } finally {
@@ -211,7 +211,7 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
       setSelected(detail)
       setSelectedIsEnrolled(!!enrollment)
       setSelectedEnrollmentStatus(enrollment?.status ?? null)
-      if (wallet) setWalletBalance(wallet.balanceVnd)
+      setWalletBalance(wallet?.balanceVnd ?? null)
       if (enrollment) await loadCourseWorkspace(id)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Không tải được chi tiết khóa học.')
@@ -246,7 +246,7 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
       await loadEnrollments()
       await load()
       const wallet = await contentRequest<{ balanceVnd: number }>('/api/v1/wallet').catch(() => null)
-      if (wallet) setWalletBalance(wallet.balanceVnd)
+      setWalletBalance(wallet?.balanceVnd ?? null)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Không thể đăng ký khóa học. Hãy kiểm tra số dư ví.')
     } finally {

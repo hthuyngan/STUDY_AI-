@@ -180,6 +180,27 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(screen.getByText('Hình học không gian')).toBeTruthy()
   })
 
+  it('Student Course detail never reuses a stale wallet balance after a failed wallet request', async () => {
+    let walletCalls = 0
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/student/courses') return { items: [{ id: 'course-1', title: 'Toán chuyên đề', description: '', subject: 'Toán', grade: '12', priceVnd: 100000 }] }
+      if (url === '/api/v1/wallet') {
+        walletCalls++
+        if (walletCalls === 1) return { balanceVnd: 0 }
+        throw new Error('Ví tạm thời không khả dụng')
+      }
+      if (url === '/api/v1/student/courses/enrolled') return { items: [] }
+      if (url === '/api/v1/student/courses/course-1') return { id: 'course-1', title: 'Toán chuyên đề', description: '', subject: 'Toán', grade: '12', priceVnd: 100000 }
+      return {}
+    })
+    render(<StudentCoursesPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem chi tiết' }))
+    await screen.findByRole('dialog')
+    expect(screen.queryByText(/Số dư ví/)).toBeNull()
+    const enrollButton = screen.getByRole('button', { name: 'Đăng ký và thanh toán bằng ví' })
+    expect(enrollButton).toHaveProperty('disabled', false)
+  })
+
   it('Student can retry a failed Course grade request without reloading course enrollment', async () => {
     let gradeRequests = 0
     contentMocks.contentRequest.mockImplementation(async (url: string) => {
