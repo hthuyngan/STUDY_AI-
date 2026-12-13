@@ -70,6 +70,7 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [selected, setSelected] = useState<Course | null>(null)
+  const [selectedIsEnrolled, setSelectedIsEnrolled] = useState(false)
   const [detailLoading, setDetailLoading] = useState(false)
   const [enrolling, setEnrolling] = useState(false)
   const [notice, setNotice] = useState('')
@@ -82,6 +83,8 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
   const [gradesLoading, setGradesLoading] = useState<string | null>(null)
   const [workspace, setWorkspace] = useState<CourseWorkspace | null>(null)
   const [workspaceLoading, setWorkspaceLoading] = useState(false)
+  const [workspaceError, setWorkspaceError] = useState('')
+  const [clockNow, setClockNow] = useState(() => Date.now())
   const courseDialogRef = useRef<HTMLElement>(null)
   const previousFocusRef = useRef<HTMLElement | null>(null)
 
@@ -107,6 +110,14 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [selected])
+
+  useEffect(() => {
+    if (!selected || !workspace) return
+    const refreshClock = () => setClockNow(Date.now())
+    refreshClock()
+    const timer = window.setInterval(refreshClock, 15_000)
+    return () => window.clearInterval(timer)
+  }, [selected, workspace])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -154,29 +165,42 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
     } finally { setGradesLoading(null) }
   }
 
+  const loadCourseWorkspace = async (courseId: string) => {
+    setWorkspaceLoading(true)
+    setWorkspaceError('')
+    try {
+      const result = await contentRequest<CourseWorkspace>(`/api/v1/student/courses/${encodeURIComponent(courseId)}/workspace`)
+      setWorkspace(result)
+    } catch (e) {
+      setWorkspaceError(e instanceof Error ? e.message : 'Không tải được nội dung khóa học.')
+    } finally {
+      setWorkspaceLoading(false)
+    }
+  }
+
   const openDetail = async (id: string, enrollment?: Enrollment) => {
     setDetailLoading(true)
     setError('')
     setWorkspace(null)
-    setWorkspaceLoading(!!enrollment)
+    setWorkspaceError('')
+    setWorkspaceLoading(false)
     try {
-      const [detail, wallet, courseWorkspace] = await Promise.all([
+      const [detail, wallet] = await Promise.all([
         contentRequest<Course>(`/api/v1/student/courses/${encodeURIComponent(id)}`).catch(error => {
           if (!enrollment) throw error
           return { id, title: enrollment.title, description: enrollment.description, subject: enrollment.subject, grade: enrollment.grade, priceVnd: enrollment.tuitionVnd, startDate: enrollment.startDate, teacherName: enrollment.teacherName } as Course
         }),
         contentRequest<{ balanceVnd: number }>('/api/v1/wallet').catch(() => null),
-        enrollment ? contentRequest<CourseWorkspace>(`/api/v1/student/courses/${encodeURIComponent(id)}/workspace`) : Promise.resolve(null),
       ])
       setNotice('')
       setSelected(detail)
-      setWorkspace(courseWorkspace)
+      setSelectedIsEnrolled(!!enrollment)
       if (wallet) setWalletBalance(wallet.balanceVnd)
+      if (enrollment) await loadCourseWorkspace(id)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Không tải được chi tiết khóa học.')
     } finally {
       setDetailLoading(false)
-      setWorkspaceLoading(false)
     }
   }
 
@@ -201,6 +225,7 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
     try {
       await contentRequest(`/api/v1/student/courses/${encodeURIComponent(selected.id)}/enroll`, { method: 'POST' })
       setNotice('Đăng ký thành công. Học phí được giữ an toàn đến khi khóa học hoàn thành.')
+      setSelectedIsEnrolled(true)
       await loadEnrollments()
       await load()
       const wallet = await contentRequest<{ balanceVnd: number }>('/api/v1/wallet').catch(() => null)
@@ -309,26 +334,27 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
             {selected.learningObjectives && <section><h3>Mục tiêu học tập</h3><p style={{ whiteSpace: 'pre-wrap' }}>{selected.learningObjectives}</p></section>}
             {selected.scheduleJson && <section><h3>Lịch giảng dạy dự kiến</h3><p style={{ whiteSpace: 'pre-wrap' }}>{scheduleText(selected.scheduleJson)}</p></section>}
             {workspaceLoading && <p role="status">Đang tải nội dung khóa học…</p>}
+            {workspaceError && <p role="alert" className="cm-alert cm-alert-error">{workspaceError} <button type="button" className="cm-btn cm-btn-sm" disabled={workspaceLoading} onClick={() => void loadCourseWorkspace(selected.id)}>Tải lại nội dung khóa học</button></p>}
             {workspace && <div aria-label="Không gian học tập khóa học">
               <p className="student-muted">Trạng thái đăng ký: {workspace.enrollmentStatus === 'settled' ? 'Đã hoàn tất' : 'Đang học'}</p>
               <nav aria-label="Đi đến nội dung khóa học" className="student-course-jump">{[['notices', 'Thông báo', workspace.notices.length], ['materials', 'Học liệu', workspace.materials.length], ['assignments', 'Bài tập', workspace.assignments.length], ['exams', 'Kiểm tra', workspace.exams.length]].map(([id, label, count]) => <button key={id} type="button" className="cm-btn cm-btn-sm" onClick={() => courseDialogRef.current?.querySelector<HTMLElement>(`[data-course-section="${id}"]`)?.focus()}>{label} <span aria-hidden="true">{count}</span></button>)}</nav>
               <section data-course-section="notices" tabIndex={-1}><h3>Thông báo ({workspace.notices.length})</h3>{workspace.notices.length ? workspace.notices.map(item => <article key={item.id}><h4>{item.isPinned ? '📌 ' : ''}{item.title}</h4><p style={{ whiteSpace: 'pre-wrap' }}>{item.body}</p><small>{fmtDate(item.createdAt)}</small></article>) : <p className="student-muted">Chưa có thông báo.</p>}</section>
               <section data-course-section="materials" tabIndex={-1} className="student-course-materials"><h3>Học liệu ({workspace.materials.length})</h3><p className="student-muted">Tài liệu và liên kết được giáo viên chia sẻ trong khóa học này.</p>{workspace.materials.length ? <ul className="student-course-material-list">{workspace.materials.map(item => <li key={item.id}><span className="student-course-material-icon"><FileText size={18} aria-hidden="true" /></span><div><strong>{item.title}</strong><small>{item.category === 'external_link' ? 'Liên kết ngoài' : item.fileName || 'Tài liệu khóa học'}</small></div>{item.category === 'external_link' ? item.storagePathOrUrl.startsWith('https://') ? <a className="cm-btn cm-btn-sm" href={item.storagePathOrUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Mở liên kết</a> : <span className="student-muted">Liên kết không khả dụng</span> : <button type="button" className="cm-btn cm-btn-sm" onClick={() => void downloadMaterial(item)}><Download size={14} /> Tải xuống</button>}</li>)}</ul> : <p className="student-muted">Giáo viên chưa chia sẻ học liệu.</p>}</section>
               <section data-course-section="assignments" tabIndex={-1}><h3>Bài tập ({workspace.assignments.length})</h3>{workspace.assignments.length ? <ul>{workspace.assignments.map(item => <li key={item.id}><strong>{item.title}</strong> · Hạn {fmtDate(item.dueDate)} · {submissionLabel(item.submissionStatus)}{item.score != null && ` · ${item.score}/${item.maxScore}`}{item.feedback && <p>{item.feedback}</p>}{item.description && <p>{item.description}</p>}{openAssignment && <button type="button" className="cm-btn cm-btn-sm" onClick={() => openAssignment(item.id)}>{item.submissionStatus ? 'Xem bài nộp' : 'Mở và nộp bài'}</button>}</li>)}</ul> : <p className="student-muted">Chưa có bài tập.</p>}</section>
-              <section data-course-section="exams" tabIndex={-1}><h3>Kiểm tra ({workspace.exams.length})</h3>{workspace.exams.length ? <ul>{workspace.exams.map(item => { const windowState = examWindowState(item); return <li key={item.id}><strong>{item.title}</strong> · {fmtDate(item.openAt)} – {fmtDate(item.closeAt)} · {item.durationMinutes} phút · {windowState.label} · {item.resultsPublished ? 'Đã công bố kết quả' : 'Chưa công bố kết quả'}{openExams && <button type="button" className="cm-btn cm-btn-sm" aria-label={`Kiểm tra ${item.title}: ${windowState.label}`} disabled={!windowState.available} onClick={() => openExams(item.id, selected.id)}>{windowState.available ? 'Mở bài kiểm tra này' : windowState.label}</button>}</li> })}</ul> : <p className="student-muted">Chưa có bài kiểm tra.</p>}{workspace.examResults.length > 0 && <><h4>Kết quả kiểm tra đã công bố</h4><ul>{workspace.examResults.map((result, index) => <li key={`${result.examId}-${result.attemptNumber}-${index}`}><strong>{result.examTitle}</strong> · Lần {result.attemptNumber}: {result.score}/{result.maxScore} · {fmtDate(result.completedAt)}</li>)}</ul></>}</section>
+              <section data-course-section="exams" tabIndex={-1}><h3>Kiểm tra ({workspace.exams.length})</h3>{workspace.exams.length ? <ul>{workspace.exams.map(item => { const windowState = examWindowState(item, clockNow); return <li key={item.id}><strong>{item.title}</strong> · {fmtDate(item.openAt)} – {fmtDate(item.closeAt)} · {item.durationMinutes} phút · {windowState.label} · {item.resultsPublished ? 'Đã công bố kết quả' : 'Chưa công bố kết quả'}{openExams && <button type="button" className="cm-btn cm-btn-sm" aria-label={`Kiểm tra ${item.title}: ${windowState.label}`} disabled={!windowState.available} onClick={() => openExams(item.id, selected.id)}>{windowState.available ? 'Mở bài kiểm tra này' : windowState.label}</button>}</li> })}</ul> : <p className="student-muted">Chưa có bài kiểm tra.</p>}{workspace.examResults.length > 0 && <><h4>Kết quả kiểm tra đã công bố</h4><ul>{workspace.examResults.map((result, index) => <li key={`${result.examId}-${result.attemptNumber}-${index}`}><strong>{result.examTitle}</strong> · Lần {result.attemptNumber}: {result.score}/{result.maxScore} · {fmtDate(result.completedAt)}</li>)}</ul></>}</section>
             </div>}
             <p><strong>Học phí:</strong> {new Intl.NumberFormat('vi-VN').format(selected.priceVnd)} ₫{walletBalance !== null ? ` · Số dư ví: ${new Intl.NumberFormat('vi-VN').format(walletBalance)} ₫` : ''}</p>
-            {!workspace && !notice && walletBalance !== null && selected.priceVnd > walletBalance && (
+            {!workspace && !selectedIsEnrolled && !notice && walletBalance !== null && selected.priceVnd > walletBalance && (
               <p role="alert" className="cm-alert cm-alert-error">
                 Số dư ví còn thiếu {new Intl.NumberFormat('vi-VN').format(selected.priceVnd - walletBalance)} ₫.{' '}
                 <a href="/student/subscription?tab=wallet" style={{ fontWeight: 600, textDecoration: 'underline' }}>Nạp tiền vào ví</a>
               </p>
             )}
-            {!workspace && !notice && (enrollmentClosed(selected) || courseIsFull(selected)) && <p role="status" className="student-muted">{enrollmentClosed(selected) ? 'Khóa học đã kết thúc và không nhận đăng ký mới.' : 'Khóa học đã đạt sĩ số tối đa.'}</p>}
+            {!workspace && !selectedIsEnrolled && !notice && (enrollmentClosed(selected) || courseIsFull(selected)) && <p role="status" className="student-muted">{enrollmentClosed(selected) ? 'Khóa học đã kết thúc và không nhận đăng ký mới.' : 'Khóa học đã đạt sĩ số tối đa.'}</p>}
             {notice && <p role="status" className="cm-alert cm-alert-success">{notice}</p>}
             {notice && <button type="button" className="cm-btn cm-btn-primary" disabled={enrolling || detailLoading} onClick={() => void openDiscoveryCourse(selected.id)}>Vào không gian khóa học</button>}
             {error && <p role="alert" className="cm-alert cm-alert-error">{error}</p>}
-            {!workspace && <button type="button" className="cm-btn cm-btn-primary" disabled={enrolling || !!notice || enrollmentClosed(selected) || courseIsFull(selected) || (walletBalance !== null && selected.priceVnd > walletBalance)} onClick={() => void enroll()}>
+            {!workspace && !selectedIsEnrolled && <button type="button" className="cm-btn cm-btn-primary" disabled={enrolling || !!notice || enrollmentClosed(selected) || courseIsFull(selected) || (walletBalance !== null && selected.priceVnd > walletBalance)} onClick={() => void enroll()}>
               {enrolling ? 'Đang đăng ký…' : selected.priceVnd > 0 ? 'Đăng ký và thanh toán bằng ví' : 'Đăng ký miễn phí'}
             </button>}
           </section>

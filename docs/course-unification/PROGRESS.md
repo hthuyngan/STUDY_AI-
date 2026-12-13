@@ -330,3 +330,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 
 - The learner's enrolled Course card now displays both the teaching start and end dates already returned by the enrollment API, alongside the enrollment date. This lets students track the full published teaching window without opening each Course.
 - Verification: focused Course list Vitest PASS (1/1), frontend typecheck and targeted ESLint PASS. No API, SQL or database behavior changed.
+
+## Student Course workspace resilient loading — 2026-12-13
+
+- Separated enrolled Course detail loading from its learning workspace request. If workspace content temporarily fails, enrolled students can still open the Course details and retry the workspace; the retry does not expose enrollment or payment actions. Exam availability refreshes every 15 seconds only while a Course workspace dialog is open, so upcoming and expired actions update in place and the timer is cleaned up on close.
+- Verification: relevant `pagination.test.tsx` Course/teacher flow regression PASS (13/13), including workspace failure/retry with no re-enrollment action; frontend typecheck, targeted ESLint and `git diff --check` PASS. No API, SQL or database behavior changed.

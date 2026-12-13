@@ -156,6 +156,33 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(screen.queryByText(/Số dư ví còn thiếu/)).toBeNull()
   })
 
+  it('An enrolled Course remains accessible when its workspace is temporarily unavailable', async () => {
+    let workspaceCalls = 0
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/student/courses') return { items: [] }
+      if (url === '/api/v1/wallet') return { balanceVnd: 0 }
+      if (url === '/api/v1/student/courses/enrolled') return { items: [{ enrollmentId: 'enr-1', courseId: 'course-1', title: 'Khóa đã đăng ký', description: 'Mô tả', subject: 'Toán', grade: '12', tuitionVnd: 200000, status: 'active', enrolledAt: '2026-12-01T00:00:00Z' }] }
+      if (url === '/api/v1/student/courses/course-1') throw new Error('Chi tiết tạm thời không tải được')
+      if (url === '/api/v1/student/courses/course-1/workspace') {
+        workspaceCalls++
+        if (workspaceCalls === 1) throw new Error('Nội dung đang tạm thời gián đoạn')
+        return { courseId: 'course-1', title: 'Khóa đã đăng ký', enrollmentStatus: 'active', notices: [], materials: [], assignments: [], exams: [], examResults: [] }
+      }
+      return {}
+    })
+
+    render(<StudentCoursesPage initialTab="mine" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem nội dung khóa học' }))
+    await screen.findByRole('dialog')
+    await screen.findByText('Nội dung đang tạm thời gián đoạn')
+    expect(screen.getByRole('dialog').querySelector('h2')?.textContent).toBe('Khóa đã đăng ký')
+    expect(screen.queryByRole('button', { name: /Đăng ký/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lại nội dung khóa học' }))
+    await screen.findByLabelText('Không gian học tập khóa học')
+    expect(workspaceCalls).toBe(2)
+    expect(screen.queryByRole('button', { name: /Đăng ký/ })).toBeNull()
+  })
+
   it('After enrollment the learner can open the Course workspace', async () => {
     let enrolled = false
     contentMocks.contentRequest.mockImplementation(async (url: string, options?: RequestInit) => {
