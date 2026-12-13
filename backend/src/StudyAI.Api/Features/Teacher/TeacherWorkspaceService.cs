@@ -610,11 +610,29 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         if (!AllowedAiModes.Contains(mode))
             throw new ValidationException("Mode", "Chế độ AI Trợ giảng không hợp lệ.");
 
-        var cls = await VerifyOwnedClassroomAsync(req.ClassroomId, teacherUserId, isAdmin, ct);
-        var grade = string.IsNullOrWhiteSpace(cls.Grade) ? "12" : cls.Grade.Trim();
-        var subject = string.IsNullOrWhiteSpace(cls.Subject) ? "Toán" : cls.Subject.Trim();
-        var studentCount = await _db.ClassroomStudents.AsNoTracking().CountAsync(cs => cs.ClassroomId == cls.Id, ct);
-        var assignmentCount = await _db.Assignments.AsNoTracking().CountAsync(a => a.ClassroomId == cls.Id, ct);
+        var courseId = req.CourseId?.Trim();
+        var classroomId = req.ClassroomId?.Trim();
+        if (!string.IsNullOrWhiteSpace(courseId) && !string.IsNullOrWhiteSpace(classroomId))
+            throw new ValidationException("CourseId", "Chỉ chọn một khóa học hoặc một lớp học làm ngữ cảnh.");
+        var course = string.IsNullOrWhiteSpace(courseId)
+            ? null
+            : await _db.TeacherCourses.AsNoTracking().FirstOrDefaultAsync(c => c.Id == courseId, ct)
+                ?? throw new NotFoundException("Không tìm thấy khóa học.");
+        if (course is not null && !isAdmin && course.TeacherId != teacherUserId)
+            throw new ForbiddenException("Bạn không có quyền truy cập khóa học của giáo viên khác.");
+        if (course is not null && course.Status != "approved")
+            throw new ValidationException("CourseId", "Chỉ khóa học đã được duyệt mới dùng được làm ngữ cảnh giảng dạy.");
+        var cls = course is null
+            ? await VerifyOwnedClassroomAsync(classroomId ?? string.Empty, teacherUserId, isAdmin, ct)
+            : null;
+        var scopeId = course?.Id ?? cls!.Id;
+        var scopeName = course?.Title ?? cls!.Name;
+        var grade = string.IsNullOrWhiteSpace(course?.Grade ?? cls?.Grade) ? "12" : (course?.Grade ?? cls?.Grade)!.Trim();
+        var subject = string.IsNullOrWhiteSpace(course?.Subject ?? cls?.Subject) ? "Toán" : (course?.Subject ?? cls?.Subject)!.Trim();
+        var studentCount = course is null
+            ? await _db.ClassroomStudents.AsNoTracking().CountAsync(cs => cs.ClassroomId == scopeId, ct)
+            : await _db.CourseEnrollments.AsNoTracking().CountAsync(e => e.CourseId == scopeId && (e.Status == "active" || e.Status == "settled"), ct);
+        var assignmentCount = await _db.Assignments.AsNoTracking().CountAsync(a => course != null ? a.CourseId == scopeId : a.CourseId == null && a.ClassroomId == scopeId, ct);
 
         var dailyQuota = _configuration?.GetValue<int?>("Ai:TeacherDailyQuota") ?? 50;
         var monthlyQuota = _configuration?.GetValue<int?>("Ai:TeacherMonthlyQuota") ?? 500;
@@ -640,11 +658,13 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             var isFake = _llmProvider is FakeLlmProvider;
             return new TeacherAiAssistantResponseDto
             {
-                Content = $"[Bản nháp gợi ý cho lớp {cls.Name} — {subject} lớp {grade} ({studentCount} học sinh, {assignmentCount} bài tập)]\n" +
+                Content = $"[Bản nháp gợi ý cho {(course is null ? "lớp" : "khóa học")} {scopeName} — {subject} lớp {grade} ({studentCount} học sinh, {assignmentCount} bài tập)]\n" +
                           $"Chế độ: {mode}\nYêu cầu: {trimmedPrompt}\n\n" +
                           "Lưu ý: Nhà cung cấp LLM chưa được cấu hình API key thực tế tại hệ thống Admin; đây là khung soạn thảo an toàn để giáo viên hoàn thiện trước khi công bố.",
                 RequiresTeacherConfirmation = true,
-                ClassroomName = cls.Name,
+                ClassroomName = scopeName,
+                CourseId = course?.Id,
+                CourseName = course?.Title,
                 StudentCount = studentCount,
                 Provider = _llmProvider.ProviderName,
                 Status = isFake ? "draft_only" : "unavailable",
@@ -652,7 +672,7 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             };
         }
 
-        var systemPrompt = $"Bạn là AI Trợ giảng môn {subject} lớp {grade}. Chế độ: {mode}. Lớp học: {cls.Name} ({studentCount} học sinh, {assignmentCount} bài tập). " +
+        var systemPrompt = $"Bạn là AI Trợ giảng môn {subject} lớp {grade}. Chế độ: {mode}. {(course is null ? "Lớp học" : "Khóa học")}: {scopeName} ({studentCount} học sinh, {assignmentCount} bài tập). " +
                            "Chỉ hỗ trợ soạn giáo án, sinh bài tập/câu hỏi, ma trận đề và gợi ý nhận xét. Tuyệt đối không bịa điểm số.";
         var sw = Stopwatch.StartNew();
         LlmCompletionResponse llmResp;
@@ -686,14 +706,16 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         }
         if (_auditWriter != null)
         {
-            await _auditWriter.WriteStaffAuditAsync("teacher_ai_assistant", "classroom", cls.Id, null, JsonSerializer.Serialize(new { mode, grade, subject, provider = _llmProvider.ProviderName }), ct);
+            await _auditWriter.WriteStaffAuditAsync("teacher_ai_assistant", course is null ? "classroom" : "course", scopeId, null, JsonSerializer.Serialize(new { mode, grade, subject, provider = _llmProvider.ProviderName }), ct);
         }
 
         return new TeacherAiAssistantResponseDto
         {
             Content = llmResp.Content,
             RequiresTeacherConfirmation = true,
-            ClassroomName = cls.Name,
+            ClassroomName = scopeName,
+            CourseId = course?.Id,
+            CourseName = course?.Title,
             StudentCount = studentCount,
             Provider = _llmProvider.ProviderName,
             Status = "completed",

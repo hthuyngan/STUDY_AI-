@@ -13,6 +13,27 @@ namespace StudyAI.UnitTests;
 public class AssignmentDraftTests
 {
     [Fact]
+    public async Task TeacherAiCourseContextRequiresOwnedApprovedCourseAndRejectsMixedScopes()
+    {
+        var options = new DbContextOptionsBuilder<StudyAIDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new StudyAIDbContext(options);
+        db.TeacherCourses.AddRange(
+            new TeacherCourse { Id = "owned-course", TeacherId = "teacher", Title = "Khóa của tôi", Status = "approved" },
+            new TeacherCourse { Id = "foreign-course", TeacherId = "other", Title = "Khóa người khác", Status = "approved" },
+            new TeacherCourse { Id = "draft-course", TeacherId = "teacher", Title = "Bản nháp", Status = "draft" });
+        await db.SaveChangesAsync();
+        var service = new TeacherWorkspaceService(db, null!);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.RunAiAssistantAsync(
+            new TeacherAiAssistantRequestDto { CourseId = "foreign-course", Prompt = "Soạn bài" }, "teacher", false));
+        await Assert.ThrowsAsync<ValidationException>(() => service.RunAiAssistantAsync(
+            new TeacherAiAssistantRequestDto { CourseId = "draft-course", Prompt = "Soạn bài" }, "teacher", false));
+        await Assert.ThrowsAsync<ValidationException>(() => service.RunAiAssistantAsync(
+            new TeacherAiAssistantRequestDto { CourseId = "owned-course", ClassroomId = "legacy", Prompt = "Soạn bài" }, "teacher", false));
+    }
+
+    [Fact]
     public async Task CourseOnlySubmissionsAndGradesAreOwnerScopedAndShowCourseContext()
     {
         var options = new DbContextOptionsBuilder<StudyAIDbContext>()

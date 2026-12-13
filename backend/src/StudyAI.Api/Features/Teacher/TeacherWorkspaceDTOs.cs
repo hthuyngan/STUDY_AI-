@@ -110,7 +110,8 @@ public class TeacherScheduleItemDto
 
 public class TeacherAiAssistantRequestDto
 {
-    public string ClassroomId { get; set; } = string.Empty;
+    public string? CourseId { get; set; }
+    public string? ClassroomId { get; set; }
     public string Mode { get; set; } = "lesson_plan"; // lesson_plan, generate_exercises, exam_matrix, feedback_draft
     public string Prompt { get; set; } = string.Empty;
 }
@@ -120,6 +121,8 @@ public class TeacherAiAssistantResponseDto
     public string Content { get; set; } = string.Empty;
     public bool RequiresTeacherConfirmation { get; set; } = true;
     public string ClassroomName { get; set; } = string.Empty;
+    public string? CourseId { get; set; }
+    public string? CourseName { get; set; }
     public int StudentCount { get; set; }
     public string Provider { get; set; } = string.Empty;
     public string Status { get; set; } = "completed";

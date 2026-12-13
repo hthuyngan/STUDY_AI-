@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using StudyAI.Common.Utilities;
 using StudyAI.Data;
 using StudyAI.Features.Teacher;
 using StudyAI.Models;
@@ -49,6 +50,44 @@ public class Math12TeacherWorkspaceTests : IClassFixture<StudyAIApiFixture>
         Assert.Equal(HttpStatusCode.OK, loginResp.StatusCode);
         using var doc = JsonDocument.Parse(await loginResp.Content.ReadAsStringAsync());
         return (userId, doc.RootElement.GetProperty("accessToken").GetString()!);
+    }
+
+    [Fact]
+    public async Task TeacherAiAssistantUsesOwnedApprovedCourseAndEnrollmentScope()
+    {
+        var suffix = Guid.NewGuid().ToString("N");
+        var teacherId = $"course-ai-teacher-{suffix}";
+        var foreignTeacherId = $"course-ai-other-{suffix}";
+        var courseId = $"course-ai-{suffix}";
+        var foreignCourseId = $"course-ai-foreign-{suffix}";
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+            DatabaseSafetyGuard.EnsureSafeTestDatabase(db.Database.GetConnectionString(), nameof(TeacherAiAssistantUsesOwnedApprovedCourseAndEnrollmentScope));
+            Assert.Matches("^StudyAIDb_Clean_(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$", db.Database.GetDbConnection().Database);
+            db.Users.AddRange(
+                new User { Id = teacherId, Role = "teacher", Email = $"{teacherId}@studyai.test" },
+                new User { Id = foreignTeacherId, Role = "teacher", Email = $"{foreignTeacherId}@studyai.test" },
+                new User { Id = $"course-ai-student-{suffix}", Role = "learner", Email = $"course-ai-student-{suffix}@studyai.test" });
+            db.TeacherCourses.AddRange(
+                new TeacherCourse { Id = courseId, TeacherId = teacherId, Title = "SQL AI Course", Subject = "Vật lý", Grade = "12", Status = "approved" },
+                new TeacherCourse { Id = foreignCourseId, TeacherId = foreignTeacherId, Title = "Foreign SQL Course", Status = "approved" });
+            db.CourseEnrollments.Add(new CourseEnrollment
+            {
+                CourseId = courseId, StudentId = $"course-ai-student-{suffix}", TeacherId = teacherId, Status = "active"
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var serviceScope = _factory.Services.CreateScope();
+        var workspace = serviceScope.ServiceProvider.GetRequiredService<ITeacherWorkspaceService>();
+        var response = await workspace.RunAiAssistantAsync(
+            new TeacherAiAssistantRequestDto { CourseId = courseId, Prompt = "Soạn bài" }, teacherId, false);
+        Assert.Equal(courseId, response.CourseId);
+        Assert.Equal("SQL AI Course", response.CourseName);
+        Assert.Equal(1, response.StudentCount);
+        await Assert.ThrowsAsync<StudyAI.Common.Exceptions.ForbiddenException>(() => workspace.RunAiAssistantAsync(
+            new TeacherAiAssistantRequestDto { CourseId = foreignCourseId, Prompt = "Soạn bài" }, teacherId, false));
     }
 
     [Fact]
