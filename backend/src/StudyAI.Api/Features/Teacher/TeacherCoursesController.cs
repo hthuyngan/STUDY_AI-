@@ -69,7 +69,7 @@ public class TeacherCoursesController(ITeacherCoursesService courses, CourseFina
 [ApiController]
 [Route("api/v1/student/courses")]
 [Authorize(Roles = "learner")]
-public class StudentCoursesController(ITeacherCoursesService courses, CourseFinanceService finance, ITeacherSubmissionsService submissions) : ControllerBase
+public class StudentCoursesController(ITeacherCoursesService courses, CourseFinanceService finance, ITeacherSubmissionsService submissions, IStudentWorkspaceService workspace) : ControllerBase
 {
     private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub") ?? "";
     [HttpGet]
@@ -82,6 +82,13 @@ public class StudentCoursesController(ITeacherCoursesService courses, CourseFina
     public async Task<IActionResult> MyGrades(string id, CancellationToken ct)
     {
         try { return Ok(new { items = await submissions.GetMyCourseGradesAsync(CurrentUserId, id, ct) }); }
+        catch (NotFoundException) { return NotFound(new { detail = "Không tìm thấy khóa học hoặc bạn chưa đăng ký." }); }
+    }
+
+    [HttpGet("{id}/workspace")]
+    public async Task<IActionResult> Workspace(string id, CancellationToken ct)
+    {
+        try { return Ok(await workspace.GetCourseWorkspaceAsync(CurrentUserId, id, ct)); }
         catch (NotFoundException) { return NotFound(new { detail = "Không tìm thấy khóa học hoặc bạn chưa đăng ký." }); }
     }
 

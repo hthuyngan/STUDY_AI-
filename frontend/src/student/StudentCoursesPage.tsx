@@ -27,6 +27,13 @@ type Enrollment = Pick<Course, 'title' | 'description' | 'subject' | 'grade' | '
   enrolledAt: string
 }
 type CourseGrade = { assignmentId: string; assignmentTitle: string; score: number; maxScore: number; feedback?: string | null; gradedAt?: string | null }
+type CourseWorkspace = {
+  courseId: string; title: string; enrollmentStatus: string
+  notices: { id: string; title: string; body: string; isPinned: boolean; createdAt: string }[]
+  materials: { id: string; title: string; category: string; fileName: string; storagePathOrUrl: string }[]
+  assignments: { id: string; title: string; description?: string | null; dueDate: string; maxScore: number; status: string; submissionStatus?: string | null; score?: number | null; feedback?: string | null }[]
+  exams: { id: string; title: string; openAt?: string | null; closeAt?: string | null; durationMinutes: number; resultsPublished: boolean }[]
+}
 
 const fmtDate = (value?: string | null) =>
   value && Number.isFinite(Date.parse(value))
@@ -35,7 +42,7 @@ const fmtDate = (value?: string | null) =>
 const enrollmentClosed = (course: Course) => Boolean(course.endDate && Date.parse(course.endDate) <= Date.now())
 const courseIsFull = (course: Course) => course.maxStudents != null && (course.enrolledCount ?? 0) >= course.maxStudents
 
-export default function StudentCoursesPage({ initialTab = 'discover' }: { initialTab?: 'discover' | 'mine' }) {
+export default function StudentCoursesPage({ initialTab = 'discover', openAssignment, openExams }: { initialTab?: 'discover' | 'mine'; openAssignment?: (id: string) => void; openExams?: () => void }) {
   const [items, setItems] = useState<Course[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -50,6 +57,8 @@ export default function StudentCoursesPage({ initialTab = 'discover' }: { initia
   const [grades, setGrades] = useState<Record<string, CourseGrade[]>>({})
   const [gradesOpen, setGradesOpen] = useState<Record<string, boolean>>({})
   const [gradesLoading, setGradesLoading] = useState<string | null>(null)
+  const [workspace, setWorkspace] = useState<CourseWorkspace | null>(null)
+  const [workspaceLoading, setWorkspaceLoading] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -97,21 +106,29 @@ export default function StudentCoursesPage({ initialTab = 'discover' }: { initia
     } finally { setGradesLoading(null) }
   }
 
-  const openDetail = async (id: string) => {
+  const openDetail = async (id: string, enrollment?: Enrollment) => {
     setDetailLoading(true)
     setError('')
     setNotice('')
+    setWorkspace(null)
+    setWorkspaceLoading(!!enrollment)
     try {
-      const [detail, wallet] = await Promise.all([
-        contentRequest<Course>(`/api/v1/student/courses/${encodeURIComponent(id)}`),
+      const [detail, wallet, courseWorkspace] = await Promise.all([
+        contentRequest<Course>(`/api/v1/student/courses/${encodeURIComponent(id)}`).catch(error => {
+          if (!enrollment) throw error
+          return { id, title: enrollment.title, description: enrollment.description, subject: enrollment.subject, grade: enrollment.grade, priceVnd: enrollment.tuitionVnd, startDate: enrollment.startDate, teacherName: enrollment.teacherName } as Course
+        }),
         contentRequest<{ balanceVnd: number }>('/api/v1/wallet').catch(() => null),
+        enrollment ? contentRequest<CourseWorkspace>(`/api/v1/student/courses/${encodeURIComponent(id)}/workspace`) : Promise.resolve(null),
       ])
       setSelected(detail)
+      setWorkspace(courseWorkspace)
       if (wallet) setWalletBalance(wallet.balanceVnd)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Không tải được chi tiết khóa học.')
     } finally {
       setDetailLoading(false)
+      setWorkspaceLoading(false)
     }
   }
 
@@ -150,7 +167,7 @@ export default function StudentCoursesPage({ initialTab = 'discover' }: { initia
         <button type="button" role="tab" aria-selected={tab === 'mine'} className={`cm-btn ${tab === 'mine' ? 'cm-btn-primary' : ''}`} onClick={() => { setTab('mine'); void loadEnrollments() }}>Khóa học của tôi</button>
       </div>
       {tab === 'mine' && error && <ErrorState message={error} retry={() => void loadEnrollments()} />}
-      {tab === 'mine' && (enrollmentsLoading ? <div className="student-surface student-loading" role="status">Đang tải khóa học đã đăng ký…</div> : !enrollments.length ? <div className="student-surface"><EmptyState icon={BookOpen} title="Bạn chưa đăng ký khóa học" description="Các khóa học đã thanh toán hoặc đăng ký thành công sẽ xuất hiện ở đây." /></div> : <div className="student-course-grid">{enrollments.map(course => <article className="student-surface student-course-card" key={course.enrollmentId}><div className="student-course-head"><span className="student-section-icon"><BookOpen size={18} /></span><strong>{course.status === 'settled' ? 'Đã hoàn tất' : 'Đang học'}</strong></div><h2>{course.title}</h2><p className="student-muted">{course.subject || 'Toán học'} · Lớp {course.grade || '12'} · {course.teacherName || 'Giáo viên'}</p><p className="student-course-desc">{course.description || 'Chưa có mô tả.'}</p><p className="student-muted">Bắt đầu {fmtDate(course.startDate)} · Đăng ký {fmtDate(course.enrolledAt)}</p><div className="student-header-actions"><button type="button" className="cm-btn cm-btn-sm" onClick={() => void openDetail(course.courseId)}>Xem nội dung khóa học</button><button type="button" className="cm-btn cm-btn-sm" aria-expanded={!!gradesOpen[course.courseId]} onClick={() => void toggleGrades(course.courseId)}>Bảng điểm</button></div>{gradesOpen[course.courseId] && <section aria-label={`Bảng điểm ${course.title}`} className="student-surface"><h3>Kết quả bài tập</h3>{gradesLoading === course.courseId ? <p role="status">Đang tải kết quả…</p> : !grades[course.courseId]?.length ? <p className="student-muted">Chưa có bài tập được chấm điểm.</p> : <ul>{grades[course.courseId].map(grade => <li key={grade.assignmentId}><strong>{grade.assignmentTitle}:</strong> {grade.score}/{grade.maxScore}{grade.gradedAt && <span className="student-muted"> · {fmtDate(grade.gradedAt)}</span>}{grade.feedback && <p>{grade.feedback}</p>}</li>)}</ul>}</section>}</article>)}</div>)}
+      {tab === 'mine' && (enrollmentsLoading ? <div className="student-surface student-loading" role="status">Đang tải khóa học đã đăng ký…</div> : !enrollments.length ? <div className="student-surface"><EmptyState icon={BookOpen} title="Bạn chưa đăng ký khóa học" description="Các khóa học đã thanh toán hoặc đăng ký thành công sẽ xuất hiện ở đây." /></div> : <div className="student-course-grid">{enrollments.map(course => <article className="student-surface student-course-card" key={course.enrollmentId}><div className="student-course-head"><span className="student-section-icon"><BookOpen size={18} /></span><strong>{course.status === 'settled' ? 'Đã hoàn tất' : 'Đang học'}</strong></div><h2>{course.title}</h2><p className="student-muted">{course.subject || 'Toán học'} · Lớp {course.grade || '12'} · {course.teacherName || 'Giáo viên'}</p><p className="student-course-desc">{course.description || 'Chưa có mô tả.'}</p><p className="student-muted">Bắt đầu {fmtDate(course.startDate)} · Đăng ký {fmtDate(course.enrolledAt)}</p><div className="student-header-actions"><button type="button" className="cm-btn cm-btn-sm" onClick={() => void openDetail(course.courseId, course)}>Xem nội dung khóa học</button><button type="button" className="cm-btn cm-btn-sm" aria-expanded={!!gradesOpen[course.courseId]} onClick={() => void toggleGrades(course.courseId)}>Bảng điểm</button></div>{gradesOpen[course.courseId] && <section aria-label={`Bảng điểm ${course.title}`} className="student-surface"><h3>Kết quả bài tập</h3>{gradesLoading === course.courseId ? <p role="status">Đang tải kết quả…</p> : !grades[course.courseId]?.length ? <p className="student-muted">Chưa có bài tập được chấm điểm.</p> : <ul>{grades[course.courseId].map(grade => <li key={grade.assignmentId}><strong>{grade.assignmentTitle}:</strong> {grade.score}/{grade.maxScore}{grade.gradedAt && <span className="student-muted"> · {fmtDate(grade.gradedAt)}</span>}{grade.feedback && <p>{grade.feedback}</p>}</li>)}</ul>}</section>}</article>)}</div>)}
       {tab === 'discover' && <>
       {error && <ErrorState message={error} retry={() => void load()} />}
       {loading && <div className="student-surface student-loading" role="status">Đang tải khóa học…</div>}
@@ -210,6 +227,14 @@ export default function StudentCoursesPage({ initialTab = 'discover' }: { initia
             <p><CalendarDays size={15} aria-hidden="true" /> Thời gian giảng dạy: {fmtDate(selected.startDate)} – {fmtDate(selected.endDate)}</p>
             {selected.learningObjectives && <section><h3>Mục tiêu học tập</h3><p style={{ whiteSpace: 'pre-wrap' }}>{selected.learningObjectives}</p></section>}
             {selected.scheduleJson && <section><h3>Lịch dự kiến</h3><p style={{ whiteSpace: 'pre-wrap' }}>{selected.scheduleJson}</p></section>}
+            {workspaceLoading && <p role="status">Đang tải nội dung khóa học…</p>}
+            {workspace && <div aria-label="Không gian học tập khóa học">
+              <p className="student-muted">Trạng thái đăng ký: {workspace.enrollmentStatus === 'settled' ? 'Đã hoàn tất' : 'Đang học'}</p>
+              <section><h3>Thông báo ({workspace.notices.length})</h3>{workspace.notices.length ? workspace.notices.map(item => <article key={item.id}><h4>{item.isPinned ? '📌 ' : ''}{item.title}</h4><p style={{ whiteSpace: 'pre-wrap' }}>{item.body}</p><small>{fmtDate(item.createdAt)}</small></article>) : <p className="student-muted">Chưa có thông báo.</p>}</section>
+              <section><h3>Tài liệu ({workspace.materials.length})</h3>{workspace.materials.length ? <ul>{workspace.materials.map(item => <li key={item.id}><a href={item.storagePathOrUrl} target="_blank" rel="noreferrer">{item.title}</a> {item.fileName && <span className="student-muted">· {item.fileName}</span>}</li>)}</ul> : <p className="student-muted">Chưa có tài liệu.</p>}</section>
+              <section><h3>Bài tập ({workspace.assignments.length})</h3>{workspace.assignments.length ? <ul>{workspace.assignments.map(item => <li key={item.id}><strong>{item.title}</strong> · Hạn {fmtDate(item.dueDate)} · {item.submissionStatus || 'Chưa nộp'}{item.score != null && ` · ${item.score}/${item.maxScore}`}{item.feedback && <p>{item.feedback}</p>}{item.description && <p>{item.description}</p>}{openAssignment && <button type="button" className="cm-btn cm-btn-sm" onClick={() => openAssignment(item.id)}>{item.submissionStatus ? 'Xem bài nộp' : 'Mở và nộp bài'}</button>}</li>)}</ul> : <p className="student-muted">Chưa có bài tập.</p>}</section>
+              <section><h3>Kiểm tra ({workspace.exams.length})</h3>{workspace.exams.length ? <ul>{workspace.exams.map(item => <li key={item.id}><strong>{item.title}</strong> · {fmtDate(item.openAt)} – {fmtDate(item.closeAt)} · {item.durationMinutes} phút · {item.resultsPublished ? 'Đã công bố kết quả' : 'Chưa công bố kết quả'}{openExams && <button type="button" className="cm-btn cm-btn-sm" onClick={openExams}>Mở khu vực kiểm tra</button>}</li>)}</ul> : <p className="student-muted">Chưa có bài kiểm tra.</p>}</section>
+            </div>}
             <p><strong>Học phí:</strong> {new Intl.NumberFormat('vi-VN').format(selected.priceVnd)} ₫{walletBalance !== null ? ` · Số dư ví: ${new Intl.NumberFormat('vi-VN').format(walletBalance)} ₫` : ''}</p>
             {walletBalance !== null && selected.priceVnd > walletBalance && (
               <p role="alert" className="cm-alert cm-alert-error">
@@ -220,9 +245,9 @@ export default function StudentCoursesPage({ initialTab = 'discover' }: { initia
             {(enrollmentClosed(selected) || courseIsFull(selected)) && <p role="status" className="student-muted">{enrollmentClosed(selected) ? 'Khóa học đã kết thúc và không nhận đăng ký mới.' : 'Khóa học đã đạt sĩ số tối đa.'}</p>}
             {notice && <p role="status" className="cm-alert cm-alert-success">{notice}</p>}
             {error && <p role="alert" className="cm-alert cm-alert-error">{error}</p>}
-            <button type="button" className="cm-btn cm-btn-primary" disabled={enrolling || !!notice || enrollmentClosed(selected) || courseIsFull(selected) || (walletBalance !== null && selected.priceVnd > walletBalance)} onClick={() => void enroll()}>
+            {!workspace && <button type="button" className="cm-btn cm-btn-primary" disabled={enrolling || !!notice || enrollmentClosed(selected) || courseIsFull(selected) || (walletBalance !== null && selected.priceVnd > walletBalance)} onClick={() => void enroll()}>
               {enrolling ? 'Đang đăng ký…' : selected.priceVnd > 0 ? 'Đăng ký và thanh toán bằng ví' : 'Đăng ký miễn phí'}
-            </button>
+            </button>}
           </section>
         </div>
       )}

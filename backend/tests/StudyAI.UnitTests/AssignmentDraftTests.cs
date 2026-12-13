@@ -96,6 +96,41 @@ public class AssignmentDraftTests
     }
 
     [Fact]
+    public async Task StudentCourseWorkspaceRequiresEnrollmentAndFiltersCourseContent()
+    {
+        var options = new DbContextOptionsBuilder<StudyAIDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new StudyAIDbContext(options);
+        db.TeacherCourses.AddRange(
+            new TeacherCourse { Id = "course-one", TeacherId = "teacher", Title = "Khóa một", Status = "approved" },
+            new TeacherCourse { Id = "course-two", TeacherId = "teacher", Title = "Khóa hai", Status = "approved" });
+        db.CourseEnrollments.Add(new CourseEnrollment { CourseId = "course-one", StudentId = "learner", TeacherId = "teacher", Status = "active" });
+        db.ClassroomAnnouncements.AddRange(
+            new ClassroomAnnouncement { Id = "notice-one", CourseId = "course-one", Title = "Thông báo khóa một", Body = "Nội dung" },
+            new ClassroomAnnouncement { Id = "notice-two", CourseId = "course-two", Title = "Thông báo khóa hai", Body = "Riêng tư" });
+        db.ClassroomMaterials.AddRange(
+            new ClassroomMaterial { Id = "material-one", CourseId = "course-one", TeacherId = "teacher", Title = "Tài liệu", FileName = "lesson.pdf", StoragePathOrUrl = "/files/lesson.pdf" },
+            new ClassroomMaterial { Id = "revoked", CourseId = "course-one", TeacherId = "teacher", Title = "Đã thu hồi", IsRevoked = true },
+            new ClassroomMaterial { Id = "material-two", CourseId = "course-two", TeacherId = "teacher", Title = "Khóa hai", StoragePathOrUrl = "/private" });
+        db.Assignments.AddRange(
+            new Assignment { Id = "assignment-one", CourseId = "course-one", Title = "Bài tập", DueDate = DateTimeOffset.UtcNow.AddDays(1) },
+            new Assignment { Id = "assignment-draft", CourseId = "course-one", Title = "Bản nháp", Status = "draft", DueDate = DateTimeOffset.UtcNow.AddDays(1) });
+        db.TeacherExams.AddRange(
+            new TeacherExam { Id = "exam-one", CourseId = "course-one", TeacherId = "teacher", Title = "Kiểm tra", Status = "published" },
+            new TeacherExam { Id = "exam-draft", CourseId = "course-one", TeacherId = "teacher", Title = "Bản nháp", Status = "draft" });
+        await db.SaveChangesAsync();
+
+        var service = new StudentWorkspaceService(db);
+        var workspace = await service.GetCourseWorkspaceAsync("learner", "course-one");
+
+        Assert.Equal("Khóa một", workspace.Title);
+        Assert.Equal("notice-one", Assert.Single(workspace.Notices).Id);
+        Assert.Equal("material-one", Assert.Single(workspace.Materials).Id);
+        Assert.Equal("assignment-one", Assert.Single(workspace.Assignments).Id);
+        Assert.Equal("exam-one", Assert.Single(workspace.Exams).Id);
+        await Assert.ThrowsAsync<NotFoundException>(() => service.GetCourseWorkspaceAsync("legacy-only-learner", "course-one"));
+    }
+
+    [Fact]
     public async Task CourseAssignmentDetailsRequireCourseOwnerDespiteLegacyCreatorAndClassroomLink()
     {
         var options = new DbContextOptionsBuilder<StudyAIDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;

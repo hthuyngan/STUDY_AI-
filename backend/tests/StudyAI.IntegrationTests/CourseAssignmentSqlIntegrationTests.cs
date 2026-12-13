@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using StudyAI.Data;
 using StudyAI.Features.Teacher;
+using StudyAI.Features.Student;
 using StudyAI.Common.Utilities;
 
 namespace StudyAI.IntegrationTests;
@@ -156,6 +157,48 @@ public sealed class CourseAssignmentSqlIntegrationTests(StudyAIApiFixture fixtur
         Assert.Equal(assignmentId, grade.AssignmentId);
         Assert.Equal(8, grade.Score);
         await Assert.ThrowsAsync<StudyAI.Common.Exceptions.NotFoundException>(() => service.GetMyCourseGradesAsync(legacyLearnerId, courseId));
+    }
+
+    [Fact]
+    public async Task StudentCourseWorkspaceIsEnrollmentScopedAndFiltersPersistedContentOnSqlServer()
+    {
+        using var scope = fixture.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+        DatabaseSafetyGuard.EnsureSafeTestDatabase(db.Database.GetConnectionString(), nameof(CourseAssignmentSqlIntegrationTests));
+        Assert.Matches("^StudyAIDb_Clean_(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$", db.Database.GetDbConnection().Database);
+        var suffix = Guid.NewGuid().ToString("N");
+        var learnerId = $"workspace-learner-{suffix}";
+        var teacherId = $"workspace-teacher-{suffix}";
+        var courseId = $"workspace-course-{suffix}";
+        var otherCourseId = $"workspace-other-{suffix}";
+        db.Users.AddRange(
+            new StudyAI.Models.User { Id = learnerId, Role = "learner", Email = $"{learnerId}@example.test" },
+            new StudyAI.Models.User { Id = teacherId, Role = "teacher", Email = $"{teacherId}@example.test" });
+        db.TeacherCourses.AddRange(
+            new StudyAI.Models.TeacherCourse { Id = courseId, TeacherId = teacherId, Title = "SQL Workspace", Status = "approved" },
+            new StudyAI.Models.TeacherCourse { Id = otherCourseId, TeacherId = teacherId, Title = "Private Course", Status = "approved" });
+        db.CourseEnrollments.Add(new StudyAI.Models.CourseEnrollment { CourseId = courseId, StudentId = learnerId, TeacherId = teacherId, Status = "active" });
+        db.ClassroomAnnouncements.AddRange(
+            new StudyAI.Models.ClassroomAnnouncement { Id = $"workspace-notice-{suffix}", CourseId = courseId, Title = "Published notice", Body = "Visible" },
+            new StudyAI.Models.ClassroomAnnouncement { Id = $"workspace-other-notice-{suffix}", CourseId = otherCourseId, Title = "Private notice", Body = "Hidden" });
+        db.ClassroomMaterials.AddRange(
+            new StudyAI.Models.ClassroomMaterial { Id = $"workspace-material-{suffix}", CourseId = courseId, TeacherId = teacherId, Title = "Visible file", FileName = "visible.pdf", StoragePathOrUrl = "/visible.pdf" },
+            new StudyAI.Models.ClassroomMaterial { Id = $"workspace-revoked-{suffix}", CourseId = courseId, TeacherId = teacherId, Title = "Revoked file", IsRevoked = true },
+            new StudyAI.Models.ClassroomMaterial { Id = $"workspace-other-file-{suffix}", CourseId = otherCourseId, TeacherId = teacherId, Title = "Private file", StoragePathOrUrl = "/private.pdf" });
+        db.Assignments.Add(new StudyAI.Models.Assignment { Id = $"workspace-assignment-{suffix}", CourseId = courseId, CreatedByTeacherId = teacherId, Title = "Visible assignment", Status = "active", DueDate = DateTimeOffset.UtcNow.AddDays(1) });
+        db.TeacherExams.AddRange(
+            new StudyAI.Models.TeacherExam { Id = $"workspace-exam-{suffix}", CourseId = courseId, TeacherId = teacherId, Title = "Visible exam", Status = "published" },
+            new StudyAI.Models.TeacherExam { Id = $"workspace-draft-exam-{suffix}", CourseId = courseId, TeacherId = teacherId, Title = "Draft exam", Status = "draft" });
+        await db.SaveChangesAsync();
+
+        var service = new StudentWorkspaceService(db);
+        var result = await service.GetCourseWorkspaceAsync(learnerId, courseId);
+        Assert.Equal("SQL Workspace", result.Title);
+        Assert.Equal("Published notice", Assert.Single(result.Notices).Title);
+        Assert.Equal("Visible file", Assert.Single(result.Materials).Title);
+        Assert.Equal("Visible assignment", Assert.Single(result.Assignments).Title);
+        Assert.Equal("Visible exam", Assert.Single(result.Exams).Title);
+        await Assert.ThrowsAsync<StudyAI.Common.Exceptions.NotFoundException>(() => service.GetCourseWorkspaceAsync("un-enrolled-" + suffix, courseId));
     }
 
     [Fact]

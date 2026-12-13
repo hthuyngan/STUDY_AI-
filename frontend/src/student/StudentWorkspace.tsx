@@ -64,7 +64,7 @@ export default function StudentWorkspace({ view, tab, onTabChange, user, navigat
     return <StudentOverviewPage user={user} navigate={navigate} openLesson={openLesson} openPractice={() => navigate('practice')} openPath={() => navigate('path')} onAi={() => navigate('ai-tutor')} />
   }
   if (view === 'learn') return <StudentLearnPage navigate={navigate} lessonId={lessonId} setLessonId={id => { setLessonId(id); navigate('learn', undefined, { lessonId: id ?? '' }) }} />
-  if (view === 'courses') return <StudentCoursesPage initialTab={tab === 'mine' ? 'mine' : 'discover'} />
+  if (view === 'courses') return <StudentCoursesPage initialTab={tab === 'mine' ? 'mine' : 'discover'} openAssignment={id => navigate('assignments', 'assignments', { assignmentId: id })} openExams={() => navigate('assignments', 'assessments')} />
   if (view === 'practice') {
     const selected = tab ?? defaultTab
     return <div className="student-page"><WorkspaceTabs label="Luyện tập" tabs={[{ id: 'practice', label: 'Luyện tập' }, { id: 'review', label: 'Ôn lỗi sai' }]} selected={selected} onChange={onTabChange} />{selected === 'review' ? <Mistakes navigate={navigate} /> : <StudentPracticePage initialSessionId={practiceSessionId} setSessionId={id => { setPracticeSessionId(id); if (id) navigate('practice', undefined, { sessionId: id }); else navigate('practice', undefined, { sessionId: '' }) }} initialMode={practiceMode} initialLessonId={practiceLessonId} initialSkillId={practiceSkillId} initialCount={practiceCount} />}</div>

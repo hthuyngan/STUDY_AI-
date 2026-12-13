@@ -200,6 +200,55 @@ public class StudentWorkspaceService : IStudentWorkspaceService
         return result;
     }
 
+    public async Task<StudentCourseWorkspaceDto> GetCourseWorkspaceAsync(string userId, string courseId, CancellationToken ct = default)
+    {
+        var enrollment = await _db.CourseEnrollments.AsNoTracking()
+            .Where(e => e.StudentId == userId && e.CourseId == courseId && (e.Status == "active" || e.Status == "settled"))
+            .Select(e => new { e.CourseId, e.Status })
+            .SingleOrDefaultAsync(ct)
+            ?? throw new NotFoundException("Không tìm thấy khóa học hoặc bạn chưa đăng ký.");
+        var course = await _db.TeacherCourses.AsNoTracking()
+            .Where(c => c.Id == courseId)
+            .Select(c => new { c.Id, c.Title })
+            .SingleOrDefaultAsync(ct)
+            ?? throw new NotFoundException("Không tìm thấy khóa học.");
+
+        var notices = await _db.ClassroomAnnouncements.AsNoTracking()
+            .Where(a => a.CourseId == courseId)
+            .OrderByDescending(a => a.IsPinned).ThenByDescending(a => a.CreatedAt)
+            .Select(a => new StudentCourseNoticeDto { Id = a.Id, Title = a.Title, Body = a.Body, IsPinned = a.IsPinned, CreatedAt = a.CreatedAt })
+            .ToListAsync(ct);
+        var materials = await _db.ClassroomMaterials.AsNoTracking()
+            .Where(m => m.CourseId == courseId && !m.IsRevoked)
+            .OrderByDescending(m => m.CreatedAt)
+            .Select(m => new StudentCourseMaterialDto { Id = m.Id, Title = m.Title, Category = m.Category, FileName = m.FileName, StoragePathOrUrl = m.StoragePathOrUrl })
+            .ToListAsync(ct);
+        var assignments = await _db.Assignments.AsNoTracking()
+            .Where(a => a.CourseId == courseId && a.Status.ToLower() != "draft")
+            .OrderBy(a => a.DueDate)
+            .Select(a => new StudentCourseAssignmentDto
+            {
+                Id = a.Id, Title = a.Title, Description = a.Description, DueDate = a.DueDate, MaxScore = a.MaxScore, Status = a.Status,
+                SubmissionStatus = a.Submissions.Where(s => s.StudentId == userId).Select(s => s.Status).FirstOrDefault(),
+                Score = a.Submissions.Where(s => s.StudentId == userId && s.Status == "graded").Select(s => s.Score).FirstOrDefault(),
+                Feedback = a.Submissions.Where(s => s.StudentId == userId && s.Status == "graded").Select(s => s.Feedback).FirstOrDefault()
+            }).ToListAsync(ct);
+        var exams = await _db.TeacherExams.AsNoTracking()
+            .Where(e => e.CourseId == courseId && e.Status == "published")
+            .OrderBy(e => e.OpenAt ?? e.CreatedAt)
+            .Select(e => new StudentCourseExamDto
+            {
+                Id = e.Id, Title = e.Title, OpenAt = e.OpenAt, CloseAt = e.CloseAt,
+                DurationMinutes = e.DurationMinutes, ResultsPublished = e.PublishResults
+            }).ToListAsync(ct);
+
+        return new StudentCourseWorkspaceDto
+        {
+            CourseId = course.Id, Title = course.Title, EnrollmentStatus = enrollment.Status,
+            Notices = notices, Materials = materials, Assignments = assignments, Exams = exams
+        };
+    }
+
     private async Task<LearnerClassroomSummaryDto> BuildClassroomSummaryAsync(Classroom cls, DateTimeOffset enrolledAt, CancellationToken ct)
     {
         var annRows = await _db.ClassroomAnnouncements.AsNoTracking()
