@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using System.Text.Json;
 using StudyAI.Common.Exceptions;
 using StudyAI.Common.Utilities;
@@ -12,6 +14,22 @@ namespace StudyAI.UnitTests;
 
 public class AssignmentDraftTests
 {
+    [Fact]
+    public async Task LegacyClassroomWriteEndpointsRequireCourseScope()
+    {
+        var classroomController = new TeacherClassroomsController(null!);
+        var studentController = new TeacherStudentsController(null!);
+        var assignmentController = new TeacherAssignmentsController(null!);
+
+        Assert.Equal(StatusCodes.Status410Gone, Assert.IsType<ObjectResult>(await classroomController.CreateClassroom(new CreateClassroomRequestDto())).StatusCode);
+        Assert.Equal(StatusCodes.Status410Gone, Assert.IsType<ObjectResult>(await classroomController.UpdateClassroom("legacy", new UpdateClassroomRequestDto())).StatusCode);
+        Assert.Equal(StatusCodes.Status410Gone, Assert.IsType<ObjectResult>(await classroomController.DeleteClassroom("legacy")).StatusCode);
+        Assert.Equal(StatusCodes.Status410Gone, Assert.IsType<ObjectResult>(await studentController.EnrollStudent("legacy", new EnrollStudentRequestDto())).StatusCode);
+        Assert.Equal(StatusCodes.Status410Gone, Assert.IsType<ObjectResult>(await studentController.RemoveStudent("legacy", "learner")).StatusCode);
+        Assert.Equal(StatusCodes.Status410Gone, Assert.IsType<ObjectResult>(await studentController.TransferStudent("legacy", new TransferStudentRequestDto())).StatusCode);
+        Assert.Equal(StatusCodes.Status410Gone, Assert.IsType<ObjectResult>(await assignmentController.CreateClassroomAssignment("legacy", new CreateAssignmentRequestDto())).StatusCode);
+    }
+
     [Fact]
     public async Task TeacherAiCourseContextRequiresOwnedApprovedCourseAndRejectsMixedScopes()
     {
