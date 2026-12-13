@@ -21,7 +21,13 @@ export default function TeacherSupportPage({ userEmail }: { userEmail: string })
   const [reload, setReload] = useState(0)
   const detailController = useRef<AbortController | null>(null)
   const detailSequence = useRef(0)
-  useTeacherModalLock(detailLoading || selected !== null)
+  useTeacherModalLock(detailLoading || selected !== null, () => {
+    if (pending) return
+    detailController.current?.abort()
+    detailSequence.current += 1
+    setDetailLoading(false)
+    setSelected(null)
+  })
   const pageSize = 10
 
   const loadTickets = useCallback(async (signal?: AbortSignal) => {

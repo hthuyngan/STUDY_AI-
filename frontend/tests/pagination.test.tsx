@@ -575,6 +575,29 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     })
   })
 
+  it('Teacher assignment form focuses, traps keyboard navigation, closes on Escape, and restores its opener', async () => {
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12A1', status: 'approved' }] }
+      if (url === '/api/v1/teacher/workspace/assessment-sources') return []
+      if (url.startsWith('/api/v1/assignments')) return { items: [], totalCount: 0, page: 1, pageSize: 20 }
+      if (url.startsWith('/api/v1/teacher/workspace/exams')) return { items: [], totalCount: 0, page: 1, pageSize: 20 }
+      return []
+    })
+    render(<TeacherAssignmentsPage />)
+    const opener = await screen.findByRole('button', { name: 'Bài tập mới' })
+    opener.focus()
+    fireEvent.click(opener)
+    const dialog = await screen.findByRole('dialog', { name: 'Giao bài tập' })
+    const focusables = [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])')]
+    await waitFor(() => expect(document.activeElement).toBe(focusables[0]))
+    focusables.at(-1)?.focus()
+    fireEvent.keyDown(window, { key: 'Tab' })
+    expect(document.activeElement).toBe(focusables[0])
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(document.activeElement).toBe(opener)
+  })
+
   it('TeacherAssignmentsPage renders identified, localized Course exam scores on a ten-point scale', async () => {
     contentMocks.contentRequest.mockImplementation(async (url: string) => {
       if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12', status: 'approved' }] }

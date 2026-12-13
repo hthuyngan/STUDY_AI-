@@ -67,7 +67,12 @@ export default function TeacherAssignmentsPage() {
   const [durationMinutes, setDurationMinutes] = useState('45')
   const [shuffleQuestions, setShuffleQuestions] = useState(true)
   const [publishResultsOnCreate, setPublishResultsOnCreate] = useState(false)
-  useTeacherModalLock(formOpen || preview !== null || deleteTarget !== null)
+  useTeacherModalLock(formOpen || preview !== null || deleteTarget !== null, () => {
+    if (pending) return
+    if (formOpen) resetForm()
+    else if (preview) setPreview(null)
+    else if (deleteTarget) setDeleteTarget(null)
+  })
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
