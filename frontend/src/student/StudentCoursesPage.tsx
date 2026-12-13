@@ -106,6 +106,8 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
     if (!selected) return
     previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const dialog = courseDialogRef.current
+    const previousBodyOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     dialog?.querySelector<HTMLElement>('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')?.focus()
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -122,7 +124,10 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
     }
     document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = previousBodyOverflow
+    }
   }, [selected])
 
   useEffect(() => {

@@ -429,3 +429,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Verification: full affected `pagination.test.tsx` PASS (28/28), including required field and inline validation coverage; typecheck, targeted ESLint and production build PASS. No API or database behavior changed.
 - The Course create/edit form now keeps validation and save errors inside the dialog instead of rendering them behind the backdrop. Closing by Escape, backdrop, close button or Cancel clears stale form feedback; the shared modal hook preserves focus behavior.
 - Verification: focused Course form validation, assignment form and held-tuition dialog tests PASS (4/4); typecheck, targeted ESLint and production build PASS. No API or database behavior changed.
+
+## Student Course detail modal scroll containment — 2026-12-13
+
+- The learner Course detail dialog now locks background scrolling while open, restores the prior body scroll setting on close, and contains scroll chaining inside the dialog. Its existing focus trap, Escape close and focus return remain in place.
+- Verification: the affected Course workspace exam/material flow PASS (1/1); frontend typecheck, ESLint for the touched TSX/test files, production build and `git diff --check` PASS. The existing deferred MathLive chunk size warning remains.
