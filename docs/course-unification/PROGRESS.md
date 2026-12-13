@@ -387,3 +387,10 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 
 - Re-ran the complete frontend suite after the grouped Teacher/Student Course workflow changes: Vitest PASS (42/42, 4 files); production build PASS. Full frontend ESLint exits 0 with four warnings in unchanged `StudentPracticePage.tsx`, `StudentSubscriptionPage.tsx`, and `studentShared.tsx`; no errors. The Vite warning remains for the deferred MathLive chunk (826.79 kB minified, requested only when formula composition opens).
 - SQL Integration and authenticated Chromium QA remain open. The current Cloud environment reports only an SSH portal and no authenticated role session, so these visual/real-API checks have not been claimed.
+
+## Teacher Course exam result usability — 2026-12-13
+
+- Teacher exam results now include the learner's display name instead of exposing a raw user ID in both teacher result views. Scores are normalized to a ten-point scale from raw/max values where available, with compatibility handling for older normalized and ten-point `ScoreScaled` values. The results table localizes completion state and score formatting.
+- Verification: both teacher result UI cases PASS; `pagination.test.tsx` PASS (22/22), frontend typecheck PASS, targeted ESLint PASS, production build PASS, and `git diff --check` PASS. The existing deferred MathLive chunk warning remains (826.79 kB minified).
+- Backend `TeacherExamWorkflowTests` could not run in this Cloud turn because the execution environment has no `dotnet` executable (`dotnet: command not found`). This backend behavior is not marked tested; rerun the focused test on a .NET-equipped environment. No database was accessed.
+- Four-role authenticated Browser QA, SQL-backed integration, real migration and payment sandbox verification remain open in Local. This slice does not complete P09/P10 or the broader P00–P14 acceptance.

@@ -14,9 +14,11 @@ interface ExamItem {
   publishResults: boolean
   status: string
 }
-interface ExamResult { id: string; userId: string; completionStatus: string; scoreScaled: number | null; completedAt: string | null }
+interface ExamResult { id: string; studentName: string; completionStatus: string; scoreOutOfTen: number | null; completedAt: string | null }
 const dateTime = (value?: string) => value && Number.isFinite(Date.parse(value))
   ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—'
+const resultStatus = (status: string) => status === 'completed' ? 'Hoàn thành' : status === 'passed' ? 'Đạt' : status === 'failed' ? 'Chưa đạt' : 'Chưa hoàn thành'
+const resultScore = (score: number | null) => score == null || !Number.isFinite(score) ? '—' : new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(score)
 
 export default function TeacherExamResultsPage() {
   const [exams, setExams] = useState<ExamItem[]>([])
@@ -98,7 +100,7 @@ export default function TeacherExamResultsPage() {
       <button type="button" className="cm-btn cm-btn-sm" disabled={loading || page >= Math.ceil(total / pageSize)} onClick={() => setPage(p => p + 1)}>Trang sau</button>
     </div>}
     {selected && <section className="teacher-section"><header className="cm-header"><div><h3>{selected.title}</h3><p>{scopeName(selected)} · {selected.publishResults ? 'Kết quả đã công bố' : 'Kết quả đang ẩn với học sinh'}</p></div></header>
-      {resultsLoading ? <p role="status">Đang tải lượt làm…</p> : results.length === 0 ? <p className="teacher-muted">Chưa có lượt làm bài.</p> : <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Mã học sinh</th><th>Trạng thái</th><th>Điểm chuẩn hóa</th><th>Hoàn thành lúc</th></tr></thead><tbody>{results.map(result => <tr key={result.id}><td>{result.userId}</td><td>{result.completionStatus}</td><td>{result.scoreScaled ?? '—'}</td><td>{dateTime(result.completedAt ?? undefined)}</td></tr>)}</tbody></table></div>}
+      {resultsLoading ? <p role="status">Đang tải lượt làm…</p> : results.length === 0 ? <p className="teacher-muted">Chưa có lượt làm bài.</p> : <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Học sinh</th><th>Trạng thái</th><th>Điểm / 10</th><th>Hoàn thành lúc</th></tr></thead><tbody>{results.map(result => <tr key={result.id}><td>{result.studentName || 'Học sinh'}</td><td>{resultStatus(result.completionStatus)}</td><td>{resultScore(result.scoreOutOfTen)}</td><td>{dateTime(result.completedAt ?? undefined)}</td></tr>)}</tbody></table></div>}
     </section>}
   </section>
 }

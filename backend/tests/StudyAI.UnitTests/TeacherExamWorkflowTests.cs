@@ -14,7 +14,7 @@ public sealed class TeacherExamWorkflowTests
         db.Users.AddRange(
             new User { Id = "teacher-1", Role = "teacher" },
             new User { Id = "teacher-2", Role = "teacher" },
-            new User { Id = "student-1", Role = "learner" });
+            new User { Id = "student-1", Role = "learner", DisplayName = "Nguyễn An" });
         db.TeacherExams.Add(new TeacherExam
         {
             Id = "texam-1",
@@ -49,6 +49,16 @@ public sealed class TeacherExamWorkflowTests
             SuspendDataJson = "{\"teacherExamId\":\"texam-1\"}",
             StartedAt = DateTimeOffset.UtcNow
         });
+        db.AssessmentAttempts.Add(new AssessmentAttempt
+        {
+            Id = "att-normalized-score",
+            AssessmentId = "asm-1",
+            UserId = "student-1",
+            CompletionStatus = "completed",
+            ScoreScaled = 0.85,
+            SuspendDataJson = "{\"teacherExamId\":\"texam-1\"}",
+            StartedAt = DateTimeOffset.UtcNow.AddMinutes(-1)
+        });
         await db.SaveChangesAsync();
 
         var service = new TeacherExamResultsService(db);
@@ -60,7 +70,13 @@ public sealed class TeacherExamWorkflowTests
         Assert.True(allowed.Found);
         Assert.False(allowed.Forbidden);
         var items = Assert.IsAssignableFrom<IEnumerable<object>>(allowed.Items);
-        Assert.Single(items);
+        Assert.Equal(2, items.Count());
+        var result = Assert.IsType<TeacherExamResultDto>(items.Single(item => ((TeacherExamResultDto)item).Id == "att-1"));
+        Assert.Equal("Nguyễn An", result.StudentName);
+        Assert.Equal(8.5, result.ScoreOutOfTen);
+        Assert.Equal("completed", result.CompletionStatus);
+        var normalizedResult = Assert.IsType<TeacherExamResultDto>(items.Single(item => ((TeacherExamResultDto)item).Id == "att-normalized-score"));
+        Assert.Equal(8.5, normalizedResult.ScoreOutOfTen);
     }
 
     [Fact]

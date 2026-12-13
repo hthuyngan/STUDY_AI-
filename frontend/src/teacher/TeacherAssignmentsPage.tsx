@@ -16,7 +16,7 @@ interface ExamItem {
 }
 interface CourseRef { id: string; title: string; status: string }
 interface AssessmentSource { id: string; title: string; lessonTitle: string; templateScope?: string; chapterName?: string | null; questionCount: number; durationMinutes: number }
-interface ExamResult { id: string; userId: string; completionStatus: string; scoreScaled: number | null; completedAt: string | null }
+interface ExamResult { id: string; studentName: string; completionStatus: string; scoreOutOfTen: number | null; completedAt: string | null }
 type Tab = 'assignments' | 'exams'
 const dateTime = (value?: string) => value && Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—'
 const toDateTimeInput = (value?: string) => {
@@ -25,6 +25,8 @@ const toDateTimeInput = (value?: string) => {
   return date.toISOString().slice(0, 16)
 }
 const toIso = (value: string) => value ? new Date(value).toISOString() : undefined
+const examResultStatus = (status: string) => status === 'completed' ? 'Hoàn thành' : status === 'passed' ? 'Đạt' : status === 'failed' ? 'Chưa đạt' : 'Chưa hoàn thành'
+const examScore = (score: number | null) => score == null || !Number.isFinite(score) ? '—' : new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(score)
 
 export default function TeacherAssignmentsPage() {
   const [tab, setTab] = useState<Tab>('assignments')
@@ -357,7 +359,7 @@ export default function TeacherAssignmentsPage() {
       <button className="cm-btn" onClick={() => setResultsExam(null)}>Đóng</button>
       {resultsLoading ? <p>Đang tải kết quả…</p> : !examResults.length ? <p>Chưa có lượt làm bài.</p> :
         <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Học sinh</th><th>Trạng thái</th><th>Điểm / 10</th><th>Nộp lúc</th></tr></thead><tbody>
-          {examResults.map(result => <tr key={result.id}><td>{result.userId}</td><td>{result.completionStatus}</td><td>{result.scoreScaled ?? '—'}</td><td>{dateTime(result.completedAt ?? undefined)}</td></tr>)}
+          {examResults.map(result => <tr key={result.id}><td>{result.studentName || 'Học sinh'}</td><td>{examResultStatus(result.completionStatus)}</td><td>{examScore(result.scoreOutOfTen)}</td><td>{dateTime(result.completedAt ?? undefined)}</td></tr>)}
         </tbody></table></div>}
     </section>}
     {preview && <div className="cm-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setPreview(null) }}><section className="cm-modal teacher-assignment-preview" role="dialog" aria-modal="true" aria-labelledby="teacher-assignment-preview-title"><div className="cm-modal-header"><h2 id="teacher-assignment-preview-title">{preview.title}</h2><button type="button" className="cm-btn cm-btn-sm" aria-label="Đóng" onClick={() => setPreview(null)}><X size={16} /></button></div><dl className="teacher-assignment-metadata"><div><dt>Khóa học</dt><dd>{preview.courseName || preview.classroomName || className(preview.classroomId)}</dd></div><div><dt>Hạn nộp</dt><dd>{dateTime(preview.dueDate)}</dd></div><div><dt>Điểm tối đa</dt><dd>{preview.maxScore}</dd></div><div><dt>Bài nộp</dt><dd>{preview.submissionsCount} / {preview.totalStudents}</dd></div></dl><h3 className="teacher-section-title">Nội dung</h3><div className="teacher-assignment-content"><MathRenderer content={preview.description || 'Chưa có nội dung bài tập.'} /></div>{preview.instructions && <><h3 className="teacher-section-title">Hướng dẫn</h3><p className="teacher-text-preview">{preview.instructions}</p></>}<div className="teacher-modal-actions"><button type="button" className="cm-btn" onClick={() => setPreview(null)}>Đóng</button><button type="button" className="cm-btn cm-btn-primary" onClick={() => { setPreview(null); openAssignmentEditor(preview) }}>Chỉnh sửa</button></div></section></div>}
