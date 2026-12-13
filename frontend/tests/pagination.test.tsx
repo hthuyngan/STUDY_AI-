@@ -78,8 +78,8 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
       if (url === '/api/v1/student/courses') return { items: [] }
       if (url === '/api/v1/wallet') return { balanceVnd: 0 }
       if (url === '/api/v1/student/courses/enrolled') return { items: [{ enrollmentId: 'enr-1', courseId: 'course-1', id: 'course-1', title: 'Toán nâng cao', description: '', subject: 'Toán', grade: '12', priceVnd: 0, tuitionVnd: 0, status: 'active', enrolledAt: '2026-12-01T00:00:00Z' }] }
-      if (url === '/api/v1/student/courses/course-1') return { id: 'course-1', title: 'Toán nâng cao', description: '', subject: 'Toán', grade: '12', priceVnd: 0 }
-      if (url === '/api/v1/student/courses/course-1/workspace') return { courseId: 'course-1', title: 'Toán nâng cao', enrollmentStatus: 'active', notices: [], materials: [], assignments: [], exams: [{ id: 'exam-1', title: 'Kiểm tra chương 1', durationMinutes: 30, resultsPublished: false }], examResults: [] }
+      if (url === '/api/v1/student/courses/course-1') return { id: 'course-1', title: 'Toán nâng cao', description: '', subject: 'Toán', grade: '12', priceVnd: 200000 }
+      if (url === '/api/v1/student/courses/course-1/workspace') return { courseId: 'course-1', title: 'Toán nâng cao', enrollmentStatus: 'active', notices: [], materials: [{ id: 'link', title: 'Video bài giảng', category: 'external_link', fileName: '', storagePathOrUrl: 'https://example.test/lesson' }, { id: 'bad', title: 'Liên kết cũ', category: 'external_link', fileName: '', storagePathOrUrl: '' }], assignments: [], exams: [{ id: 'exam-1', title: 'Kiểm tra chương 1', durationMinutes: 30, resultsPublished: false }], examResults: [] }
       return {}
     })
 
@@ -90,6 +90,9 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     fireEvent.click(openCourse)
     await waitFor(() => expect(contentMocks.contentRequest).toHaveBeenCalledWith('/api/v1/student/courses/course-1/workspace'))
     await screen.findByRole('dialog')
+    expect(screen.getByRole('link', { name: 'Mở liên kết' }).getAttribute('href')).toBe('https://example.test/lesson')
+    expect(screen.getByText('Liên kết không khả dụng')).toBeTruthy()
+    expect(screen.queryByText(/Số dư ví còn thiếu/)).toBeNull()
     fireEvent.click(await screen.findByRole('button', { name: 'Mở bài kiểm tra này' }))
 
     expect(openExams).toHaveBeenCalledWith('exam-1', 'course-1')

@@ -174,11 +174,18 @@ public class StudentWorkspaceService : IStudentWorkspaceService
             .OrderByDescending(a => a.IsPinned).ThenByDescending(a => a.CreatedAt)
             .Select(a => new StudentCourseNoticeDto { Id = a.Id, Title = a.Title, Body = a.Body, IsPinned = a.IsPinned, CreatedAt = a.CreatedAt })
             .ToListAsync(ct);
-        var materials = await _db.ClassroomMaterials.AsNoTracking()
+        var materialRows = await _db.ClassroomMaterials.AsNoTracking()
             .Where(m => m.CourseId == courseId && !m.IsRevoked)
             .OrderByDescending(m => m.CreatedAt)
-            .Select(m => new StudentCourseMaterialDto { Id = m.Id, Title = m.Title, Category = m.Category, FileName = m.FileName, StoragePathOrUrl = $"/api/v1/learner/workspace/courses/{courseId}/materials/{m.Id}/download" })
+            .Select(m => new { m.Id, m.Title, m.Category, m.FileName, m.StoragePathOrUrl })
             .ToListAsync(ct);
+        var materials = materialRows.Select(m => new StudentCourseMaterialDto
+        {
+            Id = m.Id, Title = m.Title, Category = m.Category, FileName = m.FileName,
+            StoragePathOrUrl = string.Equals(m.Category, "external_link", StringComparison.OrdinalIgnoreCase)
+                ? (Uri.TryCreate(m.StoragePathOrUrl, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps ? uri.AbsoluteUri : string.Empty)
+                : $"/api/v1/learner/workspace/courses/{Uri.EscapeDataString(courseId)}/materials/{Uri.EscapeDataString(m.Id)}/download"
+        }).ToList();
         var assignments = await _db.Assignments.AsNoTracking()
             .Where(a => a.CourseId == courseId && a.Status.ToLower() != "draft")
             .OrderBy(a => a.DueDate)

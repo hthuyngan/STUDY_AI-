@@ -134,6 +134,8 @@ public class AssignmentDraftTests
             new ClassroomAnnouncement { Id = "notice-two", CourseId = "course-two", Title = "Thông báo khóa hai", Body = "Riêng tư" });
         db.ClassroomMaterials.AddRange(
             new ClassroomMaterial { Id = "material-one", CourseId = "course-one", TeacherId = "teacher", Title = "Tài liệu", FileName = "lesson.pdf", StoragePathOrUrl = "/files/lesson.pdf" },
+            new ClassroomMaterial { Id = "external", CourseId = "course-one", TeacherId = "teacher", Title = "Liên kết", Category = "external_link", StoragePathOrUrl = "https://example.test/lesson" },
+            new ClassroomMaterial { Id = "invalid-link", CourseId = "course-one", TeacherId = "teacher", Title = "Liên kết cũ", Category = "external_link", StoragePathOrUrl = "javascript:alert(1)" },
             new ClassroomMaterial { Id = "revoked", CourseId = "course-one", TeacherId = "teacher", Title = "Đã thu hồi", IsRevoked = true },
             new ClassroomMaterial { Id = "material-two", CourseId = "course-two", TeacherId = "teacher", Title = "Khóa hai", StoragePathOrUrl = "/private" });
         db.Assignments.AddRange(
@@ -156,9 +158,11 @@ public class AssignmentDraftTests
 
         Assert.Equal("Khóa một", workspace.Title);
         Assert.Equal("notice-one", Assert.Single(workspace.Notices).Id);
-        var material = Assert.Single(workspace.Materials);
+        var material = Assert.Single(workspace.Materials, m => m.Id == "material-one");
         Assert.Equal("material-one", material.Id);
         Assert.Equal("/api/v1/learner/workspace/courses/course-one/materials/material-one/download", material.StoragePathOrUrl);
+        Assert.Equal("https://example.test/lesson", Assert.Single(workspace.Materials, m => m.Id == "external").StoragePathOrUrl);
+        Assert.Equal(string.Empty, Assert.Single(workspace.Materials, m => m.Id == "invalid-link").StoragePathOrUrl);
         Assert.Equal("assignment-one", Assert.Single(workspace.Assignments).Id);
         Assert.Contains(workspace.Exams, exam => exam.Id == "exam-one");
         Assert.Contains(workspace.Exams, exam => exam.Id == "exam-hidden");

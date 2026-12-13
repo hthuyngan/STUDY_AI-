@@ -10,6 +10,12 @@ Owner: Codex Cloud as the single writer per repository `AGENTS.md`.
 - Targeted `StudentCourseWorkspaceRequiresEnrollmentAndFiltersCourseContent` PASS (1/1, EF InMemory unit test). SQL verification remains open.
 - Learner Course page now refreshes the active tab, clears stale errors on tab change, and surfaces Course end date and schedule before enrollment. Teacher analytics retry reloads the selected Course analytics.
 - Frontend typecheck PASS and targeted pagination Vitest PASS (8/8).
+
+## P10 Course material experience — continuation
+
+- Course workspace now returns validated HTTPS external links to enrolled learners while keeping uploaded files behind the Course-scoped download endpoint. Invalid legacy links remain unavailable. The learner dialog distinguishes link opening and file downloads, and no longer shows a balance or enrollment-closed warning for an existing enrollment.
+- Verification: Course workspace unit test PASS (1/1, EF InMemory); frontend typecheck PASS and targeted pagination/component Vitest PASS (8/8). SQL integration and authenticated Browser QA remain unrun.
+- Next: continue P09 teacher analytics and P10 Course learning flows. A direct Course-to-curriculum lesson association has not been established; do not present unrelated catalog lessons as Course content.
 Starting checkpoint for this continuation: `53c342e` (pushed; SePay readiness and advisory fix recorded, not completion of P00–P14).
 
 ## Continue — retire remaining Classroom assignment writes — 2026-12-13
