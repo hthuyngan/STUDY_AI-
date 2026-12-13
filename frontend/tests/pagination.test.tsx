@@ -227,6 +227,23 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(screen.queryByRole('button', { name: /Đăng ký/ })).toBeNull()
   })
 
+  it('An enrolled Course keeps its schedule and objectives when catalog details are unavailable', async () => {
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/student/courses') return { items: [] }
+      if (url === '/api/v1/wallet') return { balanceVnd: 0 }
+      if (url === '/api/v1/student/courses/enrolled') return { items: [{ enrollmentId: 'enr-1', courseId: 'course-1', title: 'Khóa đã đăng ký', description: 'Mô tả khóa', subject: 'Toán', grade: '12', tuitionVnd: 200000, status: 'active', enrolledAt: '2026-12-01T00:00:00Z', startDate: '2027-01-10T00:00:00Z', endDate: '2027-04-30T00:00:00Z', scheduleJson: 'Thứ 3 · 19:00–20:00', learningObjectives: 'Nắm vững phương trình lượng giác', maxStudents: 18 }] }
+      if (url === '/api/v1/student/courses/course-1') throw new Error('Khóa học hiện không có trong catalog')
+      if (url === '/api/v1/student/courses/course-1/workspace') return { courseId: 'course-1', title: 'Khóa đã đăng ký', enrollmentStatus: 'active', notices: [], materials: [], assignments: [], exams: [], examResults: [] }
+      return {}
+    })
+    render(<StudentCoursesPage initialTab="mine" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem nội dung khóa học' }))
+    await screen.findByRole('dialog')
+    expect(screen.getByText('Nắm vững phương trình lượng giác')).toBeTruthy()
+    expect(screen.getByRole('dialog').textContent).toContain('Thứ 3 · 19:00–20:00')
+    expect(screen.getByText(/Tối đa 18 học viên/)).toBeTruthy()
+  })
+
   it('After enrollment the learner can open the Course workspace', async () => {
     let enrolled = false
     contentMocks.contentRequest.mockImplementation(async (url: string, options?: RequestInit) => {

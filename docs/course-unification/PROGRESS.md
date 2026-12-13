@@ -347,3 +347,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 
 - Course grade failures now stay within the affected course card and offer a retry for the grade request itself. Retrying no longer reports a course-list reload as the recovery action and does not re-fetch the enrollment list.
 - Verification: relevant Course/teacher `pagination.test.tsx` regression PASS (15/15), frontend typecheck and targeted ESLint PASS. No API or database behavior changed.
+
+## Student retained Course details fallback — 2026-12-13
+
+- If a Course disappears from the approved discovery catalog after enrollment, the learner detail fallback now retains the enrollment API's end date, schedule, objectives and capacity. It avoids rendering an invented enrollment count or a missing publish date while using that fallback; the separately authorized workspace still loads by Course enrollment.
+- Verification: relevant `pagination.test.tsx` regression PASS (16/16), frontend typecheck and targeted ESLint PASS. No API or database behavior changed.

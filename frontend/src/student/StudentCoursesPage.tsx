@@ -20,7 +20,7 @@ type Course = {
   scheduleJson?: string | null
   teacherName?: string
 }
-type Enrollment = Pick<Course, 'title' | 'description' | 'subject' | 'grade' | 'startDate' | 'endDate' | 'scheduleJson' | 'teacherName'> & {
+type Enrollment = Pick<Course, 'title' | 'description' | 'subject' | 'grade' | 'startDate' | 'endDate' | 'scheduleJson' | 'teacherName' | 'learningObjectives' | 'maxStudents'> & {
   enrollmentId: string
   courseId: string
   status: string
@@ -199,7 +199,7 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
       const [detail, wallet] = await Promise.all([
         contentRequest<Course>(`/api/v1/student/courses/${encodeURIComponent(id)}`).catch(error => {
           if (!enrollment) throw error
-          return { id, title: enrollment.title, description: enrollment.description, subject: enrollment.subject, grade: enrollment.grade, priceVnd: enrollment.tuitionVnd, startDate: enrollment.startDate, teacherName: enrollment.teacherName } as Course
+          return { id, title: enrollment.title, description: enrollment.description, subject: enrollment.subject, grade: enrollment.grade, priceVnd: enrollment.tuitionVnd, startDate: enrollment.startDate, endDate: enrollment.endDate, scheduleJson: enrollment.scheduleJson, learningObjectives: enrollment.learningObjectives, maxStudents: enrollment.maxStudents, teacherName: enrollment.teacherName } as Course
         }),
         contentRequest<{ balanceVnd: number }>('/api/v1/wallet').catch(() => null),
       ])
@@ -337,14 +337,14 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
             <header>
               <div>
                 <h2 id="course-detail-title">{selected.title}</h2>
-                <p>{selected.subject || 'Toán học'} · Lớp {selected.grade || '12'} · Phát hành {fmtDate(selected.publishedAt)}</p>
+                <p>{selected.subject || 'Toán học'} · Lớp {selected.grade || '12'}{selected.publishedAt ? ` · Phát hành ${fmtDate(selected.publishedAt)}` : ''}</p>
               </div>
               <button type="button" className="cm-btn cm-btn-sm" aria-label="Đóng" onClick={() => { setSelected(null); requestAnimationFrame(() => previousFocusRef.current?.focus()) }}>
                 <X size={16} /> Đóng
               </button>
             </header>
             <p style={{ whiteSpace: 'pre-wrap' }}>{selected.description || 'Chưa có mô tả chi tiết.'}</p>
-            <p><Users size={15} aria-hidden="true" /> {selected.teacherName || 'Giáo viên'} · {selected.enrolledCount ?? 0}{selected.maxStudents ? ` / ${selected.maxStudents}` : ''} học viên</p>
+            <p><Users size={15} aria-hidden="true" /> {selected.teacherName || 'Giáo viên'}{selected.enrolledCount != null ? ` · ${selected.enrolledCount}${selected.maxStudents ? ` / ${selected.maxStudents}` : ''} học viên` : selected.maxStudents ? ` · Tối đa ${selected.maxStudents} học viên` : ''}</p>
             <p><CalendarDays size={15} aria-hidden="true" /> Thời gian giảng dạy: {fmtDate(selected.startDate)} – {fmtDate(selected.endDate)}</p>
             {selected.learningObjectives && <section><h3>Mục tiêu học tập</h3><p style={{ whiteSpace: 'pre-wrap' }}>{selected.learningObjectives}</p></section>}
             {selected.scheduleJson && <section><h3>Lịch giảng dạy dự kiến</h3><p style={{ whiteSpace: 'pre-wrap' }}>{scheduleText(selected.scheduleJson)}</p></section>}
