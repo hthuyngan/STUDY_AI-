@@ -20,7 +20,9 @@ Starting checkpoint for this continuation: `53c342e` (pushed; SePay readiness an
 - Verification: backend unit suite PASS (502/502; EF InMemory only); frontend typecheck PASS, Vitest PASS (30/30), lint PASS with 5 existing warnings, production build PASS with existing large-chunk warning. No SQL Server/database access.
 - Teacher exam status authorization now checks the persisted `TeacherCourse.TeacherId` owner instead of trusting the copied `TeacherExam.TeacherId`; a stale-owner cross-teacher regression passes.
 - Assignment and teacher Course exam/material/announcement lists now derive Course access from persisted Course ownership. Material revocation and revoked-file owner access do the same; legacy Classroom records retain their historical owner field. Added regression with stale copied owner IDs across these consumers.
+- Added the consolidated [teacher Course workspace API contract](../api-contracts/teacher-course-workspace.md) covering Course filters, legacy compatibility alias, 410 behavior and authorization source.
 - Verification after this authorization group: `AssessmentTemplateSeparationTests` PASS (4/4); backend unit suite PASS (503/503; EF InMemory only). No database/SQL Server access.
+- NuGet vulnerability audit: API, UnitTests and IntegrationTests report no vulnerable packages, including transitive dependencies.
 
 ## Course workflows, Content Manager, and payment hardening — 2026-12-13
 
