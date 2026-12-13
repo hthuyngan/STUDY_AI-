@@ -5,6 +5,17 @@ Branch: `feature/unified-course-content-management` (existing branch; no new wor
 Owner: Codex Cloud as the single writer per repository `AGENTS.md`.
 Starting checkpoint for this continuation: `53c342e` (pushed; SePay readiness and advisory fix recorded, not completion of P00–P14).
 
+## Course workflows, Content Manager, and payment hardening — 2026-12-13
+
+- Synchronized `origin/feature/unified-course-content-management` and confirmed remote tip `85188d3` is included in the local history. Current implementation continues from the merged branch tip without replacing workspace artifacts.
+- Added the Content Manager teacher workspace: Course-based teaching titles/enrollment counts, professional-profile editing, account state visible but Admin-controlled, search/status/subject filters, accessible profile editor and focused API authorization tests. Course review routes remain hidden and rejected for non-Content roles.
+- Moved Course summary/analytics and Content course review list data access behind services; feature controllers no longer inject the DB context for these queries. Updated the exam-template workflow regression to create/publish Course-scoped exams and authorize the learner through CourseEnrollment. Updated the retired Classroom activity test to assert 410.
+- Added a video address resolver seam so URL-verification unit tests can block DNS deterministically while production continues using system DNS and SSRF checks.
+- SePay LIVE readiness and the Admin provider status now require `Enabled`, API key, and configured expected destination account. Webhook controller and financial service both fail closed when the account is missing; account mismatch is rejected before payment settlement. Added readiness and settlement regression coverage.
+- Course workspace exam navigation now carries the selected exam/course IDs, exam rows identify their owning Course, and the destination highlights/focuses the selected exam. The Course detail dialog now has Escape handling, focus cycling/restoration, and a scrollable wide layout for small viewports.
+- Verification: backend unit suite PASS (497/497; EF InMemory only; no SQL Server/database access); frontend typecheck PASS, Vitest PASS (28/28), ESLint PASS with 5 existing warnings, production build PASS with the existing large-chunk warning. Targeted changed backend suite PASS (9/9); `git diff --check` PASS.
+- Still open: remaining P00–P14 requirements and review evidence, real SQL Integration/migration execution, SePay Sandbox, and authenticated Browser QA across four roles. These environment-dependent checks are not represented as Cloud PASS. Continue implementation and milestone regressions before final acceptance.
+
 ## Course-only consumers, schedule and role workbench continuation — 2026-12-13
 
 - Teacher dashboard and schedule now use owned Course summaries rather than the legacy classroom catalog. Added an owner-scoped summary endpoint and Course analytics endpoint; dashboard metrics and analytics are based on actual enrollment, assignment, submission, grade and published-exam rows. The old classroom-only at-risk/recommendation screen was replaced with honest Course-scoped metrics; no placeholder risk data is shown.

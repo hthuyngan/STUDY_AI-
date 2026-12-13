@@ -54,6 +54,12 @@ public class FakeVideoVerificationService : IVideoVerificationService
     }
 }
 
+public sealed class FixedVideoAddressResolver : IVideoAddressResolver
+{
+    public Task<IPAddress[]> GetHostAddressesAsync(string host, CancellationToken cancellationToken) =>
+        Task.FromResult(new[] { IPAddress.Parse("8.8.8.8") });
+}
+
 public class CurriculumAndVideoVerificationTests
 {
     private StudyAIDbContext CreateInMemoryDb(string dbName)
@@ -88,7 +94,7 @@ public class CurriculumAndVideoVerificationTests
     {
         var handler = new FakeHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
         var httpClient = new HttpClient(handler);
-        var service = new VideoVerificationService(httpClient, NullLogger<VideoVerificationService>.Instance);
+        var service = new VideoVerificationService(httpClient, NullLogger<VideoVerificationService>.Instance, new FixedVideoAddressResolver());
 
         var result = await service.VerifyVideoUrlAsync("http://www.youtube.com/watch?v=xtYqUS8_pZM");
 
@@ -101,7 +107,7 @@ public class CurriculumAndVideoVerificationTests
     {
         var handler = new FakeHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
         var httpClient = new HttpClient(handler);
-        var service = new VideoVerificationService(httpClient, NullLogger<VideoVerificationService>.Instance);
+        var service = new VideoVerificationService(httpClient, NullLogger<VideoVerificationService>.Instance, new FixedVideoAddressResolver());
 
         var result = await service.VerifyVideoUrlAsync("https://vimeo.com/12345678");
 
@@ -114,7 +120,7 @@ public class CurriculumAndVideoVerificationTests
     {
         var handler = new FakeHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK));
         var httpClient = new HttpClient(handler);
-        var service = new VideoVerificationService(httpClient, NullLogger<VideoVerificationService>.Instance);
+        var service = new VideoVerificationService(httpClient, NullLogger<VideoVerificationService>.Instance, new FixedVideoAddressResolver());
 
         var result = await service.VerifyVideoUrlAsync("https://vi.khanacademy.org/math/toan-lop-10-vietnam");
 
@@ -139,7 +145,7 @@ public class CurriculumAndVideoVerificationTests
         });
 
         var httpClient = new HttpClient(handler);
-        var service = new VideoVerificationService(httpClient, NullLogger<VideoVerificationService>.Instance);
+        var service = new VideoVerificationService(httpClient, NullLogger<VideoVerificationService>.Instance, new FixedVideoAddressResolver());
 
         var result = await service.VerifyVideoUrlAsync("https://www.youtube.com/watch?v=xtYqUS8_pZM");
 

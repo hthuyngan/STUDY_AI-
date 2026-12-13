@@ -86,23 +86,23 @@ public class AdminTeachersService : IAdminTeachersService
             .Where(p => teacherIds.Contains(p.TeacherId))
             .ToDictionaryAsync(p => p.TeacherId, ct);
 
-        var classrooms = await _db.Classrooms
-            .Where(c => teacherIds.Contains(c.TeacherId) && c.Status != "archived")
+        var teacherCourses = await _db.TeacherCourses.AsNoTracking()
+            .Where(c => teacherIds.Contains(c.TeacherId) && c.Status != "cancelled")
+            .Select(c => new { c.Id, c.TeacherId, c.Title })
             .ToListAsync(ct);
-
-        var classroomIds = classrooms.Select(c => c.Id).ToList();
-        var studentCounts = await _db.ClassroomStudents
-            .Where(cs => classroomIds.Contains(cs.ClassroomId))
-            .GroupBy(cs => cs.ClassroomId)
-            .Select(g => new { ClassroomId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.ClassroomId, x => x.Count, ct);
+        var courseIds = teacherCourses.Select(c => c.Id).ToList();
+        var enrollmentCounts = await _db.CourseEnrollments.AsNoTracking()
+            .Where(e => courseIds.Contains(e.CourseId) && (e.Status == "active" || e.Status == "settled"))
+            .GroupBy(e => e.CourseId)
+            .Select(g => new { CourseId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.CourseId, x => x.Count, ct);
 
         var result = new List<AdminTeacherDto>();
         foreach (var t in teachers)
         {
-            var teacherClasses = classrooms.Where(c => c.TeacherId == t.Id).ToList();
-            var classNames = teacherClasses.Select(c => c.Name).ToList();
-            var totalStudents = teacherClasses.Sum(c => studentCounts.GetValueOrDefault(c.Id, 0));
+            var teacherCourseRows = teacherCourses.Where(c => c.TeacherId == t.Id).ToList();
+            var courseNames = teacherCourseRows.Select(c => c.Title).ToList();
+            var totalStudents = teacherCourseRows.Sum(c => enrollmentCounts.GetValueOrDefault(c.Id, 0));
 
             dbProfiles.TryGetValue(t.Id, out var profile);
 
@@ -134,7 +134,8 @@ public class AdminTeachersService : IAdminTeachersService
                 Email = t.Email ?? "",
                 Phone = phone,
                 Subject = teacherSubject,
-                Classes = classNames,
+                Classes = [],
+                Courses = courseNames,
                 StudentCount = totalStudents,
                 Status = uiStatus,
                 JoinedAt = t.CreatedAt.ToString("o"),
@@ -240,6 +241,7 @@ public class AdminTeachersService : IAdminTeachersService
             Phone = newProfile.Phone ?? string.Empty,
             Subject = req.Subject,
             Classes = req.Classes ?? new List<string>(),
+            Courses = [],
             StudentCount = 0,
             Status = newTeacher.Status,
             JoinedAt = newTeacher.CreatedAt.ToString("o"),
@@ -352,13 +354,17 @@ public class AdminTeachersService : IAdminTeachersService
             JsonSerializer.Serialize(new { email = teacher.Email, name = teacher.DisplayName, status = teacher.Status }),
             ct);
 
-        var teacherClasses = await _db.Classrooms
-            .Where(c => c.TeacherId == teacher.Id && c.Status != "archived")
+        var teacherCourses = await _db.TeacherCourses.AsNoTracking()
+            .Where(c => c.TeacherId == teacher.Id && c.Status != "cancelled")
+            .Select(c => new { c.Id, c.Title })
             .ToListAsync(ct);
-        var classNames = teacherClasses.Select(c => c.Name).ToList();
-        var teacherClassIds = teacherClasses.Select(c => c.Id).ToList();
-        var totalStudents = await _db.ClassroomStudents
-            .CountAsync(cs => teacherClassIds.Contains(cs.ClassroomId), ct);
+        var teacherCourseIds = teacherCourses.Select(c => c.Id).ToList();
+        var courseEnrollmentCounts = await _db.CourseEnrollments.AsNoTracking()
+            .Where(e => teacherCourseIds.Contains(e.CourseId) && (e.Status == "active" || e.Status == "settled"))
+            .GroupBy(e => e.CourseId)
+            .Select(g => new { CourseId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.CourseId, x => x.Count, ct);
+        var totalStudents = courseEnrollmentCounts.Values.Sum();
 
         return new AdminTeacherDto
         {
@@ -367,7 +373,8 @@ public class AdminTeachersService : IAdminTeachersService
             Email = teacher.Email ?? "",
             Phone = profile.Phone ?? "",
             Subject = !string.IsNullOrWhiteSpace(teacher.Grade) ? $"Toán học {teacher.Grade}" : "Toán học 12",
-            Classes = classNames,
+            Classes = [],
+            Courses = teacherCourses.Select(c => c.Title).ToList(),
             StudentCount = totalStudents,
             Status = teacher.Status == "active" ? "active" : teacher.Status == "disabled" ? "inactive" : "pending",
             JoinedAt = teacher.CreatedAt.ToString("o"),

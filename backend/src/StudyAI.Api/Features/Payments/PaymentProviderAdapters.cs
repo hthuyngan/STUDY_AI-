@@ -2,6 +2,12 @@ using StudyAI.Models;
 
 namespace StudyAI.Features.Payments;
 
+public static class SePayConfigurationReadiness
+{
+    public static bool IsReady(bool enabled, string? apiKey, string? expectedAccountNumber) =>
+        enabled && !string.IsNullOrWhiteSpace(apiKey) && !string.IsNullOrWhiteSpace(expectedAccountNumber);
+}
+
 public interface IPaymentProviderAdapter
 {
     string Mode { get; }

@@ -9,13 +9,15 @@ namespace StudyAI.Features.Teacher;
 public interface ITeacherCoursesService
 {
     Task<IReadOnlyList<TeacherCourse>> ListMineAsync(string teacherId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<TeacherCourseSummaryDto>> ListSummariesAsync(string teacherId, CancellationToken cancellationToken);
+    Task<TeacherCourseAnalyticsDto?> GetAnalyticsAsync(string teacherId, string courseId, CancellationToken cancellationToken);
     Task<CourseWorkflowResult<TeacherCourse>> CreateAsync(string teacherId, SaveCourseRequest request, CancellationToken cancellationToken);
     Task<CourseWorkflowResult<TeacherCourse>> UpdateAsync(string teacherId, string id, SaveCourseRequest request, CancellationToken cancellationToken);
     Task<CourseWorkflowResult<TeacherCourse>> SubmitAsync(string teacherId, string id, CancellationToken cancellationToken);
     Task<CourseWorkflowResult<TeacherCourse>> PublishAsync(string teacherId, string id, CancellationToken cancellationToken);
     Task<IReadOnlyList<StudentCourseCatalogDto>> ListPublishedAsync(CancellationToken cancellationToken);
     Task<StudentCourseCatalogDto?> GetPublishedByIdAsync(string id, CancellationToken cancellationToken);
-    Task<(IReadOnlyList<TeacherCourse> Items, int TotalCount)> ListForAdminAsync(string? status, int page, int pageSize, CancellationToken cancellationToken);
+    Task<(IReadOnlyList<AdminCourseListItem> Items, int TotalCount)> ListForAdminAsync(string? status, int page, int pageSize, CancellationToken cancellationToken);
     Task<CourseWorkflowResult<AdminCourseDetail>> GetAdminDetailAsync(string id, CancellationToken cancellationToken);
     Task<CourseWorkflowResult<TeacherCourse>> ApproveAsync(string reviewerId, string id, CancellationToken cancellationToken);
     Task<CourseWorkflowResult<TeacherCourse>> RejectAsync(string reviewerId, string id, string reason, CancellationToken cancellationToken);
@@ -39,6 +41,15 @@ public sealed record StudentCourseCatalogDto(
     DateTimeOffset? EndDate, string? ScheduleJson, DateTime? PublishedAt, string TeacherName);
 public sealed record RejectCourseRequest(string Reason);
 public sealed record AdminCourseDetail(TeacherCourse Course, object? Teacher, int EnrolledCount);
+public sealed record AdminCourseListItem(
+    string Id, string TeacherId, string TeacherName, string Title, string Description, string Subject, string Grade,
+    decimal PriceVnd, string Status, string? RejectionReason, DateTimeOffset? SubmittedAt, DateTimeOffset? ReviewedAt,
+    string? ReviewedBy, DateTimeOffset? PublishedAt, DateTimeOffset CreatedAt, DateTimeOffset UpdatedAt);
+public sealed record TeacherCourseAnalyticsDto(
+    string CourseId, string Title, string Status, int EnrolledStudents, int ActiveAssignments,
+    int AssignmentsWithSubmissions, int SubmissionsAwaitingGrade, int GradedSubmissions,
+    double? AveragePublishedScore, int PublishedExams);
+public sealed record TeacherCourseSummaryDto(string Id, string Title, string Status, int StudentCount, int ActiveAssignmentsCount, DateTimeOffset? StartDate, DateTimeOffset? EndDate);
 public sealed record CourseWorkflowResult<T>(T? Value, CourseWorkflowStatus Status, string? Detail = null)
 {
     public static CourseWorkflowResult<T> Success(T value) => new(value, CourseWorkflowStatus.Success);
@@ -55,6 +66,34 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
     public async Task<IReadOnlyList<TeacherCourse>> ListMineAsync(string teacherId, CancellationToken cancellationToken) =>
         await db.TeacherCourses.AsNoTracking().Where(c => c.TeacherId == teacherId)
             .OrderByDescending(c => c.UpdatedAt).ToListAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<TeacherCourseSummaryDto>> ListSummariesAsync(string teacherId, CancellationToken cancellationToken) =>
+        await db.TeacherCourses.AsNoTracking().Where(course => course.TeacherId == teacherId)
+            .OrderByDescending(course => course.UpdatedAt)
+            .Select(course => new TeacherCourseSummaryDto(
+                course.Id, course.Title, course.Status,
+                db.CourseEnrollments.Count(enrollment => enrollment.CourseId == course.Id && (enrollment.Status == "active" || enrollment.Status == "settled")),
+                db.Assignments.Count(assignment => assignment.CourseId == course.Id && assignment.Status == "active"),
+                course.StartDate, course.EndDate))
+            .ToListAsync(cancellationToken);
+
+    public async Task<TeacherCourseAnalyticsDto?> GetAnalyticsAsync(string teacherId, string courseId, CancellationToken cancellationToken)
+    {
+        var course = await db.TeacherCourses.AsNoTracking().Where(item => item.Id == courseId && item.TeacherId == teacherId)
+            .Select(item => new { item.Id, item.Title, item.Status }).SingleOrDefaultAsync(cancellationToken);
+        if (course is null) return null;
+        var activeAssignments = db.Assignments.AsNoTracking().Where(item => item.CourseId == courseId && item.Status == "active");
+        var graded = db.AssignmentSubmissions.AsNoTracking().Where(item => item.Assignment != null && item.Assignment.CourseId == courseId && item.Status == "graded" && item.Score.HasValue);
+        return new TeacherCourseAnalyticsDto(
+            course.Id, course.Title, course.Status,
+            await db.CourseEnrollments.CountAsync(item => item.CourseId == courseId && (item.Status == "active" || item.Status == "settled"), cancellationToken),
+            await activeAssignments.CountAsync(cancellationToken),
+            await activeAssignments.CountAsync(item => item.Submissions.Any(submission => submission.Status != "draft"), cancellationToken),
+            await db.AssignmentSubmissions.CountAsync(item => item.Assignment != null && item.Assignment.CourseId == courseId && item.Status == "submitted", cancellationToken),
+            await graded.CountAsync(cancellationToken),
+            await graded.AverageAsync(item => (double?)item.Score, cancellationToken),
+            await db.TeacherExams.CountAsync(item => item.CourseId == courseId && item.Status == "published", cancellationToken));
+    }
 
     public async Task<CourseWorkflowResult<TeacherCourse>> CreateAsync(string teacherId, SaveCourseRequest request, CancellationToken cancellationToken)
     {
@@ -147,12 +186,20 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
                    c.StartDate, c.EndDate, c.ScheduleJson, c.PublishedAt,
                    teacher == null ? "Giáo viên" : teacher.DisplayName ?? "Giáo viên")).FirstOrDefaultAsync(cancellationToken);
 
-    public async Task<(IReadOnlyList<TeacherCourse> Items, int TotalCount)> ListForAdminAsync(string? status, int page, int pageSize, CancellationToken cancellationToken)
+    public async Task<(IReadOnlyList<AdminCourseListItem> Items, int TotalCount)> ListForAdminAsync(string? status, int page, int pageSize, CancellationToken cancellationToken)
     {
         var query = db.TeacherCourses.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(status)) query = query.Where(c => c.Status == status.Trim().ToLowerInvariant());
         var totalCount = await query.CountAsync(cancellationToken);
-        var items = await query.OrderByDescending(c => c.SubmittedAt ?? c.UpdatedAt)
+        var items = await (from course in query
+            join user in db.Users.AsNoTracking() on course.TeacherId equals user.Id into users
+            from teacher in users.DefaultIfEmpty()
+            orderby course.SubmittedAt ?? course.UpdatedAt descending
+            select new AdminCourseListItem(
+                course.Id, course.TeacherId, teacher == null ? "Giáo viên" : teacher.DisplayName ?? "Giáo viên",
+                course.Title, course.Description, course.Subject, course.Grade, course.PriceVnd, course.Status,
+                course.RejectionReason, course.SubmittedAt, course.ReviewedAt, course.ReviewedBy,
+                course.PublishedAt, course.CreatedAt, course.UpdatedAt))
             .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(cancellationToken);
         return (items, totalCount);
     }

@@ -118,7 +118,8 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
         var config = HttpContext.RequestServices.GetService<IConfiguration>();
         var enabled = config?.GetValue<bool>("PaymentProviders:SePay:Enabled") ?? false;
         var apiKey = config?["PaymentProviders:SePay:ApiKey"];
-        if (!enabled || string.IsNullOrWhiteSpace(apiKey))
+        var expectedAccount = config?["PaymentProviders:SePay:ExpectedAccountNumber"];
+        if (!SePayConfigurationReadiness.IsReady(enabled, apiKey, expectedAccount))
             return StatusCode(StatusCodes.Status503ServiceUnavailable, new { success = false, detail = "SePay webhook is not enabled." });
 
         var authHeader = Request.Headers.Authorization.ToString();
@@ -127,7 +128,6 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
 
         try
         {
-            var expectedAccount = config?["PaymentProviders:SePay:ExpectedAccountNumber"];
             var (outcome, orderId) = await financial.ProcessSePayWebhookAsync(payload, expectedAccount, ct);
             return Ok(new { success = true, outcome, orderId });
         }
@@ -138,8 +138,10 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
     private bool IsSePayConfigured()
     {
         var config = HttpContext.RequestServices.GetService<IConfiguration>();
-        return (config?.GetValue<bool>("PaymentProviders:SePay:Enabled") ?? false) &&
-               !string.IsNullOrWhiteSpace(config?["PaymentProviders:SePay:ApiKey"]);
+        return SePayConfigurationReadiness.IsReady(
+            config?.GetValue<bool>("PaymentProviders:SePay:Enabled") ?? false,
+            config?["PaymentProviders:SePay:ApiKey"],
+            config?["PaymentProviders:SePay:ExpectedAccountNumber"]);
     }
 
     [HttpPost("withdrawals")]
@@ -245,14 +247,17 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
         var sePayEnabled = config?.GetValue<bool>("PaymentProviders:SePay:Enabled") ?? false;
         var hasKey = !string.IsNullOrWhiteSpace(config?["PaymentProviders:SePay:ApiKey"]);
         var acc = config?["PaymentProviders:SePay:ExpectedAccountNumber"];
+        var hasExpectedAccount = !string.IsNullOrWhiteSpace(acc);
+        var sePayReady = SePayConfigurationReadiness.IsReady(sePayEnabled, config?["PaymentProviders:SePay:ApiKey"], acc);
         var maskedAcc = string.IsNullOrWhiteSpace(acc) || acc.Length <= 4 ? (acc ?? "") : $"{new string('*', acc.Length - 4)}{acc[^4..]}";
         return Ok(new
         {
-            provider = sePayEnabled && hasKey ? "sepay" : "vietqr_instruction_only",
+            provider = sePayReady ? "sepay" : "vietqr_instruction_only",
             sePayEnabled,
-            webhookConfigured = hasKey,
+            webhookConfigured = hasKey && hasExpectedAccount,
+            expectedAccountConfigured = hasExpectedAccount,
             expectedAccountMasked = maskedAcc,
-            liveTopUpConfirmation = sePayEnabled && hasKey,
+            liveTopUpConfirmation = sePayReady,
             livePayoutEnabled = false
         });
     }

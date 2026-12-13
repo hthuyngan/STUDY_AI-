@@ -86,7 +86,7 @@ export const getPublishedAssessments = (subjectId: string, signal: AbortSignal) 
 export const createBlueprintExam = (blueprintId: string, chapterId?: string) => request<PracticeSession>(`practice/sessions/blueprints/${encodeURIComponent(blueprintId)}${chapterId ? `?${query({ chapterId })}` : ''}`, AbortSignal.timeout(30000), { method: 'POST' })
 export const createPublishedAssessmentSession = (assessmentId: string) => request<PracticeSession>(`practice/sessions/assessments/${encodeURIComponent(assessmentId)}`, AbortSignal.timeout(30000), { method: 'POST' })
 
-export interface CourseExam { id: string; title: string; durationMinutes: number; openAt: string | null; closeAt: string | null; publishResults: boolean; isOpen: boolean }
+export interface CourseExam { id: string; courseId: string; courseTitle: string; title: string; durationMinutes: number; openAt: string | null; closeAt: string | null; publishResults: boolean; isOpen: boolean }
 export const getCourseExams = (signal: AbortSignal) => request<CourseExam[]>('learner/course-exams', signal)
 export const startCourseExam = (id: string) => request<PracticeSession>(`practice/sessions/courses/${encodeURIComponent(id)}`, AbortSignal.timeout(30000), { method: 'POST' })
 

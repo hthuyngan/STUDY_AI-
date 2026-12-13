@@ -6,10 +6,22 @@ using Microsoft.Extensions.Logging;
 
 namespace StudyAI.Features.Content;
 
+public interface IVideoAddressResolver
+{
+    Task<IPAddress[]> GetHostAddressesAsync(string host, CancellationToken cancellationToken);
+}
+
+public sealed class SystemVideoAddressResolver : IVideoAddressResolver
+{
+    public Task<IPAddress[]> GetHostAddressesAsync(string host, CancellationToken cancellationToken) =>
+        Dns.GetHostAddressesAsync(host, cancellationToken);
+}
+
 public class VideoVerificationService : IVideoVerificationService
 {
     private readonly HttpClient _httpClient;
     private readonly ILogger<VideoVerificationService> _logger;
+    private readonly IVideoAddressResolver _addressResolver;
 
     private static readonly HashSet<string> AllowedHosts = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -28,10 +40,11 @@ public class VideoVerificationService : IVideoVerificationService
         @"(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|shorts\/|watch\?.+&v=))([\w-]{11})",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
-    public VideoVerificationService(HttpClient httpClient, ILogger<VideoVerificationService> logger)
+    public VideoVerificationService(HttpClient httpClient, ILogger<VideoVerificationService> logger, IVideoAddressResolver? addressResolver = null)
     {
         _httpClient = httpClient;
         _logger = logger;
+        _addressResolver = addressResolver ?? new SystemVideoAddressResolver();
     }
 
     public async Task<VideoPreviewResponseDto> VerifyVideoUrlAsync(string url, CancellationToken cancellationToken = default)
@@ -72,7 +85,7 @@ public class VideoVerificationService : IVideoVerificationService
         // 3. SSRF Protection: Resolve DNS and reject loopback/private/link-local IP addresses
         try
         {
-            var addresses = await Dns.GetHostAddressesAsync(uri.DnsSafeHost, cancellationToken);
+            var addresses = await _addressResolver.GetHostAddressesAsync(uri.DnsSafeHost, cancellationToken);
             if (addresses == null || addresses.Length == 0)
             {
                 return new VideoPreviewResponseDto

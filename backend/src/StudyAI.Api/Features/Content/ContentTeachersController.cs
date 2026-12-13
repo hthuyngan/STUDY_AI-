@@ -27,5 +27,22 @@ public class ContentTeachersController(IAdminTeachersService teachersService) : 
     [HttpPatch("{id}")]
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdateTeacher(string id, [FromBody] SaveTeacherRequestDto req, CancellationToken ct = default)
-        => Ok(await teachersService.UpdateTeacherAsync(id, req, CurrentUserId, ct));
+    {
+        if (req.Name?.Length > 160 || req.Subject?.Length > 100 || req.Phone?.Length > 40 ||
+            req.Qualifications?.Length > 4000 || req.Bio?.Length > 4000 || req.ExperienceYears is < 0 or > 60)
+            return BadRequest(new { detail = "Thông tin hồ sơ vượt giới hạn cho phép." });
+
+        // Content Managers may maintain the professional profile only. Account
+        // identity, email, password and enable/disable controls remain Admin-owned.
+        var profile = new SaveTeacherRequestDto
+        {
+            Name = req.Name ?? string.Empty,
+            Subject = req.Subject ?? string.Empty,
+            Phone = req.Phone,
+            Qualifications = req.Qualifications,
+            ExperienceYears = req.ExperienceYears,
+            Bio = req.Bio
+        };
+        return Ok(await teachersService.UpdateTeacherAsync(id, profile, CurrentUserId, ct));
+    }
 }

@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using StudyAI.Features.Teacher;
 
 namespace StudyAI.Features.Content;
@@ -9,7 +8,7 @@ namespace StudyAI.Features.Content;
 [ApiController]
 [Route("api/v1/content/courses")]
 [Authorize(Roles = "content")]
-public class ContentCoursesController(ITeacherCoursesService courses, StudyAI.Data.IApplicationDbContext db) : ControllerBase
+public class ContentCoursesController(ITeacherCoursesService courses) : ControllerBase
 {
     private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub") ?? "";
 
@@ -18,15 +17,7 @@ public class ContentCoursesController(ITeacherCoursesService courses, StudyAI.Da
     {
         page = Math.Max(1, page); pageSize = Math.Clamp(pageSize, 1, 100);
         var result = await courses.ListForAdminAsync(status, page, pageSize, ct);
-        var teachers = await db.Users.AsNoTracking().Where(user => result.Items.Select(course => course.TeacherId).Contains(user.Id))
-            .ToDictionaryAsync(user => user.Id, user => user.DisplayName ?? "Giáo viên", ct);
-        var items = result.Items.Select(course => new
-        {
-            course.Id, course.TeacherId, teacherName = teachers.GetValueOrDefault(course.TeacherId, "Giáo viên"),
-            course.Title, course.Description, course.Subject, course.Grade, course.PriceVnd, course.Status,
-            course.RejectionReason, course.SubmittedAt, course.ReviewedAt, course.ReviewedBy, course.PublishedAt, course.CreatedAt, course.UpdatedAt
-        });
-        return Ok(new { items, totalCount = result.TotalCount, page, pageSize });
+        return Ok(new { items = result.Items, totalCount = result.TotalCount, page, pageSize });
     }
 
     [HttpGet("{id}")]

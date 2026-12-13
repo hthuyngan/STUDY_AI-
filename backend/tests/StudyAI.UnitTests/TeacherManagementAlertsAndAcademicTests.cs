@@ -241,7 +241,7 @@ public class TeacherManagementAlertsAndAcademicTests
     }
 
     [Fact]
-    public async Task ClassActivities_AddAndGet_PersistsRealAuditLog()
+    public async Task ClassActivities_AddIsRetiredAndRequiresCourseScope()
     {
         var (_, _, classroomsController) = CreateContextAndControllers(teacherId: "usr_teacher_A");
 
@@ -252,12 +252,8 @@ public class TeacherManagementAlertsAndAcademicTests
         };
 
         var addResult = await classroomsController.AddClassActivity("cls_A", payload, CancellationToken.None);
-        Assert.IsType<OkObjectResult>(addResult);
-
-        var getResult = await classroomsController.GetClassActivities("cls_A", CancellationToken.None);
-        var okGet = Assert.IsType<OkObjectResult>(getResult);
-        var list = Assert.IsAssignableFrom<System.Collections.IEnumerable>(okGet.Value);
-        Assert.NotEmpty(list);
+        var retired = Assert.IsType<ObjectResult>(addResult);
+        Assert.Equal(StatusCodes.Status410Gone, retired.StatusCode);
     }
 
     [Fact]

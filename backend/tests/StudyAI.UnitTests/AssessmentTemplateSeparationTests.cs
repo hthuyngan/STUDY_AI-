@@ -217,6 +217,14 @@ public class AssessmentTemplateSeparationTests
             new User { Id = "s_out", Role = "learner", Status = "active" });
         db.Classrooms.Add(new Classroom { Id = "cls_1", Name = "12A1", TeacherId = "t_1", Status = "active" });
         db.ClassroomStudents.Add(new ClassroomStudent { Id = "cs_1", ClassroomId = "cls_1", StudentId = "s_in" });
+        db.TeacherCourses.AddRange(
+            new TeacherCourse { Id = "course_owned", TeacherId = "t_1", Title = "Toán 12 - Khóa", Status = "approved" },
+            new TeacherCourse { Id = "course_foreign", TeacherId = "t_other", Title = "Khóa khác", Status = "approved" });
+        db.CourseEnrollments.Add(new CourseEnrollment
+        {
+            CourseId = "course_owned", StudentId = "s_in", TeacherId = "t_1", TuitionVnd = 0,
+            Status = "active", EnrolledAt = DateTimeOffset.UtcNow
+        });
         await db.SaveChangesAsync();
 
         var clock = new FixedClock();
@@ -287,7 +295,7 @@ public class AssessmentTemplateSeparationTests
         {
             var draft = await teacherSvc.CreateExamAsync(new CreateTeacherExamRequestDto
             {
-                ClassroomId = "cls_1",
+                CourseId = "course_owned",
                 SourceAssessmentId = src.Id,
                 Title = $"Đề {src.Title}",
                 DurationMinutes = 30
@@ -304,10 +312,6 @@ public class AssessmentTemplateSeparationTests
             createdExams.Add(pub);
         }
 
-        db.TeacherCourses.AddRange(
-            new TeacherCourse { Id = "course_owned", TeacherId = "t_1", Title = "Toán 12 - Khóa", Status = "approved" },
-            new TeacherCourse { Id = "course_foreign", TeacherId = "t_other", Title = "Khóa khác", Status = "approved" });
-        await db.SaveChangesAsync();
         var courseExam = await teacherSvc.CreateExamAsync(new CreateTeacherExamRequestDto
         {
             CourseId = "course_owned",
@@ -323,7 +327,7 @@ public class AssessmentTemplateSeparationTests
             CourseId = "course_foreign", SourceAssessmentId = tCur.Id, Title = "Không được phép"
         }, "t_1", isAdmin: false));
 
-        // 3. Student outside classroom is blocked from starting or submitting exam template
+        // 3. Student outside the enrolled Course is blocked from starting an exam template.
         var studentAsmSvc = new StudentAssessmentService(db, clock, ids);
         await Assert.ThrowsAsync<ForbiddenException>(() => studentAsmSvc.CreateAttemptAsync("s_out", "s_out", false, new AssessmentAttemptCreateDto
         {

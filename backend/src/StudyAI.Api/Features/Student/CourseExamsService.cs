@@ -21,6 +21,8 @@ public sealed class CourseExamsService(StudyAIDbContext db) : ICourseExamsServic
             .Select(e => new
             {
                 e.Id,
+                CourseId = e.CourseId,
+                CourseTitle = db.TeacherCourses.Where(course => course.Id == e.CourseId).Select(course => course.Title).FirstOrDefault(),
                 e.Title,
                 e.DurationMinutes,
                 e.OpenAt,

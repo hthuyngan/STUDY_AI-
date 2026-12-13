@@ -64,14 +64,15 @@ export default function StudentWorkspace({ view, tab, onTabChange, user, navigat
     return <StudentOverviewPage user={user} navigate={navigate} openLesson={openLesson} openPractice={() => navigate('practice')} openPath={() => navigate('path')} onAi={() => navigate('ai-tutor')} />
   }
   if (view === 'learn') return <StudentLearnPage navigate={navigate} lessonId={lessonId} setLessonId={id => { setLessonId(id); navigate('learn', undefined, { lessonId: id ?? '' }) }} />
-  if (view === 'courses') return <StudentCoursesPage initialTab={tab === 'mine' ? 'mine' : 'discover'} openAssignment={id => navigate('assignments', 'assignments', { assignmentId: id })} openExams={() => navigate('assignments', 'assessments')} />
+  if (view === 'courses') return <StudentCoursesPage initialTab={tab === 'mine' ? 'mine' : 'discover'} openAssignment={id => navigate('assignments', 'assignments', { assignmentId: id })} openExams={(examId, courseId) => navigate('assignments', 'assessments', { examId, courseId })} />
   if (view === 'practice') {
     const selected = tab ?? defaultTab
     return <div className="student-page"><WorkspaceTabs label="Luyện tập" tabs={[{ id: 'practice', label: 'Luyện tập' }, { id: 'review', label: 'Ôn lỗi sai' }]} selected={selected} onChange={onTabChange} />{selected === 'review' ? <Mistakes navigate={navigate} /> : <StudentPracticePage initialSessionId={practiceSessionId} setSessionId={id => { setPracticeSessionId(id); if (id) navigate('practice', undefined, { sessionId: id }); else navigate('practice', undefined, { sessionId: '' }) }} initialMode={practiceMode} initialLessonId={practiceLessonId} initialSkillId={practiceSkillId} initialCount={practiceCount} />}</div>
   }
   if (view === 'assignments') {
     const selected = tab ?? defaultTab
-    return <div className="student-page"><WorkspaceTabs label="Bài tập và kiểm tra" tabs={[{ id: 'assignments', label: 'Bài tập được giao' }, { id: 'assessments', label: 'Đề kiểm tra và tự luyện' }]} selected={selected} onChange={onTabChange} />{selected === 'assessments' ? new URLSearchParams(routeKey.split('?')[1] ?? '').get('sessionId') ? <StudentPracticePage initialSessionId={practiceSessionId} setSessionId={id => { setPracticeSessionId(id); if (id) navigate('practice', undefined, { sessionId: id }); else navigate('practice', undefined, { sessionId: '' }) }} initialMode="exam" /> : <StudentExamWorkspace navigate={navigate} resume={setPracticeSessionId} /> : <Assignments initialAssignmentId={new URLSearchParams(routeKey.split('?')[1] ?? '').get('assignmentId')} />}</div>
+    const search = new URLSearchParams(routeKey.split('?')[1] ?? '')
+    return <div className="student-page"><WorkspaceTabs label="Bài tập và kiểm tra" tabs={[{ id: 'assignments', label: 'Bài tập được giao' }, { id: 'assessments', label: 'Đề kiểm tra và tự luyện' }]} selected={selected} onChange={onTabChange} />{selected === 'assessments' ? search.get('sessionId') ? <StudentPracticePage initialSessionId={practiceSessionId} setSessionId={id => { setPracticeSessionId(id); if (id) navigate('practice', undefined, { sessionId: id }); else navigate('practice', undefined, { sessionId: '' }) }} initialMode="exam" /> : <StudentExamWorkspace navigate={navigate} resume={setPracticeSessionId} initialExamId={search.get('examId') ?? undefined} initialCourseId={search.get('courseId') ?? undefined} /> : <Assignments initialAssignmentId={search.get('assignmentId')} />}</div>
   }
   if (view === 'path') {
     const selected = tab ?? defaultTab

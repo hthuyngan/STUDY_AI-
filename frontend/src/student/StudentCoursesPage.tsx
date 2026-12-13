@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { BookOpen, CalendarDays, RefreshCw, Users, X } from 'lucide-react'
 import { authenticatedFetch } from '../auth'
 import { contentRequest } from '../content/contentApi'
@@ -55,7 +55,7 @@ const scheduleText = (value?: string | null) => {
   return value
 }
 
-export default function StudentCoursesPage({ initialTab = 'discover', openAssignment, openExams }: { initialTab?: 'discover' | 'mine'; openAssignment?: (id: string) => void; openExams?: () => void }) {
+export default function StudentCoursesPage({ initialTab = 'discover', openAssignment, openExams }: { initialTab?: 'discover' | 'mine'; openAssignment?: (id: string) => void; openExams?: (examId: string, courseId: string) => void }) {
   const [items, setItems] = useState<Course[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -72,6 +72,31 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
   const [gradesLoading, setGradesLoading] = useState<string | null>(null)
   const [workspace, setWorkspace] = useState<CourseWorkspace | null>(null)
   const [workspaceLoading, setWorkspaceLoading] = useState(false)
+  const courseDialogRef = useRef<HTMLElement>(null)
+  const previousFocusRef = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    if (!selected) return
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const dialog = courseDialogRef.current
+    dialog?.querySelector<HTMLElement>('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])')?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSelected(null)
+        previousFocusRef.current?.focus()
+        return
+      }
+      if (event.key !== 'Tab' || !dialog) return
+      const focusables = [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')]
+      if (!focusables.length) return
+      const first = focusables[0]
+      const last = focusables[focusables.length - 1]
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [selected])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -240,15 +265,15 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
         <div
           className="student-modal-backdrop"
           role="presentation"
-          onClick={event => { if (event.target === event.currentTarget) setSelected(null) }}
+          onClick={event => { if (event.target === event.currentTarget) { setSelected(null); requestAnimationFrame(() => previousFocusRef.current?.focus()) } }}
         >
-          <section className="student-surface student-ticket-detail" role="dialog" aria-modal="true" aria-labelledby="course-detail-title">
+          <section ref={courseDialogRef} className="student-surface student-ticket-detail" role="dialog" aria-modal="true" aria-labelledby="course-detail-title" tabIndex={-1}>
             <header>
               <div>
                 <h2 id="course-detail-title">{selected.title}</h2>
                 <p>{selected.subject || 'Toán học'} · Lớp {selected.grade || '12'} · Phát hành {fmtDate(selected.publishedAt)}</p>
               </div>
-              <button type="button" className="cm-btn cm-btn-sm" aria-label="Đóng" onClick={() => setSelected(null)}>
+              <button type="button" className="cm-btn cm-btn-sm" aria-label="Đóng" onClick={() => { setSelected(null); requestAnimationFrame(() => previousFocusRef.current?.focus()) }}>
                 <X size={16} /> Đóng
               </button>
             </header>
@@ -263,7 +288,7 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
               <section><h3>Thông báo ({workspace.notices.length})</h3>{workspace.notices.length ? workspace.notices.map(item => <article key={item.id}><h4>{item.isPinned ? '📌 ' : ''}{item.title}</h4><p style={{ whiteSpace: 'pre-wrap' }}>{item.body}</p><small>{fmtDate(item.createdAt)}</small></article>) : <p className="student-muted">Chưa có thông báo.</p>}</section>
               <section><h3>Tài liệu ({workspace.materials.length})</h3>{workspace.materials.length ? <ul>{workspace.materials.map(item => <li key={item.id}><button type="button" className="cm-btn cm-btn-sm" onClick={() => void downloadMaterial(item)}>{item.title}</button> {item.fileName && <span className="student-muted">· {item.fileName}</span>}</li>)}</ul> : <p className="student-muted">Chưa có tài liệu.</p>}</section>
               <section><h3>Bài tập ({workspace.assignments.length})</h3>{workspace.assignments.length ? <ul>{workspace.assignments.map(item => <li key={item.id}><strong>{item.title}</strong> · Hạn {fmtDate(item.dueDate)} · {item.submissionStatus || 'Chưa nộp'}{item.score != null && ` · ${item.score}/${item.maxScore}`}{item.feedback && <p>{item.feedback}</p>}{item.description && <p>{item.description}</p>}{openAssignment && <button type="button" className="cm-btn cm-btn-sm" onClick={() => openAssignment(item.id)}>{item.submissionStatus ? 'Xem bài nộp' : 'Mở và nộp bài'}</button>}</li>)}</ul> : <p className="student-muted">Chưa có bài tập.</p>}</section>
-              <section><h3>Kiểm tra ({workspace.exams.length})</h3>{workspace.exams.length ? <ul>{workspace.exams.map(item => <li key={item.id}><strong>{item.title}</strong> · {fmtDate(item.openAt)} – {fmtDate(item.closeAt)} · {item.durationMinutes} phút · {item.resultsPublished ? 'Đã công bố kết quả' : 'Chưa công bố kết quả'}{openExams && <button type="button" className="cm-btn cm-btn-sm" onClick={openExams}>Mở khu vực kiểm tra</button>}</li>)}</ul> : <p className="student-muted">Chưa có bài kiểm tra.</p>}{workspace.examResults.length > 0 && <><h4>Kết quả kiểm tra đã công bố</h4><ul>{workspace.examResults.map((result, index) => <li key={`${result.examId}-${result.attemptNumber}-${index}`}><strong>{result.examTitle}</strong> · Lần {result.attemptNumber}: {result.score}/{result.maxScore} · {fmtDate(result.completedAt)}</li>)}</ul></>}</section>
+              <section><h3>Kiểm tra ({workspace.exams.length})</h3>{workspace.exams.length ? <ul>{workspace.exams.map(item => <li key={item.id}><strong>{item.title}</strong> · {fmtDate(item.openAt)} – {fmtDate(item.closeAt)} · {item.durationMinutes} phút · {item.resultsPublished ? 'Đã công bố kết quả' : 'Chưa công bố kết quả'}{openExams && <button type="button" className="cm-btn cm-btn-sm" onClick={() => openExams(item.id, selected.id)}>Mở bài kiểm tra này</button>}</li>)}</ul> : <p className="student-muted">Chưa có bài kiểm tra.</p>}{workspace.examResults.length > 0 && <><h4>Kết quả kiểm tra đã công bố</h4><ul>{workspace.examResults.map((result, index) => <li key={`${result.examId}-${result.attemptNumber}-${index}`}><strong>{result.examTitle}</strong> · Lần {result.attemptNumber}: {result.score}/{result.maxScore} · {fmtDate(result.completedAt)}</li>)}</ul></>}</section>
             </div>}
             <p><strong>Học phí:</strong> {new Intl.NumberFormat('vi-VN').format(selected.priceVnd)} ₫{walletBalance !== null ? ` · Số dư ví: ${new Intl.NumberFormat('vi-VN').format(walletBalance)} ₫` : ''}</p>
             {walletBalance !== null && selected.priceVnd > walletBalance && (

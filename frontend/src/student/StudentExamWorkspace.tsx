@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Clock3, FileText, RefreshCw, Target } from 'lucide-react'
 import { createBlueprintExam, getCourseExams, startCourseExam, type CourseExam, createPublishedAssessmentSession, getExamBlueprints, getPracticeAttempts, getPublishedAssessments, getCourse, type ExamBlueprint, type PublishedAssessment, type PracticeAttempt } from './studentApi'
 import { EmptyState, ErrorState, PageHeader, fmtDate, errorText, useResource, useSubjects } from './studentShared'
 import type { StudentView } from './StudentShell'
 import { scoreOutOfTen } from './scoreFormat'
 
-export default function StudentExamWorkspace({ navigate, resume }: { navigate: (view: StudentView, tab?: string, query?: Record<string, string>) => void; resume: (id: string) => void }) {
+export default function StudentExamWorkspace({ navigate, resume, initialExamId, initialCourseId }: { navigate: (view: StudentView, tab?: string, query?: Record<string, string>) => void; resume: (id: string) => void; initialExamId?: string; initialCourseId?: string }) {
   const subjects = useSubjects()
   const subjectId = subjects.state.kind === 'ready' ? subjects.state.data[0]?.id : null
   const blueprints = useResource<ExamBlueprint[]>(signal => subjectId ? getExamBlueprints(subjectId, signal) : Promise.resolve([]), [subjectId])
@@ -16,6 +16,11 @@ export default function StudentExamWorkspace({ navigate, resume }: { navigate: (
   const [chapterId, setChapterId] = useState('')
   const [busyId, setBusyId] = useState('')
   const [error, setError] = useState('')
+  const focusedExamButton = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    if (initialExamId && courseExams.state.kind === 'ready' && courseExams.state.data.some(exam => exam.id === initialExamId && (!initialCourseId || exam.courseId === initialCourseId)))
+      focusedExamButton.current?.focus()
+  }, [initialExamId, initialCourseId, courseExams.state])
   const chapters = course.state.kind === 'ready' ? course.state.data?.chapters ?? [] : []
   const start = async (id: string, run: () => Promise<{ sessionId: string }>) => {
     if (busyId) return
@@ -37,11 +42,11 @@ export default function StudentExamWorkspace({ navigate, resume }: { navigate: (
       {courseExams.state.kind === 'loading' && <p>Đang tải đề kiểm tra…</p>}
       {courseExams.state.kind === 'error' && <ErrorState message={courseExams.state.message} retry={courseExams.reload} />}
       {courseExams.state.kind === 'ready' && !courseExams.state.data.length && <p>Chưa có đề kiểm tra nào trong các khóa học bạn đã đăng ký.</p>}
-      {courseExams.state.kind === 'ready' && courseExams.state.data.map(exam => <article className="student-ticket-row student-exam-row" key={exam.id}>
-        <strong>{exam.title}</strong><small>{exam.durationMinutes} phút · Mở {fmtDate(exam.openAt)} · Hạn {fmtDate(exam.closeAt)}</small>
-        <button className="cm-btn cm-btn-primary cm-btn-sm" disabled={!exam.isOpen || !!busyId} onClick={() => void start(exam.id, () => startCourseExam(exam.id))}>
+      {courseExams.state.kind === 'ready' && courseExams.state.data.map(exam => { const selectedFromCourse = exam.id === initialExamId && (!initialCourseId || exam.courseId === initialCourseId); return <article className={`student-ticket-row student-exam-row${selectedFromCourse ? ' is-selected' : ''}`} key={exam.id}>
+        <strong>{exam.title}</strong><small>{exam.courseTitle} · {exam.durationMinutes} phút · Mở {fmtDate(exam.openAt)} · Hạn {fmtDate(exam.closeAt)}</small>
+        <button ref={selectedFromCourse ? focusedExamButton : undefined} className="cm-btn cm-btn-primary cm-btn-sm" disabled={!exam.isOpen || !!busyId} onClick={() => void start(exam.id, () => startCourseExam(exam.id))}>
           {busyId === exam.id ? 'Đang bắt đầu…' : exam.isOpen ? 'Bắt đầu hoặc tiếp tục' : 'Chưa mở hoặc đã hết hạn'}</button>
-      </article>)}
+      </article>})}
     </section>
     <section className="student-surface student-exam-resume"><div className="student-section-head"><div><span className="student-section-icon"><Clock3 size={17} /></span><div><h2>Phiên thi đang làm</h2><p>Thời hạn được giữ nguyên khi bạn quay lại</p></div></div></div>
       {attempts.state.kind === 'loading' && <p className="student-muted">Đang tải phiên…</p>}{attempts.state.kind === 'error' && <ErrorState message={attempts.state.message} retry={attempts.reload} />}

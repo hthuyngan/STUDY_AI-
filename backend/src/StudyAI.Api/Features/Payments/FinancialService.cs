@@ -519,12 +519,13 @@ public sealed class FinancialService(StudyAIDbContext db)
         await InTransactionAsync(async () =>
         {
             var now = DateTimeOffset.UtcNow;
+            if (string.IsNullOrWhiteSpace(expectedAccountNumber))
+                throw new InvalidOperationException("SePay expected destination account is required before webhook settlement.");
             if (!string.Equals(payload.TransferType, "in", StringComparison.OrdinalIgnoreCase))
                 return ("ignored_non_incoming", null);
             if (payload.Id <= 0 || payload.TransferAmount < 1 || payload.TransferAmount != decimal.Truncate(payload.TransferAmount))
                 throw new ArgumentOutOfRangeException(nameof(payload.TransferAmount), "Invalid incoming transfer payload.");
-            if (!string.IsNullOrWhiteSpace(expectedAccountNumber) &&
-                !string.Equals(payload.AccountNumber?.Trim(), expectedAccountNumber.Trim(), StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(payload.AccountNumber?.Trim(), expectedAccountNumber.Trim(), StringComparison.OrdinalIgnoreCase))
             {
                 db.FinancialAuditLogs.Add(new FinancialAuditLog
                 {

@@ -14,6 +14,7 @@ import {
   Menu,
   ShieldCheck,
   UploadCloud,
+  UserRound,
   X,
   type LucideIcon,
 } from 'lucide-react'
@@ -27,6 +28,7 @@ import ContentImportReviewPage from './ContentImportReviewPage'
 import ContentKnowledgePage from './ContentKnowledgePage'
 import ContentSupportPage from './ContentSupportPage'
 import AdminCoursesManagement from '../AdminCoursesManagement'
+import ContentTeachersPage from './ContentTeachersPage'
 import './content.css'
 
 export type ContentView =
@@ -38,6 +40,7 @@ export type ContentView =
   | 'assessments'
   | 'import-review'
   | 'courses'
+  | 'teachers'
   | 'knowledge-sources'
   | 'support'
 
@@ -50,6 +53,7 @@ export const CONTENT_VIEW_LABELS: Record<ContentView, string> = {
   assessments: 'Đề kiểm tra',
   'import-review': 'Import & Kiểm duyệt',
   courses: 'Kiểm duyệt khóa học',
+  teachers: 'Đội ngũ giáo viên',
   'knowledge-sources': 'Nguồn tri thức AI',
   support: 'Hỗ trợ',
 }
@@ -73,6 +77,7 @@ const NAV_GROUPS: { label: string; items: { view: ContentView; label: string; ic
     label: 'VẬN HÀNH NỘI DUNG',
     items: [
       { view: 'courses', label: 'Kiểm duyệt khóa học', icon: BookCheck },
+      { view: 'teachers', label: 'Đội ngũ giáo viên', icon: UserRound },
       { view: 'import-review', label: 'Import & Kiểm duyệt', icon: UploadCloud },
       { view: 'knowledge-sources', label: 'Nguồn tri thức AI', icon: Bot },
       { view: 'support', label: 'Hỗ trợ', icon: LifeBuoy },
@@ -80,12 +85,18 @@ const NAV_GROUPS: { label: string; items: { view: ContentView; label: string; ic
   },
 ]
 
-function parseContentRoute(): ContentView {
+function parseContentRoute(role?: string): ContentView {
   const path = location.pathname.replace(/^\/content\/?/, '').split('/')[0]
   if (path === 'curriculum' || path === 'lessons') return 'learning-materials'
-  if (path && path in CONTENT_VIEW_LABELS) return path as ContentView
+  if (path && path in CONTENT_VIEW_LABELS) {
+    const view = path as ContentView
+    return role !== 'content' && (view === 'courses' || view === 'teachers') ? 'overview' : view
+  }
   const view = new URLSearchParams(location.search).get('view')
-  if (view && view in CONTENT_VIEW_LABELS) return view as ContentView
+  if (view && view in CONTENT_VIEW_LABELS) {
+    const parsed = view as ContentView
+    return role !== 'content' && (parsed === 'courses' || parsed === 'teachers') ? 'overview' : parsed
+  }
   return 'overview'
 }
 
@@ -99,7 +110,7 @@ function AccountMenu({ user, onLogout }: { user: AuthUser; onLogout: () => Promi
     }
     document.addEventListener('click', dismiss)
     return () => document.removeEventListener('click', dismiss)
-  }, [])
+  }, [user.role])
   const roleLabel = user.role === 'admin' ? 'Quản trị viên' : 'Quản trị nội dung'
   return (
     <div
@@ -148,7 +159,7 @@ function AccountMenu({ user, onLogout }: { user: AuthUser; onLogout: () => Promi
 
 export default function ContentShell({ user, onLogout }: { user: AuthUser; onLogout: () => Promise<void> }) {
   const [menuOpen, setMenuOpen] = useState(false)
-  const [activeView, setActiveView] = useState<ContentView>(parseContentRoute)
+  const [activeView, setActiveView] = useState<ContentView>(() => parseContentRoute(user.role))
   const [materialsSection, setMaterialsSection] = useState<'lessons' | 'curriculum'>(() => location.pathname.endsWith('/curriculum') ? 'curriculum' : 'lessons')
   const [subBreadcrumb, setSubBreadcrumb] = useState<string | null>(null)
 
@@ -166,12 +177,12 @@ export default function ContentShell({ user, onLogout }: { user: AuthUser; onLog
 
   useEffect(() => {
     const onPop = () => {
-      setActiveView(parseContentRoute())
+      setActiveView(parseContentRoute(user.role))
       setSubBreadcrumb(null)
     }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
-  }, [])
+  }, [user.role])
 
   return (
     <div className="app-shell content-shell">
@@ -195,7 +206,7 @@ export default function ContentShell({ user, onLogout }: { user: AuthUser; onLog
             {NAV_GROUPS.map(group => (
               <div key={group.label}>
                 <p className="nav-label">{group.label}</p>
-                {group.items.map(item => {
+                {group.items.filter(item => user.role === 'content' || (item.view !== 'courses' && item.view !== 'teachers')).map(item => {
                   const Icon = item.icon
                   const active = activeView === item.view
                   return <button key={item.view} type="button" className={`nav-item ${active ? 'active' : ''}`} aria-current={active ? 'page' : undefined} onClick={() => navigate(item.view)}><Icon size={18} strokeWidth={1.8} aria-hidden="true" /><span>{item.label}</span>{active && <span className="active-dot" />}</button>
@@ -247,6 +258,7 @@ export default function ContentShell({ user, onLogout }: { user: AuthUser; onLog
             />
           )}
           {activeView === 'courses' && <AdminCoursesManagement />}
+          {activeView === 'teachers' && <ContentTeachersPage />}
           {activeView === 'knowledge-sources' && <ContentKnowledgePage />}
           {activeView === 'support' && <ContentSupportPage userEmail={user.email ?? ''} />}
         </main>

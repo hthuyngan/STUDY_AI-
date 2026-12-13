@@ -176,6 +176,7 @@ public class AdminTeacherDto
     public string Phone { get; set; } = string.Empty;
     public string Subject { get; set; } = string.Empty;
     public List<string> Classes { get; set; } = new();
+    public List<string> Courses { get; set; } = new();
     public int StudentCount { get; set; }
     public string Status { get; set; } = "active";
     public string JoinedAt { get; set; } = string.Empty;
