@@ -439,3 +439,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 
 - Approved Course rows now open that Course's materials library or assignment/exam workspace directly. The destination receives the Course ID, filters its list to the selected Course, and preselects it for new material/assessment work when it is still approved. Unknown or no-longer-approved Course IDs fall back to the safe general list/default approved Course; APIs remain the authority for writes.
 - Verification: focused Course shortcut/material/assessment Vitest PASS (3/3); frontend typecheck, targeted ESLint, production build and `git diff --check` PASS. The existing deferred MathLive chunk size warning remains. Authenticated browser rendering remains unverified in this environment.
+
+## Student enrolled Course search — 2026-12-13
+
+- “Khóa học của tôi” now has an accessible search across the returned enrollment records by Course title, description, subject or teacher, with match totals and a clearable no-results state. Enrollment content and ordering remain server supplied.
+- Verification: affected enrolled Course list/search/empty-state Vitest PASS (1/1); frontend typecheck, targeted ESLint, production build and `git diff --check` PASS. The existing deferred MathLive chunk size warning remains.
