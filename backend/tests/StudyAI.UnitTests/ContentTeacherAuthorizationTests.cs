@@ -62,6 +62,8 @@ public sealed class ContentTeacherAuthorizationTests
 
         public Task<List<AdminTeacherDto>> GetTeachersAsync(string? search = null, string? status = null, string? subject = null, CancellationToken ct = default)
             => Task.FromResult(new List<AdminTeacherDto>());
+        public Task<TeacherDirectoryPageDto> GetContentTeachersPageAsync(string? search, string? status, string? subject, int page, int pageSize, CancellationToken ct = default)
+            => Task.FromResult(new TeacherDirectoryPageDto([], 0, page, pageSize));
         public Task<TeacherKpisDto> GetTeacherKpisAsync(CancellationToken ct = default)
             => Task.FromResult(new TeacherKpisDto());
         public Task<AdminTeacherDto> CreateTeacherAsync(SaveTeacherRequestDto req, string currentUserId, CancellationToken ct = default)

@@ -44,125 +44,109 @@ public class AdminTeachersService : IAdminTeachersService
 
     public async Task<List<AdminTeacherDto>> GetTeachersAsync(string? search = null, string? status = null, string? subject = null, CancellationToken ct = default)
     {
-        var query = _db.Users.Where(u => u.Role == "teacher" && !u.IsDeleted);
+        var teachers = await BuildTeacherQuery(search, status, subject).OrderBy(u => u.DisplayName).ThenBy(u => u.Id).ToListAsync(ct);
+        return await BuildTeacherDtosAsync(teachers, ct);
+    }
 
+    public async Task<TeacherDirectoryPageDto> GetContentTeachersPageAsync(string? search, string? status, string? subject, int page, int pageSize, CancellationToken ct = default)
+    {
+        var query = BuildTeacherQuery(search, status, subject);
+        var totalCount = await query.CountAsync(ct);
+        var teachers = await query.OrderBy(u => u.DisplayName).ThenBy(u => u.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        var items = await BuildTeacherDtosAsync(teachers, ct);
+        return new TeacherDirectoryPageDto(items, totalCount, page, pageSize);
+    }
+
+    private IQueryable<User> BuildTeacherQuery(string? search, string? status, string? subject)
+    {
+        var query = _db.Users.AsNoTracking().Where(u => u.Role == "teacher" && !u.IsDeleted);
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var s = search.Trim().ToLower();
-            query = query.Where(u =>
-                (u.DisplayName != null && u.DisplayName.ToLower().Contains(s)) ||
-                (u.Email != null && u.Email.ToLower().Contains(s)));
+            var value = search.Trim().ToLowerInvariant();
+            query = query.Where(u => (u.DisplayName != null && u.DisplayName.ToLower().Contains(value)) ||
+                (u.Email != null && u.Email.ToLower().Contains(value)));
         }
-
         if (!string.IsNullOrWhiteSpace(status) && status != "all")
         {
             var raw = status.Trim().ToLowerInvariant();
-            if (raw == "inactive")
-            {
-                query = query.Where(u => u.Status == "disabled");
-            }
-            else if (raw == "pending")
-            {
-                query = query.Where(u => u.Status == "suspended" || u.Status == "pending");
-            }
-            else if (raw == "active")
-            {
-                query = query.Where(u => u.Status == "active");
-            }
-            else if (TryMapTeacherStatus(raw, out var mappedStatus))
-            {
-                query = query.Where(u => u.Status == mappedStatus);
-            }
-            else
-            {
-                query = query.Where(u => u.Status == status);
-            }
+            if (raw == "inactive") query = query.Where(u => u.Status == "disabled");
+            else if (raw == "pending") query = query.Where(u => u.Status == "suspended" || u.Status == "pending");
+            else if (raw == "active") query = query.Where(u => u.Status == "active");
+            else if (TryMapTeacherStatus(raw, out var mappedStatus)) query = query.Where(u => u.Status == mappedStatus);
+            else query = query.Where(u => u.Status == status);
         }
+        if (!string.IsNullOrWhiteSpace(subject) && subject != "all")
+        {
+            var value = subject.Trim().ToLowerInvariant();
+            query = query.Where(u =>
+                (u.Grade != null && u.Grade != "" && ("Toán học " + u.Grade).ToLower().Contains(value)) ||
+                ((u.Grade == null || u.Grade == "") && "toán học 12".Contains(value)));
+        }
+        return query;
+    }
 
-        var teachers = await query.OrderBy(u => u.DisplayName).ToListAsync(ct);
+    private async Task<List<AdminTeacherDto>> BuildTeacherDtosAsync(List<User> teachers, CancellationToken ct)
+    {
         var teacherIds = teachers.Select(t => t.Id).ToList();
-
-        var dbProfiles = await _db.TeacherProfiles
-            .Where(p => teacherIds.Contains(p.TeacherId))
+        var dbProfiles = await _db.TeacherProfiles.AsNoTracking().Where(p => teacherIds.Contains(p.TeacherId))
             .ToDictionaryAsync(p => p.TeacherId, ct);
-
         var teacherCourses = await _db.TeacherCourses.AsNoTracking()
             .Where(c => teacherIds.Contains(c.TeacherId) && c.Status != "cancelled")
-            .Select(c => new { c.Id, c.TeacherId, c.Title })
-            .ToListAsync(ct);
+            .Select(c => new { c.Id, c.TeacherId, c.Title }).ToListAsync(ct);
         var courseIds = teacherCourses.Select(c => c.Id).ToList();
         var enrollmentCounts = await _db.CourseEnrollments.AsNoTracking()
             .Where(e => courseIds.Contains(e.CourseId) && (e.Status == "active" || e.Status == "settled"))
-            .GroupBy(e => e.CourseId)
-            .Select(g => new { CourseId = g.Key, Count = g.Count() })
+            .GroupBy(e => e.CourseId).Select(g => new { CourseId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.CourseId, x => x.Count, ct);
-
-        var result = new List<AdminTeacherDto>();
-        foreach (var t in teachers)
+        var coursesByTeacher = teacherCourses.GroupBy(course => course.TeacherId)
+            .ToDictionary(group => group.Key, group => group.ToList());
+        var result = new List<AdminTeacherDto>(teachers.Count);
+        foreach (var teacher in teachers)
         {
-            var teacherCourseRows = teacherCourses.Where(c => c.TeacherId == t.Id).ToList();
-            var courseNames = teacherCourseRows.Select(c => c.Title).ToList();
-            var totalStudents = teacherCourseRows.Sum(c => enrollmentCounts.GetValueOrDefault(c.Id, 0));
-
-            dbProfiles.TryGetValue(t.Id, out var profile);
-
-            var phone = profile?.Phone ?? "";
-            var qualifications = profile?.Qualifications ?? "";
-            var experienceYears = profile?.ExperienceYears ?? 0;
-            var bio = profile?.Bio ?? "";
-
-            var teacherSubject = !string.IsNullOrWhiteSpace(t.Grade) ? $"Toán học {t.Grade}" : "Toán học 12";
-            if (!string.IsNullOrWhiteSpace(subject) && subject != "all" && !teacherSubject.ToLower().Contains(subject.ToLower()))
-            {
-                continue;
-            }
-
-            var uiStatus = t.Status switch
+            coursesByTeacher.TryGetValue(teacher.Id, out var teacherCoursesForProfile);
+            dbProfiles.TryGetValue(teacher.Id, out var profile);
+            var courseRows = teacherCoursesForProfile ?? [];
+            var status = teacher.Status switch
             {
                 "active" => "active",
                 "disabled" => "inactive",
                 "suspended" => "pending",
-                _ => t.Status ?? "active"
+                _ => teacher.Status ?? "active"
             };
-
-            var accountStatus = (t.Status == "suspended" || t.Status == "disabled") ? "LOCKED" : "ACTIVE";
-
             result.Add(new AdminTeacherDto
             {
-                Id = t.Id,
-                Name = t.DisplayName ?? t.Email ?? "",
-                Email = t.Email ?? "",
-                Phone = phone,
-                Subject = teacherSubject,
+                Id = teacher.Id,
+                Name = teacher.DisplayName ?? teacher.Email ?? string.Empty,
+                Email = teacher.Email ?? string.Empty,
+                Phone = profile?.Phone ?? string.Empty,
+                Subject = !string.IsNullOrWhiteSpace(teacher.Grade) ? $"Toán học {teacher.Grade}" : "Toán học 12",
                 Classes = [],
-                Courses = courseNames,
-                StudentCount = totalStudents,
-                Status = uiStatus,
-                JoinedAt = t.CreatedAt.ToString("o"),
+                Courses = courseRows.Select(course => course.Title).ToList(),
+                StudentCount = courseRows.Sum(course => enrollmentCounts.GetValueOrDefault(course.Id, 0)),
+                Status = status,
+                JoinedAt = teacher.CreatedAt.ToString("o"),
                 Rating = 5.0,
-                Qualifications = qualifications,
-                ExperienceYears = experienceYears,
-                Bio = bio,
-                AccountStatus = accountStatus
+                Qualifications = profile?.Qualifications ?? string.Empty,
+                ExperienceYears = profile?.ExperienceYears ?? 0,
+                Bio = profile?.Bio ?? string.Empty,
+                AccountStatus = teacher.Status is "suspended" or "disabled" ? "LOCKED" : "ACTIVE"
             });
         }
-
         return result;
     }
 
     public async Task<TeacherKpisDto> GetTeacherKpisAsync(CancellationToken ct = default)
     {
         var thirtyDaysAgo = _clock.UtcNow.AddDays(-30);
-        var teachers = await _db.Users
-            .Where(u => u.Role == "teacher" && !u.IsDeleted)
-            .ToListAsync(ct);
+        var teachers = _db.Users.AsNoTracking().Where(u => u.Role == "teacher" && !u.IsDeleted);
 
         return new TeacherKpisDto
         {
-            TotalTeachers = teachers.Count,
-            ActiveTeaching = teachers.Count(t => t.Status == "active"),
-            PendingOrLeave = teachers.Count(t => t.Status != "active"),
-            NewTeachers = teachers.Count(t => t.CreatedAt >= thirtyDaysAgo)
+            TotalTeachers = await teachers.CountAsync(ct),
+            ActiveTeaching = await teachers.CountAsync(t => t.Status == "active", ct),
+            PendingOrLeave = await teachers.CountAsync(t => t.Status != "active", ct),
+            NewTeachers = await teachers.CountAsync(t => t.CreatedAt >= thirtyDaysAgo, ct)
         };
     }
 

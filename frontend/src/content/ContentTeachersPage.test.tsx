@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 const api = vi.hoisted(() => ({ contentRequest: vi.fn() }))
 vi.mock('./contentApi', () => ({
   contentRequest: api.contentRequest,
-  expectArray: (value: unknown) => value,
+  expectArray: (value: unknown) => Array.isArray(value) ? value : [],
 }))
 
 import ContentTeachersPage from './ContentTeachersPage'
@@ -12,6 +12,20 @@ import ContentTeachersPage from './ContentTeachersPage'
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 describe('Content Manager teacher profiles', () => {
+  it('uses API pagination for the teacher directory', async () => {
+    api.contentRequest.mockImplementation(async (path: string) => {
+      if (path.endsWith('/kpis')) return { totalTeachers: 21, activeTeaching: 21, pendingOrLeave: 0, newTeachers: 0 }
+      const page = new URL(path, 'http://localhost').searchParams.get('page')
+      const teacher = page === '2' ? { id: 'teacher-21', name: 'Giáo viên trang hai' } : { id: 'teacher-1', name: 'Giáo viên trang một' }
+      return { items: [{ ...teacher, email: '', subject: 'Toán 12', courses: [], studentCount: 0, status: 'active', accountStatus: 'ACTIVE', joinedAt: '', phone: '', qualifications: '', experienceYears: 0, bio: '' }], totalCount: 21, page: Number(page), pageSize: 20 }
+    })
+    render(<ContentTeachersPage />)
+    expect(await screen.findByText('Giáo viên trang một')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }))
+    expect(await screen.findByText('Giáo viên trang hai')).toBeTruthy()
+    expect(api.contentRequest).toHaveBeenCalledWith('/api/v1/content/teachers?page=2&pageSize=20', expect.objectContaining({ signal: expect.any(AbortSignal) }))
+  })
+
   it('loads real Course roster metrics and saves professional profile fields only', async () => {
     const teacher = {
       id: 'teacher-1', name: 'Nguyễn An', email: 'an@example.test', phone: '0900000000', subject: 'Toán 12',
@@ -21,7 +35,7 @@ describe('Content Manager teacher profiles', () => {
     api.contentRequest.mockImplementation(async (path: string, init?: RequestInit) => {
       if (path.endsWith('/kpis')) return { totalTeachers: 1, activeTeaching: 1, pendingOrLeave: 0, newTeachers: 1 }
       if (init?.method === 'PATCH') return { ...teacher, bio: 'Chuyên môn Đại số' }
-      return [teacher]
+      return { items: [teacher], totalCount: 1, page: 1, pageSize: 20 }
     })
     render(<ContentTeachersPage />)
     expect(await screen.findByText('Đại số')).toBeTruthy()
@@ -40,7 +54,7 @@ describe('Content Manager teacher profiles', () => {
   })
 
   it('closes the profile dialog with Escape', async () => {
-    api.contentRequest.mockResolvedValueOnce([{ id: 'teacher-2', name: 'Bình', email: 'binh@example.test', subject: 'Toán 12', courses: [], studentCount: 0, status: 'active', accountStatus: 'ACTIVE', joinedAt: '', phone: '', qualifications: '', experienceYears: 0, bio: '' }])
+    api.contentRequest.mockResolvedValueOnce({ items: [{ id: 'teacher-2', name: 'Bình', email: 'binh@example.test', subject: 'Toán 12', courses: [], studentCount: 0, status: 'active', accountStatus: 'ACTIVE', joinedAt: '', phone: '', qualifications: '', experienceYears: 0, bio: '' }], totalCount: 1, page: 1, pageSize: 20 })
     api.contentRequest.mockResolvedValueOnce({ totalTeachers: 1, activeTeaching: 1, pendingOrLeave: 0, newTeachers: 0 })
     render(<ContentTeachersPage />)
     fireEvent.click(await screen.findByRole('button', { name: 'Hồ sơ' }))

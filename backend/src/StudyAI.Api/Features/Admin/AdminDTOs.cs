@@ -195,6 +195,8 @@ public class TeacherKpisDto
     public int NewTeachers { get; set; }
 }
 
+public sealed record TeacherDirectoryPageDto(IReadOnlyList<AdminTeacherDto> Items, int TotalCount, int Page, int PageSize);
+
 public class SaveTeacherRequestDto
 {
     public string Name { get; set; } = string.Empty;

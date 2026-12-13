@@ -7,12 +7,15 @@ type Teacher = {
   status: string; joinedAt: string; qualifications: string; experienceYears: number; bio: string; accountStatus: string
 }
 type TeacherKpis = { totalTeachers: number; activeTeaching: number; pendingOrLeave: number; newTeachers: number }
+type TeacherDirectoryPage = { items: Teacher[]; totalCount: number; page: number; pageSize: number }
 type TeacherForm = Pick<Teacher, 'name' | 'subject' | 'phone' | 'qualifications' | 'experienceYears' | 'bio'>
 const date = (value: string) => value && Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' }).format(new Date(value)) : '—'
 const accountText = (value: string) => value === 'LOCKED' ? 'Đang hạn chế' : 'Đang hoạt động'
 
 export default function ContentTeachersPage() {
   const [teachers, setTeachers] = useState<Teacher[]>([])
+  const [totalCount, setTotalCount] = useState(0)
+  const [page, setPage] = useState(1)
   const [kpis, setKpis] = useState<TeacherKpis | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -37,17 +40,19 @@ export default function ContentTeachersPage() {
       const query = new URLSearchParams()
       if (searchQuery) query.set('search', searchQuery)
       if (status !== 'all') query.set('status', status)
+      query.set('page', String(page)); query.set('pageSize', '20')
       const [rows, summary] = await Promise.all([
-        contentRequest<unknown>(`/api/v1/content/teachers${query.size ? `?${query}` : ''}`, { signal }),
+        contentRequest<TeacherDirectoryPage>(`/api/v1/content/teachers?${query}`, { signal }),
         contentRequest<TeacherKpis>('/api/v1/content/teachers/kpis', { signal }),
       ])
-      setTeachers(expectArray<Teacher>(rows, 'giáo viên'))
+      setTeachers(expectArray<Teacher>(rows.items, 'giáo viên'))
+      setTotalCount(rows.totalCount)
       setKpis(summary)
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return
       setError(err instanceof Error ? err.message : 'Không tải được danh sách giáo viên.')
     } finally { setLoading(false) }
-  }, [searchQuery, status])
+  }, [searchQuery, status, page])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -98,9 +103,9 @@ export default function ContentTeachersPage() {
 
     <section className="cm-card cm-teacher-directory">
       <div className="cm-teacher-toolbar">
-        <label className="cm-teacher-search"><Search size={16} /><span className="sr-only">Tìm giáo viên</span><input className="cm-input" value={search} onChange={event => setSearch(event.target.value)} placeholder="Tìm theo tên hoặc email" /></label>
-        <label className="cm-teacher-status-filter">Trạng thái tài khoản<select className="cm-select" value={status} onChange={event => setStatus(event.target.value)}><option value="all">Tất cả</option><option value="active">Hoạt động</option><option value="pending">Cần rà soát</option><option value="inactive">Ngừng hoạt động</option></select></label>
-        <span className="cm-teacher-count">{loading ? 'Đang tải…' : `${teachers.length} giáo viên`}</span>
+        <label className="cm-teacher-search"><Search size={16} /><span className="sr-only">Tìm giáo viên</span><input className="cm-input" value={search} onChange={event => { setSearch(event.target.value); setPage(1) }} placeholder="Tìm theo tên hoặc email" /></label>
+        <label className="cm-teacher-status-filter">Trạng thái tài khoản<select className="cm-select" value={status} onChange={event => { setStatus(event.target.value); setPage(1) }}><option value="all">Tất cả</option><option value="active">Hoạt động</option><option value="pending">Cần rà soát</option><option value="inactive">Ngừng hoạt động</option></select></label>
+        <span className="cm-teacher-count">{loading ? 'Đang tải…' : `${new Intl.NumberFormat('vi-VN').format(totalCount)} giáo viên`}</span>
       </div>
       <p className="cm-inline-note">Trạng thái tài khoản do Admin quản lý. Content Manager chỉ chỉnh sửa thông tin hồ sơ chuyên môn.</p>
       {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={17} /><span>{error}</span><button type="button" className="cm-btn cm-btn-sm" onClick={() => void load()} disabled={loading}>Thử lại</button></div>}
@@ -117,6 +122,7 @@ export default function ContentTeachersPage() {
           </tr>)}{!loading && teachers.length === 0 && <tr><td colSpan={7}><div className="cm-empty-state"><UserRound size={23} /><strong>{error ? 'Danh sách chưa sẵn sàng' : 'Không tìm thấy giáo viên'}</strong><span>{error ? 'Tải lại để thử kết nối lại.' : 'Thử điều chỉnh từ khóa hoặc trạng thái lọc.'}</span></div></td></tr>}</tbody>
         </table>
       </div>
+      {totalCount > 20 && <div className="cm-teacher-pagination"><span>Trang {page} / {Math.ceil(totalCount / 20)} · {totalCount} giáo viên</span><div><button type="button" className="cm-btn cm-btn-sm" disabled={page <= 1 || loading} onClick={() => setPage(current => Math.max(1, current - 1))}>Trang trước</button><button type="button" className="cm-btn cm-btn-sm" disabled={page >= Math.ceil(totalCount / 20) || loading} onClick={() => setPage(current => current + 1)}>Trang sau</button></div></div>}
     </section>
 
     {selected && form && <div className="cm-modal-backdrop" role="presentation" onMouseDown={event => { if (!saving && event.target === event.currentTarget) setSelected(null) }}><section ref={dialog} tabIndex={-1} className="cm-modal cm-modal-lg cm-teacher-profile-dialog" role="dialog" aria-modal="true" aria-labelledby="teacher-profile-title">

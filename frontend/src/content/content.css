@@ -593,7 +593,12 @@
 .content-support-form .um-btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
 .content-support-form .um-btn-primary:disabled { border-color: #d7dcd1; background: #eef0e9; color: #72796d; opacity: 1; cursor: not-allowed; }
 .content-activity-actor { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; font-weight: 400; }
+.cm-teacher-pagination { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:14px; color:var(--muted); font-size:12px; }
+.cm-teacher-pagination>div { display:flex; gap:8px; }
 @media (max-width: 720px) {
+  .cm-teacher-pagination { align-items:flex-start; flex-direction:column; }
+  .cm-teacher-pagination>div { width:100%; }
+  .cm-teacher-pagination .cm-btn { flex:1; }
   .content-import-body, .content-assessment-form-body, .content-retrieve-body, .content-support-body { padding: 16px; }
   .content-assessment-form-body .cm-grid-2 { grid-template-columns: 1fr; }
   .content-knowledge-add .cm-toolbar { padding: 0 16px 16px; }

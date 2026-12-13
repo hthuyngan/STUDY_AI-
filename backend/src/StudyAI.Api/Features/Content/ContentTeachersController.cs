@@ -17,8 +17,14 @@ public class ContentTeachersController(IAdminTeachersService teachersService) : 
         [FromQuery] string? search = null,
         [FromQuery] string? status = null,
         [FromQuery] string? subject = null,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
         CancellationToken ct = default)
-        => Ok(await teachersService.GetTeachersAsync(search, status, subject, ct));
+    {
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+        return Ok(await teachersService.GetContentTeachersPageAsync(search, status, subject, page, pageSize, ct));
+    }
 
     [HttpGet("kpis")]
     public async Task<IActionResult> GetTeacherKpis(CancellationToken ct = default)
