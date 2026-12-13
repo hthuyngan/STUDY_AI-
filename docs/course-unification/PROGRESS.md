@@ -352,3 +352,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 
 - If a Course disappears from the approved discovery catalog after enrollment, the learner detail fallback now retains the enrollment API's end date, schedule, objectives and capacity. It avoids rendering an invented enrollment count or a missing publish date while using that fallback; the separately authorized workspace still loads by Course enrollment.
 - Verification: relevant `pagination.test.tsx` regression PASS (16/16), frontend typecheck and targeted ESLint PASS. No API or database behavior changed.
+
+## Teacher Course analytics entry point — 2026-12-13
+
+- Approved Courses in the teacher workbench now link directly to that Course's analytics. The selected Course ID is carried in the analytics route and preselects the matching metrics instead of defaulting to the first Course.
+- Verification: relevant teacher/student `pagination.test.tsx` regression PASS (18/18), frontend typecheck, targeted ESLint and `git diff --check` PASS. No API or database behavior changed.

@@ -10,7 +10,7 @@ interface Analytics {
 }
 const fmt = (value: number) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(value)
 
-export default function TeacherAnalyticsPage({ onOpenSubmissions }: { onOpenSubmissions?: (courseId: string) => void }) {
+export default function TeacherAnalyticsPage({ onOpenSubmissions, initialCourseId }: { onOpenSubmissions?: (courseId: string) => void; initialCourseId?: string }) {
   const [courses, setCourses] = useState<Course[]>([])
   const [selectedId, setSelectedId] = useState('')
   const [analytics, setAnalytics] = useState<Analytics | null>(null)
@@ -23,12 +23,15 @@ export default function TeacherAnalyticsPage({ onOpenSubmissions }: { onOpenSubm
     try {
       const result = await contentRequest<{ items: Course[] }>('/api/v1/teacher/courses', { signal })
       setCourses(result.items)
-      setSelectedId(current => result.items.some(course => course.id === current) ? current : result.items[0]?.id ?? '')
+      setSelectedId(current => {
+        if (initialCourseId && result.items.some(course => course.id === initialCourseId)) return initialCourseId
+        return result.items.some(course => course.id === current) ? current : result.items[0]?.id ?? ''
+      })
     } catch (reason) {
       if (reason instanceof DOMException && reason.name === 'AbortError') return
       setError(reason instanceof Error ? reason.message : 'Không tải được khóa học.')
     } finally { if (!signal?.aborted) setLoading(false) }
-  }, [])
+  }, [initialCourseId])
 
   useEffect(() => { const controller = new AbortController(); void loadCourses(controller.signal); return () => controller.abort() }, [loadCourses])
   useEffect(() => {

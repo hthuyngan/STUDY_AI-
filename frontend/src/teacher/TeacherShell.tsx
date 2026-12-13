@@ -158,11 +158,14 @@ export default function TeacherShell({ user, onLogout }: { user: AuthUser; onLog
       <main id="teacher-main" className="teacher-main">
         {activeView === 'overview' && <TeacherOverviewPage onNavigate={navigate} />}
         {activeView === 'schedule' && <TeacherSchedulePage />}
-        {activeView === 'courses' && <TeacherCoursesPage />}
+        {activeView === 'courses' && <TeacherCoursesPage onOpenAnalytics={courseId => {
+          window.history.pushState({}, '', `/teacher/analytics?courseId=${encodeURIComponent(courseId)}`)
+          setActiveView('analytics')
+        }} />}
         {activeView === 'wallet' && <StudentWalletPage />}
         {activeView === 'assessment' && <TeacherAssessmentWorkspace />}
         {activeView === 'materials' && <TeacherMaterialsPage />}
-        {activeView === 'analytics' && <TeacherAnalyticsPage onOpenSubmissions={courseId => {
+        {activeView === 'analytics' && <TeacherAnalyticsPage initialCourseId={new URLSearchParams(location.search).get('courseId') ?? undefined} onOpenSubmissions={courseId => {
           window.history.pushState({}, '', `/teacher/assessment?tab=submissions&courseId=${encodeURIComponent(courseId)}&status=submitted`)
           setActiveView('assessment')
         }} />}

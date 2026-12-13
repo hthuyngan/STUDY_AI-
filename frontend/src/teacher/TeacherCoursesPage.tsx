@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { AlertTriangle, Check, Edit3, Plus, RefreshCw, Search, Send, X } from 'lucide-react'
+import { AlertTriangle, BarChart3, Check, Edit3, Plus, RefreshCw, Search, Send, X } from 'lucide-react'
 import { contentRequest } from '../content/contentApi'
 import { teacherStatusClass, teacherStatusLabel } from './teacherStatus'
 import { useTeacherModalLock } from './useTeacherModalLock'
@@ -84,7 +84,7 @@ const toLocalDateTimeInput = (value?: string | null) => {
   return date.toISOString().slice(0, 16)
 }
 
-export default function TeacherCoursesPage() {
+export default function TeacherCoursesPage({ onOpenAnalytics }: { onOpenAnalytics?: (courseId: string) => void } = {}) {
   const [items, setItems] = useState<Course[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -430,6 +430,7 @@ export default function TeacherCoursesPage() {
                             </>
                           ) : course.status === 'approved' ? (
                             <>
+                              {onOpenAnalytics && <button type="button" className="cm-btn cm-btn-sm" disabled={busy} onClick={() => onOpenAnalytics(course.id)}><BarChart3 size={14} /> Phân tích</button>}
                               <button type="button" className="cm-btn cm-btn-sm" disabled={busy} onClick={() => setAnnouncementCourse(course)}>Thông báo</button>
                               <button type="button" className="cm-btn cm-btn-sm" disabled={busy} onClick={() => void manageCourse(course, 'enrollments')}>Học viên và học phí</button>
                               <button type="button" className="cm-btn cm-btn-sm cm-btn-primary" disabled={busy} onClick={() => void manageCourse(course, 'complete')}>Hoàn thành</button>

@@ -38,6 +38,7 @@ import TeacherExamResultsPage from '../src/teacher/TeacherExamResultsPage'
 import { Assignments as StudentAssignmentsPage } from '../src/student/StudentSelfServicePages'
 import StudentCoursesPage from '../src/student/StudentCoursesPage'
 import TeacherCourseAnnouncements from '../src/teacher/TeacherCourseAnnouncements'
+import TeacherCoursesPage from '../src/teacher/TeacherCoursesPage'
 
 afterEach(() => {
   cleanup()
@@ -75,6 +76,29 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(contentMocks.contentRequest).not.toHaveBeenCalledWith('/api/v1/teacher/classrooms', expect.anything())
     fireEvent.click(screen.getByRole('button', { name: 'Xem bài nộp chờ chấm' }))
     expect(onOpenSubmissions).toHaveBeenCalledWith('course-1')
+  })
+
+  it('Teacher Course workbench opens analytics for the selected approved Course', async () => {
+    const onOpenAnalytics = vi.fn()
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12 nâng cao', description: 'Hàm số', subject: 'Toán', grade: '12', priceVnd: 300000, status: 'approved', updatedAt: '2026-12-13T10:00:00Z' }] }
+      return []
+    })
+    render(<TeacherCoursesPage onOpenAnalytics={onOpenAnalytics} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Phân tích' }))
+    expect(onOpenAnalytics).toHaveBeenCalledWith('course-1')
+  })
+
+  it('Teacher analytics opens on the Course selected in its route', async () => {
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12 A', status: 'approved' }, { id: 'course-2', title: 'Toán 12 B', status: 'approved' }] }
+      if (url === '/api/v1/teacher/courses/course-2/analytics') return { courseId: 'course-2', title: 'Toán 12 B', status: 'approved', enrolledStudents: 5, activeAssignments: 2, assignmentsWithSubmissions: 1, submissionsAwaitingGrade: 0, gradedSubmissions: 3, averagePublishedScore: 8, publishedExams: 1 }
+      return { items: [] }
+    })
+    render(<TeacherAnalyticsPage initialCourseId="course-2" />)
+    await screen.findByText('5')
+    expect((screen.getByLabelText('Chọn khóa học phân tích') as HTMLSelectElement).value).toBe('course-2')
+    expect(contentMocks.contentRequest).toHaveBeenCalledWith('/api/v1/teacher/courses/course-2/analytics', expect.anything())
   })
 
   it('Teacher grading opens with the Course and pending status from analytics', async () => {
