@@ -17,6 +17,7 @@ Starting checkpoint for this continuation: `53c342e` (pushed; SePay readiness an
 ## Course-scoped API consumers — 2026-12-13
 
 - Teacher assignment and exam list APIs now accept explicit `courseId`, reject requests that mix `courseId` and legacy `classroomId`, and retain the old query alias for compatibility. Teacher assignment workspace now sends Course scope explicitly.
+- Controller regression verifies mixed scope returns `single_scope_required` for both list APIs.
 - Verification: backend unit suite PASS (502/502; EF InMemory only); frontend typecheck PASS, Vitest PASS (30/30), lint PASS with 5 existing warnings, production build PASS with existing large-chunk warning. No SQL Server/database access.
 - Teacher exam status authorization now checks the persisted `TeacherCourse.TeacherId` owner instead of trusting the copied `TeacherExam.TeacherId`; a stale-owner cross-teacher regression passes.
 - Assignment and teacher Course exam/material/announcement lists now derive Course access from persisted Course ownership. Material revocation and revoked-file owner access do the same; legacy Classroom records retain their historical owner field. Added regression with stale copied owner IDs across these consumers.

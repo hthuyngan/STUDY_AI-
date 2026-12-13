@@ -20,6 +20,7 @@ public class AssignmentDraftTests
         var classroomController = new TeacherClassroomsController(null!);
         var studentController = new TeacherStudentsController(null!);
         var assignmentController = new TeacherAssignmentsController(null!);
+        var workspaceController = new TeacherWorkspaceController(null!);
 
         Assert.Equal(StatusCodes.Status410Gone, Assert.IsType<ObjectResult>(await classroomController.CreateClassroom(new CreateClassroomRequestDto())).StatusCode);
         Assert.Equal(StatusCodes.Status410Gone, Assert.IsType<ObjectResult>(await classroomController.UpdateClassroom("legacy", new UpdateClassroomRequestDto())).StatusCode);
@@ -28,6 +29,10 @@ public class AssignmentDraftTests
         Assert.Equal(StatusCodes.Status410Gone, Assert.IsType<ObjectResult>(await studentController.RemoveStudent("legacy", "learner")).StatusCode);
         Assert.Equal(StatusCodes.Status410Gone, Assert.IsType<ObjectResult>(await studentController.TransferStudent("legacy", new TransferStudentRequestDto())).StatusCode);
         Assert.Equal(StatusCodes.Status410Gone, Assert.IsType<ObjectResult>(await assignmentController.CreateClassroomAssignment("legacy", new CreateAssignmentRequestDto())).StatusCode);
+        var mixedAssignmentScope = Assert.IsType<BadRequestObjectResult>(await assignmentController.ListAssignments(classroomId: "legacy", courseId: "course"));
+        Assert.Equal("single_scope_required", mixedAssignmentScope.Value!.GetType().GetProperty("code")!.GetValue(mixedAssignmentScope.Value));
+        var mixedExamScope = Assert.IsType<BadRequestObjectResult>(await workspaceController.GetExams(classroomId: "legacy", courseId: "course"));
+        Assert.Equal("single_scope_required", mixedExamScope.Value!.GetType().GetProperty("code")!.GetValue(mixedExamScope.Value));
     }
 
     [Fact]
