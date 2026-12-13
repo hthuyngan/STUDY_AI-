@@ -33,6 +33,8 @@ public class AssignmentDraftTests
         Assert.Equal("single_scope_required", mixedAssignmentScope.Value!.GetType().GetProperty("code")!.GetValue(mixedAssignmentScope.Value));
         var mixedExamScope = Assert.IsType<BadRequestObjectResult>(await workspaceController.GetExams(classroomId: "legacy", courseId: "course"));
         Assert.Equal("single_scope_required", mixedExamScope.Value!.GetType().GetProperty("code")!.GetValue(mixedExamScope.Value));
+        Assert.IsType<BadRequestObjectResult>((await workspaceController.GetMaterials(classroomId: "legacy", courseId: "course")).Result);
+        Assert.IsType<BadRequestObjectResult>((await workspaceController.GetAnnouncements(classroomId: "legacy", courseId: "course")).Result);
     }
 
     [Fact]

@@ -63,7 +63,11 @@ public class TeacherWorkspaceController : ControllerBase
     [HttpGet("materials")]
     [Authorize(Roles = "teacher,admin")]
     public async Task<ActionResult<List<ClassroomMaterialDto>>> GetMaterials([FromQuery] string? classroomId = null, [FromQuery] string? courseId = null, CancellationToken ct = default)
-        => Ok(await _service.GetMaterialsAsync(CurrentUserId, IsAdmin, classroomId, ct, courseId));
+    {
+        if (!string.IsNullOrWhiteSpace(classroomId) && !string.IsNullOrWhiteSpace(courseId))
+            return BadRequest(new { code = "single_scope_required", detail = "Chỉ truyền một phạm vi khóa học." });
+        return Ok(await _service.GetMaterialsAsync(CurrentUserId, IsAdmin, classroomId, ct, courseId));
+    }
 
     [HttpPost("materials")]
     [Authorize(Roles = "teacher,admin")]
@@ -105,7 +109,11 @@ public class TeacherWorkspaceController : ControllerBase
     [HttpGet("announcements")]
     [Authorize(Roles = "teacher,admin")]
     public async Task<ActionResult<List<ClassroomAnnouncementDto>>> GetAnnouncements([FromQuery] string? classroomId = null, [FromQuery] string? courseId = null, CancellationToken ct = default)
-        => Ok(await _service.GetAnnouncementsAsync(CurrentUserId, IsAdmin, classroomId, ct, courseId));
+    {
+        if (!string.IsNullOrWhiteSpace(classroomId) && !string.IsNullOrWhiteSpace(courseId))
+            return BadRequest(new { code = "single_scope_required", detail = "Chỉ truyền một phạm vi khóa học." });
+        return Ok(await _service.GetAnnouncementsAsync(CurrentUserId, IsAdmin, classroomId, ct, courseId));
+    }
 
     [HttpPost("announcements")]
     [Authorize(Roles = "teacher,admin")]

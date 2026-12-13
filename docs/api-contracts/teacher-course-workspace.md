@@ -10,6 +10,7 @@ Teacher assignment, exam, material and announcement APIs are Course scoped. For 
 
 - `GET /api/v1/assignments` accepts `courseId` for a Course filter. `classroomId` remains a compatibility alias for existing clients.
 - `GET /api/v1/teacher/workspace/exams` accepts `courseId` with the same compatibility alias.
+- Materials and announcements reject a mixed `courseId` + `classroomId` scope the same way.
 - Supplying both returns `400` with code `single_scope_required`.
 - `GET /api/v1/teacher/workspace/materials` and `/announcements` accept `courseId`.
 
