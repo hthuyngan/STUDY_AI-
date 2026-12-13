@@ -2,7 +2,7 @@
 
 Updated: 2026-12-13 (Asia/Bangkok).
 Branch: `feature/unified-course-content-management` (existing branch; no new worktree).
-Owner: Codex Local per the user's ownership change. Antigravity is not participating.
+Owner: Codex Cloud per the user's explicit handoff from Codex Local. Antigravity is not participating.
 Latest Codex checkpoint: `976e6895` (pushed; Course exam result filtering verified, not completion of P00–P14).
 
 ## Completed in this Codex run
@@ -205,3 +205,11 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Teacher Course create/edit now exposes an optional schedule description, persists it through the existing `ScheduleJson` field, and shows it in the Course list. Student catalog/detail already carries and renders that field, so the same real schedule context reaches learners before enrollment. Server validation caps the description at 2,000 characters.
 - Verification: targeted `TeacherCourseSelfPublishTests` PASS (4/4), including schedule persistence in the published catalog and oversized input rejection; frontend typecheck and ESLint on `TeacherCoursesPage.tsx` PASS; `git diff --check` PASS. No migration or database access.
 - Scope is a schedule description only; it does not provide recurring calendar events/reminders. Actual teaching dates, assignment due dates and exam windows continue to populate the teacher calendar. Browser QA and M02 remain open.
+
+## Codex Cloud takeover and Course exam attempt access — 2026-12-13
+
+- The user explicitly transferred full-stack implementation ownership from Codex Local to Codex Cloud. Updated `AGENTS.md` and `02_IMPLEMENTATION_PLAN.md` to reflect Cloud single-writer ownership; DatabaseSafetyGuard, security, quality and production-action gates remain unchanged. Continued on the existing `feature/unified-course-content-management` branch at the fetched remote tip `7c437c1e`; the pasted task file is retained locally under `attachments/` and excluded from Git.
+- Course exam result access in `StudentPracticeService` now resolves teacher authorization through the exact `teacherExamId` persisted in the attempt and the persisted owner of its Course. A learner's self-study attempt remains inaccessible to Course teachers even if the learner is enrolled in that Course. Existing legacy Classroom authorization remains unchanged.
+- Verification: focused `StudentPracticeCourseAttemptAuthorizationTests` PASS (1/1; EF InMemory unit coverage); `StudyAI.IntegrationTests` project build PASS (0 errors) including the new SQL-backed authorization case; `git diff --check` PASS. Build reported existing NU1903 (`Microsoft.Bcl.Cryptography` 10.0.2) and unrelated nullable warnings.
+- SQL integration was not executed. This shell had no configured safe test connection; the fixture would only provision its own isolated database through local `SQLEXPRESS`. An attempt to provision an owned SQL Server container could not pull `mcr.microsoft.com/mssql/server:2022-latest` because image download returned `Forbidden`; no container or database was created, and no other database was accessed. The SQL-backed assertion remains required when an authorized isolated SQL Server is available.
+- Next: continue remaining P00–P14 implementation and scoped verification, with the exact SQL authorization case and four-role browser QA still open; do not claim M01/M02 or final acceptance from this slice.

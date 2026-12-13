@@ -409,8 +409,30 @@ public class StudentPracticeService : ILearnerPracticeService
         if (IsAdminRole(userRole)) return true;
         if (IsTeacherRole(userRole))
         {
-            return await _db.ClassroomStudents.AnyAsync(cs =>
+            var hasLegacyClassroomAccess = await _db.ClassroomStudents.AnyAsync(cs =>
                 cs.StudentId == attempt.UserId && cs.Classroom != null && cs.Classroom.TeacherId == userId);
+            if (hasLegacyClassroomAccess) return true;
+
+            if (string.IsNullOrWhiteSpace(attempt.SuspendDataJson)) return false;
+            string? teacherExamId;
+            try
+            {
+                using var document = JsonDocument.Parse(attempt.SuspendDataJson);
+                teacherExamId = document.RootElement.ValueKind == JsonValueKind.Object &&
+                                document.RootElement.TryGetProperty("teacherExamId", out var examIdElement) &&
+                                examIdElement.ValueKind == JsonValueKind.String
+                    ? examIdElement.GetString()
+                    : null;
+            }
+            catch (JsonException)
+            {
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(teacherExamId)) return false;
+            return await _db.TeacherExams.AsNoTracking().AnyAsync(exam =>
+                exam.Id == teacherExamId && exam.CourseId != null &&
+                _db.TeacherCourses.Any(course => course.Id == exam.CourseId && course.TeacherId == userId));
         }
         return false;
     }

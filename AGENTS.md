@@ -1,8 +1,8 @@
 # AGENTS.md — STUDY_AI Contract
 
 ## 1. Quy trình phát triển (Single-Writer)
-- **Codex Local**: Full-stack Implementation Owner duy nhất của AITutor, chịu trách nhiệm Product/Business Analysis, Architecture, Planning, UI/UX, Frontend, Backend, SQL Server, EF Core migrations, API, Auth/RBAC, payments, AI, performance, security, tests, Browser QA, E2E, review, remediation, documentation, Git commit/push và Final Acceptance.
-- **Antigravity**: Không tham gia nhiệm vụ AITutor; không có nhiệm vụ bắt buộc handoff, implementation hoặc review.
+- **Codex Cloud**: Full-stack Implementation Owner duy nhất của AITutor trong giai đoạn tiếp quản đã được người dùng ủy quyền; chịu trách nhiệm Product/Business Analysis, Architecture, Planning, UI/UX, Frontend, Backend, SQL Server, EF Core migrations, API, Auth/RBAC, payments, AI, performance, security, tests, Browser QA, E2E, review, remediation, documentation, Git commit/push và Final Acceptance.
+- **Codex Local / Antigravity**: Không tham gia giai đoạn triển khai Cloud này; không có nhiệm vụ bắt buộc handoff, implementation hoặc review.
 - **Quy trình**: `ANALYZE → PLAN → IMPLEMENT → TEST → FIX → REVIEW → VERIFY → COMMIT → PUSH`. Codex là single writer. Chỉ thực hiện trong phạm vi người dùng đã giao; không cần phê duyệt từng quyết định kỹ thuật thông thường. Các giới hạn runtime vẫn do môi trường thực tế quyết định.
 - **Nguyên tắc**: Phát triển theo từng luồng end-to-end; kiểm thử chức năng thực sự bị ảnh hưởng và tuân thủ toàn bộ Database Guard, bảo mật và Git discipline bên dưới.
 - **Bỏ quy trình cũ**: Không dùng Dual-Agent V5.2, Agent Guard, Worker Lock, `TASK.json`, Master Agent cũ, MCP Bridge auto-call, `gpt-5.6-sol`, hay phân loại `LEVEL 0–3` cho FE.
