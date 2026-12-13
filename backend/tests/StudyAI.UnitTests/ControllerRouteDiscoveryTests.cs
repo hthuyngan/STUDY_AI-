@@ -361,6 +361,7 @@ public class ControllerRouteDiscoveryTests
             "PATCH api/v1/learner/workspace/mistakes/{param}/resolve",
             "GET api/v1/learner/workspace/classrooms",
             "POST api/v1/learner/workspace/classrooms/join",
+            "GET api/v1/learner/workspace/courses/{param}/materials/{param}/download",
             "POST api/v1/content/workspace/materials/upload",
             "GET api/v1/content/workspace/materials/{param}/download",
             "POST api/v1/teacher/workspace/materials/upload",

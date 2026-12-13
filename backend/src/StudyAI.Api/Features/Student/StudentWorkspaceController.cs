@@ -46,6 +46,14 @@ public class StudentWorkspaceController : ControllerBase
     public async Task<ActionResult<StudentCourseWorkspaceDto>> GetCourseWorkspace(string courseId, CancellationToken ct)
         => Ok(await _service.GetCourseWorkspaceAsync(RequireUserId(), courseId, ct));
 
+    [HttpGet("courses/{courseId}/materials/{materialId}/download")]
+    [Authorize(Roles = "learner")]
+    public async Task<IActionResult> DownloadCourseMaterial(string courseId, string materialId, CancellationToken ct)
+    {
+        var (stream, mimeType, fileName) = await _service.DownloadCourseMaterialAsync(RequireUserId(), courseId, materialId, ct);
+        return File(stream, mimeType, fileName);
+    }
+
     [HttpPost("classrooms/join")]
     public ActionResult JoinClassroom()
         => StatusCode(StatusCodes.Status410Gone, new { detail = "Tính năng tham gia bằng mã lớp đã ngừng hoạt động. Vui lòng đăng ký trực tiếp tại mục Khóa học." });

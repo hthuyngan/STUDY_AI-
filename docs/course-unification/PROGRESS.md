@@ -17,6 +17,12 @@ Starting checkpoint for this continuation: `53c342e` (pushed; SePay readiness an
 - Verification in this continuation: frontend typecheck PASS, full Vitest PASS (26/26), full ESLint PASS with 5 existing warnings, production build PASS with large-chunk warning, and `git diff --check` PASS. Backend build and targeted tests could not run in this resumed container because `dotnet` is unavailable; previous passing results below belong to an earlier environment/checkpoint and do not verify these new backend edits. No DB was accessed.
 - Source completion remains open: perform a phase-by-phase P00–P12 gap audit, verify all four role frontends and Admin/Content Manager RBAC, finish any remaining Course roster/material/notice/assignment/submission/grade/exam consumers, and review SePay implementation. SQL Integration, actual migration execution, and provider Sandbox are explicitly deferred by the user to Local. Continue Cloud implementation before any handoff.
 
+## Course material access security — 2026-12-13
+
+- Student Course workspace now returns a scoped learner download endpoint instead of the material's stored path/URL. The endpoint requires an active/settled enrollment for the requested Course, checks the material belongs to that Course and is not revoked, and serves only the server-side file selected from stored metadata.
+- Learner UI downloads with its authenticated fetch and browser blob handling; it does not navigate directly to internal storage paths. Added the route to controller route discovery coverage.
+- Pending checks: rerun frontend and backend tests after this slice. The resumed Cloud shell currently has no `dotnet`; do not report backend build/test as passing until run in a .NET-capable environment. No database or SQL Server was accessed.
+
 ## Cloud continuation — payments readiness, advisory fix, Local migration artifact (2026-12-13)
 
 - Fixed the transitive `Microsoft.Bcl.Cryptography` vulnerability with a direct API dependency at 10.0.16. Full-solution NuGet audit reports no vulnerable packages in API, UnitTests or IntegrationTests.

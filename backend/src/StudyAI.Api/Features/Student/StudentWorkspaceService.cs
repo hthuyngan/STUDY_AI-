@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using StudyAI.Common.Exceptions;
 using StudyAI.Data;
@@ -176,7 +177,7 @@ public class StudentWorkspaceService : IStudentWorkspaceService
         var materials = await _db.ClassroomMaterials.AsNoTracking()
             .Where(m => m.CourseId == courseId && !m.IsRevoked)
             .OrderByDescending(m => m.CreatedAt)
-            .Select(m => new StudentCourseMaterialDto { Id = m.Id, Title = m.Title, Category = m.Category, FileName = m.FileName, StoragePathOrUrl = m.StoragePathOrUrl })
+            .Select(m => new StudentCourseMaterialDto { Id = m.Id, Title = m.Title, Category = m.Category, FileName = m.FileName, StoragePathOrUrl = $"/api/v1/learner/workspace/courses/{courseId}/materials/{m.Id}/download" })
             .ToListAsync(ct);
         var assignments = await _db.Assignments.AsNoTracking()
             .Where(a => a.CourseId == courseId && a.Status.ToLower() != "draft")
@@ -227,6 +228,25 @@ public class StudentWorkspaceService : IStudentWorkspaceService
             CourseId = course.Id, Title = course.Title, EnrollmentStatus = enrollment.Status,
             Notices = notices, Materials = materials, Assignments = assignments, Exams = exams, ExamResults = examResults
         };
+    }
+
+    public async Task<(Stream Stream, string MimeType, string FileName)> DownloadCourseMaterialAsync(string userId, string courseId, string materialId, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(userId)) throw new UnauthorizedException();
+        var authorized = await _db.CourseEnrollments.AsNoTracking()
+            .AnyAsync(e => e.StudentId == userId && e.CourseId == courseId && (e.Status == "active" || e.Status == "settled"), ct);
+        if (!authorized) throw new NotFoundException("Không tìm thấy tài liệu của khóa học.");
+        var material = await _db.ClassroomMaterials.AsNoTracking()
+            .Where(m => m.Id == materialId && m.CourseId == courseId && !m.IsRevoked)
+            .Select(m => new { m.Id, m.FileName, m.MimeType })
+            .SingleOrDefaultAsync(ct)
+            ?? throw new NotFoundException("Không tìm thấy tài liệu của khóa học.");
+        var root = Path.Combine(AppContext.BaseDirectory, "App_Data", "uploads", "classroom-materials");
+        var ext = Path.GetExtension(material.FileName);
+        var safeExt = string.IsNullOrWhiteSpace(ext) ? ".bin" : Regex.Replace(ext.ToLowerInvariant(), @"[^a-z0-9.]", "");
+        var fullPath = Path.Combine(root, $"{material.Id}{safeExt}");
+        if (!File.Exists(fullPath)) throw new NotFoundException("Tệp vật lý không tồn tại trên máy chủ.");
+        return (new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read), material.MimeType, material.FileName);
     }
 
     private async Task<LearnerClassroomSummaryDto> BuildClassroomSummaryAsync(Classroom cls, DateTimeOffset enrolledAt, CancellationToken ct)

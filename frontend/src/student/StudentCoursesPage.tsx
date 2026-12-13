@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { BookOpen, CalendarDays, RefreshCw, Users, X } from 'lucide-react'
+import { authenticatedFetch } from '../auth'
 import { contentRequest } from '../content/contentApi'
 import { EmptyState, ErrorState, PageHeader } from './studentShared'
 
@@ -163,6 +164,23 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
     }
   }
 
+  const downloadMaterial = async (material: CourseWorkspace['materials'][number]) => {
+    try {
+      const response = await authenticatedFetch(material.storagePathOrUrl, AbortSignal.timeout(30000))
+      if (!response.ok) throw new Error('Không thể tải học liệu. Vui lòng đăng nhập lại hoặc thử sau.')
+      const url = URL.createObjectURL(await response.blob())
+      const link = document.createElement('a')
+      link.href = url
+      link.download = material.fileName || material.title
+      document.body.append(link)
+      link.click()
+      link.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Không thể tải học liệu.')
+    }
+  }
+
   return (
     <div className="student-page">
       <PageHeader
@@ -243,7 +261,7 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
             {workspace && <div aria-label="Không gian học tập khóa học">
               <p className="student-muted">Trạng thái đăng ký: {workspace.enrollmentStatus === 'settled' ? 'Đã hoàn tất' : 'Đang học'}</p>
               <section><h3>Thông báo ({workspace.notices.length})</h3>{workspace.notices.length ? workspace.notices.map(item => <article key={item.id}><h4>{item.isPinned ? '📌 ' : ''}{item.title}</h4><p style={{ whiteSpace: 'pre-wrap' }}>{item.body}</p><small>{fmtDate(item.createdAt)}</small></article>) : <p className="student-muted">Chưa có thông báo.</p>}</section>
-              <section><h3>Tài liệu ({workspace.materials.length})</h3>{workspace.materials.length ? <ul>{workspace.materials.map(item => <li key={item.id}><a href={item.storagePathOrUrl} target="_blank" rel="noreferrer">{item.title}</a> {item.fileName && <span className="student-muted">· {item.fileName}</span>}</li>)}</ul> : <p className="student-muted">Chưa có tài liệu.</p>}</section>
+              <section><h3>Tài liệu ({workspace.materials.length})</h3>{workspace.materials.length ? <ul>{workspace.materials.map(item => <li key={item.id}><button type="button" className="cm-btn cm-btn-sm" onClick={() => void downloadMaterial(item)}>{item.title}</button> {item.fileName && <span className="student-muted">· {item.fileName}</span>}</li>)}</ul> : <p className="student-muted">Chưa có tài liệu.</p>}</section>
               <section><h3>Bài tập ({workspace.assignments.length})</h3>{workspace.assignments.length ? <ul>{workspace.assignments.map(item => <li key={item.id}><strong>{item.title}</strong> · Hạn {fmtDate(item.dueDate)} · {item.submissionStatus || 'Chưa nộp'}{item.score != null && ` · ${item.score}/${item.maxScore}`}{item.feedback && <p>{item.feedback}</p>}{item.description && <p>{item.description}</p>}{openAssignment && <button type="button" className="cm-btn cm-btn-sm" onClick={() => openAssignment(item.id)}>{item.submissionStatus ? 'Xem bài nộp' : 'Mở và nộp bài'}</button>}</li>)}</ul> : <p className="student-muted">Chưa có bài tập.</p>}</section>
               <section><h3>Kiểm tra ({workspace.exams.length})</h3>{workspace.exams.length ? <ul>{workspace.exams.map(item => <li key={item.id}><strong>{item.title}</strong> · {fmtDate(item.openAt)} – {fmtDate(item.closeAt)} · {item.durationMinutes} phút · {item.resultsPublished ? 'Đã công bố kết quả' : 'Chưa công bố kết quả'}{openExams && <button type="button" className="cm-btn cm-btn-sm" onClick={openExams}>Mở khu vực kiểm tra</button>}</li>)}</ul> : <p className="student-muted">Chưa có bài kiểm tra.</p>}{workspace.examResults.length > 0 && <><h4>Kết quả kiểm tra đã công bố</h4><ul>{workspace.examResults.map((result, index) => <li key={`${result.examId}-${result.attemptNumber}-${index}`}><strong>{result.examTitle}</strong> · Lần {result.attemptNumber}: {result.score}/{result.maxScore} · {fmtDate(result.completedAt)}</li>)}</ul></>}</section>
             </div>}
