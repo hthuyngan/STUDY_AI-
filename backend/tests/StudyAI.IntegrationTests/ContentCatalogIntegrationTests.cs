@@ -57,13 +57,8 @@ public class ContentCatalogIntegrationTests : IClassFixture<StudyAIApiFixture>
 
         DatabaseSafetyGuard.EnsureSafeTestDatabase(cleanConnStr, nameof(Catalog_MigrationUpgradeAndRollback_OnDisposableDb_PreservesLegacyRows));
 
-        await using (var masterConn = new SqlConnection(masterConnStr))
-        {
-            await masterConn.OpenAsync();
-            await using var cmd = masterConn.CreateCommand();
-            cmd.CommandText = $"CREATE DATABASE [{cleanDbName}];";
-            await cmd.ExecuteNonQueryAsync();
-        }
+        var ownedDb = DisposableDatabaseOrchestrator.CreateOwnedDatabase(
+            masterConnStr, cleanDbName, nameof(Catalog_MigrationUpgradeAndRollback_OnDisposableDb_PreservesLegacyRows));
 
         try
         {
@@ -105,24 +100,9 @@ public class ContentCatalogIntegrationTests : IClassFixture<StudyAIApiFixture>
         }
         finally
         {
-            try
-            {
-                SqlConnection.ClearAllPools();
-                await using var masterConn = new SqlConnection(masterConnStr);
-                await masterConn.OpenAsync();
-                await using var dropCmd = masterConn.CreateCommand();
-                dropCmd.CommandText = $@"
-                    IF DB_ID('{cleanDbName}') IS NOT NULL
-                    BEGIN
-                        ALTER DATABASE [{cleanDbName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-                        DROP DATABASE [{cleanDbName}];
-                    END";
-                await dropCmd.ExecuteNonQueryAsync();
-            }
-            catch
-            {
-                // Best effort cleanup
-            }
+            SqlConnection.ClearAllPools();
+            DisposableDatabaseOrchestrator.SafeDropOwnedDatabase(
+                masterConnStr, cleanDbName, ownedDb.RunId, ownedDb.OwnershipToken);
         }
     }
 

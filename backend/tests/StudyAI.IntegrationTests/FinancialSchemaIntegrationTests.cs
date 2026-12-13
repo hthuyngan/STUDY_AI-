@@ -10,10 +10,9 @@ public sealed class FinancialSchemaIntegrationTests(StudyAIApiFixture fixture) :
     [Fact]
     public async Task DisposableSqlDatabaseHasFinancialConstraintsAndIndexes()
     {
-        var connection = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
-        DatabaseSafetyGuard.EnsureSafeTestDatabase(connection, nameof(FinancialSchemaIntegrationTests));
         using var scope = fixture.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+        DatabaseSafetyGuard.EnsureSafeTestDatabase(db.Database.GetConnectionString(), nameof(FinancialSchemaIntegrationTests));
         Assert.True(await db.Database.CanConnectAsync());
         Assert.Contains(await db.Database.GetAppliedMigrationsAsync(), x => x == "20261204100000_AddWalletAndPaymentOrders");
 

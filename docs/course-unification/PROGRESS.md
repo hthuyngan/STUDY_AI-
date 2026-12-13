@@ -2,7 +2,18 @@
 
 Updated: 2026-12-13 (Asia/Bangkok).
 Branch: `feature/unified-course-content-management` (existing branch; no new worktree).
-Owner: Codex Cloud as the single writer per repository `AGENTS.md`.
+Owner: Codex Local as the single writer per repository `AGENTS.md`.
+
+## Local final acceptance — 2026-12-13
+
+- Synced the branch by fast-forward from the prior local tip to handoff commit `703534b24d3cef0a1db6bfe66eb3a3c6302f810e`; the branch is still `feature/unified-course-content-management`. Existing user data, test evidence and protected `.playwright-cli/`/`output/` artifacts were preserved. No worktree was created.
+- Environment: Node `v24.20.0`, .NET SDK `10.0.404`, SQL Server Express reachable, Chromium available. The active test database was the owned isolated `StudyAIDb_Clean_7026cf8889154f759b0d81387b29b709`; migrations and integration tests never targeted `StudyAIDb`. Historical migration rehearsal confirmed Classroom and roster preservation, conversion to a draft Course, and no synthetic enrollment/paid entitlement.
+- Fixes: migration tests now create/drop only via `DisposableDatabaseOrchestrator` ownership token; fixture safety checks inspect the actual isolated connection; assignment SQL fixture now supplies its teacher exam ID; pagination test disambiguates multiple status regions; added `favicon.svg` link/asset after browser console showed a missing `/favicon.ico`.
+- M01: PASS for targeted backend/unit/SQL/migration/RBAC scope. Unit tests `503/503`; finance/enrollment/schema/migration SQL regression `26/26`; historical migration rehearsal `2/2`; Course approval/moderation, payment admin boundary and Content Manager access regression `8/8`. Evidence: `backend/tests/StudyAI.UnitTests/TestResults/local-m01-unit.trx`, `backend/tests/StudyAI.IntegrationTests/TestResults/local-m01-m03-sql-retest.trx`, `local-historical-migration.trx`, `local-m01-m03-rbac.trx`. These are milestone targeted tests, not a fresh full integration-suite run.
+- M02: PASS for frontend regression and responsive authenticated render QA. Typecheck, lint (0 errors; 4 existing warnings), production build and Vitest `56/56` passed. Admin, Content Manager, Teacher and Student sessions were inspected at 1440/768/390px; 768/390 viewport scroll widths matched viewport widths. Fresh Chromium page loaded after favicon fix without console errors. Twelve retained screenshots are in `.playwright-cli/` with timestamps spanning `14-08`–`14-15` Bangkok time. This browser pass covers authenticated role rendering/responsive shell; it does not claim the full business-flow E2E in P13.
+- M03: targeted finance/integrity/security regression passed in the 26 SQL tests, including internal webhook lifecycle/idempotency/concurrency checks, plus 8 RBAC/payment-boundary tests; `dotnet list ... --vulnerable --include-transitive` reported no vulnerable packages. SePay Sandbox credentials/configuration are absent, so provider-delivery tests are BLOCKED. No live transaction or cost was incurred.
+- M04 / P13–P14: NOT ACCEPTED. Current evidence does not include the complete teacher→moderation→student enrollment→content/assignment/exam/result/settlement UI/API E2E with database/ledger assertions, nor a representative PERF01–PERF05 sample set with P50/P95/max. Those are outstanding acceptance gates; no performance result is inferred from build or screenshots.
+- Final verdict: **PARTIAL ACCEPTANCE**. M01 and M02 targeted gates pass; the tested portion of M03 passes; full M03 provider Sandbox and M04 P13–P14 remain blocked/unverified. Do not release/claim complete P00–P14 acceptance on this evidence. No `StudyAIDb` access/mutation was performed.
 
 ## P00–P06/P12 source completion — 2026-12-13
 

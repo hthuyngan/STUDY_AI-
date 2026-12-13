@@ -424,7 +424,7 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     fireEvent.click(screen.getByRole('button', { name: /Học liệu/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Tải xuống' }))
     expect(screen.getByRole('button', { name: 'Đang tải…' }).hasAttribute('disabled')).toBe(true)
-    expect(screen.getByRole('status').textContent).toContain('Đang tải học liệu')
+    expect(screen.getAllByRole('status').some(status => status.textContent?.includes('Đang tải học liệu'))).toBe(true)
     await act(async () => rejectDownload(new Error('Tệp tạm thời không khả dụng')))
     expect((await screen.findByRole('alert')).textContent).toContain('Tệp tạm thời không khả dụng')
     expect(authFetch).toHaveBeenCalledWith('/api/v1/learner/workspace/courses/course-1/materials/material-1/download', expect.anything())

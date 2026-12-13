@@ -11,14 +11,13 @@ public sealed class StudentWalletEntitlementIntegrationTests(StudyAIApiFixture f
     [Fact]
     public async Task WalletPurchaseIsIdempotentAndEntitlementUsesCurrentAiQuotaContract()
     {
-        var connection = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
-        DatabaseSafetyGuard.EnsureSafeTestDatabase(connection, nameof(StudentWalletEntitlementIntegrationTests));
         var userId = $"paytest_{Guid.NewGuid():N}";
         var planId = $"plan_{Guid.NewGuid():N}"[..24];
         var key = Guid.NewGuid().ToString("N");
         using (var seed = fixture.Services.CreateScope())
         {
             var db = seed.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+            DatabaseSafetyGuard.EnsureSafeTestDatabase(db.Database.GetConnectionString(), nameof(StudentWalletEntitlementIntegrationTests));
             db.Users.Add(new User { Id = userId, Role = "learner" });
             db.SubscriptionPlans.Add(new SubscriptionPlan { Id = planId, Name = "Wallet QA plan", PriceVndMonthly = 500, DailyAiRequestLimit = 20, BenefitsJson = "[]", IsActive = true });
             db.Wallets.Add(new Wallet { Id = $"wal_{Guid.NewGuid():N}", UserId = userId, BalanceVnd = 1000, TotalDepositedVnd = 1000, CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow });

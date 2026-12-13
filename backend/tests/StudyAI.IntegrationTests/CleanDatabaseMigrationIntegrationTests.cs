@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using StudyAI.Models;
 using StudyAI.Data;
@@ -41,14 +42,10 @@ public class CleanDatabaseMigrationIntegrationTests
             InitialCatalog = cleanDbName
         }.ConnectionString;
 
-        // 1. Create clean database on SQL Server
-        await using (var masterConn = new SqlConnection(masterConnStr))
-        {
-            await masterConn.OpenAsync();
-            await using var cmd = masterConn.CreateCommand();
-            cmd.CommandText = $"CREATE DATABASE [{cleanDbName}];";
-            await cmd.ExecuteNonQueryAsync();
-        }
+        // Provision through the shared manifest/token owner so cleanup can only
+        // remove the exact database created by this test run.
+        var ownedDb = DisposableDatabaseOrchestrator.CreateOwnedDatabase(
+            masterConnStr, cleanDbName, nameof(CleanDatabase_FullMigration_And_Seeding_Succeeds_Without_Error515));
 
         try
         {
@@ -166,22 +163,64 @@ public class CleanDatabaseMigrationIntegrationTests
         }
         finally
         {
-            // 9. Teardown clean test database
-            try
+            // 9. Guarded cleanup verifies the run manifest, SQL ownership token,
+            // database name and absence of other active sessions.
+            SqlConnection.ClearAllPools();
+            DisposableDatabaseOrchestrator.SafeDropOwnedDatabase(
+                masterConnStr, cleanDbName, ownedDb.RunId, ownedDb.OwnershipToken);
+        }
+    }
+
+    [Fact]
+    public async Task UnifyCourseAggregate_PreservesHistoricalClassroomRoster_WithoutCreatingPaidEntitlement()
+    {
+        var masterConnStr = GetMasterConnectionString();
+        var cleanDbName = $"StudyAIDb_Clean_{Guid.NewGuid():N}";
+        var cleanDbConnStr = new SqlConnectionStringBuilder(masterConnStr) { InitialCatalog = cleanDbName }.ConnectionString;
+        var ownedDb = DisposableDatabaseOrchestrator.CreateOwnedDatabase(
+            masterConnStr, cleanDbName, nameof(UnifyCourseAggregate_PreservesHistoricalClassroomRoster_WithoutCreatingPaidEntitlement));
+
+        try
+        {
+            var options = new DbContextOptionsBuilder<StudyAIDbContext>()
+                .UseSqlServer(cleanDbConnStr)
+                .ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning))
+                .Options;
+            await using var db = new StudyAIDbContext(options);
+            var migrator = db.Database.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>();
+            await migrator.MigrateAsync("20261211022212_SeparateLessonAssessmentsAndExamTemplates");
+
+            var teacherId = $"hist_teacher_{Guid.NewGuid():N}";
+            var studentId = $"hist_student_{Guid.NewGuid():N}";
+            var classroomId = $"hist_class_{Guid.NewGuid():N}";
+            var classroomStudentId = $"hist_roster_{Guid.NewGuid():N}";
+            db.Users.AddRange(
+                new User { Id = teacherId, Email = $"{teacherId}@local.invalid", EmailNormalized = $"{teacherId}@LOCAL.INVALID", DisplayName = "Historical Teacher", Role = "teacher", Status = "active" },
+                new User { Id = studentId, Email = $"{studentId}@local.invalid", EmailNormalized = $"{studentId}@LOCAL.INVALID", DisplayName = "Historical Student", Role = "learner", Status = "active" });
+            db.Classrooms.Add(new Classroom
             {
-                await using var masterConn = new SqlConnection(masterConnStr);
-                await masterConn.OpenAsync();
-                await using var dropCmd = masterConn.CreateCommand();
-                dropCmd.CommandText = $@"
-ALTER DATABASE [{cleanDbName}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE;
-DROP DATABASE [{cleanDbName}];
-";
-                await dropCmd.ExecuteNonQueryAsync();
-            }
-            catch
-            {
-                // Ignore teardown errors
-            }
+                Id = classroomId, Name = "Historical classroom", TeacherId = teacherId, Subject = "Toán học", Grade = "12",
+                Description = "Pre-migration legacy record", Status = "active"
+            });
+            db.ClassroomStudents.Add(new ClassroomStudent { Id = classroomStudentId, ClassroomId = classroomId, StudentId = studentId });
+            await db.SaveChangesAsync();
+
+            await migrator.MigrateAsync();
+
+            var preservedClassroom = await db.Classrooms.AsNoTracking().SingleAsync(c => c.Id == classroomId);
+            var preservedRoster = await db.ClassroomStudents.AsNoTracking().SingleAsync(s => s.Id == classroomStudentId);
+            var migratedCourse = await db.TeacherCourses.AsNoTracking().SingleAsync(c => c.LegacyClassroomId == classroomId);
+            Assert.Equal("Historical classroom", preservedClassroom.Name);
+            Assert.Equal(studentId, preservedRoster.StudentId);
+            Assert.Equal(teacherId, migratedCourse.TeacherId);
+            Assert.Equal(classroomId, migratedCourse.ClassroomId);
+            Assert.Equal("draft", migratedCourse.Status);
+            Assert.False(await db.CourseEnrollments.AnyAsync());
+        }
+        finally
+        {
+            SqlConnection.ClearAllPools();
+            DisposableDatabaseOrchestrator.SafeDropOwnedDatabase(masterConnStr, cleanDbName, ownedDb.RunId, ownedDb.OwnershipToken);
         }
     }
 }
