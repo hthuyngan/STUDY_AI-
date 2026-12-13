@@ -318,4 +318,10 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 
 - The teacher enrollment endpoint now projects only the roster fields the UI needs: enrollment ID, student display name/grade, tuition, lifecycle status, enrollment date and resolution date. It no longer returns student IDs or email addresses. The roster remains available only to the persisted Course owner. Teacher UI displays localized Vietnamese payment/enrollment states instead of raw status enums.
 - Verification: focused `FinancialServiceTests.TeacherCourseRosterReturnsMinimalStudentDisplayDataAndLocalizedStates` PASS (1/1; EF InMemory); frontend `npm run typecheck` PASS; targeted ESLint for `TeacherCoursesPage.tsx` PASS; `git diff --check` PASS. `npm ci --ignore-scripts` restored dependencies from the existing lockfile without tracked lock changes. No database accessed.
+
+## Student Course exam-window UX — 2026-12-13
+
+- Learner Course workspace now shows whether each published exam is open, upcoming or past its close time. The start action is disabled outside the valid window, and its accessible name identifies the exam and its state. Invalid supplied timestamps fail closed in the UI; the API remains authoritative for exam access.
+- Verification: targeted Course workspace Vitest PASS (1/1), relevant `pagination.test.tsx` regression PASS (12/12), frontend typecheck PASS, targeted ESLint PASS, and `git diff --check` PASS. No API, SQL or database behavior changed.
+- P09/P10 implementation continues; this slice does not claim either frontend milestone complete. Authenticated browser QA and broader P00–P14 acceptance remain open.
 - This read projection does not change enrollment, settlement or refund rules. Remaining SQL-backed roster query verification, Browser QA, M01/M02 and other P00–P14 gates remain open.
