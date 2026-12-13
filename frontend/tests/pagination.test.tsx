@@ -89,6 +89,28 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(onOpenAnalytics).toHaveBeenCalledWith('course-1')
   })
 
+  it('Teacher sees the exact held tuition total before completing a Course', async () => {
+    contentMocks.contentRequest.mockImplementation(async (url: string, options?: RequestInit) => {
+      if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12 nâng cao', description: '', subject: 'Toán', grade: '12', priceVnd: 300000, status: 'approved', updatedAt: '2026-12-13T10:00:00Z' }] }
+      if (url === '/api/v1/teacher/courses/course-1/enrollments') return { items: [
+        { id: 1, studentName: 'Học viên A', tuitionVnd: 250000, status: 'active', enrolledAt: '2026-12-01T00:00:00Z' },
+        { id: 2, studentName: 'Học viên B', tuitionVnd: 125000, status: 'active', enrolledAt: '2026-12-02T00:00:00Z' },
+        { id: 3, studentName: 'Học viên C', tuitionVnd: 500000, status: 'settled', enrolledAt: '2026-12-03T00:00:00Z' },
+        { id: 4, studentName: 'Học viên D', tuitionVnd: 800000, status: 'refunded', enrolledAt: '2026-12-04T00:00:00Z' },
+      ] }
+      if (url === '/api/v1/teacher/courses/course-1/complete' && options?.method === 'POST') return { status: 'completed' }
+      return []
+    })
+    render(<TeacherCoursesPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Hoàn thành' }))
+    await screen.findByRole('dialog')
+    expect(screen.getByText('375.000 ₫')).toBeTruthy()
+    expect(screen.getByText('Học phí sẽ quyết toán')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Xác nhận hoàn thành' }))
+    await screen.findByText('Đã hoàn thành khóa học và quyết toán học phí đang giữ.')
+    expect(contentMocks.contentRequest).toHaveBeenCalledWith('/api/v1/teacher/courses/course-1/complete', expect.objectContaining({ method: 'POST' }))
+  })
+
   it('Teacher analytics opens on the Course selected in its route', async () => {
     contentMocks.contentRequest.mockImplementation(async (url: string) => {
       if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12 A', status: 'approved' }, { id: 'course-2', title: 'Toán 12 B', status: 'approved' }] }

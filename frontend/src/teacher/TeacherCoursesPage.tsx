@@ -97,10 +97,13 @@ export default function TeacherCoursesPage({ onOpenAnalytics }: { onOpenAnalytic
   const [form, setForm] = useState<CourseForm>(blankForm)
   const [confirmSubmitId, setConfirmSubmitId] = useState<string | null>(null)
   const [roster, setRoster] = useState<{ course: Course; items: Enrollment[] } | null>(null)
+  const [financialReview, setFinancialReview] = useState<{ course: Course; action: 'complete' | 'cancel'; enrollments: Enrollment[]; error: string } | null>(null)
   const [announcementCourse, setAnnouncementCourse] = useState<Course | null>(null)
 
-  useTeacherModalLock(modalOpen, () => {
-    if (!busy) {
+  useTeacherModalLock(modalOpen || !!financialReview, () => {
+    if (busy) return
+    if (financialReview) setFinancialReview(null)
+    else {
       setModalOpen(false)
       setEditing(null)
     }
@@ -246,24 +249,41 @@ export default function TeacherCoursesPage({ onOpenAnalytics }: { onOpenAnalytic
     }
   }
 
-  const manageCourse = async (course: Course, action: 'enrollments' | 'complete' | 'cancel') => {
+  const manageCourse = async (course: Course) => {
     if (busy) return
-    if (action !== 'enrollments' && !window.confirm(action === 'complete'
-      ? `Hoàn thành “${course.title}” và quyết toán học phí? Khóa học sẽ ngừng nhận đăng ký.`
-      : `Hủy “${course.title}” và hoàn học phí chưa quyết toán?`)) return
     setBusy(true); setError(null); setNotice(null)
     try {
-      if (action === 'enrollments') {
-        const result = await contentRequest<{ items: Enrollment[] }>(`/api/v1/teacher/courses/${encodeURIComponent(course.id)}/enrollments`)
-        setRoster({ course, items: result.items })
-      } else {
-        await contentRequest(`/api/v1/teacher/courses/${encodeURIComponent(course.id)}/${action}`, { method: 'POST' })
-        setNotice(action === 'complete' ? 'Đã hoàn thành khóa học và quyết toán học phí đang giữ.' : 'Đã hủy khóa học và hoàn học phí chưa quyết toán.')
-        setRoster(null)
-        await load()
-      }
+      const result = await contentRequest<{ items: Enrollment[] }>(`/api/v1/teacher/courses/${encodeURIComponent(course.id)}/enrollments`)
+      setRoster({ course, items: result.items })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể hoàn tất thao tác.')
+      setError(err instanceof Error ? err.message : 'Không tải được danh sách học viên.')
+    } finally { setBusy(false) }
+  }
+
+  const reviewFinancialAction = async (course: Course, action: 'complete' | 'cancel') => {
+    if (busy) return
+    setBusy(true); setError(null); setNotice(null)
+    try {
+      const result = await contentRequest<{ items: Enrollment[] }>(`/api/v1/teacher/courses/${encodeURIComponent(course.id)}/enrollments`)
+      setFinancialReview({ course, action, enrollments: result.items, error: '' })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không tải được số học phí đang giữ.')
+    } finally { setBusy(false) }
+  }
+
+  const confirmFinancialAction = async () => {
+    if (!financialReview || busy) return
+    const { course, action } = financialReview
+    setBusy(true)
+    setFinancialReview(current => current ? { ...current, error: '' } : current)
+    try {
+      await contentRequest(`/api/v1/teacher/courses/${encodeURIComponent(course.id)}/${action}`, { method: 'POST' })
+      setNotice(action === 'complete' ? 'Đã hoàn thành khóa học và quyết toán học phí đang giữ.' : 'Đã hủy khóa học và hoàn học phí chưa quyết toán.')
+      setFinancialReview(null)
+      setRoster(null)
+      await load()
+    } catch (err) {
+      setFinancialReview(current => current ? { ...current, error: err instanceof Error ? err.message : 'Không thể hoàn tất thao tác.' } : current)
     } finally { setBusy(false) }
   }
 
@@ -274,6 +294,8 @@ export default function TeacherCoursesPage({ onOpenAnalytics }: { onOpenAnalytic
       (!q || `${c.title} ${c.description} ${c.subject} ${c.grade}`.toLowerCase().includes(q))
     )
   }, [items, query, statusFilter])
+  const activeEnrollmentsForReview = financialReview?.enrollments.filter(item => item.status === 'active') ?? []
+  const financialReviewAmount = activeEnrollmentsForReview.reduce((sum, item) => sum + item.tuitionVnd, 0)
 
   return (
     <div className="teacher-page teacher-courses">
@@ -432,9 +454,9 @@ export default function TeacherCoursesPage({ onOpenAnalytics }: { onOpenAnalytic
                             <>
                               {onOpenAnalytics && <button type="button" className="cm-btn cm-btn-sm" disabled={busy} onClick={() => onOpenAnalytics(course.id)}><BarChart3 size={14} /> Phân tích</button>}
                               <button type="button" className="cm-btn cm-btn-sm" disabled={busy} onClick={() => setAnnouncementCourse(course)}>Thông báo</button>
-                              <button type="button" className="cm-btn cm-btn-sm" disabled={busy} onClick={() => void manageCourse(course, 'enrollments')}>Học viên và học phí</button>
-                              <button type="button" className="cm-btn cm-btn-sm cm-btn-primary" disabled={busy} onClick={() => void manageCourse(course, 'complete')}>Hoàn thành</button>
-                              <button type="button" className="cm-btn cm-btn-sm" disabled={busy} onClick={() => void manageCourse(course, 'cancel')}>Hủy và hoàn tiền</button>
+                              <button type="button" className="cm-btn cm-btn-sm" disabled={busy} onClick={() => void manageCourse(course)}>Học viên và học phí</button>
+                              <button type="button" className="cm-btn cm-btn-sm cm-btn-primary" disabled={busy} onClick={() => void reviewFinancialAction(course, 'complete')}>Hoàn thành</button>
+                              <button type="button" className="cm-btn cm-btn-sm" disabled={busy} onClick={() => void reviewFinancialAction(course, 'cancel')}>Hủy và hoàn tiền</button>
                             </>
                           ) : (
                             <span className="teacher-muted">
@@ -458,6 +480,17 @@ export default function TeacherCoursesPage({ onOpenAnalytics }: { onOpenAnalytic
         <header className="cm-header"><div><h2>{roster.course.title}: học viên và học phí giữ</h2><p>Số tiền chỉ được quyết toán khi hoàn thành khóa học.</p></div><button type="button" className="cm-btn" onClick={() => setRoster(null)}>Đóng</button></header>
         {roster.items.length ? <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Học viên</th><th>Học phí</th><th>Trạng thái</th><th>Ngày đăng ký</th></tr></thead><tbody>{roster.items.map(item => <tr key={item.id}><td>{item.studentName}<small className="cm-muted">{item.studentGrade || ''}</small></td><td>{formatPrice(item.tuitionVnd)}</td><td>{enrollmentStatusLabel(item.status)}</td><td>{formatDate(item.enrolledAt)}</td></tr>)}</tbody></table></div> : <p>Chưa có học viên đăng ký.</p>}
       </section>}
+
+      {financialReview && <div className="cm-modal-backdrop" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget && !busy) setFinancialReview(null) }}><section className="cm-modal" role="dialog" aria-modal="true" aria-labelledby="course-finance-confirm-title" tabIndex={-1}>
+        <header className="cm-modal-header"><h2 id="course-finance-confirm-title">{financialReview.action === 'complete' ? 'Hoàn thành khóa học' : 'Hủy khóa học'}</h2><button type="button" className="cm-btn cm-btn-sm" aria-label="Đóng xác nhận" disabled={busy} autoFocus onClick={() => setFinancialReview(null)}><X size={16} /></button></header>
+        <div className="cm-modal-body"><p><strong>{financialReview.course.title}</strong></p>
+          <p>{financialReview.action === 'complete' ? 'Khóa học sẽ ngừng nhận đăng ký mới và toàn bộ học phí đang giữ sẽ được quyết toán cho giáo viên.' : 'Khóa học sẽ ngừng nhận đăng ký mới và toàn bộ học phí chưa quyết toán sẽ được hoàn lại cho học viên.'}</p>
+          <dl className="teacher-finance-confirm-summary"><div><dt>Số học viên đang học</dt><dd>{activeEnrollmentsForReview.length}</dd></div><div><dt>{financialReview.action === 'complete' ? 'Học phí sẽ quyết toán' : 'Học phí sẽ hoàn'}</dt><dd>{formatPrice(financialReviewAmount)}</dd></div></dl>
+          {activeEnrollmentsForReview.length === 0 && <p className="teacher-muted">Không có học phí đang giữ cần xử lý.</p>}
+          {financialReview.error && <p role="alert" className="cm-alert cm-alert-error">{financialReview.error}</p>}
+        </div>
+        <footer className="cm-modal-footer"><button type="button" className="cm-btn" disabled={busy} onClick={() => setFinancialReview(null)}>Quay lại</button><button type="button" className="cm-btn cm-btn-primary" disabled={busy} onClick={() => void confirmFinancialAction()}>{busy ? 'Đang xử lý…' : financialReview.action === 'complete' ? 'Xác nhận hoàn thành' : 'Xác nhận hủy và hoàn tiền'}</button></footer>
+      </section></div>}
 
       {modalOpen && (
         <div
