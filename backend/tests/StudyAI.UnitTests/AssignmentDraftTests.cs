@@ -96,6 +96,30 @@ public class AssignmentDraftTests
     }
 
     [Fact]
+    public async Task CourseAssignmentDetailsRequireCourseOwnerDespiteLegacyCreatorAndClassroomLink()
+    {
+        var options = new DbContextOptionsBuilder<StudyAIDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new StudyAIDbContext(options);
+        db.Users.AddRange(
+            new User { Id = "legacy-teacher", Role = "teacher", Email = "legacy@example.test" },
+            new User { Id = "course-owner", Role = "teacher", Email = "owner@example.test" });
+        db.Classrooms.Add(new Classroom { Id = "legacy-class", TeacherId = "legacy-teacher", Name = "Old class" });
+        db.TeacherCourses.Add(new TeacherCourse { Id = "course", TeacherId = "course-owner", Title = "Course title", Status = "approved" });
+        db.Assignments.Add(new Assignment
+        {
+            Id = "course-assignment", CourseId = "course", ClassroomId = "legacy-class", CreatedByTeacherId = "legacy-teacher",
+            Title = "Course work", Status = "active", DueDate = DateTimeOffset.UtcNow.AddDays(1)
+        });
+        await db.SaveChangesAsync();
+        var service = new TeacherAssignmentsService(db, new UnusedAuditWriter(), new SystemClock(), new IdGenerator());
+
+        await Assert.ThrowsAsync<ForbiddenException>(() => service.GetAssignmentAsync("legacy-teacher", "teacher", "course-assignment"));
+        var detail = await service.GetAssignmentAsync("course-owner", "teacher", "course-assignment");
+        Assert.Equal("course", detail.CourseId);
+        Assert.Equal("Course title", detail.CourseName);
+    }
+
+    [Fact]
     public async Task CourseAssignmentManagementUsesCourseOwnerInsteadOfStaleCreatorOrClassroomLink()
     {
         var options = new DbContextOptionsBuilder<StudyAIDbContext>()

@@ -195,8 +195,10 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
 
         if (!IsAdminRole(userRole))
         {
-            if (IsTeacherRole(userRole) && assignment.CreatedByTeacherId != userId && assignment.Classroom?.TeacherId != userId &&
-                (assignment.CourseId == null || !await _db.TeacherCourses.AnyAsync(c => c.Id == assignment.CourseId && c.TeacherId == userId, cancellationToken)))
+            var managesAssignment = assignment.CourseId is not null
+                ? await _db.TeacherCourses.AnyAsync(c => c.Id == assignment.CourseId && c.TeacherId == userId, cancellationToken)
+                : assignment.CreatedByTeacherId == userId || assignment.Classroom?.TeacherId == userId;
+            if (IsTeacherRole(userRole) && !managesAssignment)
             {
                 throw new ForbiddenException("Bạn không có quyền truy cập bài tập này.");
             }
@@ -236,6 +238,9 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
             Id = assignment.Id,
             ClassroomId = assignment.ClassroomId,
             ClassroomName = assignment.Classroom?.Name,
+            CourseId = assignment.CourseId,
+            CourseName = assignment.CourseId is null ? null : await _db.TeacherCourses.AsNoTracking()
+                .Where(c => c.Id == assignment.CourseId).Select(c => c.Title).FirstOrDefaultAsync(cancellationToken),
             Subject = assignment.Classroom?.Subject,
             Grade = assignment.Classroom?.Grade,
             Title = assignment.Title,
@@ -247,7 +252,9 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
             CreatedByTeacherId = assignment.CreatedByTeacherId,
             CreatedByTeacherName = assignment.CreatedByTeacher?.DisplayName ?? "Giáo viên",
             SubmissionsCount = assignment.Submissions.Count(s => s.Status != "draft"),
-            TotalStudents = assignment.Classroom?.Students.Count ?? 0,
+            TotalStudents = assignment.CourseId is null
+                ? assignment.Classroom?.Students.Count ?? 0
+                : await _db.CourseEnrollments.CountAsync(e => e.CourseId == assignment.CourseId && (e.Status == "active" || e.Status == "settled"), cancellationToken),
             CreatedAt = assignment.CreatedAt,
             UpdatedAt = assignment.UpdatedAt,
             MySubmission = mySubmissionDto,

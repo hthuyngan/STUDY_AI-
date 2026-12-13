@@ -157,4 +157,37 @@ public sealed class CourseAssignmentSqlIntegrationTests(StudyAIApiFixture fixtur
         Assert.Equal(8, grade.Score);
         await Assert.ThrowsAsync<StudyAI.Common.Exceptions.NotFoundException>(() => service.GetMyCourseGradesAsync(legacyLearnerId, courseId));
     }
+
+    [Fact]
+    public async Task CourseAssignmentDetailsIgnoreLegacyCreatorAndClassroomOwnershipOnSqlServer()
+    {
+        using var scope = fixture.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+        DatabaseSafetyGuard.EnsureSafeTestDatabase(db.Database.GetConnectionString(), nameof(CourseAssignmentSqlIntegrationTests));
+        Assert.Matches("^StudyAIDb_Clean_(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$", db.Database.GetDbConnection().Database);
+        var suffix = Guid.NewGuid().ToString("N");
+        var staleTeacherId = $"detail-stale-{suffix}";
+        var ownerId = $"detail-owner-{suffix}";
+        var classroomId = $"detail-class-{suffix}";
+        var courseId = $"detail-course-{suffix}";
+        var assignmentId = $"detail-assignment-{suffix}";
+        db.Users.AddRange(
+            new StudyAI.Models.User { Id = staleTeacherId, Role = "teacher", Email = $"{staleTeacherId}@example.test" },
+            new StudyAI.Models.User { Id = ownerId, Role = "teacher", Email = $"{ownerId}@example.test" });
+        db.Classrooms.Add(new StudyAI.Models.Classroom { Id = classroomId, TeacherId = staleTeacherId, Name = "Legacy Classroom" });
+        db.TeacherCourses.Add(new StudyAI.Models.TeacherCourse { Id = courseId, TeacherId = ownerId, Title = "Owned Course", Status = "approved" });
+        db.Assignments.Add(new StudyAI.Models.Assignment
+        {
+            Id = assignmentId, CourseId = courseId, ClassroomId = classroomId, CreatedByTeacherId = staleTeacherId,
+            Title = "Course assignment", Status = "active", DueDate = DateTimeOffset.UtcNow.AddDays(1)
+        });
+        await db.SaveChangesAsync();
+        var service = new TeacherAssignmentsService(db, scope.ServiceProvider.GetRequiredService<IAuditWriter>(),
+            scope.ServiceProvider.GetRequiredService<IClock>(), scope.ServiceProvider.GetRequiredService<IIdGenerator>());
+
+        await Assert.ThrowsAsync<StudyAI.Common.Exceptions.ForbiddenException>(() => service.GetAssignmentAsync(staleTeacherId, "teacher", assignmentId));
+        var detail = await service.GetAssignmentAsync(ownerId, "teacher", assignmentId);
+        Assert.Equal(courseId, detail.CourseId);
+        Assert.Equal("Owned Course", detail.CourseName);
+    }
 }
