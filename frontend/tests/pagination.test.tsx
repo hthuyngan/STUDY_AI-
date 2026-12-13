@@ -40,6 +40,7 @@ import { Assignments as StudentAssignmentsPage } from '../src/student/StudentSel
 import StudentCoursesPage from '../src/student/StudentCoursesPage'
 import TeacherCourseAnnouncements from '../src/teacher/TeacherCourseAnnouncements'
 import TeacherCoursesPage from '../src/teacher/TeacherCoursesPage'
+import TeacherCourseDetailPage from '../src/teacher/TeacherCourseDetailPage'
 import TeacherAssignmentsPage from '../src/teacher/TeacherAssignmentsPage'
 import TeacherMaterialsPage from '../src/teacher/TeacherMaterialsPage'
 
@@ -85,21 +86,30 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(onOpenGrades).toHaveBeenCalledWith('course-1')
   })
 
-  it('Teacher Course workbench opens analytics for the selected approved Course', async () => {
-    const onOpenAnalytics = vi.fn()
-    const onOpenMaterials = vi.fn()
-    const onOpenAssessments = vi.fn()
+  it('Teacher Course list keeps row actions minimal and routes deep actions via detail or overflow menu', async () => {
+    const onOpenCourseDetail = vi.fn()
     contentMocks.contentRequest.mockImplementation(async (url: string) => {
       if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12 nâng cao', description: 'Hàm số', subject: 'Toán', grade: '12', priceVnd: 300000, status: 'approved', updatedAt: '2026-12-13T10:00:00Z' }] }
       return []
     })
-    render(<TeacherCoursesPage onOpenAnalytics={onOpenAnalytics} onOpenMaterials={onOpenMaterials} onOpenAssessments={onOpenAssessments} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Học liệu' }))
-    expect(onOpenMaterials).toHaveBeenCalledWith('course-1')
-    fireEvent.click(screen.getByRole('button', { name: 'Bài tập và kiểm tra' }))
-    expect(onOpenAssessments).toHaveBeenCalledWith('course-1')
-    fireEvent.click(await screen.findByRole('button', { name: 'Phân tích' }))
-    expect(onOpenAnalytics).toHaveBeenCalledWith('course-1')
+    render(<TeacherCoursesPage onOpenCourseDetail={onOpenCourseDetail} />)
+    const viewDetail = await screen.findByRole('button', { name: 'Xem chi tiết' })
+    expect(screen.queryByRole('button', { name: 'Học liệu' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Bài tập và kiểm tra' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Phân tích' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Hoàn thành' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Hủy và hoàn tiền' })).toBeNull()
+
+    fireEvent.click(viewDetail)
+    expect(onOpenCourseDetail).toHaveBeenCalledWith('course-1', undefined)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thao tác khác cho Toán 12 nâng cao' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Học liệu' }))
+    expect(onOpenCourseDetail).toHaveBeenCalledWith('course-1', 'materials')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Thao tác khác cho Toán 12 nâng cao' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Phân tích' }))
+    expect(onOpenCourseDetail).toHaveBeenCalledWith('course-1', 'analytics')
   })
 
   it('Teacher assignment workspace keeps the selected Course from its route', async () => {
@@ -164,9 +174,9 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(dialog.textContent).toContain('Giá khóa học phải là số nguyên')
   })
 
-  it('Teacher sees the exact held tuition total before completing a Course', async () => {
+  it('Teacher sees the exact held tuition total before completing a Course in Course Detail', async () => {
     contentMocks.contentRequest.mockImplementation(async (url: string, options?: RequestInit) => {
-      if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12 nâng cao', description: '', subject: 'Toán', grade: '12', priceVnd: 300000, status: 'approved', updatedAt: '2026-12-13T10:00:00Z' }] }
+      if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12 nâng cao', description: 'Mô tả khóa học', subject: 'Toán', grade: '12', priceVnd: 300000, status: 'approved', updatedAt: '2026-12-13T10:00:00Z' }] }
       if (url === '/api/v1/teacher/courses/course-1/enrollments') return { items: [
         { id: 1, studentName: 'Học viên A', tuitionVnd: 250000, status: 'active', enrolledAt: '2026-12-01T00:00:00Z' },
         { id: 2, studentName: 'Học viên B', tuitionVnd: 125000, status: 'active', enrolledAt: '2026-12-02T00:00:00Z' },
@@ -176,8 +186,16 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
       if (url === '/api/v1/teacher/courses/course-1/complete' && options?.method === 'POST') return { status: 'completed' }
       return []
     })
-    render(<TeacherCoursesPage />)
-    const openConfirmation = await screen.findByRole('button', { name: 'Hoàn thành' })
+    render(<TeacherCourseDetailPage courseId="course-1" onBack={vi.fn()} />)
+    const openConfirmation = await screen.findByRole('button', { name: 'Hoàn thành khóa học' })
+    expect(screen.getByRole('tab', { name: 'Tổng quan' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Học liệu' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Bài tập & kiểm tra' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Học viên & học phí' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Thông báo' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Phân tích' })).toBeTruthy()
+    expect(screen.getByRole('tab', { name: 'Hoàn tiền / hủy khóa' })).toBeTruthy()
+
     openConfirmation.focus()
     fireEvent.click(openConfirmation)
     await screen.findByRole('dialog')

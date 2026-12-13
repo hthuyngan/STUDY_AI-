@@ -5,6 +5,7 @@ export function teacherStatusLabel(status?: string | null): string {
     approved: 'Đã xuất bản',
     archived: 'Đã lưu trữ',
     assigned: 'Đã giao',
+    cancelled: 'Đã hủy',
     closed: 'Đã đóng',
     completed: 'Đã hoàn thành',
     dismissed: 'Đã bỏ qua',
@@ -65,6 +66,7 @@ export function teacherStatusClass(status?: string | null): string {
     case 'submitted':
       return 'cm-badge-warn'
     case 'archived':
+    case 'cancelled':
     case 'rejected':
     case 'revoked':
       return 'cm-badge-danger'

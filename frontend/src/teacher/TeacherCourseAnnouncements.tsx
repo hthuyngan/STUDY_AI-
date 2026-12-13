@@ -3,7 +3,7 @@ import { contentRequest, expectArray } from '../content/contentApi'
 
 type Announcement = { id: string; title: string; body: string; isPinned: boolean; createdAt: string }
 
-export default function TeacherCourseAnnouncements({ courseId, courseTitle, onClose }: { courseId: string; courseTitle: string; onClose: () => void }) {
+export default function TeacherCourseAnnouncements({ courseId, courseTitle, onClose }: { courseId: string; courseTitle: string; onClose?: () => void }) {
   const [items, setItems] = useState<Announcement[]>([])
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
@@ -41,7 +41,7 @@ export default function TeacherCourseAnnouncements({ courseId, courseTitle, onCl
   }
 
   return <section className="cm-card teacher-section" aria-label={`Thông báo khóa học ${courseTitle}`}>
-    <header className="cm-header"><div><h2>Thông báo · {courseTitle}</h2><p>Học viên đã đăng ký sẽ thấy thông báo trong không gian khóa học.</p></div><button type="button" className="cm-btn" disabled={saving} onClick={onClose}>Đóng</button></header>
+    <header className="cm-header"><div><h2>Thông báo · {courseTitle}</h2><p>Học viên đã đăng ký sẽ thấy thông báo trong không gian khóa học.</p></div>{onClose && <button type="button" className="cm-btn" disabled={saving} onClick={onClose}>Đóng</button>}</header>
     {error && <div role="alert" className="cm-alert cm-alert-error">{error} <button type="button" className="cm-btn cm-btn-sm" onClick={() => void load()}>Tải lại danh sách</button></div>}
     {notice && <p role="status" className="cm-alert cm-alert-success">{notice}</p>}
     <form onSubmit={event => void publish(event)} className="teacher-modal-body">

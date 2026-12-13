@@ -14,6 +14,7 @@ import TeacherAiAssistantPage from './TeacherAiAssistantPage'
 import TeacherSupportPage from './TeacherSupportPage'
 import TeacherProfilePage from './TeacherProfilePage'
 import TeacherCoursesPage from './TeacherCoursesPage'
+import TeacherCourseDetailPage, { type CourseDetailTab } from './TeacherCourseDetailPage'
 import StudentWalletPage from '../student/StudentWalletPage'
 import '../student/student.css'
 import '../content/content.css'
@@ -68,6 +69,18 @@ function parseTeacherRoute(): TeacherView {
   return 'overview'
 }
 
+function parseCourseDetailRoute(): string | null {
+  const parts = location.pathname.replace(/^\/teacher\/?/, '').split('/').filter(Boolean)
+  if ((parts[0] === 'courses' || parts[0] === 'classrooms') && parts[1]) {
+    try {
+      return decodeURIComponent(parts[1])
+    } catch {
+      return parts[1]
+    }
+  }
+  return null
+}
+
 function AccountMenu({ user, onLogout }: { user: AuthUser; onLogout: () => Promise<void> }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -107,17 +120,35 @@ function AccountMenu({ user, onLogout }: { user: AuthUser; onLogout: () => Promi
 export default function TeacherShell({ user, onLogout }: { user: AuthUser; onLogout: () => Promise<void> }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [activeView, setActiveView] = useState<TeacherView>(parseTeacherRoute)
+  const [courseDetailId, setCourseDetailId] = useState<string | null>(parseCourseDetailRoute)
   const navigate = (view: TeacherView) => {
     const assessmentTab = view === 'assignments' ? 'assignments' : view === 'grading' ? 'submissions' : view === 'question-bank' ? 'questions' : null
     const normalizedView = assessmentTab ? 'assessment' : view
     setActiveView(normalizedView)
+    setCourseDetailId(null)
     const nextUrl = assessmentTab ? `/teacher/assessment?tab=${assessmentTab}` : `/teacher/${view}`
     if (`${location.pathname}${location.search}` !== nextUrl) window.history.pushState({}, '', nextUrl)
     setMenuOpen(false)
   }
+  const openCourseDetail = (courseId: string, tab?: string) => {
+    setActiveView('courses')
+    setCourseDetailId(courseId)
+    const query = tab && tab !== 'overview' ? `?tab=${encodeURIComponent(tab)}` : ''
+    const nextUrl = `/teacher/courses/${encodeURIComponent(courseId)}${query}`
+    if (`${location.pathname}${location.search}` !== nextUrl) window.history.pushState({}, '', nextUrl)
+    setMenuOpen(false)
+  }
+  const updateCourseDetailTab = (courseId: string, tab: CourseDetailTab) => {
+    const query = tab !== 'overview' ? `?tab=${encodeURIComponent(tab)}` : ''
+    const nextUrl = `/teacher/courses/${encodeURIComponent(courseId)}${query}`
+    if (`${location.pathname}${location.search}` !== nextUrl) window.history.replaceState({}, '', nextUrl)
+  }
 
   useEffect(() => {
-    const onPop = () => setActiveView(parseTeacherRoute())
+    const onPop = () => {
+      setActiveView(parseTeacherRoute())
+      setCourseDetailId(parseCourseDetailRoute())
+    }
     window.addEventListener('popstate', onPop)
     return () => window.removeEventListener('popstate', onPop)
   }, [])
@@ -152,26 +183,46 @@ export default function TeacherShell({ user, onLogout }: { user: AuthUser; onLog
     </aside>
     <div className="main-shell">
       <header className="topbar">
-        <nav className="breadcrumb" aria-label="Đường dẫn"><button type="button" className="mobile-menu icon-button" aria-label="Mở menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><Menu size={18} /></button><span>Không gian giảng dạy</span><ChevronRight size={14} aria-hidden="true" /><strong>{TEACHER_VIEW_LABELS[activeView]}</strong></nav>
+        <nav className="breadcrumb" aria-label="Đường dẫn"><button type="button" className="mobile-menu icon-button" aria-label="Mở menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)}><Menu size={18} /></button><span>Không gian giảng dạy</span><ChevronRight size={14} aria-hidden="true" />{activeView === 'courses' && courseDetailId ? <><button type="button" className="teacher-breadcrumb-link" onClick={() => navigate('courses')}>{TEACHER_VIEW_LABELS.courses}</button><ChevronRight size={14} aria-hidden="true" /><strong>Chi tiết khóa học</strong></> : <strong>{TEACHER_VIEW_LABELS[activeView]}</strong>}</nav>
         <AccountMenu user={user} onLogout={onLogout} />
       </header>
       <main id="teacher-main" className="teacher-main">
         {activeView === 'overview' && <TeacherOverviewPage onNavigate={navigate} />}
         {activeView === 'schedule' && <TeacherSchedulePage />}
-        {activeView === 'courses' && <TeacherCoursesPage
-          onOpenAnalytics={courseId => {
-            window.history.pushState({}, '', `/teacher/analytics?courseId=${encodeURIComponent(courseId)}`)
-            setActiveView('analytics')
-          }}
-          onOpenMaterials={courseId => {
-            window.history.pushState({}, '', `/teacher/materials?courseId=${encodeURIComponent(courseId)}`)
-            setActiveView('materials')
-          }}
-          onOpenAssessments={courseId => {
-            window.history.pushState({}, '', `/teacher/assessment?tab=assignments&courseId=${encodeURIComponent(courseId)}`)
-            setActiveView('assessment')
-          }}
-        />}
+        {activeView === 'courses' && (courseDetailId ? (
+          <TeacherCourseDetailPage
+            courseId={courseDetailId}
+            initialTab={new URLSearchParams(location.search).get('tab') ?? undefined}
+            onBack={() => navigate('courses')}
+            onTabChange={tab => updateCourseDetailTab(courseDetailId, tab)}
+            onOpenSubmissions={courseId => {
+              setCourseDetailId(null)
+              window.history.pushState({}, '', `/teacher/assessment?tab=submissions&courseId=${encodeURIComponent(courseId)}&status=submitted`)
+              setActiveView('assessment')
+            }}
+            onOpenGrades={courseId => {
+              setCourseDetailId(null)
+              window.history.pushState({}, '', `/teacher/assessment?tab=results&courseId=${encodeURIComponent(courseId)}`)
+              setActiveView('assessment')
+            }}
+          />
+        ) : (
+          <TeacherCoursesPage
+            onOpenCourseDetail={openCourseDetail}
+            onOpenAnalytics={courseId => {
+              window.history.pushState({}, '', `/teacher/analytics?courseId=${encodeURIComponent(courseId)}`)
+              setActiveView('analytics')
+            }}
+            onOpenMaterials={courseId => {
+              window.history.pushState({}, '', `/teacher/materials?courseId=${encodeURIComponent(courseId)}`)
+              setActiveView('materials')
+            }}
+            onOpenAssessments={courseId => {
+              window.history.pushState({}, '', `/teacher/assessment?tab=assignments&courseId=${encodeURIComponent(courseId)}`)
+              setActiveView('assessment')
+            }}
+          />
+        ))}
         {activeView === 'wallet' && <StudentWalletPage />}
         {activeView === 'assessment' && <TeacherAssessmentWorkspace initialCourseId={new URLSearchParams(location.search).get('courseId') ?? undefined} />}
         {activeView === 'materials' && <TeacherMaterialsPage initialCourseId={new URLSearchParams(location.search).get('courseId') ?? undefined} />}
