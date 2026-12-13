@@ -38,7 +38,7 @@ public sealed record StudentCourseCatalogDto(
     string? LearningObjectives, int? MaxStudents, int EnrolledCount, DateTimeOffset? StartDate,
     DateTimeOffset? EndDate, string? ScheduleJson, DateTime? PublishedAt, string TeacherName);
 public sealed record RejectCourseRequest(string Reason);
-public sealed record AdminCourseDetail(TeacherCourse Course, object? Teacher);
+public sealed record AdminCourseDetail(TeacherCourse Course, object? Teacher, int EnrolledCount);
 public sealed record CourseWorkflowResult<T>(T? Value, CourseWorkflowStatus Status, string? Detail = null)
 {
     public static CourseWorkflowResult<T> Success(T value) => new(value, CourseWorkflowStatus.Success);
@@ -163,7 +163,8 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
         if (course is null) return CourseWorkflowResult<AdminCourseDetail>.NotFound();
         var teacher = await db.Users.AsNoTracking().Where(u => u.Id == course.TeacherId)
             .Select(u => new { u.DisplayName }).FirstOrDefaultAsync(cancellationToken);
-        return CourseWorkflowResult<AdminCourseDetail>.Success(new AdminCourseDetail(course, teacher));
+        var enrolledCount = await db.CourseEnrollments.CountAsync(e => e.CourseId == id && (e.Status == "active" || e.Status == "settled"), cancellationToken);
+        return CourseWorkflowResult<AdminCourseDetail>.Success(new AdminCourseDetail(course, teacher, enrolledCount));
     }
 
     public Task<CourseWorkflowResult<TeacherCourse>> ApproveAsync(string reviewerId, string id, CancellationToken cancellationToken) =>

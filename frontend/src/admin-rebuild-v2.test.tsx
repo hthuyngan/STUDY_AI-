@@ -183,17 +183,22 @@ describe('Admin V2 frontend API workflows', () => {
   })
 
   it('posts approval only for a pending teacher course and refreshes the API list', async () => {
-    const course = { id: 'c1', teacherId: 't1', title: 'Đại số', description: 'Mô tả', subject: 'Toán', grade: '12', priceVnd: 10000, status: 'pending', submittedAt: '2026-01-01', createdAt: '2026-01-01', updatedAt: '2026-01-01' }
+    const course = { id: 'c1', teacherId: 't1', title: 'Đại số', description: 'Mô tả', subject: 'Toán', grade: '12', priceVnd: 10000, status: 'pending', learningObjectives: 'Mục tiêu khóa học', maxStudents: 25, startDate: '2026-02-01', endDate: '2026-05-30', scheduleJson: 'Thứ 2, 19:00', submittedAt: '2026-01-01', createdAt: '2026-01-01', updatedAt: '2026-01-01' }
     const calls: string[] = []
     authMocks.authenticatedFetch.mockImplementation(async (url: string, _signal: AbortSignal, init?: RequestInit) => {
       calls.push(`${init?.method ?? 'GET'} ${url}`)
-      const body = url.endsWith('/c1') ? { course, teacher: { id: 't1', displayName: 'Teacher', email: 't@example.test' } }
+      const body = url.endsWith('/c1') ? { course, teacher: { displayName: 'Teacher' }, enrolledCount: 12 }
         : { items: url.includes('status=approved') || url.includes('status=rejected') ? [] : [course], totalCount: url.includes('status=approved') || url.includes('status=rejected') ? 0 : 1, page: 1, pageSize: 20 }
       return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
     })
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     render(<AdminCoursesManagement />)
     fireEvent.click(await screen.findByRole('button', { name: 'Chi tiết' }))
+    expect(await screen.findByText('Mục tiêu khóa học')).toBeTruthy()
+    expect(screen.getByText('12 / 25 học viên')).toBeTruthy()
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: 'Chi tiết' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Duyệt khóa học' }))
     await waitFor(() => expect(calls.some(x => x === 'POST /api/v1/content/courses/c1/approve')).toBe(true))
     expect((await screen.findByRole('status')).textContent).toContain('Khóa học đã được duyệt.')

@@ -25,6 +25,12 @@ Starting checkpoint for this continuation: `53c342e` (pushed; SePay readiness an
 - Added targeted regression assertions that learner Course material links use the scoped endpoint, a non-enrolled learner is denied, and an enrolled learner cannot request a material belonging to a different Course; focused test PASS (1/1).
 - Added a controller regression covering seven retired Classroom write actions (create/update/delete, student enroll/remove/transfer, and assignment create); all return 410 without invoking legacy services, PASS (1/1).
 
+## Content Manager course review UX — 2026-12-13
+
+- Course detail now includes the actual active/settled enrollment count alongside the existing course/teacher fields. Content Manager review shows goals, capacity, teaching dates/schedule, tuition, enrollment count, publication and moderation dates, description, and rejection feedback without exposing teacher/student email or internal user identifiers in the UI.
+- Added accessible Escape handling and focus restoration for the course review dialog. Approval confirmation now explains that the course becomes visible in the learner catalog and states the tuition.
+- Verification: Content Manager targeted component suite PASS (15/15), changed-file ESLint PASS, frontend typecheck PASS; API build PASS (41 existing warnings, 0 errors). No DB or SQL Server was accessed.
+
 ## Cloud continuation — payments readiness, advisory fix, Local migration artifact (2026-12-13)
 
 - Fixed the transitive `Microsoft.Bcl.Cryptography` vulnerability with a direct API dependency at 10.0.16. Full-solution NuGet audit reports no vulnerable packages in API, UnitTests or IntegrationTests.

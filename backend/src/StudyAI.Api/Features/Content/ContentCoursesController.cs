@@ -46,7 +46,7 @@ public class ContentCoursesController(ITeacherCoursesService courses, StudyAI.Da
 
     private IActionResult Map<T>(CourseWorkflowResult<T> result) => result.Status switch
     {
-        CourseWorkflowStatus.Success when result.Value is AdminCourseDetail detail => Ok(new { course = detail.Course, teacher = detail.Teacher }),
+        CourseWorkflowStatus.Success when result.Value is AdminCourseDetail detail => Ok(new { course = detail.Course, teacher = detail.Teacher, enrolledCount = detail.EnrolledCount }),
         CourseWorkflowStatus.Success => Ok(result.Value),
         CourseWorkflowStatus.NotFound => NotFound(),
         CourseWorkflowStatus.Forbidden => Forbid(),
