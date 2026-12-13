@@ -382,3 +382,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Verification: production build PASS; full frontend Vitest regression PASS (41/41); targeted ESLint on `AuthGate.tsx` PASS. Vite still reports its existing 819 kB MathLive chunk warning; no warning was suppressed.
 - `MathEditor` now dynamically imports MathLive only when formula composition opens; the built editor chunk is 8.5 kB while the 827 kB MathLive chunk remains deferred until that interaction. The accessible loading, failure and retry states keep the editor usable during delayed/network-failed loading. The Vite size warning remains for this deferred vendor chunk.
 - Verification after the MathLive split: production build PASS; full frontend Vitest regression PASS (41/41); targeted ESLint on `MathEditor.tsx` PASS.
+
+## P09/P10 Course frontends milestone verification — 2026-12-13
+
+- Re-ran the complete frontend suite after the grouped Teacher/Student Course workflow changes: Vitest PASS (42/42, 4 files); production build PASS. Full frontend ESLint exits 0 with four warnings in unchanged `StudentPracticePage.tsx`, `StudentSubscriptionPage.tsx`, and `studentShared.tsx`; no errors. The Vite warning remains for the deferred MathLive chunk (826.79 kB minified, requested only when formula composition opens).
+- SQL Integration and authenticated Chromium QA remain open. The current Cloud environment reports only an SSH portal and no authenticated role session, so these visual/real-API checks have not been claimed.
