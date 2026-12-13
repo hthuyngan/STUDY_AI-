@@ -106,6 +106,27 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(contentMocks.contentRequest).toHaveBeenCalledWith('/api/v1/student/courses/enrolled')
   })
 
+  it('Student Course discovery searches the real catalog and offers a clear empty-state recovery', async () => {
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/student/courses') return { items: [
+        { id: 'course-1', title: 'Đại số nâng cao', description: 'Hàm số và phương trình', subject: 'Toán', grade: '12', priceVnd: 100000, teacherName: 'Cô An' },
+        { id: 'course-2', title: 'Hình học không gian', description: 'Vector và tọa độ', subject: 'Toán', grade: '12', priceVnd: 150000, teacherName: 'Thầy Bình' },
+      ] }
+      if (url === '/api/v1/wallet') return { balanceVnd: 200000 }
+      return {}
+    })
+    render(<StudentCoursesPage />)
+    await screen.findByText('Đại số nâng cao')
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm khóa học theo tên, mô tả hoặc giáo viên' }), { target: { value: 'Thầy Bình' } })
+    expect(screen.getByText('Hình học không gian')).toBeTruthy()
+    expect(screen.queryByText('Đại số nâng cao')).toBeNull()
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm khóa học theo tên, mô tả hoặc giáo viên' }), { target: { value: 'không có khóa phù hợp' } })
+    await screen.findByText('Không tìm thấy khóa học phù hợp')
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa nội dung tìm kiếm' }))
+    expect(screen.getByText('Đại số nâng cao')).toBeTruthy()
+    expect(screen.getByText('Hình học không gian')).toBeTruthy()
+  })
+
   it('Student course workspace opens the selected exam with its Course context', async () => {
     const openExams = vi.fn()
     contentMocks.contentRequest.mockImplementation(async (url: string) => {

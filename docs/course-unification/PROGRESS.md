@@ -337,3 +337,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Verification: relevant `pagination.test.tsx` Course/teacher flow regression PASS (13/13), including workspace failure/retry with no re-enrollment action; frontend typecheck, targeted ESLint and `git diff --check` PASS. No API, SQL or database behavior changed.
 - Enrolled Course details now label tuition as already held or settled based on the persisted enrollment status, rather than showing the learner's wallet balance alongside it as if payment were still pending. Discovery still shows price and current wallet balance before enrollment.
 - Verification: targeted enrolled-Course Vitest PASS (1/1), frontend typecheck and targeted ESLint PASS.
+
+## Student Course catalog search — 2026-12-13
+
+- Added accessible client-side Course catalog search over API-returned title, description, subject and teacher fields, with a match count and a clear recovery action when nothing matches. Search adapts to narrow screens and does not alter enrollment or API filtering.
+- Verification: relevant Course/teacher `pagination.test.tsx` regression PASS (14/14), frontend typecheck and targeted ESLint PASS. No API or database behavior changed.
