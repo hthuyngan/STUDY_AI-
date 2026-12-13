@@ -7,6 +7,8 @@ interface ExamItem {
   id: string
   title: string
   classroomId: string
+  courseId?: string | null
+  scopeName?: string
   sourceAssessmentId?: string
   durationMinutes: number
   publishResults: boolean
@@ -87,21 +89,21 @@ export default function TeacherExamResultsPage() {
     } finally { setPending(false) }
   }
 
-  const classroomName = (id: string) => classrooms.find(item => (item.id ?? item.classroomId) === id)?.name ?? 'Lớp không xác định'
+  const classroomName = (exam: ExamItem) => exam.scopeName || classrooms.find(item => (item.id ?? item.classroomId) === exam.classroomId)?.name || 'Phạm vi không xác định'
 
   return <section className="teacher-section teacher-exam-results">
     <header className="cm-header"><div><h2>Kết quả đề kiểm tra</h2><p>Xem lượt làm và quản lý việc công bố điểm theo chính sách hiện hành.</p></div><button type="button" className="cm-btn" onClick={() => void load()} disabled={loading}><RefreshCw size={15} /> Làm mới</button></header>
     {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={18} />{error}</div>}
     {notice && <div className="cm-alert cm-alert-success" role="status"><Check size={18} />{notice}</div>}
-    <div className="cm-table-wrap"><table className="cm-table teacher-exam-table"><thead><tr><th>Đề kiểm tra</th><th>Lớp</th><th>Trạng thái</th><th>Công bố điểm</th><th>Thao tác</th></tr></thead><tbody>
-      {loading ? <tr><td colSpan={5}>Đang tải đề kiểm tra…</td></tr> : exams.length === 0 ? <tr><td colSpan={5}>Chưa có đề kiểm tra.</td></tr> : exams.map(exam => <tr key={exam.id}><td><strong>{exam.title}</strong><small className="teacher-muted">{exam.durationMinutes} phút</small></td><td>{classroomName(exam.classroomId)}</td><td><span className={`cm-badge ${teacherStatusClass(exam.status)}`}>{teacherStatusLabel(exam.status)}</span></td><td>{exam.publishResults ? 'Đã công bố' : 'Chưa công bố'}</td><td><div className="cm-actions"><button type="button" className="cm-btn cm-btn-sm" onClick={() => void viewResults(exam)}><Eye size={14} /> Xem kết quả</button><button type="button" className="cm-btn cm-btn-sm" disabled={pending || exam.status === 'draft'} title={exam.status === 'draft' ? 'Phát hành đề trước khi công bố kết quả.' : undefined} onClick={() => void togglePublication(exam)}>{exam.publishResults ? 'Ẩn điểm' : 'Công bố điểm'}</button></div></td></tr>)}
+    <div className="cm-table-wrap"><table className="cm-table teacher-exam-table"><thead><tr><th>Đề kiểm tra</th><th>Lớp / khóa học</th><th>Trạng thái</th><th>Công bố điểm</th><th>Thao tác</th></tr></thead><tbody>
+      {loading ? <tr><td colSpan={5}>Đang tải đề kiểm tra…</td></tr> : exams.length === 0 ? <tr><td colSpan={5}>Chưa có đề kiểm tra.</td></tr> : exams.map(exam => <tr key={exam.id}><td><strong>{exam.title}</strong><small className="teacher-muted">{exam.durationMinutes} phút</small></td><td>{classroomName(exam)}</td><td><span className={`cm-badge ${teacherStatusClass(exam.status)}`}>{teacherStatusLabel(exam.status)}</span></td><td>{exam.publishResults ? 'Đã công bố' : 'Chưa công bố'}</td><td><div className="cm-actions"><button type="button" className="cm-btn cm-btn-sm" onClick={() => void viewResults(exam)}><Eye size={14} /> Xem kết quả</button><button type="button" className="cm-btn cm-btn-sm" disabled={pending || exam.status === 'draft'} title={exam.status === 'draft' ? 'Phát hành đề trước khi công bố kết quả.' : undefined} onClick={() => void togglePublication(exam)}>{exam.publishResults ? 'Ẩn điểm' : 'Công bố điểm'}</button></div></td></tr>)}
     </tbody></table></div>
     {total > pageSize && <div className="cm-actions" aria-label="Phân trang kết quả đề kiểm tra">
       <span>Trang {page} / {Math.ceil(total / pageSize)} · {total} đề kiểm tra</span>
       <button type="button" className="cm-btn cm-btn-sm" disabled={loading || page <= 1} onClick={() => setPage(p => p - 1)}>Trang trước</button>
       <button type="button" className="cm-btn cm-btn-sm" disabled={loading || page >= Math.ceil(total / pageSize)} onClick={() => setPage(p => p + 1)}>Trang sau</button>
     </div>}
-    {selected && <section className="teacher-section"><header className="cm-header"><div><h3>{selected.title}</h3><p>{classroomName(selected.classroomId)} · {selected.publishResults ? 'Kết quả đã công bố' : 'Kết quả đang ẩn với học sinh'}</p></div></header>
+    {selected && <section className="teacher-section"><header className="cm-header"><div><h3>{selected.title}</h3><p>{classroomName(selected)} · {selected.publishResults ? 'Kết quả đã công bố' : 'Kết quả đang ẩn với học sinh'}</p></div></header>
       {resultsLoading ? <p role="status">Đang tải lượt làm…</p> : results.length === 0 ? <p className="teacher-muted">Chưa có lượt làm bài.</p> : <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Mã học sinh</th><th>Trạng thái</th><th>Điểm chuẩn hóa</th><th>Hoàn thành lúc</th></tr></thead><tbody>{results.map(result => <tr key={result.id}><td>{result.userId}</td><td>{result.completionStatus}</td><td>{result.scoreScaled ?? '—'}</td><td>{dateTime(result.completedAt ?? undefined)}</td></tr>)}</tbody></table></div>}
     </section>}
   </section>

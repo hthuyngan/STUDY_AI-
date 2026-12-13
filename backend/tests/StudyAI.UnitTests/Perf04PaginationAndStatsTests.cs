@@ -146,6 +146,26 @@ public class Perf04PaginationAndStatsTests
     }
 
     [Fact]
+    public async Task TeacherExams_ExposeCourseScopeForCourseOnlyResults()
+    {
+        using var db = CreateDb();
+        db.TeacherCourses.Add(new TeacherCourse { Id = "course-1", TeacherId = "t1", Title = "Toán 12", Status = "approved" });
+        db.TeacherExams.Add(new TeacherExam
+        {
+            Id = "course-exam", CourseId = "course-1", TeacherId = "t1", Title = "Kiểm tra giữa kỳ",
+            Status = "published", CreatedAt = new DateTimeOffset(2026, 12, 11, 8, 0, 0, TimeSpan.Zero)
+        });
+        await db.SaveChangesAsync();
+
+        var result = await new TeacherWorkspaceService(db, null!, auditWriter: new NoopAuditWriter())
+            .GetExamsPagedAsync("t1", isAdmin: false);
+
+        var exam = Assert.Single(result.Items);
+        Assert.Equal("course-1", exam.CourseId);
+        Assert.Equal("Toán 12", exam.ScopeName);
+    }
+
+    [Fact]
     public async Task QuestionStatistics_MatchesExpectedCounts_WithDeletedNullsAndTopics()
     {
         using var db = CreateDb();

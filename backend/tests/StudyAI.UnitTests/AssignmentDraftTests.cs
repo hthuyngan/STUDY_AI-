@@ -139,22 +139,32 @@ public class AssignmentDraftTests
         var options = new DbContextOptionsBuilder<StudyAIDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
         await using var db = new StudyAIDbContext(options);
+        db.Classrooms.AddRange(
+            new Classroom { Id = "owned-class", TeacherId = "teacher", Name = "Lớp của tôi" },
+            new Classroom { Id = "other-class", TeacherId = "other-teacher", Name = "Lớp khác" });
         db.TeacherCourses.AddRange(
             new TeacherCourse { Id = "owned-course", TeacherId = "teacher", Title = "Khóa của tôi", Status = "approved" },
             new TeacherCourse { Id = "other-course", TeacherId = "other-teacher", Title = "Khóa khác", Status = "approved" });
         db.Assignments.AddRange(
             new Assignment { Id = "owned-assignment", CourseId = "owned-course", CreatedByTeacherId = "teacher", Title = "Hạn bài", DueDate = DateTimeOffset.UtcNow.AddDays(1) },
-            new Assignment { Id = "other-assignment", CourseId = "other-course", CreatedByTeacherId = "other-teacher", Title = "Không thuộc tôi", DueDate = DateTimeOffset.UtcNow.AddDays(1) });
+            new Assignment { Id = "other-assignment", CourseId = "other-course", CreatedByTeacherId = "other-teacher", Title = "Không thuộc tôi", DueDate = DateTimeOffset.UtcNow.AddDays(1) },
+            new Assignment { Id = "linked-course-assignment", CourseId = "owned-course", ClassroomId = "other-class", CreatedByTeacherId = "teacher", Title = "Course scope", DueDate = DateTimeOffset.UtcNow.AddDays(1) },
+            new Assignment { Id = "foreign-course-assignment", CourseId = "other-course", ClassroomId = "owned-class", CreatedByTeacherId = "other-teacher", Title = "Foreign course", DueDate = DateTimeOffset.UtcNow.AddDays(1) });
         db.TeacherExams.AddRange(
             new TeacherExam { Id = "owned-exam", CourseId = "owned-course", TeacherId = "teacher", Title = "Kiểm tra khóa", Status = "published" },
-            new TeacherExam { Id = "other-exam", CourseId = "other-course", TeacherId = "other-teacher", Title = "Không thuộc tôi", Status = "published" });
+            new TeacherExam { Id = "other-exam", CourseId = "other-course", TeacherId = "other-teacher", Title = "Không thuộc tôi", Status = "published" },
+            new TeacherExam { Id = "linked-course-exam", CourseId = "owned-course", ClassroomId = "other-class", TeacherId = "teacher", Title = "Course scope", Status = "published" },
+            new TeacherExam { Id = "foreign-course-exam", CourseId = "other-course", ClassroomId = "owned-class", TeacherId = "other-teacher", Title = "Foreign course", Status = "published" });
         await db.SaveChangesAsync();
 
         var schedule = await new TeacherWorkspaceService(db, null!).GetScheduleAsync("teacher", isAdmin: false);
 
-        Assert.Equal(2, schedule.Count);
+        Assert.Equal(4, schedule.Count);
         Assert.Contains(schedule, item => item.Id == "owned-assignment" && item.ClassroomName == "Khóa của tôi");
         Assert.Contains(schedule, item => item.Id == "owned-exam" && item.ClassroomName == "Khóa của tôi");
+        Assert.Contains(schedule, item => item.Id == "linked-course-assignment" && item.ClassroomName == "Khóa của tôi");
+        Assert.Contains(schedule, item => item.Id == "linked-course-exam" && item.ClassroomName == "Khóa của tôi");
+        Assert.DoesNotContain(schedule, item => item.Id is "foreign-course-assignment" or "foreign-course-exam");
     }
 
     [Fact]

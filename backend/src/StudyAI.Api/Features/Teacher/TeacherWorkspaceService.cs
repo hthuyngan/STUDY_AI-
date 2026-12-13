@@ -105,7 +105,9 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             query = query.Where(e => e.ClassroomId == classroomId.Trim());
 
         return await query.OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id)
-            .Select(e => ToDto(e))
+            .Select(e => ToDto(e, e.CourseId == null
+                ? _db.Classrooms.Where(c => c.Id == e.ClassroomId).Select(c => c.Name).FirstOrDefault()
+                : _db.TeacherCourses.Where(c => c.Id == e.CourseId).Select(c => c.Title).FirstOrDefault()))
             .ToListAsync(ct);
     }
 
@@ -140,7 +142,9 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             .OrderByDescending(e => e.CreatedAt).ThenBy(e => e.Id)
             .Skip((safePage - 1) * safePageSize)
             .Take(safePageSize)
-            .Select(e => ToDto(e))
+            .Select(e => ToDto(e, e.CourseId == null
+                ? _db.Classrooms.Where(c => c.Id == e.ClassroomId).Select(c => c.Name).FirstOrDefault()
+                : _db.TeacherCourses.Where(c => c.Id == e.CourseId).Select(c => c.Title).FirstOrDefault()))
             .ToListAsync(ct);
 
         return new StudyAI.Common.Utilities.PagedResult<TeacherExamDto>(items, total, safePage, safePageSize);
@@ -523,12 +527,12 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         var ownedCourseIds = ownedCourses.Keys.ToHashSet();
 
         var assignmentRows = await _db.Assignments.AsNoTracking()
-            .Where(a => (a.ClassroomId != null && ownedIds.Contains(a.ClassroomId)) || (a.CourseId != null && ownedCourseIds.Contains(a.CourseId)))
+            .Where(a => (a.CourseId != null && ownedCourseIds.Contains(a.CourseId)) || (a.CourseId == null && a.ClassroomId != null && ownedIds.Contains(a.ClassroomId)))
             .Select(a => new { a.Id, a.Title, a.ClassroomId, a.CourseId, a.DueDate, a.Status })
             .ToListAsync(ct);
 
         var examRows = await _db.TeacherExams.AsNoTracking()
-            .Where(e => (e.ClassroomId != null && ownedIds.Contains(e.ClassroomId)) || (e.CourseId != null && ownedCourseIds.Contains(e.CourseId)))
+            .Where(e => (e.CourseId != null && ownedCourseIds.Contains(e.CourseId)) || (e.CourseId == null && e.ClassroomId != null && ownedIds.Contains(e.ClassroomId)))
             .Select(e => new { e.Id, e.Title, e.ClassroomId, e.CourseId, e.OpenAt, e.CreatedAt, e.Status })
             .ToListAsync(ct);
 
@@ -538,7 +542,7 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             Kind = "assignment_due",
             Title = a.Title,
             ClassroomId = a.ClassroomId,
-            ClassroomName = a.ClassroomId != null ? ownedClasses.GetValueOrDefault(a.ClassroomId, string.Empty) : ownedCourses.GetValueOrDefault(a.CourseId ?? string.Empty, "Khóa học"),
+            ClassroomName = a.CourseId != null ? ownedCourses.GetValueOrDefault(a.CourseId, "Khóa học") : ownedClasses.GetValueOrDefault(a.ClassroomId ?? string.Empty, string.Empty),
             ScheduledAt = a.DueDate.ToString("o"),
             Status = a.Status
         });
@@ -549,7 +553,7 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             Kind = "exam_window",
             Title = e.Title,
             ClassroomId = e.ClassroomId,
-            ClassroomName = e.ClassroomId != null ? ownedClasses.GetValueOrDefault(e.ClassroomId, string.Empty) : ownedCourses.GetValueOrDefault(e.CourseId ?? string.Empty, "Khóa học"),
+            ClassroomName = e.CourseId != null ? ownedCourses.GetValueOrDefault(e.CourseId, "Khóa học") : ownedClasses.GetValueOrDefault(e.ClassroomId ?? string.Empty, string.Empty),
             ScheduledAt = (e.OpenAt ?? e.CreatedAt).ToString("o"),
             Status = e.Status
         });
@@ -671,10 +675,12 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         };
     }
 
-    private static TeacherExamDto ToDto(TeacherExam e) => new()
+    private static TeacherExamDto ToDto(TeacherExam e, string? scopeName = null) => new()
     {
         Id = e.Id,
         ClassroomId = e.ClassroomId,
+        CourseId = e.CourseId,
+        ScopeName = scopeName ?? string.Empty,
         SourceAssessmentId = e.SourceAssessmentId,
         LinkedAssignmentId = e.LinkedAssignmentId,
         Title = e.Title,
