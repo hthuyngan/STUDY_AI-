@@ -6,6 +6,15 @@ using StudyAI.Models;
 
 namespace StudyAI.Features.Payments;
 
+public sealed record CourseEnrollmentRosterItem(
+    long Id,
+    string StudentName,
+    string? StudentGrade,
+    decimal TuitionVnd,
+    string Status,
+    DateTimeOffset EnrolledAt,
+    DateTimeOffset? ResolvedAt);
+
 /// <summary>Wallet-funded course enrollment with held tuition, idempotent settlement, and cancellation refunds.</summary>
 public sealed class CourseFinanceService(StudyAIDbContext db)
 {
@@ -99,12 +108,24 @@ public sealed class CourseFinanceService(StudyAIDbContext db)
             }).ToListAsync(ct);
     }
 
-    public async Task<IReadOnlyList<CourseEnrollment>> ListForTeacherAsync(string teacherId, string courseId, CancellationToken ct)
+    public async Task<IReadOnlyList<CourseEnrollmentRosterItem>> ListForTeacherAsync(string teacherId, string courseId, CancellationToken ct)
     {
         var ownsCourse = await db.TeacherCourses.AnyAsync(x => x.Id == courseId && x.TeacherId == teacherId, ct);
         if (!ownsCourse) throw new UnauthorizedAccessException();
-        return await db.CourseEnrollments.AsNoTracking().Where(x => x.TeacherId == teacherId && x.CourseId == courseId)
-            .OrderBy(x => x.EnrolledAt).ToListAsync(ct);
+        return await (
+            from enrollment in db.CourseEnrollments.AsNoTracking()
+            join student in db.Users.AsNoTracking() on enrollment.StudentId equals student.Id
+            where enrollment.CourseId == courseId
+            orderby enrollment.EnrolledAt, enrollment.Id
+            select new CourseEnrollmentRosterItem(
+                enrollment.Id,
+                student.DisplayName ?? "Học sinh",
+                student.Grade,
+                enrollment.TuitionVnd,
+                enrollment.Status,
+                enrollment.EnrolledAt,
+                enrollment.ResolvedAt))
+            .ToListAsync(ct);
     }
 
     public Task CompleteCourseAsync(string teacherId, string courseId, CancellationToken ct) => InTransactionAsync(async () =>

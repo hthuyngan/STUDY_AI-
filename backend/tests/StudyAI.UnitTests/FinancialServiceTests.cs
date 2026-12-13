@@ -9,6 +9,38 @@ namespace StudyAI.UnitTests;
 public sealed class FinancialServiceTests
 {
     [Fact]
+    public async Task TeacherCourseRosterReturnsMinimalStudentDisplayDataAndLocalizedStates()
+    {
+        await using var db = CreateDb();
+        db.Users.AddRange(
+            new User { Id = "roster-teacher", Role = "teacher", Email = "teacher@example.test" },
+            new User { Id = "roster-active", Role = "learner", Email = "active@example.test", DisplayName = "An", Grade = "12" },
+            new User { Id = "roster-settled", Role = "learner", Email = "settled@example.test", DisplayName = "Bình" },
+            new User { Id = "roster-refunded", Role = "learner", Email = "refunded@example.test", DisplayName = "Chi" });
+        db.TeacherCourses.Add(new TeacherCourse
+        {
+            Id = "roster-course", TeacherId = "roster-teacher", Title = "Toán 12", Status = "approved"
+        });
+        db.CourseEnrollments.AddRange(
+            new CourseEnrollment { CourseId = "roster-course", StudentId = "roster-active", TeacherId = "roster-teacher", Status = "active", TuitionVnd = 1200, EnrolledAt = DateTimeOffset.Parse("2026-12-01T00:00:00Z") },
+            new CourseEnrollment { CourseId = "roster-course", StudentId = "roster-settled", TeacherId = "roster-teacher", Status = "settled", TuitionVnd = 1200, EnrolledAt = DateTimeOffset.Parse("2026-12-02T00:00:00Z") },
+            new CourseEnrollment { CourseId = "roster-course", StudentId = "roster-refunded", TeacherId = "roster-teacher", Status = "refunded", TuitionVnd = 1200, EnrolledAt = DateTimeOffset.Parse("2026-12-03T00:00:00Z") });
+        await db.SaveChangesAsync();
+
+        var roster = await new CourseFinanceService(db).ListForTeacherAsync("roster-teacher", "roster-course", default);
+
+        Assert.Equal(new[] { "An", "Bình", "Chi" }, roster.Select(item => item.StudentName));
+        Assert.Equal(new[] { "12", null, null }, roster.Select(item => item.StudentGrade));
+        Assert.Equal(new[] { "active", "settled", "refunded" }, roster.Select(item => item.Status));
+        Assert.All(roster, item => Assert.Equal(1200m, item.TuitionVnd));
+        var responseFields = typeof(CourseEnrollmentRosterItem).GetProperties().Select(property => property.Name);
+        Assert.DoesNotContain("StudentId", responseFields);
+        Assert.DoesNotContain("Email", responseFields);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            new CourseFinanceService(db).ListForTeacherAsync("someone-else", "roster-course", default));
+    }
+
+    [Fact]
     public async Task CourseEnrollmentDoesNotDependOnLegacyClassroomLifecycle()
     {
         await using var db = CreateDb();

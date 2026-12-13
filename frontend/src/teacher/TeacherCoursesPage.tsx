@@ -33,7 +33,7 @@ type CourseForm = {
   endDate: string
   schedule: string
 }
-type Enrollment = { id: number; studentId: string; tuitionVnd: number; status: string; enrolledAt: string }
+type Enrollment = { id: number; studentName: string; studentGrade?: string | null; tuitionVnd: number; status: string; enrolledAt: string; resolvedAt?: string | null }
 
 const blankForm: CourseForm = {
   title: '',
@@ -47,6 +47,14 @@ const blankForm: CourseForm = {
 }
 
 const formatPrice = (value: number) => `${new Intl.NumberFormat('vi-VN').format(value)} ₫`
+const enrollmentStatusLabel = (status: string) => {
+  switch (status) {
+    case 'active': return 'Đang học · học phí đang giữ'
+    case 'settled': return 'Đã quyết toán'
+    case 'refunded': return 'Đã hoàn học phí'
+    default: return 'Chưa xác định'
+  }
+}
 const formatDate = (value?: string | null) =>
   value && Number.isFinite(Date.parse(value))
     ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))
@@ -419,7 +427,7 @@ export default function TeacherCoursesPage() {
 
       {roster && <section className="cm-card" aria-label="Danh sách học viên khóa học">
         <header className="cm-header"><div><h2>{roster.course.title}: học viên và học phí giữ</h2><p>Số tiền chỉ được quyết toán khi hoàn thành khóa học.</p></div><button type="button" className="cm-btn" onClick={() => setRoster(null)}>Đóng</button></header>
-        {roster.items.length ? <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Học viên</th><th>Học phí</th><th>Trạng thái</th><th>Ngày đăng ký</th></tr></thead><tbody>{roster.items.map(item => <tr key={item.id}><td>{item.studentId}</td><td>{formatPrice(item.tuitionVnd)}</td><td>{item.status}</td><td>{formatDate(item.enrolledAt)}</td></tr>)}</tbody></table></div> : <p>Chưa có học viên đăng ký.</p>}
+        {roster.items.length ? <div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Học viên</th><th>Học phí</th><th>Trạng thái</th><th>Ngày đăng ký</th></tr></thead><tbody>{roster.items.map(item => <tr key={item.id}><td>{item.studentName}<small className="cm-muted">{item.studentGrade || ''}</small></td><td>{formatPrice(item.tuitionVnd)}</td><td>{enrollmentStatusLabel(item.status)}</td><td>{formatDate(item.enrolledAt)}</td></tr>)}</tbody></table></div> : <p>Chưa có học viên đăng ký.</p>}
       </section>}
 
       {modalOpen && (
