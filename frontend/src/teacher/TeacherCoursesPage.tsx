@@ -3,6 +3,7 @@ import { AlertTriangle, Check, Edit3, Plus, RefreshCw, Search, Send, X } from 'l
 import { contentRequest } from '../content/contentApi'
 import { teacherStatusClass, teacherStatusLabel } from './teacherStatus'
 import { useTeacherModalLock } from './useTeacherModalLock'
+import TeacherCourseAnnouncements from './TeacherCourseAnnouncements'
 
 type Course = {
   id: string
@@ -96,6 +97,7 @@ export default function TeacherCoursesPage() {
   const [form, setForm] = useState<CourseForm>(blankForm)
   const [confirmSubmitId, setConfirmSubmitId] = useState<string | null>(null)
   const [roster, setRoster] = useState<{ course: Course; items: Enrollment[] } | null>(null)
+  const [announcementCourse, setAnnouncementCourse] = useState<Course | null>(null)
 
   useTeacherModalLock(modalOpen, () => {
     if (!busy) {
@@ -428,6 +430,7 @@ export default function TeacherCoursesPage() {
                             </>
                           ) : course.status === 'approved' ? (
                             <>
+                              <button type="button" className="cm-btn cm-btn-sm" disabled={busy} onClick={() => setAnnouncementCourse(course)}>Thông báo</button>
                               <button type="button" className="cm-btn cm-btn-sm" disabled={busy} onClick={() => void manageCourse(course, 'enrollments')}>Học viên và học phí</button>
                               <button type="button" className="cm-btn cm-btn-sm cm-btn-primary" disabled={busy} onClick={() => void manageCourse(course, 'complete')}>Hoàn thành</button>
                               <button type="button" className="cm-btn cm-btn-sm" disabled={busy} onClick={() => void manageCourse(course, 'cancel')}>Hủy và hoàn tiền</button>
@@ -447,6 +450,8 @@ export default function TeacherCoursesPage() {
           </table>
         </div>
       </section>
+
+      {announcementCourse && <TeacherCourseAnnouncements key={announcementCourse.id} courseId={announcementCourse.id} courseTitle={announcementCourse.title} onClose={() => setAnnouncementCourse(null)} />}
 
       {roster && <section className="cm-card" aria-label="Danh sách học viên khóa học">
         <header className="cm-header"><div><h2>{roster.course.title}: học viên và học phí giữ</h2><p>Số tiền chỉ được quyết toán khi hoàn thành khóa học.</p></div><button type="button" className="cm-btn" onClick={() => setRoster(null)}>Đóng</button></header>

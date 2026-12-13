@@ -217,3 +217,4 @@
   .teacher-shell .teacher-modal-actions,.teacher-ticket-modal .teacher-ticket-reply { bottom:-18px; }
   .teacher-file-picker { flex-wrap:wrap; }
 }
+.teacher-course-announcement-list{display:grid;gap:10px;padding:0;list-style:none}.teacher-course-announcement-list li{padding:14px;border:1px solid var(--border);border-radius:10px;background:#f8faf6}.teacher-course-announcement-list p{margin:6px 0;overflow-wrap:anywhere}.teacher-course-announcement-list small{color:var(--muted)}

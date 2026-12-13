@@ -37,6 +37,7 @@ import TeacherGradingPage from '../src/teacher/TeacherGradingPage'
 import TeacherExamResultsPage from '../src/teacher/TeacherExamResultsPage'
 import { Assignments as StudentAssignmentsPage } from '../src/student/StudentSelfServicePages'
 import StudentCoursesPage from '../src/student/StudentCoursesPage'
+import TeacherCourseAnnouncements from '../src/teacher/TeacherCourseAnnouncements'
 
 afterEach(() => {
   cleanup()
@@ -44,6 +45,21 @@ afterEach(() => {
 })
 
 describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
+  it('Teacher publishes a Course announcement and sees it in the Course list', async () => {
+    contentMocks.contentRequest.mockImplementation(async (url: string, options?: RequestInit) => {
+      if (url.includes('?courseId=')) return []
+      if (options?.method === 'POST') return { id: 'notice-1', title: 'Lịch học', body: 'Tuần sau học trực tuyến', isPinned: true, createdAt: '2026-12-13T10:00:00Z' }
+      return []
+    })
+    render(<TeacherCourseAnnouncements courseId="course-1" courseTitle="Toán 12" onClose={vi.fn()} />)
+    await screen.findByText('Chưa có thông báo nào.')
+    fireEvent.change(screen.getByLabelText('Tiêu đề'), { target: { value: 'Lịch học' } })
+    fireEvent.change(screen.getByLabelText('Nội dung'), { target: { value: 'Tuần sau học trực tuyến' } })
+    fireEvent.click(screen.getByLabelText('Ghim thông báo lên đầu'))
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng thông báo' }))
+    await screen.findByText('Đã ghim · Lịch học')
+    expect(contentMocks.contentRequest).toHaveBeenCalledWith('/api/v1/teacher/workspace/announcements', expect.objectContaining({ method: 'POST', body: JSON.stringify({ courseId: 'course-1', title: 'Lịch học', body: 'Tuần sau học trực tuyến', isPinned: true }) }))
+  })
   it('Teacher analytics reads course enrollment and grading metrics from the owned Course API', async () => {
     const onOpenSubmissions = vi.fn()
     contentMocks.contentRequest.mockImplementation(async (url: string) => {
