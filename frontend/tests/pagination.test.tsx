@@ -155,6 +155,7 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(screen.getByText(/Cô An/)).toBeTruthy()
     fireEvent.click(screen.getByRole('tab', { name: 'Khóa học của tôi' }))
     await screen.findByRole('button', { name: 'Xem nội dung khóa học' })
+    expect(screen.getByText('Đã đăng ký')).toBeTruthy()
     expect(screen.getByText(/Thời gian học/)).toBeTruthy()
     expect(contentMocks.contentRequest).toHaveBeenCalledWith('/api/v1/student/courses/enrolled')
   })

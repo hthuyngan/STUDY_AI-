@@ -332,6 +332,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 
 - The learner's enrolled Course card now displays both the teaching start and end dates already returned by the enrollment API, alongside the enrollment date. This lets students track the full published teaching window without opening each Course.
 - Verification: focused Course list Vitest PASS (1/1), frontend typecheck and targeted ESLint PASS. No API, SQL or database behavior changed.
+- Enrollment status `active` is now described as “Đã đăng ký” for learners instead of implying lessons have started; “Đã hoàn tất” remains for settled enrollments.
+- Verification: focused Student Course list Vitest PASS (1/1), frontend typecheck and targeted ESLint PASS.
 
 ## Student Course workspace resilient loading — 2026-12-13
 
