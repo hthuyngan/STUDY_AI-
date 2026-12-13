@@ -108,6 +108,45 @@ public sealed class FinancialLifecycleIntegrationTests(StudyAIApiFixture fixture
         var enrolledItems = JsonDocument.Parse(await enrolledResp.Content.ReadAsStringAsync()).RootElement.GetProperty("items");
         Assert.Contains(enrolledItems.EnumerateArray(), c => c.GetProperty("courseId").GetString() == courseCompleteId);
 
+        // Exercise learning work on the same approved and paid course before settlement.
+        using var materialForm = new MultipartFormDataContent();
+        materialForm.Add(new StringContent(courseCompleteId), "courseId");
+        materialForm.Add(new StringContent("Học liệu nghiệm thu"), "title");
+        var materialBytes = System.Text.Encoding.UTF8.GetBytes("Nội dung học liệu kiểm thử");
+        var materialFile = new ByteArrayContent(materialBytes);
+        materialFile.Headers.ContentType = new MediaTypeHeaderValue("text/plain");
+        materialForm.Add(materialFile, "file", "hoc-lieu.txt");
+        using var materialRequest = new HttpRequestMessage(HttpMethod.Post, "/api/v1/teacher/workspace/materials/upload") { Content = materialForm };
+        materialRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", teacherToken);
+        var materialResponse = await client.SendAsync(materialRequest);
+        Assert.Equal(HttpStatusCode.Created, materialResponse.StatusCode);
+        var materialId = JsonDocument.Parse(await materialResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString()!;
+        var downloadResponse = await SendAsync(client, HttpMethod.Get, $"/api/v1/learner/workspace/courses/{courseCompleteId}/materials/{materialId}/download", learnerToken);
+        Assert.Equal(HttpStatusCode.OK, downloadResponse.StatusCode);
+        Assert.Equal(materialBytes, await downloadResponse.Content.ReadAsByteArrayAsync());
+
+        var assignmentResponse = await SendAsync(client, HttpMethod.Post, $"/api/v1/teacher/courses/{courseCompleteId}/assignments", teacherToken,
+            new { title = "Bài tập nghiệm thu", dueDate = DateTimeOffset.UtcNow.AddDays(1), maxScore = 10 });
+        Assert.True(assignmentResponse.IsSuccessStatusCode, $"Create assignment failed: {assignmentResponse.StatusCode}");
+        var assignmentId = JsonDocument.Parse(await assignmentResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString()!;
+        var submitResponse = await SendAsync(client, HttpMethod.Post, $"/api/v1/assignments/{assignmentId}/submissions", learnerToken,
+            new { content = "Bài làm nghiệm thu", saveAsDraft = false });
+        Assert.True(submitResponse.IsSuccessStatusCode, $"Submit assignment failed: {submitResponse.StatusCode}");
+        var submissionId = JsonDocument.Parse(await submitResponse.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString()!;
+        var gradeResponse = await SendAsync(client, HttpMethod.Post, $"/api/v1/assignments/{assignmentId}/submissions/{submissionId}/grade", teacherToken,
+            new { score = 8, feedback = "Đã chấm" });
+        Assert.True(gradeResponse.IsSuccessStatusCode, $"Grade assignment failed: {gradeResponse.StatusCode}");
+        var mySubmission = await SendAsync(client, HttpMethod.Get, $"/api/v1/assignments/{assignmentId}/my-submission", learnerToken);
+        Assert.Equal(HttpStatusCode.OK, mySubmission.StatusCode);
+        Assert.Equal(8, JsonDocument.Parse(await mySubmission.Content.ReadAsStringAsync()).RootElement.GetProperty("score").GetDouble());
+        Assert.Equal(learnerAfterEnroll, await GetWalletBalanceAsync(client, learnerToken));
+        using (var learningScope = fixture.Services.CreateScope())
+        {
+            var learningDb = learningScope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+            Assert.Single(await learningDb.CourseEnrollments.AsNoTracking().Where(e => e.CourseId == courseCompleteId).ToListAsync());
+            Assert.Equal("active", (await learningDb.CourseEnrollments.AsNoTracking().SingleAsync(e => e.CourseId == courseCompleteId)).Status);
+        }
+
         // 5. Concurrent completion -> teacher credited 60,000 once
         var teacherStartBalance = await GetWalletBalanceAsync(client, teacherToken);
         var concurrentComplete = await Task.WhenAll(
@@ -130,6 +169,14 @@ public sealed class FinancialLifecycleIntegrationTests(StudyAIApiFixture fixture
 
         using var scope = fixture.Services.CreateScope();
         var finalDb = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+        var completeEnrollment = await finalDb.CourseEnrollments.AsNoTracking().SingleAsync(e => e.CourseId == courseCompleteId);
+        var cancelledEnrollment = await finalDb.CourseEnrollments.AsNoTracking().SingleAsync(e => e.CourseId == courseCancelId);
+        Assert.Equal("settled", completeEnrollment.Status);
+        Assert.Equal("refunded", cancelledEnrollment.Status);
+        Assert.Equal(60000m, completeEnrollment.TuitionVnd);
+        Assert.Equal(40000m, cancelledEnrollment.TuitionVnd);
+        Assert.Single(await finalDb.WalletTransactions.AsNoTracking().Where(t => t.UserId == completeEnrollment.TeacherId && t.Type == "credit" && t.AmountVnd == 60000m && t.Description == "Completed course tuition").ToListAsync());
+        Assert.Single(await finalDb.WalletTransactions.AsNoTracking().Where(t => t.UserId == cancelledEnrollment.StudentId && t.Type == "credit" && t.AmountVnd == 40000m && t.Description == "Course cancelled before settlement").ToListAsync());
         foreach (var w in await finalDb.Wallets.AsNoTracking().ToListAsync())
         {
             var sum = await finalDb.WalletTransactions.AsNoTracking().Where(t => t.WalletId == w.Id).SumAsync(t => t.Type == "credit" ? t.AmountVnd : -t.AmountVnd);
