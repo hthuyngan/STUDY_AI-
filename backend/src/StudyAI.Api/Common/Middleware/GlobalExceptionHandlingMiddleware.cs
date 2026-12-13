@@ -43,6 +43,18 @@ public class GlobalExceptionHandlingMiddleware
 
         switch (exception)
         {
+            case CourseScopeRequiredException courseScopeEx:
+                statusCode = (HttpStatusCode)410;
+                responseBody = new
+                {
+                    status = 410,
+                    code = "course_scope_required",
+                    title = "Cần phạm vi khóa học",
+                    detail = courseScopeEx.Message,
+                    traceId = correlationId
+                };
+                break;
+
             case ValidationException valEx:
                 statusCode = HttpStatusCode.BadRequest;
                 responseBody = new

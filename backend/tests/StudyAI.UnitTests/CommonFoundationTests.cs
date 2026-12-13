@@ -74,6 +74,7 @@ public class CommonFoundationTests
     [InlineData(typeof(ForbiddenException), 403)]
     [InlineData(typeof(NotFoundException), 404)]
     [InlineData(typeof(ConflictException), 409)]
+    [InlineData(typeof(CourseScopeRequiredException), 410)]
     [InlineData(typeof(Exception), 500)]
     public async Task GlobalExceptionHandlingMiddleware_MapsExceptionsToStatusCodes(Type exceptionType, int expectedStatusCode)
     {
@@ -92,6 +93,8 @@ public class CommonFoundationTests
                 throw new NotFoundException("User", "usr_123");
             if (exceptionType == typeof(ConflictException))
                 throw new ConflictException("Đã tồn tại");
+            if (exceptionType == typeof(CourseScopeRequiredException))
+                throw new CourseScopeRequiredException("Chọn một khóa học.");
             throw new Exception("Lỗi bất ngờ");
         };
 

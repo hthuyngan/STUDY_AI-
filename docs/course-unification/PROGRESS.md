@@ -8,9 +8,10 @@ Starting checkpoint for this continuation: `53c342e` (pushed; SePay readiness an
 ## Continue — retire remaining Classroom assignment writes — 2026-12-13
 
 - Classroom-scoped assignments are now historical read-only across update, delete, learner submission and teacher grading service methods. Controllers return `410 course_scope_required`; reads/history remain available.
+- Classroom-scoped exam status, material, upload and announcement write requests now use the same 410 `course_scope_required` response via the shared exception middleware.
 - Course assignment update/delete ownership is checked through persisted Course owner, not stale creator/Classroom fields. Update response now projects Course title and active/settled enrollment count.
 - Retired remaining legacy Classroom intervention/alert writes in both controller and service layers. Alert GET no longer synthesizes or persists alerts as a read side effect; it returns stored historical rows only.
-- Verification: targeted `AssignmentDraftTests` PASS (18/18); full backend unit suite PASS (501/501; EF InMemory unit tests only). One stale Classroom fixture was migrated to a Course enrollment after the test correctly surfaced the new policy. No SQL Server or database was accessed.
+- Verification: targeted Course/classroom-scope group PASS (54/54); full backend unit suite PASS (502/502; EF InMemory unit tests only). One stale Classroom fixture was migrated to a Course enrollment after the test correctly surfaced the new policy. No SQL Server or database was accessed.
 - Continue P00–P14 implementation and milestone regression; SQL Integration/migration, SePay Sandbox and authenticated four-role Browser QA remain open.
 
 ## Course workflows, Content Manager, and payment hardening — 2026-12-13

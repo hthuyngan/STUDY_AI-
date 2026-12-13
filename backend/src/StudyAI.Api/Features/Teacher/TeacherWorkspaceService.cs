@@ -60,7 +60,7 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         var hasClassroom = !string.IsNullOrWhiteSpace(classroomId);
         var hasCourse = !string.IsNullOrWhiteSpace(courseId);
         if (hasClassroom || !hasCourse)
-            throw new ValidationException("CourseId", "Chọn một khóa học; tạo học liệu, thông báo và đề mới trong phạm vi Course.");
+            throw new CourseScopeRequiredException("Chọn một khóa học; tạo học liệu, thông báo và đề mới trong phạm vi Course.");
         var course = await _db.TeacherCourses.AsNoTracking().FirstOrDefaultAsync(c => c.Id == courseId!.Trim(), ct)
             ?? throw new NotFoundException("Không tìm thấy khóa học.");
         if (!isAdmin && course.TeacherId != teacherUserId)
@@ -225,7 +225,7 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         var entity = await _db.TeacherExams.FirstOrDefaultAsync(e => e.Id == examId, ct)
             ?? throw new NotFoundException("Không tìm thấy đề kiểm tra.");
         if (entity.CourseId is null)
-            throw new ConflictException("Đề Classroom lịch sử chỉ đọc; đề mới phải thuộc một khóa học.");
+            throw new CourseScopeRequiredException("Đề Classroom lịch sử chỉ đọc; đề mới phải thuộc một khóa học.");
         if (!isAdmin && entity.TeacherId != teacherUserId)
             throw new ForbiddenException("Bạn không có quyền chỉnh sửa đề kiểm tra của lớp khác.");
 
