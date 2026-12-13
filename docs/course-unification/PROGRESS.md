@@ -3,7 +3,7 @@
 Updated: 2026-12-13 (Asia/Bangkok).
 Branch: `feature/unified-course-content-management` (existing branch; no new worktree).
 Owner: Codex Cloud per the user's explicit handoff from Codex Local. Antigravity is not participating.
-Latest Codex checkpoint: `976e6895` (pushed; Course exam result filtering verified, not completion of P00–P14).
+Latest Codex Cloud checkpoint: `f38e569` (pushed; teacher Course roster privacy/localization verified, not completion of P00–P14).
 
 ## Completed in this Codex run
 

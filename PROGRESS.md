@@ -1,5 +1,12 @@
 # STUDY_AI — Tiến độ hiện hành (2026-11-29)
 
+## Course unification — Codex Cloud continuation (2026-12-13)
+
+- **Owner:** Codex Cloud, following the user's explicit transfer from Codex Local. Current branch: `feature/unified-course-content-management`; latest verified/pushed checkpoint: `f38e569`.
+- Updated the ownership policy and course implementation plan without changing DatabaseSafetyGuard or release gates. Teacher access to a completed Course exam attempt now resolves through the exact persisted `teacherExamId` and Course owner; self-study attempts remain private. Teacher Course rosters now return display name/grade and financial status without student IDs or email addresses, with localized status labels in the UI.
+- **Verified:** targeted attempt authorization unit test 1/1; SQL integration project build 0 errors (SQL execution blocked); targeted financial roster unit test 1/1; frontend typecheck and changed-page ESLint passed; `git diff --check` passed. Commits `e2ec640` and `f38e569` were pushed to the feature branch.
+- **Open:** P00–P14 and M01–M04 remain incomplete. Course attempt SQL integration could not run because the Cloud shell has no safe SQL connection and the isolated SQL Server image pull returned `Forbidden`. Four-role Browser QA and final acceptance remain outstanding. The latest state is in `docs/course-unification/PROGRESS.md`.
+
 - **Checkpoint Course teaching-window submission guard (2026-12-13)**: Course-linked assignment submissions now require an approved Course to be within its teaching window (`StartDate` inclusive, `EndDate` exclusive). Enrollment remains available before `StartDate` as established in `CourseFinanceService`. **Verified**: targeted `AssignmentDraftTests` 15/15 passed; `git diff --check` verified before commit. SQL-backed temporal-boundary and broader P00–P14 acceptance remain open.
 
 - **Checkpoint Course schedule milestones (2026-12-13)**: Teacher schedule now includes owned Course `StartDate` and `EndDate` milestones alongside assignment deadlines and exams, labels the teaching boundaries in the list view, and excludes other teachers' Course milestones. **Verified**: targeted schedule unit test 1/1; frontend typecheck and ESLint on the changed page passed; SQL-backed schedule regression and four-role Browser QA remain open.
