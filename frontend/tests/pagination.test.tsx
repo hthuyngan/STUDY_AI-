@@ -598,6 +598,28 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(document.activeElement).toBe(opener)
   })
 
+  it('Teacher assignment form uses required controls and shows validation inside the dialog', async () => {
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12A1', status: 'approved' }] }
+      if (url === '/api/v1/teacher/workspace/assessment-sources') return []
+      if (url.startsWith('/api/v1/assignments')) return { items: [], totalCount: 0, page: 1, pageSize: 20 }
+      if (url.startsWith('/api/v1/teacher/workspace/exams')) return { items: [], totalCount: 0, page: 1, pageSize: 20 }
+      return []
+    })
+    render(<TeacherAssignmentsPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Bài tập mới' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Giao bài tập' })
+    const form = dialog.querySelector('form')
+    expect(form).toBeTruthy()
+    const title = screen.getByRole('textbox', { name: /Tiêu đề/ })
+    expect(title).toHaveProperty('required', true)
+    expect(dialog.querySelector<HTMLInputElement>('#teacher-assignment-deadline')).toHaveProperty('required', true)
+    fireEvent.change(title, { target: { value: 'Bài tập chương 1' } })
+    fireEvent.submit(form!)
+    expect((await screen.findByRole('alert')).textContent).toContain('Chọn thời hạn nộp hợp lệ')
+    expect(dialog.textContent).toContain('Chọn thời hạn nộp hợp lệ')
+  })
+
   it('TeacherAssignmentsPage renders identified, localized Course exam scores on a ten-point scale', async () => {
     contentMocks.contentRequest.mockImplementation(async (url: string) => {
       if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12', status: 'approved' }] }

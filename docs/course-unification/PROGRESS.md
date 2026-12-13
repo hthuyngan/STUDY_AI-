@@ -418,3 +418,5 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 
 - Shared teacher modal locking now moves focus into the active dialog, traps Tab navigation, restores focus to the opener, and supports Escape handling. Assignment editor, preview and delete dialogs close on Escape unless a save/delete is pending; support ticket detail also cancels its in-flight load on Escape.
 - Verification: focused assignment modal keyboard test PASS; existing held-tuition confirmation focus test PASS; typecheck, targeted ESLint and production build PASS. No API or database behavior changed.
+- The assignment/exam editor now uses a semantic HTML form with required Course, title, due-date and source controls, native Enter submission, and in-dialog validation errors. Score bounds and quarter-point increments are enforced by the UI and submit handler; canceling the dialog clears stale validation feedback.
+- Verification: full affected `pagination.test.tsx` PASS (28/28), including required field and inline validation coverage; typecheck, targeted ESLint and production build PASS. No API or database behavior changed.
