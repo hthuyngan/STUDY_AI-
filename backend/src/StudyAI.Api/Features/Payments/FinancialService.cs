@@ -518,6 +518,22 @@ public sealed class FinancialService(StudyAIDbContext db)
         SePayWebhookPayload payload,
         string? expectedAccountNumber,
         CancellationToken ct) =>
+        await ProcessSePayTransactionAsync(payload, expectedAccountNumber, $"SEPAY-{payload.Id}", null, ct);
+
+    public async Task<(string Outcome, string? OrderId)> ProcessSePayV2Async(
+        SePayV2Transaction transaction, Guid expectedBankAccountId, string expectedAccountNumber, CancellationToken ct)
+    {
+        if (!transaction.TryValidate(expectedBankAccountId, expectedAccountNumber, out var occurredAt))
+            throw new ArgumentException("Invalid SePay v2 incoming transaction.", nameof(transaction));
+        var payload = new SePayWebhookPayload(1, transaction.BankBrandName ?? "SePay", transaction.TransactionDate!,
+            transaction.AccountNumber!, null, transaction.Code, transaction.Content!, "in", transaction.AmountIn,
+            0, transaction.ReferenceNumber, null);
+        return await ProcessSePayTransactionAsync(payload, expectedAccountNumber, $"SEPAYV2-{transaction.Id:D}", occurredAt, ct);
+    }
+
+    private async Task<(string Outcome, string? OrderId)> ProcessSePayTransactionAsync(
+        SePayWebhookPayload payload, string? expectedAccountNumber, string bankTxRef, DateTimeOffset? occurredAt,
+        CancellationToken ct) =>
         await InTransactionAsync(async () =>
         {
             var now = DateTimeOffset.UtcNow;
@@ -540,7 +556,6 @@ public sealed class FinancialService(StudyAIDbContext db)
                 return ("account_mismatch", null);
             }
 
-            var bankTxRef = $"SEPAY-{payload.Id}";
             var alreadyProcessed = await db.PaymentOrders.SingleOrDefaultAsync(x => x.BankTransactionReference == bankTxRef, ct);
             if (alreadyProcessed is not null)
                 return ("duplicate_ignored", alreadyProcessed.Id);
@@ -572,7 +587,18 @@ public sealed class FinancialService(StudyAIDbContext db)
             if (order.Status == "confirmed")
                 return ("already_confirmed", order.Id);
 
-            if (order.Status is "expired" or "cancelled")
+            // Only a verified v2 timestamp can recover a transfer processed after expiry.
+            // Cancelled orders always require manual reconciliation.
+            if (occurredAt is { } paidAt && paidAt < order.CreatedAt)
+                return ("transfer_before_order", order.Id);
+            if (occurredAt is { } futureAt && futureAt > now)
+                return ("transfer_time_in_future", order.Id);
+            if (occurredAt is { } lateAt && lateAt > order.ExpiresAt &&
+                order.Status is "pending_payment" or "awaiting_verification")
+                order.Status = "expired";
+            var timelyExpired = occurredAt is { } at && at >= order.CreatedAt && at <= order.ExpiresAt && order.Status == "expired";
+
+            if (!timelyExpired && order.Status is "expired" or "cancelled")
             {
                 if (string.IsNullOrWhiteSpace(order.LateTransferReference))
                 {
@@ -594,7 +620,7 @@ public sealed class FinancialService(StudyAIDbContext db)
                 return ("late_transfer_recorded", order.Id);
             }
 
-            if (order.Status is not ("pending_payment" or "awaiting_verification"))
+            if (!timelyExpired && order.Status is not ("pending_payment" or "awaiting_verification"))
                 return ("ignored_terminal_status", order.Id);
 
             if (payload.TransferAmount != order.AmountVnd)

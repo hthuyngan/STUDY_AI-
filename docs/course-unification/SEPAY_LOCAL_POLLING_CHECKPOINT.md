@@ -1,6 +1,6 @@
 # SePay LIVE local polling — investigation checkpoint
 
-Status: **NOT IMPLEMENTED; LIVE NOT READY**. The intended transport is SePay API v2 polling from the local backend. The previous public-hosting, Cloudflare Tunnel and CLI plan is superseded. The existing webhook remains in source.
+Status: **PARTIALLY IMPLEMENTED; LIVE NOT READY**. A v2 transaction validator and a settlement entry point are present but no poller invokes them. The intended transport is SePay API v2 polling from the local backend. The previous public-hosting, Cloudflare Tunnel and CLI plan is superseded. The existing webhook remains in source.
 
 ## Verified facts
 

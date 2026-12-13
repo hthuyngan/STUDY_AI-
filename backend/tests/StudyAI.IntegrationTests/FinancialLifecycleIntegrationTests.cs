@@ -101,6 +101,26 @@ public sealed class FinancialLifecycleIntegrationTests(StudyAIApiFixture fixture
 
             learnerAfterTopUp += 50000m;
             Assert.Equal(learnerAfterTopUp, await GetWalletBalanceAsync(client, learnerToken));
+
+            var v2Reference = $"SEVQRST{Guid.NewGuid():N}"[..23].ToUpperInvariant();
+            var earlier = DateTimeOffset.UtcNow;
+            var bankAccountId = Guid.NewGuid();
+            db.PaymentOrders.Add(new PaymentOrder
+            {
+                Id = $"pay_{Guid.NewGuid():N}", UserId = learnerId, Purpose = "wallet_topup", AmountVnd = 17000m,
+                IdempotencyKey = $"v2-{Guid.NewGuid():N}", TransferReference = v2Reference, Status = "expired",
+                CreatedAt = earlier.AddHours(-2), ExpiresAt = earlier.AddHours(-1),
+                BankBinSnapshot = "970415", AccountNumberSnapshot = "123456", AccountHolderSnapshot = "AITUTOR"
+            });
+            await db.SaveChangesAsync();
+            var v2 = new SePayV2Transaction(Guid.NewGuid(), earlier.AddMinutes(-90).ToString("o"), "123456", "in", 17000m,
+                v2Reference, "FT-V2", null, "VietinBank", bankAccountId);
+            Assert.Equal("confirmed", (await fin.ProcessSePayV2Async(v2, bankAccountId, "123456", default)).Outcome);
+            Assert.Equal("duplicate_ignored", (await fin.ProcessSePayV2Async(v2, bankAccountId, "123456", default)).Outcome);
+            var webhookAfterV2 = new SePayWebhookPayload(9003, "VietinBank", "", "123456", null, null, v2Reference, "in", 17000m, 0, "FT-V2", null);
+            Assert.Equal("already_confirmed", (await fin.ProcessSePayWebhookAsync(webhookAfterV2, "123456", default)).Outcome);
+            learnerAfterTopUp += 17000m;
+            Assert.Equal(learnerAfterTopUp, await GetWalletBalanceAsync(client, learnerToken));
         }
 
         // 3. Teacher creates unified courses (no Classroom!), submits for moderation, Admin gets 403, Content Manager approves

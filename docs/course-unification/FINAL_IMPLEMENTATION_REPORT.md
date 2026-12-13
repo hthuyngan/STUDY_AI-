@@ -79,3 +79,5 @@ The public HTTPS hostname, LIVE account configuration, secret provisioning, pers
 ### Updated direction: local API polling
 
 The hosting and mandatory webhook direction above is superseded by the user's local API polling decision. **Verdict remains NOT READY:** the polling worker, durable recovery, cross-channel deduplication and local token provisioning are not implemented or tested. Plan-specific API limits remain unknown. See [SEPAY_LOCAL_POLLING_CHECKPOINT.md](SEPAY_LOCAL_POLLING_CHECKPOINT.md) for the verified API facts and unresolved financial cases. The previous SEVQR test results remain valid; no new LIVE or SQL tests were executed for this investigation.
+
+The subsequent source follow-up added a validated v2 transaction model and an unwired settlement entry point, including on-time transfers processed after expiry. Unit tests passed 8/8. The fixture-owned isolated SQL lifecycle test passed 1/1. This does not implement polling, prove cross-channel transaction identity, or establish LIVE readiness.
