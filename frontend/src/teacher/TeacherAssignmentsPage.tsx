@@ -28,7 +28,8 @@ const toIso = (value: string) => value ? new Date(value).toISOString() : undefin
 const examResultStatus = (status: string) => status === 'completed' ? 'Hoàn thành' : status === 'passed' ? 'Đạt' : status === 'failed' ? 'Chưa đạt' : 'Chưa hoàn thành'
 const examScore = (score: number | null) => score == null || !Number.isFinite(score) ? '—' : new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(score)
 
-export default function TeacherAssignmentsPage() {
+export default function TeacherAssignmentsPage({ initialCourseId }: { initialCourseId?: string } = {}) {
+  const requestedCourseId = initialCourseId ?? new URLSearchParams(location.search).get('courseId') ?? ''
   const [tab, setTab] = useState<Tab>('assignments')
   const [assignments, setAssignments] = useState<AssignmentItem[]>([])
   const [exams, setExams] = useState<ExamItem[]>([])
@@ -47,7 +48,7 @@ export default function TeacherAssignmentsPage() {
   const [editing, setEditing] = useState<AssignmentItem | null>(null)
   const [preview, setPreview] = useState<AssignmentItem | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<AssignmentItem | null>(null)
-  const [classFilter, setClassFilter] = useState('all')
+  const [classFilter, setClassFilter] = useState(requestedCourseId || 'all')
   const [statusFilter, setStatusFilter] = useState('all')
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
@@ -56,8 +57,8 @@ export default function TeacherAssignmentsPage() {
   const [examPage, setExamPage] = useState(1)
   const [examTotal, setExamTotal] = useState(0)
   const pageSize = 20
-  const [assignmentCourseId, setAssignmentCourseId] = useState('')
-  const [examCourseId, setExamCourseId] = useState('')
+  const [assignmentCourseId, setAssignmentCourseId] = useState(requestedCourseId)
+  const [examCourseId, setExamCourseId] = useState(requestedCourseId)
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [instructions, setInstructions] = useState('')
@@ -94,15 +95,18 @@ export default function TeacherAssignmentsPage() {
         const courseItems = Array.isArray(coursePayload.items) ? expectArray<CourseRef>(coursePayload.items, 'khóa học') : expectArray<CourseRef>(courseRes, 'khóa học')
         setCourses(courseItems)
         const firstApproved = courseItems.find(course => course.status === 'approved')
-        if (firstApproved) setExamCourseId(current => current || firstApproved.id)
-        if (firstApproved) setAssignmentCourseId(current => current || firstApproved.id)
+        const selectedApproved = courseItems.find(course => course.id === requestedCourseId && course.status === 'approved')
+        if (requestedCourseId && !selectedApproved) setClassFilter('all')
+        const defaultCourseId = selectedApproved?.id ?? firstApproved?.id ?? ''
+        if (defaultCourseId) setExamCourseId(defaultCourseId)
+        if (defaultCourseId) setAssignmentCourseId(defaultCourseId)
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return
         setError(err instanceof Error ? err.message : 'Không tải được danh sách khóa học và nguồn đề.')
       }
     })()
     return () => controller.abort()
-  }, [])
+  }, [requestedCourseId])
 
   const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true)

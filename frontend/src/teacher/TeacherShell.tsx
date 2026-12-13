@@ -158,13 +158,23 @@ export default function TeacherShell({ user, onLogout }: { user: AuthUser; onLog
       <main id="teacher-main" className="teacher-main">
         {activeView === 'overview' && <TeacherOverviewPage onNavigate={navigate} />}
         {activeView === 'schedule' && <TeacherSchedulePage />}
-        {activeView === 'courses' && <TeacherCoursesPage onOpenAnalytics={courseId => {
-          window.history.pushState({}, '', `/teacher/analytics?courseId=${encodeURIComponent(courseId)}`)
-          setActiveView('analytics')
-        }} />}
+        {activeView === 'courses' && <TeacherCoursesPage
+          onOpenAnalytics={courseId => {
+            window.history.pushState({}, '', `/teacher/analytics?courseId=${encodeURIComponent(courseId)}`)
+            setActiveView('analytics')
+          }}
+          onOpenMaterials={courseId => {
+            window.history.pushState({}, '', `/teacher/materials?courseId=${encodeURIComponent(courseId)}`)
+            setActiveView('materials')
+          }}
+          onOpenAssessments={courseId => {
+            window.history.pushState({}, '', `/teacher/assessment?tab=assignments&courseId=${encodeURIComponent(courseId)}`)
+            setActiveView('assessment')
+          }}
+        />}
         {activeView === 'wallet' && <StudentWalletPage />}
-        {activeView === 'assessment' && <TeacherAssessmentWorkspace />}
-        {activeView === 'materials' && <TeacherMaterialsPage />}
+        {activeView === 'assessment' && <TeacherAssessmentWorkspace initialCourseId={new URLSearchParams(location.search).get('courseId') ?? undefined} />}
+        {activeView === 'materials' && <TeacherMaterialsPage initialCourseId={new URLSearchParams(location.search).get('courseId') ?? undefined} />}
         {activeView === 'analytics' && <TeacherAnalyticsPage initialCourseId={new URLSearchParams(location.search).get('courseId') ?? undefined} onOpenSubmissions={courseId => {
           window.history.pushState({}, '', `/teacher/assessment?tab=submissions&courseId=${encodeURIComponent(courseId)}&status=submitted`)
           setActiveView('assessment')

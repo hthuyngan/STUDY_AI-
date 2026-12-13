@@ -84,7 +84,7 @@ const toLocalDateTimeInput = (value?: string | null) => {
   return date.toISOString().slice(0, 16)
 }
 
-export default function TeacherCoursesPage({ onOpenAnalytics }: { onOpenAnalytics?: (courseId: string) => void } = {}) {
+export default function TeacherCoursesPage({ onOpenAnalytics, onOpenMaterials, onOpenAssessments }: { onOpenAnalytics?: (courseId: string) => void; onOpenMaterials?: (courseId: string) => void; onOpenAssessments?: (courseId: string) => void } = {}) {
   const [items, setItems] = useState<Course[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -484,6 +484,8 @@ export default function TeacherCoursesPage({ onOpenAnalytics }: { onOpenAnalytic
                             </>
                           ) : course.status === 'approved' ? (
                             <>
+                              {onOpenMaterials && <button type="button" className="cm-btn cm-btn-sm" disabled={busy} onClick={() => onOpenMaterials(course.id)}>Học liệu</button>}
+                              {onOpenAssessments && <button type="button" className="cm-btn cm-btn-sm" disabled={busy} onClick={() => onOpenAssessments(course.id)}>Bài tập và kiểm tra</button>}
                               {onOpenAnalytics && <button type="button" className="cm-btn cm-btn-sm" disabled={busy} onClick={() => onOpenAnalytics(course.id)}><BarChart3 size={14} /> Phân tích</button>}
                               <button type="button" className="cm-btn cm-btn-sm" disabled={busy} onClick={() => setAnnouncementCourse(course)}>Thông báo</button>
                               <button type="button" className="cm-btn cm-btn-sm" disabled={busy} onClick={() => void manageCourse(course)}>Học viên và học phí</button>

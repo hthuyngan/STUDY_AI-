@@ -434,3 +434,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 
 - The learner Course detail dialog now locks background scrolling while open, restores the prior body scroll setting on close, and contains scroll chaining inside the dialog. Its existing focus trap, Escape close and focus return remain in place.
 - Verification: the affected Course workspace exam/material flow PASS (1/1); frontend typecheck, ESLint for the touched TSX/test files, production build and `git diff --check` PASS. The existing deferred MathLive chunk size warning remains.
+
+## Teacher Course workbench shortcuts — 2026-12-13
+
+- Approved Course rows now open that Course's materials library or assignment/exam workspace directly. The destination receives the Course ID, filters its list to the selected Course, and preselects it for new material/assessment work when it is still approved. Unknown or no-longer-approved Course IDs fall back to the safe general list/default approved Course; APIs remain the authority for writes.
+- Verification: focused Course shortcut/material/assessment Vitest PASS (3/3); frontend typecheck, targeted ESLint, production build and `git diff --check` PASS. The existing deferred MathLive chunk size warning remains. Authenticated browser rendering remains unverified in this environment.

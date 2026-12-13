@@ -32,12 +32,13 @@ const sizeLabel = (size: number) => size < 1024 * 1024 ? `${Math.max(1, Math.rou
 const dateLabel = (value: string) => Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium' }).format(new Date(value)) : '—'
 const categoryLabel = (value: string) => ({ lecture_note: 'Bài giảng', worksheet: 'Phiếu bài tập', reference: 'Tài liệu tham khảo', external_link: 'Liên kết ngoài' }[value] ?? value)
 
-export default function TeacherMaterialsPage() {
+export default function TeacherMaterialsPage({ initialCourseId }: { initialCourseId?: string } = {}) {
+  const requestedCourseId = initialCourseId ?? new URLSearchParams(location.search).get('courseId') ?? ''
   const [materials, setMaterials] = useState<MaterialItem[]>([])
   const [courses, setCourses] = useState<CourseRef[]>([])
   const [systemSources, setSystemSources] = useState<AssessmentSourceItem[]>([])
-  const [uploadCourseId, setUploadCourseId] = useState('')
-  const [filterCourseId, setFilterCourseId] = useState('')
+  const [uploadCourseId, setUploadCourseId] = useState(requestedCourseId)
+  const [filterCourseId, setFilterCourseId] = useState(requestedCourseId)
   const [loading, setLoading] = useState(true)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -65,9 +66,10 @@ export default function TeacherMaterialsPage() {
         const list = Array.isArray(courseRes.value?.items) ? courseRes.value.items : []
         setCourses(list)
         const firstApproved = list.find(course => course.status.toLowerCase() === 'approved')
-        if (!courseInitialized.current && firstApproved) {
-          setUploadCourseId(firstApproved.id)
-          setFilterCourseId('')
+        if (!courseInitialized.current) {
+          const selectedApproved = list.find(course => course.id === requestedCourseId && course.status.toLowerCase() === 'approved')
+          setUploadCourseId(selectedApproved?.id ?? firstApproved?.id ?? '')
+          setFilterCourseId(selectedApproved?.id ?? '')
           courseInitialized.current = true
         }
       } else if (!(courseRes.reason instanceof DOMException && courseRes.reason.name === 'AbortError')) {
@@ -93,7 +95,7 @@ export default function TeacherMaterialsPage() {
     } finally {
       if (!signal?.aborted) setLoading(false)
     }
-  }, [])
+  }, [requestedCourseId])
 
   useEffect(() => {
     const controller = new AbortController()

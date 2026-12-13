@@ -11,7 +11,7 @@ const tabs: { id: WorkspaceTab; label: string; icon: typeof FileText }[] = [
   { id: 'results', label: 'Kết quả', icon: BarChart3 },
 ]
 
-export default function TeacherAssessmentWorkspace() {
+export default function TeacherAssessmentWorkspace({ initialCourseId }: { initialCourseId?: string } = {}) {
   const [tab, setTab] = useState<WorkspaceTab>(() => {
     const legacy = location.pathname.replace(/^\/teacher\/?/, '').split('/')[0]
     const queryTab = new URLSearchParams(location.search).get('tab')
@@ -24,7 +24,7 @@ export default function TeacherAssessmentWorkspace() {
       {tabs.map(item => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} className={`cm-tab ${tab === item.id ? 'active' : ''}`} onClick={() => setTab(item.id)}><item.icon size={16} aria-hidden="true" />{item.label}</button>)}
     </div>
     <div role="tabpanel" aria-label={tabs.find(item => item.id === tab)?.label}>
-      {tab === 'assignments' && <TeacherAssignmentsPage />}
+      {tab === 'assignments' && <TeacherAssignmentsPage initialCourseId={initialCourseId} />}
       {tab === 'submissions' && <TeacherGradingPage initialTab="submissions" showTabs={false} />}
       {tab === 'results' && <><TeacherGradingPage initialTab="grades" showTabs={false} /><TeacherExamResultsPage /></>}
     </div>

@@ -40,6 +40,8 @@ import { Assignments as StudentAssignmentsPage } from '../src/student/StudentSel
 import StudentCoursesPage from '../src/student/StudentCoursesPage'
 import TeacherCourseAnnouncements from '../src/teacher/TeacherCourseAnnouncements'
 import TeacherCoursesPage from '../src/teacher/TeacherCoursesPage'
+import TeacherAssignmentsPage from '../src/teacher/TeacherAssignmentsPage'
+import TeacherMaterialsPage from '../src/teacher/TeacherMaterialsPage'
 
 afterEach(() => {
   cleanup()
@@ -85,13 +87,50 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
 
   it('Teacher Course workbench opens analytics for the selected approved Course', async () => {
     const onOpenAnalytics = vi.fn()
+    const onOpenMaterials = vi.fn()
+    const onOpenAssessments = vi.fn()
     contentMocks.contentRequest.mockImplementation(async (url: string) => {
       if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12 nâng cao', description: 'Hàm số', subject: 'Toán', grade: '12', priceVnd: 300000, status: 'approved', updatedAt: '2026-12-13T10:00:00Z' }] }
       return []
     })
-    render(<TeacherCoursesPage onOpenAnalytics={onOpenAnalytics} />)
+    render(<TeacherCoursesPage onOpenAnalytics={onOpenAnalytics} onOpenMaterials={onOpenMaterials} onOpenAssessments={onOpenAssessments} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Học liệu' }))
+    expect(onOpenMaterials).toHaveBeenCalledWith('course-1')
+    fireEvent.click(screen.getByRole('button', { name: 'Bài tập và kiểm tra' }))
+    expect(onOpenAssessments).toHaveBeenCalledWith('course-1')
     fireEvent.click(await screen.findByRole('button', { name: 'Phân tích' }))
     expect(onOpenAnalytics).toHaveBeenCalledWith('course-1')
+  })
+
+  it('Teacher assignment workspace keeps the selected Course from its route', async () => {
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12 A1', status: 'approved' }] }
+      if (url === '/api/v1/teacher/workspace/assessment-sources') return []
+      if (url.startsWith('/api/v1/assignments')) return { items: [], totalCount: 0, page: 1, pageSize: 20 }
+      if (url.startsWith('/api/v1/teacher/workspace/exams')) return { items: [], totalCount: 0, page: 1, pageSize: 20 }
+      return []
+    })
+    render(<TeacherAssignmentsPage initialCourseId="course-1" />)
+    await screen.findByRole('tab', { name: /^Bài tập \(/ })
+    await waitFor(() => expect(contentMocks.contentRequest).toHaveBeenCalledWith(expect.stringContaining('courseId=course-1'), expect.anything()))
+    expect((screen.getByLabelText('Lọc theo khóa học') as HTMLSelectElement).value).toBe('course-1')
+  })
+
+  it('Teacher material workspace opens filtered to its selected approved Course', async () => {
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12 A1', status: 'approved' }, { id: 'course-2', title: 'Toán 12 B1', status: 'approved' }] }
+      if (url === '/api/v1/teacher/workspace/materials') return [
+        { id: 'm-1', courseId: 'course-1', title: 'Đạo hàm', category: 'lecture_note', fileName: 'dao-ham.pdf', mimeType: 'application/pdf', fileSizeBytes: 1024, isRevoked: false, createdAt: '2026-12-13T10:00:00Z' },
+        { id: 'm-2', courseId: 'course-2', title: 'Tích phân', category: 'lecture_note', fileName: 'tich-phan.pdf', mimeType: 'application/pdf', fileSizeBytes: 1024, isRevoked: false, createdAt: '2026-12-13T10:00:00Z' },
+      ]
+      if (url === '/api/v1/teacher/workspace/assessment-sources') return []
+      return []
+    })
+    render(<TeacherMaterialsPage initialCourseId="course-1" />)
+    await screen.findByText('Đạo hàm')
+    expect(screen.queryByText('Tích phân')).toBeNull()
+    expect((screen.getByLabelText('Lọc học liệu theo khóa học') as HTMLSelectElement).value).toBe('course-1')
+    expect((screen.getByLabelText('Khóa học *') as HTMLSelectElement).value).toBe('course-1')
   })
 
   it('Teacher Course analytics links to published grades when there is no work awaiting review', async () => {
