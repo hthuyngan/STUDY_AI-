@@ -6,6 +6,10 @@ public static class SePayConfigurationReadiness
 {
     public static bool IsReady(bool enabled, string? apiKey, string? expectedAccountNumber) =>
         enabled && !string.IsNullOrWhiteSpace(apiKey) && !string.IsNullOrWhiteSpace(expectedAccountNumber);
+
+    public static bool MatchesReceivingAccount(BankAccountConfig? bank, string? expectedAccountNumber) =>
+        bank is { IsActive: true } && !string.IsNullOrWhiteSpace(expectedAccountNumber) &&
+        string.Equals(bank.AccountNumber?.Trim(), expectedAccountNumber.Trim(), StringComparison.OrdinalIgnoreCase);
 }
 
 public interface IPaymentProviderAdapter
@@ -50,8 +54,10 @@ public sealed class VietQrPaymentProviderAdapter : IPaymentProviderAdapter
         if (order.PaymentSnapshot == "{\"mode\":\"demo\"}")
             throw new InvalidOperationException("A Demo order cannot be sent to the LIVE payment provider.");
 
-        var payload = $"https://img.vietqr.io/image/{Uri.EscapeDataString(order.BankBinSnapshot)}-{Uri.EscapeDataString(order.AccountNumberSnapshot)}-compact2.png?amount={order.AmountVnd:0}&addInfo={Uri.EscapeDataString(order.TransferReference)}&accountName={Uri.EscapeDataString(order.AccountHolderSnapshot)}";
-        return new(order.Id, order.AmountVnd, order.TransferReference, order.ExpiresAt,
+        var transferContent = order.TransferReference.StartsWith("SEVQR", StringComparison.OrdinalIgnoreCase)
+            ? order.TransferReference : $"SEVQR {order.TransferReference}";
+        var payload = $"https://img.vietqr.io/image/{Uri.EscapeDataString(order.BankBinSnapshot)}-{Uri.EscapeDataString(order.AccountNumberSnapshot)}-compact2.png?amount={order.AmountVnd:0}&addInfo={Uri.EscapeDataString(transferContent)}&accountName={Uri.EscapeDataString(order.AccountHolderSnapshot)}";
+        return new(order.Id, order.AmountVnd, transferContent, order.ExpiresAt,
             Mode, false, order.BankBinSnapshot, order.AccountNumberSnapshot,
             order.AccountHolderSnapshot, payload);
     }
@@ -101,13 +107,17 @@ public static class SePayWebhookSecurity
 
     public static string? ExtractTransferReference(SePayWebhookPayload payload)
     {
+        // SePay may populate Code independently of the complete transfer content.
+        // Prefer the full new reference, while retaining support for existing ST orders.
+        var text = $"{payload.Content} {payload.Description}".ToUpperInvariant();
+        var newReference = System.Text.RegularExpressions.Regex.Match(text, @"(?<![A-Z0-9])(SEVQRST[A-Z0-9]{10,20})(?![A-Z0-9])");
+        if (newReference.Success) return newReference.Groups[1].Value;
         if (!string.IsNullOrWhiteSpace(payload.Code))
         {
             var code = new string(payload.Code.Trim().Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
-            if (code.Length >= 6) return code;
+            if (System.Text.RegularExpressions.Regex.IsMatch(code, @"^(?:SEVQR)?ST[A-Z0-9]{10,20}$")) return code;
         }
-        var text = (payload.Content ?? payload.Description ?? string.Empty).ToUpperInvariant();
-        var match = System.Text.RegularExpressions.Regex.Match(text, @"\b(ST[A-Z0-9]{10,20})\b");
+        var match = System.Text.RegularExpressions.Regex.Match(text, @"(?<![A-Z0-9])(ST[A-Z0-9]{10,20})(?![A-Z0-9])");
         return match.Success ? match.Groups[1].Value : null;
     }
 }

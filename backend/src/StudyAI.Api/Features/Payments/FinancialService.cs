@@ -120,7 +120,7 @@ public sealed class FinancialService(StudyAIDbContext db)
             {
                 Id = id, UserId = userId, Purpose = "wallet_topup", AmountVnd = amount,
                 IdempotencyKey = idempotencyKey,
-                TransferReference = $"ST{Guid.NewGuid():N}"[..18].ToUpperInvariant(),
+                TransferReference = NewTransferReference(),
                 Status = "pending_payment", ExpiresAt = now.AddMinutes(30), CreatedAt = now,
                 BankBinSnapshot = bank.BankBin, AccountNumberSnapshot = bank.AccountNumber,
                 AccountHolderSnapshot = bank.AccountHolder
@@ -485,10 +485,12 @@ public sealed class FinancialService(StudyAIDbContext db)
         new()
         {
             Id = $"pay_{Guid.NewGuid():N}", UserId = userId, Purpose = purpose, AmountVnd = amount, IdempotencyKey = idempotencyKey,
-            TransferReference = $"ST{Guid.NewGuid():N}"[..18].ToUpperInvariant(), Status = "pending_payment",
+            TransferReference = NewTransferReference(), Status = "pending_payment",
             ExpiresAt = now.AddMinutes(30), CreatedAt = now, BankBinSnapshot = bank.BankBin,
             AccountNumberSnapshot = bank.AccountNumber, AccountHolderSnapshot = bank.AccountHolder
         };
+
+    private static string NewTransferReference() => $"SEVQRST{Guid.NewGuid():N}"[..23].ToUpperInvariant();
 
     private void EvaluateExpiry(PaymentOrder order)
     {
@@ -559,6 +561,9 @@ public sealed class FinancialService(StudyAIDbContext db)
                 });
                 return ("unmatched_order", null);
             }
+
+            if (!string.Equals(order.AccountNumberSnapshot?.Trim(), expectedAccountNumber.Trim(), StringComparison.OrdinalIgnoreCase))
+                return ("order_account_mismatch", null);
 
             if (order.PaymentSnapshot == "{\"mode\":\"demo\"}")
                 throw new InvalidOperationException("A simulated Demo order cannot be settled by a live provider webhook.");

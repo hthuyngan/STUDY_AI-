@@ -16,6 +16,11 @@ public sealed class PaymentProviderAdapterTests
         Assert.False(SePayConfigurationReadiness.IsReady(false, "configured-key", "0123456789"));
         Assert.False(SePayConfigurationReadiness.IsReady(true, "", "0123456789"));
         Assert.True(SePayConfigurationReadiness.IsReady(true, "configured-key", "0123456789"));
+        var bank = new BankAccountConfig { AccountNumber = "0123456789", IsActive = true };
+        Assert.True(SePayConfigurationReadiness.MatchesReceivingAccount(bank, "0123456789"));
+        Assert.False(SePayConfigurationReadiness.MatchesReceivingAccount(bank, "9999999999"));
+        bank.IsActive = false;
+        Assert.False(SePayConfigurationReadiness.MatchesReceivingAccount(bank, "0123456789"));
     }
 
     [Fact]
@@ -75,5 +80,24 @@ public sealed class PaymentProviderAdapterTests
 
         var withContent = new SePayWebhookPayload(2, "VCB", "2026-12-13", "0123", null, null, "Thanh toan ST99887766554433", "in", 100000, 100000, "FT2", null);
         Assert.Equal("ST99887766554433", SePayWebhookSecurity.ExtractTransferReference(withContent));
+
+        var prefixed = withContent with { Code = "ST1234567890ABCDEF", Content = "SEVQRST1234567890ABCDEF" };
+        Assert.Equal("SEVQRST1234567890ABCDEF", SePayWebhookSecurity.ExtractTransferReference(prefixed));
+        Assert.Null(SePayWebhookSecurity.ExtractTransferReference(prefixed with { Code = "irrelevant", Content = "XSEVQRST1234567890ABCDEFX" }));
+    }
+
+    [Fact]
+    public void LiveQrPreservesTheCompletePrefixedReference()
+    {
+        var order = DemoOrder();
+        order.PaymentSnapshot = null;
+        order.TransferReference = "SEVQRST1234567890ABCDEF";
+        var result = new VietQrPaymentProviderAdapter().CreateInstructions(order);
+        Assert.StartsWith("SEVQR", result.TransferReference);
+        Assert.Contains("addInfo=SEVQRST1234567890ABCDEF", result.QrImageUrl);
+        order.TransferReference = "ST1234567890ABCDEF";
+        var legacy = new VietQrPaymentProviderAdapter().CreateInstructions(order);
+        Assert.Equal("SEVQR ST1234567890ABCDEF", legacy.TransferReference);
+        Assert.Contains("addInfo=SEVQR%20ST1234567890ABCDEF", legacy.QrImageUrl);
     }
 }

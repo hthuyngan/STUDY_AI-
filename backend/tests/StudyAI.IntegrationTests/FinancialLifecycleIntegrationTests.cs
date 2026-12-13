@@ -58,7 +58,7 @@ public sealed class FinancialLifecycleIntegrationTests(StudyAIApiFixture fixture
             var db = sePayScope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
             var fin = sePayScope.ServiceProvider.GetRequiredService<FinancialService>();
             var learnerId = (await db.Users.AsNoTracking().SingleAsync(u => u.Email == "learner@studyai.internal")).Id;
-            var liveRef = $"ST{Guid.NewGuid():N}"[..18].ToUpperInvariant();
+            var liveRef = $"SEVQRST{Guid.NewGuid():N}"[..23].ToUpperInvariant();
             var liveOrder = new PaymentOrder
             {
                 Id = $"pay_{Guid.NewGuid():N}", UserId = learnerId, Purpose = "wallet_topup", AmountVnd = 50000m,
@@ -69,6 +69,20 @@ public sealed class FinancialLifecycleIntegrationTests(StudyAIApiFixture fixture
             db.PaymentOrders.Add(liveOrder);
             await db.SaveChangesAsync();
 
+            var wrongAccount = await fin.ProcessSePayWebhookAsync(
+                new SePayWebhookPayload(9000, "VCB", "2026-12-13", "999999", null, liveRef, liveRef, "in", 50000m, 50000m, "FT9000", null),
+                "123456", default);
+            Assert.Equal("account_mismatch", wrongAccount.Outcome);
+            (await db.PaymentOrders.SingleAsync(x => x.Id == liveOrder.Id)).AccountNumberSnapshot = "999999";
+            await db.SaveChangesAsync();
+            var wrongOrderAccount = await fin.ProcessSePayWebhookAsync(
+                new SePayWebhookPayload(9010, "VCB", "2026-12-13", "123456", null, liveRef, liveRef, "in", 50000m, 50000m, "FT9010", null),
+                "123456", default);
+            Assert.Equal("order_account_mismatch", wrongOrderAccount.Outcome);
+            Assert.Equal(learnerAfterTopUp, await GetWalletBalanceAsync(client, learnerToken));
+            (await db.PaymentOrders.SingleAsync(x => x.Id == liveOrder.Id)).AccountNumberSnapshot = "123456";
+            await db.SaveChangesAsync();
+
             var mismatch = await fin.ProcessSePayWebhookAsync(
                 new SePayWebhookPayload(9001, "VCB", "2026-12-13", "123456", null, liveRef, liveRef, "in", 10000m, 10000m, "FT9001", null),
                 "123456", default);
@@ -76,7 +90,7 @@ public sealed class FinancialLifecycleIntegrationTests(StudyAIApiFixture fixture
             Assert.Equal(learnerAfterTopUp, await GetWalletBalanceAsync(client, learnerToken));
 
             var settled = await fin.ProcessSePayWebhookAsync(
-                new SePayWebhookPayload(9002, "VCB", "2026-12-13", "123456", null, liveRef, liveRef, "in", 50000m, 60000m, "FT9002", null),
+                new SePayWebhookPayload(9002, "VCB", "2026-12-13", "123456", null, liveRef[5..], liveRef, "in", 50000m, 60000m, "FT9002", null),
                 "123456", default);
             Assert.Equal("confirmed", settled.Outcome);
 

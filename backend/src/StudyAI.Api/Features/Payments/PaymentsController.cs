@@ -22,6 +22,7 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
             {
                 if (IsDemoEnvironment()) return Conflict(new { code = "demo_wallet_purchase_required", detail = "Trong Demo, hãy mua gói bằng số dư ví mô phỏng." });
                 if (!IsSePayConfigured()) return StatusCode(StatusCodes.Status503ServiceUnavailable, new { code = "live_payments_unavailable", detail = "Thanh toán LIVE chưa được cấu hình xác nhận qua SePay." });
+                if (!await IsReceivingAccountReadyAsync(ct)) return StatusCode(StatusCodes.Status503ServiceUnavailable, new { code = "receiving_account_mismatch", detail = "Tài khoản nhận tiền chưa khớp với cấu hình SePay." });
                 if (string.IsNullOrWhiteSpace(body.PlanId)) return BadRequest(new { detail = "planId is required." });
                 return Ok(await financial.CreateSubscriptionOrderAsync(UserId, body.PlanId, key.ToString(), ct));
             }
@@ -32,6 +33,7 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
                 return Ok(await financial.CreateDemoTopUpAsync(UserId, body.AmountVnd, key.ToString(), ct));
             }
             if (!IsSePayConfigured()) return StatusCode(StatusCodes.Status503ServiceUnavailable, new { code = "live_payments_unavailable", detail = "Nạp tiền LIVE chưa được cấu hình xác nhận qua SePay." });
+            if (!await IsReceivingAccountReadyAsync(ct)) return StatusCode(StatusCodes.Status503ServiceUnavailable, new { code = "receiving_account_mismatch", detail = "Tài khoản nhận tiền chưa khớp với cấu hình SePay." });
             return Ok(await financial.CreateTopUpAsync(UserId, body.AmountVnd, key.ToString(), ct));
         }
         catch (ArgumentOutOfRangeException ex) { return BadRequest(new { detail = ex.Message }); }
@@ -133,6 +135,12 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
         }
         catch (ArgumentOutOfRangeException ex) { return BadRequest(new { success = false, detail = ex.Message }); }
         catch (InvalidOperationException ex) { return Conflict(new { success = false, detail = ex.Message }); }
+    }
+
+    private async Task<bool> IsReceivingAccountReadyAsync(CancellationToken ct)
+    {
+        var expected = HttpContext.RequestServices.GetService<IConfiguration>()?["PaymentProviders:SePay:ExpectedAccountNumber"];
+        return SePayConfigurationReadiness.MatchesReceivingAccount(await queries.GetBankAccountAsync(ct), expected);
     }
 
     private bool IsSePayConfigured()

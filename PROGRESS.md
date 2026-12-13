@@ -80,3 +80,12 @@ Full SQL IntegrationTests: 304 passed, 24 failed, 328 total; final regression re
 # Local acceptance continuation — 2026-12-13
 
 Single-answer shuffle and grading fixes passed targeted tests and were committed as `ede5e312`. The approved paid Course API flow through material, assignment, grading and settlement passed isolated SQL test 1/1 and was committed as `f4d7274f`; exam release, full regression and performance remain outstanding. SePay direct CLI authentication remains blocked by masked authorization; proxy-based payload/idempotency checks passed. See `docs/course-unification/PROGRESS.md` and `docs/course-unification/FINAL_IMPLEMENTATION_REPORT.md` for evidence and limitations.
+
+## SePay LIVE preparation — 2026-12-13
+
+- New LIVE payment references begin with `SEVQR`; VietQR instructions for older `ST` orders prepend `SEVQR ` without modifying historical records. Reconciliation accepts old references and prefers the full new reference if SePay also supplies a partial `code`.
+- New LIVE order creation fails closed unless the configured SePay receiving account matches the active bank account record. Webhook settlement also requires the incoming and order-snapshot account to match the configured account.
+- Isolated SQL financial lifecycle retest: 1/1 PASS, including wrong account, wrong order account, amount mismatch, valid event and duplicate; no real transfer. API key verification and QR/reference tests are targeted separately.
+- LIVE is **NOT READY**: no verified public HTTPS deployment/hostname, no configured/verified real bank record or LIVE key, and no direct authenticated SePay Sandbox acceptance. Previous CLI events arrived with masked Authorization and failed 401; modified proxy payload testing is not direct authentication. No production database changes, real transactions, or paid resources.
+- Sandbox and LIVE require separately deployed environments, credentials, bank accounts and databases; this separation is an operational requirement and has not been verified. Direct SePay-to-webhook authentication only. Exact route: `/api/v1/payments/webhooks/sepay`; host has not been provisioned.
+- Before launch: establish durable hosting and SQL backups, verify writable persistent learning-material storage, secret management, HTTPS, alerts/retries and admin reconciliation, test direct Sandbox authentication and concurrency/replay, and validate purchase/enrollment with isolated SQL data. BankAccountConfigs currently has a read endpoint but no verified admin write path; do not modify the main database without permission.
