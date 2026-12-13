@@ -3,7 +3,7 @@
 Updated: 2026-12-13 (Asia/Bangkok).
 Branch: `feature/unified-course-content-management` (existing branch; no new worktree).
 Owner: Codex Local per the user's ownership change. Antigravity is not participating.
-Latest Codex checkpoint: `836bcae3` (pushed; records course integration verification and failure triage, not completion of P00–P14).
+Latest Codex checkpoint: `976e6895` (pushed; Course exam result filtering verified, not completion of P00–P14).
 
 ## Completed in this Codex run
 
@@ -180,3 +180,4 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Added regression assertions for completed versus in-progress attempts to the unit and Course-owned SQL Server tests.
 - Verification: `TeacherExamWorkflowTests` PASS (2/2); `CourseExamResultsAuthorizationUsesPersistedCourseOwnerOnSqlServer` PASS (1/1) on fixture-owned and DatabaseSafetyGuard-asserted `StudyAIDb_Clean_{GUID}`. No unrelated/protected DB accessed, no test skipped. Existing NU1903 and unrelated CS8602 warnings remain.
 - Remaining Course-only result aggregation, schedule/test UX, M01/M02/M04 and final acceptance remain open; this change does not claim milestone completion.
+- Frontend design/QA standard added in `07_FRONTEND_DESIGN_STANDARD.md`, grounded in the existing design system and Course-only requirements. Browser acceptance explicitly requires Chromium across desktop/tablet/mobile with real API-backed role sessions. No authenticated four-role QA session is available at this checkpoint, so M02 Browser QA remains open; no mock data is presented as QA evidence.
