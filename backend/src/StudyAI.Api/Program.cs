@@ -57,6 +57,7 @@ builder.Services.AddScoped<FinancialService>();
 builder.Services.AddScoped<CourseFinanceService>();
 builder.Services.AddScoped<RefundService>();
 builder.Services.AddHostedService<PaymentExpiryWorker>();
+builder.Services.AddHostedService<SePayPollingWorker>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
 // 2. Security & Token Services

@@ -1,8 +1,14 @@
 # Local Final Acceptance Report — Course Unification
 
-Date: 2026-12-13 (Asia/Bangkok)\
+Date: 2026-12-14 (Asia/Bangkok)\
 Branch: `feature/unified-course-content-management`\
 Cloud handoff: `703534b24d3cef0a1db6bfe66eb3a3c6302f810e`
+
+## SePay Local Polling continuation — 2026-12-14
+
+The later Local-only decision supersedes earlier webhook/CLI acceptance notes below. The active implementation now uses one 30-second SePay API Polling worker and the existing PaymentOrder/Wallet/Ledger settlement path. It persists a sweep cursor and in-progress marker, retries incomplete sweeps from the same cursor, spaces calls and honors HTTP 429 `Retry-After`. Checks cover the selected bank account, destination number, incoming direction, SEVQR plus legacy ST references, integer amount, transaction timestamp and payment-order time window. Provider transaction identity is idempotent; mismatched and additional transfers retain reconciliation evidence. Invalid/future-dated events keep the cursor for retry. Webhook route/auth/settlement source and webhook Admin status have been removed; no CLI or proxy remains.
+
+Targeted implementation verification: payment polling/adapter unit tests **11/11 PASS** and isolated SQL polling recovery/financial lifecycle tests **2/2 PASS**. The tests use only the fixture-owned `StudyAIDb_Clean_{GUID}`; `StudyAIDb` was not used. No LIVE token was entered, no SePay LIVE call or real transfer was performed. Consequently source and targeted test acceptance are complete, while operational LIVE readiness remains pending secure local token entry and a successful Admin sync/account match. No real-money transaction should be used as a test.
 
 ## Verdict
 

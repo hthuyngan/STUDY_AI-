@@ -9,13 +9,8 @@ namespace StudyAI.UnitTests;
 public sealed class PaymentProviderAdapterTests
 {
     [Fact]
-    public void SePayReadinessRequiresEnabledKeyAndExpectedDestinationAccount()
+    public void SePayReadinessRequiresMatchingActiveReceivingAccount()
     {
-        Assert.False(SePayConfigurationReadiness.IsReady(true, "configured-key", null));
-        Assert.False(SePayConfigurationReadiness.IsReady(true, "configured-key", "  "));
-        Assert.False(SePayConfigurationReadiness.IsReady(false, "configured-key", "0123456789"));
-        Assert.False(SePayConfigurationReadiness.IsReady(true, "", "0123456789"));
-        Assert.True(SePayConfigurationReadiness.IsReady(true, "configured-key", "0123456789"));
         var bank = new BankAccountConfig { AccountNumber = "0123456789", IsActive = true };
         Assert.True(SePayConfigurationReadiness.MatchesReceivingAccount(bank, "0123456789"));
         Assert.False(SePayConfigurationReadiness.MatchesReceivingAccount(bank, "9999999999"));
@@ -31,10 +26,10 @@ public sealed class PaymentProviderAdapterTests
             .Options;
         await using var db = new StudyAIDbContext(options);
         var service = new FinancialService(db);
-        var payload = new SePayWebhookPayload(21, "VCB", "2026-12-13", "9999999999", null, "STABC123456789", "transfer", "in", 50_000, 50_000, "FT21", null);
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ProcessSePayWebhookAsync(payload, "  ", CancellationToken.None));
-        var (outcome, orderId) = await service.ProcessSePayWebhookAsync(payload, "0123456789", CancellationToken.None);
+        var bankAccountId = Guid.NewGuid();
+        var payload = new SePayV2Transaction(Guid.NewGuid(), "2026-12-13T10:00:00Z", "9999999999", "in", 50_000,
+            "transfer", "FT21", "STABC123456789", "VietinBank", bankAccountId);
+        var (outcome, orderId) = await service.ProcessSePayV2Async(payload, bankAccountId, "0123456789", CancellationToken.None);
         Assert.Equal("account_mismatch", outcome);
         Assert.Null(orderId);
         Assert.Empty(await db.PaymentOrders.ToListAsync());
@@ -68,22 +63,12 @@ public sealed class PaymentProviderAdapterTests
     }
 
     [Fact]
-    public void SePayWebhookSecurity_ValidatesApiKeyAndExtractsReference()
+    public void SePayPollingExtractsTransferReference()
     {
-        Assert.True(SePayWebhookSecurity.VerifyApiKey("Apikey secret-test-key", "secret-test-key"));
-        Assert.False(SePayWebhookSecurity.VerifyApiKey("Bearer secret-test-key", "secret-test-key"));
-        Assert.False(SePayWebhookSecurity.VerifyApiKey("Apikey wrong", "secret-test-key"));
-        Assert.False(SePayWebhookSecurity.VerifyApiKey(null, "secret-test-key"));
-
-        var withCode = new SePayWebhookPayload(1, "VCB", "2026-12-13", "0123", null, "STABC123456789", "desc", "in", 100000, 100000, "FT1", null);
-        Assert.Equal("STABC123456789", SePayWebhookSecurity.ExtractTransferReference(withCode));
-
-        var withContent = new SePayWebhookPayload(2, "VCB", "2026-12-13", "0123", null, null, "Thanh toan ST99887766554433", "in", 100000, 100000, "FT2", null);
-        Assert.Equal("ST99887766554433", SePayWebhookSecurity.ExtractTransferReference(withContent));
-
-        var prefixed = withContent with { Code = "ST1234567890ABCDEF", Content = "SEVQRST1234567890ABCDEF" };
-        Assert.Equal("SEVQRST1234567890ABCDEF", SePayWebhookSecurity.ExtractTransferReference(prefixed));
-        Assert.Null(SePayWebhookSecurity.ExtractTransferReference(prefixed with { Code = "irrelevant", Content = "XSEVQRST1234567890ABCDEFX" }));
+        Assert.Equal("SEVQRSTABC123456789", SePayTransferReference.Extract("desc", "STABC123456789"));
+        Assert.Equal("SEVQRST99887766554433", SePayTransferReference.Extract("Thanh toan ST99887766554433", null));
+        Assert.Equal("SEVQRST1234567890ABCDEF", SePayTransferReference.Extract("SEVQRST1234567890ABCDEF", "ST1234567890ABCDEF"));
+        Assert.Null(SePayTransferReference.Extract("XSEVQRST1234567890ABCDEFX", "irrelevant"));
     }
 
     [Fact]

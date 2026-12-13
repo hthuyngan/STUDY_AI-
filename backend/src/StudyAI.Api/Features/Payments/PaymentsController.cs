@@ -21,7 +21,7 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
             if (body.Purpose == "subscription")
             {
                 if (IsDemoEnvironment()) return Conflict(new { code = "demo_wallet_purchase_required", detail = "Trong Demo, hãy mua gói bằng số dư ví mô phỏng." });
-                if (!IsSePayConfigured()) return StatusCode(StatusCodes.Status503ServiceUnavailable, new { code = "live_payments_unavailable", detail = "Thanh toán LIVE chưa được cấu hình xác nhận qua SePay." });
+                if (!await IsSePayConfiguredAsync(ct)) return StatusCode(StatusCodes.Status503ServiceUnavailable, new { code = "live_payments_unavailable", detail = "Thanh toán LIVE chưa được cấu hình xác nhận qua SePay." });
                 if (!await IsReceivingAccountReadyAsync(ct)) return StatusCode(StatusCodes.Status503ServiceUnavailable, new { code = "receiving_account_mismatch", detail = "Tài khoản nhận tiền chưa khớp với cấu hình SePay." });
                 if (string.IsNullOrWhiteSpace(body.PlanId)) return BadRequest(new { detail = "planId is required." });
                 return Ok(await financial.CreateSubscriptionOrderAsync(UserId, body.PlanId, key.ToString(), ct));
@@ -32,7 +32,7 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
                 if (!IsDemoDatabase()) return NotFound();
                 return Ok(await financial.CreateDemoTopUpAsync(UserId, body.AmountVnd, key.ToString(), ct));
             }
-            if (!IsSePayConfigured()) return StatusCode(StatusCodes.Status503ServiceUnavailable, new { code = "live_payments_unavailable", detail = "Nạp tiền LIVE chưa được cấu hình xác nhận qua SePay." });
+            if (!await IsSePayConfiguredAsync(ct)) return StatusCode(StatusCodes.Status503ServiceUnavailable, new { code = "live_payments_unavailable", detail = "Nạp tiền LIVE chưa được cấu hình xác nhận qua SePay." });
             if (!await IsReceivingAccountReadyAsync(ct)) return StatusCode(StatusCodes.Status503ServiceUnavailable, new { code = "receiving_account_mismatch", detail = "Tài khoản nhận tiền chưa khớp với cấu hình SePay." });
             return Ok(await financial.CreateTopUpAsync(UserId, body.AmountVnd, key.ToString(), ct));
         }
@@ -98,10 +98,10 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
 
     [HttpGet("mode")]
     [Authorize(Roles = "learner,teacher")]
-    public IActionResult Mode()
+    public async Task<IActionResult> Mode(CancellationToken ct)
     {
         var isDemo = IsDemoEnvironment() && IsDemoDatabase();
-        var sePayReady = IsSePayConfigured();
+        var sePayReady = await IsSePayConfiguredAsync(ct);
         return Ok(new
         {
             mode = isDemo ? "demo" : "live",
@@ -113,43 +113,32 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
         });
     }
 
-    [HttpPost("webhooks/sepay")]
-    [AllowAnonymous]
-    public async Task<IActionResult> SePayWebhook([FromBody] SePayWebhookPayload payload, CancellationToken ct)
-    {
-        var config = HttpContext.RequestServices.GetService<IConfiguration>();
-        var enabled = config?.GetValue<bool>("PaymentProviders:SePay:Enabled") ?? false;
-        var apiKey = config?["PaymentProviders:SePay:ApiKey"];
-        var expectedAccount = config?["PaymentProviders:SePay:ExpectedAccountNumber"];
-        if (!SePayConfigurationReadiness.IsReady(enabled, apiKey, expectedAccount))
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { success = false, detail = "SePay webhook is not enabled." });
-
-        var authHeader = Request.Headers.Authorization.ToString();
-        if (!SePayWebhookSecurity.VerifyApiKey(authHeader, apiKey))
-            return Unauthorized(new { success = false, detail = "Invalid SePay webhook credentials." });
-
-        try
-        {
-            var (outcome, orderId) = await financial.ProcessSePayWebhookAsync(payload, expectedAccount, ct);
-            return Ok(new { success = true, outcome, orderId });
-        }
-        catch (ArgumentOutOfRangeException ex) { return BadRequest(new { success = false, detail = ex.Message }); }
-        catch (InvalidOperationException ex) { return Conflict(new { success = false, detail = ex.Message }); }
-    }
-
     private async Task<bool> IsReceivingAccountReadyAsync(CancellationToken ct)
     {
         var expected = HttpContext.RequestServices.GetService<IConfiguration>()?["PaymentProviders:SePay:ExpectedAccountNumber"];
         return SePayConfigurationReadiness.MatchesReceivingAccount(await queries.GetBankAccountAsync(ct), expected);
     }
 
-    private bool IsSePayConfigured()
+    private async Task<bool> IsSePayConfiguredAsync(CancellationToken ct)
     {
-        var config = HttpContext.RequestServices.GetService<IConfiguration>();
-        return SePayConfigurationReadiness.IsReady(
-            config?.GetValue<bool>("PaymentProviders:SePay:Enabled") ?? false,
-            config?["PaymentProviders:SePay:ApiKey"],
-            config?["PaymentProviders:SePay:ExpectedAccountNumber"]);
+        if (!HttpContext.RequestServices.GetServices<IHostedService>().OfType<SePayPollingWorker>().Any()) return false;
+        var config = HttpContext.RequestServices.GetRequiredService<IConfiguration>();
+        var section = config.GetSection("PaymentProviders:SePay:Polling");
+        if (!section.GetValue<bool>("Enabled") || string.IsNullOrWhiteSpace(section["ApiToken"]) ||
+            string.IsNullOrWhiteSpace(config["PaymentProviders:SePay:ExpectedAccountNumber"]) ||
+            !Guid.TryParse(section["BankAccountId"], out var accountId) || accountId == Guid.Empty ||
+            !DateTimeOffset.TryParse(section["StartFrom"], out var start) ||
+            start > DateTimeOffset.UtcNow) return false;
+        try
+        {
+            var db = HttpContext.RequestServices.GetRequiredService<StudyAI.Data.StudyAIDbContext>();
+            var state = await new SePayPollingStateStore(db).LoadAsync(accountId, start, ct);
+            return state.LastError is null && state.LastSuccessAt is { } success &&
+                success <= DateTimeOffset.UtcNow &&
+                await IsReceivingAccountReadyAsync(ct);
+        }
+        catch (InvalidOperationException) { return false; }
+        catch (System.Text.Json.JsonException) { return false; }
     }
 
     [HttpPost("withdrawals")]
@@ -249,25 +238,24 @@ public sealed class PaymentsController(IPaymentsQueryService queries, FinancialS
 
     [HttpGet("admin/provider-status")]
     [Authorize(Roles = "admin")]
-    public IActionResult AdminProviderStatus()
+    public async Task<IActionResult> AdminProviderStatus(CancellationToken ct)
     {
-        var config = HttpContext.RequestServices.GetService<IConfiguration>();
-        var sePayEnabled = config?.GetValue<bool>("PaymentProviders:SePay:Enabled") ?? false;
-        var hasKey = !string.IsNullOrWhiteSpace(config?["PaymentProviders:SePay:ApiKey"]);
-        var acc = config?["PaymentProviders:SePay:ExpectedAccountNumber"];
-        var hasExpectedAccount = !string.IsNullOrWhiteSpace(acc);
-        var sePayReady = SePayConfigurationReadiness.IsReady(sePayEnabled, config?["PaymentProviders:SePay:ApiKey"], acc);
-        var maskedAcc = string.IsNullOrWhiteSpace(acc) || acc.Length <= 4 ? (acc ?? "") : $"{new string('*', acc.Length - 4)}{acc[^4..]}";
-        return Ok(new
+        var config = HttpContext.RequestServices.GetRequiredService<IConfiguration>();
+        var polling = config.GetSection("PaymentProviders:SePay:Polling");
+        var account = config["PaymentProviders:SePay:ExpectedAccountNumber"];
+        var ready = await IsSePayConfiguredAsync(ct);
+        SePayPollingState? state = null;
+        if (Guid.TryParse(polling["BankAccountId"], out var id) && DateTimeOffset.TryParse(polling["StartFrom"], out var start))
         {
-            provider = sePayReady ? "sepay" : "vietqr_instruction_only",
-            sePayEnabled,
-            webhookConfigured = hasKey && hasExpectedAccount,
-            expectedAccountConfigured = hasExpectedAccount,
-            expectedAccountMasked = maskedAcc,
-            liveTopUpConfirmation = sePayReady,
-            livePayoutEnabled = false
-        });
+            try { state = await new SePayPollingStateStore(HttpContext.RequestServices.GetRequiredService<StudyAI.Data.StudyAIDbContext>()).LoadAsync(id, start, ct); }
+            catch (InvalidOperationException) { }
+            catch (System.Text.Json.JsonException) { }
+        }
+        var masked = string.IsNullOrWhiteSpace(account) || account.Length <= 4 ? "" : $"{new string('*', account.Length - 4)}{account[^4..]}";
+        return Ok(new { provider = "sepay_polling", pollingEnabled = polling.GetValue<bool>("Enabled"),
+            tokenConfigured = !string.IsNullOrWhiteSpace(polling["ApiToken"]), expectedAccountMasked = masked,
+            liveTopUpConfirmation = ready, livePayoutEnabled = false, lastSuccessAt = state?.LastSuccessAt,
+            lastError = state?.LastError, nextRequestAt = state?.NextRequestAt });
     }
 
     [HttpGet("admin/bank-account")]

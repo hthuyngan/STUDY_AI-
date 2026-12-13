@@ -1,28 +1,30 @@
-# SePay LIVE local polling — investigation checkpoint
+# SePay LIVE polling on Local
 
-## Latest implementation update
+## Implementation state
 
-The requested architecture is now LIVE API polling only. Webhook and CLI removal is pending until the replacement has been implemented and verified. A dormant API v2 transport and strict page parser have been added; no background worker calls them yet. The transport sends the token in the Bearer header, validates pagination and exposes HTTP 429 retry delay. Four targeted `SePayV2TransactionTests` passed, including the new transport and page tests. These tests do not call SePay or a database.
+The application has one SePay payment-confirmation path: the registered `SePayPollingWorker` calls the read-only SePay v2 Transactions API every 30 seconds. It reads only while pending, unexpired/eligible, or reconciliation-required orders exist, except for one initial connectivity check and recovery after an incomplete or failed sweep. A durable `SystemSettings` checkpoint stores the configured bank account, start time, transaction cursor, in-progress marker, last success, next permitted request time, and last basic error. No API token is persisted in SQL or emitted in logs.
 
-**LIVE remains not ready.** The durable cursor, retry budget, catch-up, worker registration, Admin status, webhook removal and isolated SQL financial tests are still outstanding. Do not enter a LIVE token or enable payment processing yet. Existing local artifacts and the main database were not modified.
+Each transaction is checked against the selected SePay bank account, receiving account number, incoming direction, integer VND amount, ISO-8601 transaction time, payment reference, amount due, and order validity window before existing wallet/payment settlement runs. `FinancialService` transaction/idempotency logic protects Wallet and Ledger from duplicate credits. The cursor advances only after every page in a sweep completes. A persisted in-progress marker forces the same cursor to be replayed after process termination. HTTP 429 honors `Retry-After`; requests are spaced by at least one second. No daily-quota engine is used.
 
-Status: **PARTIALLY IMPLEMENTED; LIVE NOT READY**. A v2 transaction validator and a settlement entry point are present but no poller invokes them. The intended transport is SePay API v2 polling from the local backend. The previous public-hosting, Cloudflare Tunnel and CLI plan is superseded. The existing webhook remains in source.
+The public SePay webhook route and webhook-specific authentication/settlement code have been removed. No SePay CLI or forwarding proxy is part of the application. Admin sees polling enabled/connection readiness, masked receiving account, last successful sync, and a basic sync error; transaction history remains in the existing payment-order screens.
 
-## Verified facts
+Targeted SQL acceptance: the owned, guarded `StudyAIDb_Clean_{GUID}` test checks a failed second page after the first page already credited a wallet, then restarts from page one and verifies one wallet ledger entry and confirmed order. No API call to SePay LIVE or real transfer was made. `StudyAIDb` was not used.
 
-- SePay documents `GET https://userapi.sepay.vn/v2/transactions` with Bearer authentication. Transactions have UUIDs; `since_id` must be used with ascending transaction-date sorting and all pages must be read before advancing the cursor. `timestamp_format=iso8601` provides Asia/Ho_Chi_Minh offsets. [Transaction API](https://developer.sepay.vn/vi/sepay-api/v2/giao-dich/danh-sach)
-- SePay documents a maximum of three requests per second per IP and HTTP 429 with `Retry-After`. The account's plan-specific allowance and fees remain unknown; this limit alone does not establish the permitted polling frequency. [Authentication and rate limits](https://developer.sepay.vn/vi/sepay-api/v2/xac-thuc)
-- The Sandbox API uses a separate token and endpoint. The API token creation guide currently says API tokens have full permissions; treat the LIVE token as highly privileged. [Create API token](https://developer.sepay.vn/vi/sepay-api/v2/tao-api-token)
-- Commit `544febb6` previously implemented SEVQR references and receiving-account checks, with isolated SQL lifecycle and targeted unit tests recorded in `PROGRESS.md`. That does not implement polling or verify LIVE.
+## Local LIVE setup
 
-## Financial gaps to resolve before enabling LIVE
+Create a LIVE API token in SePay under **Cấu hình Công ty → API Access → Thêm API**. Treat it as a full-access credential. Keep it out of source, appsettings, SQL, screenshots, and chat. In a PowerShell window, store it only for the current session using hidden input, then run the API from that same window:
 
-1. The webhook currently identifies transactions by numeric webhook ID, while v2 transaction IDs are UUIDs. Cross-channel duplicate handling needs a verified shared identity or a conservative reconciliation design; do not hash or cast UUIDs into webhook IDs.
-2. `FinancialService.EvaluateExpiry` evaluates the current processing time. After downtime, an otherwise valid transfer made before expiry can be classified as late; the verified bank transaction timestamp, cancellation state and order creation/expiry boundaries need explicit handling and tests.
-3. A durable cursor must survive restart, advance only after every page and settlement is safely handled, and recover from pagination failures and 429s without losing or double-crediting transactions. Confirm how SePay's ordering and late-arriving bank events interact before relying on a cursor alone.
-4. Enforce a configured rate and plan budget, with no LIVE API calls until the account's limits are verified. Restrict automatic processing to the configured account and validate provider fields, amount, transfer reference and environment. Record exceptions for admin reconciliation.
-5. Test duplicate delivery, overlapping webhook/polling, concurrency, failures, restart/catch-up, late and early transfers, wrong account/reference/amount, and wallet/ledger consistency against an owned `StudyAIDb_Clean_{GUID}` SQL database. Keep the production database untouched.
+```powershell
+$secureToken = Read-Host 'SePay LIVE API Token' -AsSecureString
+$tokenPtr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureToken)
+try { $env:PaymentProviders__SePay__Polling__ApiToken = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($tokenPtr) }
+finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($tokenPtr) }
+$env:PaymentProviders__SePay__Polling__Enabled = 'true'
+dotnet run --project D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj
+```
 
-## Token setup
+Set these non-secret settings in the local process environment or ignored local configuration: `PaymentProviders__SePay__ExpectedAccountNumber`, `PaymentProviders__SePay__Polling__BankAccountId` (SePay bank account UUID), and `PaymentProviders__SePay__Polling__StartFrom` (ISO-8601 offset timestamp before the earliest order to reconcile). Verify the Admin payment page reports a successful sync and the masked destination account matches the bank before accepting a real transfer. On first run, the API checks connectivity even if no orders are pending. Thereafter, failed sweeps keep retrying; normal idle polling stops until an eligible order appears.
 
-When implementation is ready, create a separate LIVE token on SePay under **Cấu hình Công ty → API Access → + Thêm API**, using the official guide above. Do not paste the token into chat or commit it. Secure local entry and storage have not yet been implemented; do not configure or activate it for AITutor yet. Revoke any key previously disclosed in chat.
+## Limits
+
+SePay's API token is account-wide privileged. A first successful connectivity poll proves token and selected account access at that moment, not continuous bank availability or plan-specific quota. The client observes the documented 3 requests/second cap and `Retry-After`; actual plan limits remain the account owner's responsibility. The app remains Local-only; the API must be running and connected to the Internet for automatic confirmation. Outstanding local orders are recovered after restart from the configured `StartFrom` and durable cursor.

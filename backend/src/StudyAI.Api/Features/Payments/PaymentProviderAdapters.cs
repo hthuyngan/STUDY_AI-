@@ -4,9 +4,6 @@ namespace StudyAI.Features.Payments;
 
 public static class SePayConfigurationReadiness
 {
-    public static bool IsReady(bool enabled, string? apiKey, string? expectedAccountNumber) =>
-        enabled && !string.IsNullOrWhiteSpace(apiKey) && !string.IsNullOrWhiteSpace(expectedAccountNumber);
-
     public static bool MatchesReceivingAccount(BankAccountConfig? bank, string? expectedAccountNumber) =>
         bank is { IsActive: true } && !string.IsNullOrWhiteSpace(expectedAccountNumber) &&
         string.Equals(bank.AccountNumber?.Trim(), expectedAccountNumber.Trim(), StringComparison.OrdinalIgnoreCase);
@@ -72,52 +69,20 @@ public static class PaymentProviderAdapterFactory
         order.PaymentSnapshot == "{\"mode\":\"demo\"}" ? Demo : Live;
 }
 
-public sealed record SePayWebhookPayload(
-    long Id,
-    string Gateway,
-    string TransactionDate,
-    string AccountNumber,
-    string? SubAccount,
-    string? Code,
-    string Content,
-    string TransferType,
-    decimal TransferAmount,
-    decimal Accumulated,
-    string? ReferenceCode,
-    string? Description);
-
-public static class SePayWebhookSecurity
+public static class SePayTransferReference
 {
-    public static bool VerifyApiKey(string? authorizationHeader, string? configuredApiKey)
+    public static string? Extract(string? content, string? code)
     {
-        if (string.IsNullOrWhiteSpace(authorizationHeader) || string.IsNullOrWhiteSpace(configuredApiKey))
-            return false;
-
-        const string prefix = "Apikey ";
-        if (!authorizationHeader.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            return false;
-
-        var provided = authorizationHeader[prefix.Length..].Trim();
-        var expected = configuredApiKey.Trim();
-        var providedBytes = System.Text.Encoding.UTF8.GetBytes(provided);
-        var expectedBytes = System.Text.Encoding.UTF8.GetBytes(expected);
-        return providedBytes.Length == expectedBytes.Length &&
-               System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(providedBytes, expectedBytes);
-    }
-
-    public static string? ExtractTransferReference(SePayWebhookPayload payload)
-    {
-        // SePay may populate Code independently of the complete transfer content.
-        // Prefer the full new reference, while retaining support for existing ST orders.
-        var text = $"{payload.Content} {payload.Description}".ToUpperInvariant();
+        var text = (content ?? "").ToUpperInvariant();
         var newReference = System.Text.RegularExpressions.Regex.Match(text, @"(?<![A-Z0-9])(SEVQRST[A-Z0-9]{10,20})(?![A-Z0-9])");
         if (newReference.Success) return newReference.Groups[1].Value;
-        if (!string.IsNullOrWhiteSpace(payload.Code))
+        if (!string.IsNullOrWhiteSpace(code))
         {
-            var code = new string(payload.Code.Trim().Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
-            if (System.Text.RegularExpressions.Regex.IsMatch(code, @"^(?:SEVQR)?ST[A-Z0-9]{10,20}$")) return code;
+            var normalized = new string(code.Trim().Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
+            if (System.Text.RegularExpressions.Regex.IsMatch(normalized, @"^(?:SEVQR)?ST[A-Z0-9]{10,20}$"))
+                return normalized.StartsWith("SEVQR", StringComparison.Ordinal) ? normalized : $"SEVQR{normalized}";
         }
         var match = System.Text.RegularExpressions.Regex.Match(text, @"(?<![A-Z0-9])(ST[A-Z0-9]{10,20})(?![A-Z0-9])");
-        return match.Success ? match.Groups[1].Value : null;
+        return match.Success ? $"SEVQR{match.Groups[1].Value}" : null;
     }
 }

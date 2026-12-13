@@ -6,6 +6,7 @@ import { authenticatedFetch } from './auth'
 type Order = { id: string; userId: string; purpose: string; amountVnd: number; planIdSnapshot?: string | null; transferReference: string; status: string; expiresAt: string; createdAt: string; bankTransactionReference?: string | null; lateTransferReference?: string | null; lateTransferAmountVnd?: number | null; lateTransferEvidence?: string | null; lateTransferResolution?: string | null }
 type Page = { items: Order[]; total: number; page: number; pageSize: number }
 type Audit = { id: number; actorId: string; action: string; entityId: string; detail?: string | null; createdAt: string }
+type ProviderStatus = { pollingEnabled: boolean; liveTopUpConfirmation: boolean; lastSuccessAt?: string | null; lastError?: string | null; nextRequestAt?: string | null; expectedAccountMasked?: string }
 const money = (n: number) => `${new Intl.NumberFormat('vi-VN').format(n)} ₫`
 const date = (value: string) => new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))
 
@@ -20,6 +21,7 @@ export default function PaymentsManagement() {
   const [late, setLate] = useState<Order[]>([])
   const [audit, setAudit] = useState<Audit[]>([])
   const [reconciliation, setReconciliation] = useState<unknown>(null)
+  const [provider, setProvider] = useState<ProviderStatus | null>(null)
   const [status, setStatus] = useState('')
   const [search, setSearch] = useState('')
   const [pageNumber, setPageNumber] = useState(1)
@@ -34,15 +36,17 @@ export default function PaymentsManagement() {
       const query = new URLSearchParams({ page: String(pageNumber), pageSize: '25' })
       if (status) query.set('status', status)
       if (search.trim()) query.set('q', search.trim())
-      const [orders, lateOrders, logs, check, all, pending, confirmed, rejected] = await Promise.all([
+      const [orders, lateOrders, logs, check, all, pending, confirmed, rejected, providerStatus] = await Promise.all([
         api<Page>(`payments/admin/orders?${query}`), api<Order[]>('payments/admin/late-transfers'),
         api<Audit[]>('payments/admin/audit'), api<unknown>('payments/admin/reconciliation'),
         api<Page>('payments/admin/orders?page=1&pageSize=1'),
         api<Page>('payments/admin/orders?status=awaiting_verification&page=1&pageSize=1'),
         api<Page>('payments/admin/orders?status=confirmed&page=1&pageSize=1'),
         api<Page>('payments/admin/orders?status=rejected&page=1&pageSize=1'),
+        api<ProviderStatus>('payments/admin/provider-status'),
       ])
       setPage(orders); setLate(lateOrders); setAudit(logs); setReconciliation(check)
+      setProvider(providerStatus)
       setSummary({total:all.total,pending:pending.total,confirmed:confirmed.total,rejected:rejected.total})
     } catch (reason) { setError(reason instanceof Error ? reason.message : 'Không tải được dữ liệu tài chính.') }
     finally { setLoading(false) }
@@ -62,6 +66,7 @@ export default function PaymentsManagement() {
       <div className="um-paging"><span>{page?.total ?? 0} đơn · trang {pageNumber}</span><div><button disabled={pageNumber <= 1 || loading} onClick={() => setPageNumber(p => p - 1)}>Trước</button><button disabled={!page || pageNumber * page.pageSize >= page.total || loading} onClick={() => setPageNumber(p => p + 1)}>Tiếp</button></div></div>
     </section>}
     {tab==='late'&&<section className="panel"><h2>Lịch sử nạp VietQR</h2><p>Chuyển khoản trễ được hiển thị để tra cứu. Xác nhận tiền cần tích hợp provider và không thể thực hiện thủ công tại đây.</p><div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Đơn</th><th>Người dùng</th><th>Đơn dự kiến</th><th>Trạng thái</th><th>Chứng từ đã ghi nhận</th></tr></thead><tbody>{!late.length && <tr><td colSpan={5}>Không có giao dịch cần tra cứu.</td></tr>}{late.map(item => <tr key={item.id}><td>{item.id}</td><td>{item.userId}</td><td>{money(item.amountVnd)}</td><td>{item.lateTransferResolution || item.status}</td><td>{item.lateTransferReference ? `${item.lateTransferReference} · ${money(item.lateTransferAmountVnd ?? 0)} · ${item.lateTransferEvidence || 'Không có ghi chú'}` : 'Chưa có'}</td></tr>)}</tbody></table></div></section>}
+    {tab==='overview'&&<section className="panel"><h2>Đồng bộ SePay</h2><p>{provider?.liveTopUpConfirmation ? 'Đang hoạt động' : provider?.pollingEnabled ? 'Chưa sẵn sàng' : 'Đang tắt'}</p><p>Lần đồng bộ thành công: {provider?.lastSuccessAt ? date(provider.lastSuccessAt) : 'Chưa có'}</p>{provider?.lastError && <p role="alert">Đồng bộ gặp lỗi: {provider.lastError}</p>}</section>}
     {tab==='overview'&&<section className="panel"><h2>Đối chiếu số dư ví</h2><p>Kết quả do API đối chiếu trả về; màn hình chỉ đọc.</p><pre className="finance-json">{JSON.stringify(reconciliation, null, 2)}</pre></section>}
     {tab==='audit'&&<section className="panel"><h2>Nhật ký tài chính</h2><div className="cm-table-wrap"><table className="cm-table"><thead><tr><th>Thời gian</th><th>Actor</th><th>Thao tác</th><th>Đối tượng</th><th>Chi tiết</th></tr></thead><tbody>{!audit.length && <tr><td colSpan={5}>Chưa có bản ghi.</td></tr>}{audit.map(row => <tr key={row.id}><td>{date(row.createdAt)}</td><td>{row.actorId}</td><td>{row.action}</td><td>{row.entityId}</td><td>{row.detail || '—'}</td></tr>)}</tbody></table></div></section>}
   </div>

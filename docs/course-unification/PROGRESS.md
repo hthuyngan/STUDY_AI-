@@ -1,8 +1,16 @@
 # Course unification and payment integration progress
 
-Updated: 2026-12-13 (Asia/Bangkok).
+Updated: 2026-12-14 (Asia/Bangkok).
 Branch: `feature/unified-course-content-management` (existing branch; no new worktree).
 Owner: Codex Local as the single writer per repository `AGENTS.md`.
+
+## SePay Local Polling — 2026-12-14
+
+- Replaced the active SePay webhook settlement path with one Local API Polling worker. It checks every 30 seconds, does a one-time initial connectivity check, idles when no eligible unpaid/reconciliation orders exist, spaces API calls, honors HTTP 429 `Retry-After`, and uses a durable `SystemSettings` cursor/in-progress checkpoint so interrupted sweeps replay safely.
+- Polling uses the existing `PaymentOrder`/Wallet/Ledger transaction settlement path. It checks bank account UUID/number, incoming direction, SEVQR/legacy ST payment reference, amount, timestamp and order window. Duplicate provider transaction IDs do not create a second wallet entry; amount mismatch and additional transfers are retained for reconciliation. Invalid/future-dated transactions hold the cursor for retry.
+- Removed the SePay webhook API route, webhook-specific settlement/authentication code and webhook status UI. No SePay CLI/proxy is part of the application; historical financial records are unchanged.
+- Targeted verification: payment adapter/transaction unit selection **11/11 PASS**; polling recovery plus financial lifecycle SQL selection **2/2 PASS** on the fixture-owned isolated `StudyAIDb_Clean_{GUID}`. The SQL test exercised interrupted page replay without a duplicate ledger credit and on-time/duplicate/mismatch/late settlement. `StudyAIDb` was not used.
+- LIVE operation is **not yet operationally verified**: no LIVE API token was entered by the user in this run, no request was sent to SePay LIVE, and no real transfer occurred. The app must show a successful sync and the receiving account must match before accepting a transfer. See [`SEPAY_LOCAL_POLLING_CHECKPOINT.md`](SEPAY_LOCAL_POLLING_CHECKPOINT.md) for local token entry.
 
 ## Local final acceptance — 2026-12-13
 

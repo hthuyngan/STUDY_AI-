@@ -433,7 +433,6 @@ public class ControllerRouteDiscoveryTests
             "GET api/v1/student/courses/enrolled",
             "GET api/v1/student/courses/{param}/grades",
             "GET api/v1/student/courses/{param}/workspace",
-            "POST api/v1/payments/webhooks/sepay",
             "GET api/v1/payments/admin/withdrawals",
             "GET api/v1/payments/admin/provider-status",
             "GET api/v1/content/courses",

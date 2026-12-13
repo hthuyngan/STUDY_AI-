@@ -10,6 +10,32 @@ namespace StudyAI.UnitTests;
 public sealed class SePayV2TransactionTests
 {
     [Fact]
+    public async Task PollingCheckpointSurvivesContextRestartAndRejectsChangedAccount()
+    {
+        var options = new DbContextOptionsBuilder<StudyAIDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        var account = Guid.NewGuid();
+        var start = DateTimeOffset.Parse("2026-01-01T00:00:00Z");
+        var cursor = Guid.NewGuid();
+        await using (var db = new StudyAIDbContext(options))
+        {
+            var store = new SePayPollingStateStore(db);
+            var state = await store.LoadAsync(account, start, default);
+            state.Cursor = cursor;
+            state.SweepInProgress = true;
+            await store.SaveAsync(state, default);
+        }
+        await using (var db = new StudyAIDbContext(options))
+        {
+            var store = new SePayPollingStateStore(db);
+            var restored = await store.LoadAsync(account, start, default);
+            Assert.Equal(cursor, restored.Cursor);
+            Assert.True(restored.SweepInProgress);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => store.LoadAsync(Guid.NewGuid(), start, default));
+        }
+    }
+
+    [Fact]
     public async Task PollingTransportUsesBearerAndRespectsRateLimitResponse()
     {
         var handler = new RecordingSePayHandler();
@@ -80,7 +106,7 @@ public sealed class SePayV2TransactionTests
     }
 
     [Fact]
-    public async Task V2TimelyTransferAfterExpiryCreditsOnceAcrossProviderChannels()
+    public async Task V2TimelyTransferAfterExpiryCreditsOnceAcrossPollingRetries()
     {
         var options = new DbContextOptionsBuilder<StudyAIDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
@@ -101,9 +127,7 @@ public sealed class SePayV2TransactionTests
             transaction with { TransactionDate = now.AddHours(1).ToString("o") }, accountId, "00123", default)).Outcome);
         Assert.Equal("confirmed", (await service.ProcessSePayV2Async(transaction, accountId, "00123", default)).Outcome);
         Assert.Equal("duplicate_ignored", (await service.ProcessSePayV2Async(transaction, accountId, "00123", default)).Outcome);
-        var webhook = new SePayWebhookPayload(10, "VietinBank", "", "00123", null, null,
-            reference, "in", 50000, 0, "FT123", null);
-        Assert.Equal("already_confirmed", (await service.ProcessSePayWebhookAsync(webhook, "00123", default)).Outcome);
+        Assert.Equal("already_confirmed", (await service.ProcessSePayV2Async(transaction with { Id = Guid.NewGuid() }, accountId, "00123", default)).Outcome);
         Assert.Equal(50000, (await db.Wallets.SingleAsync()).BalanceVnd);
         Assert.Single(await db.WalletTransactions.ToListAsync());
     }

@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace StudyAI.Features.Payments;
 
-/// <summary>A transaction returned by SePay API v2. This is not a webhook DTO: its ID is a UUID.</summary>
+/// <summary>A bank transaction returned by the SePay API v2.</summary>
 public sealed record SePayV2Transaction(
     [property: JsonPropertyName("id")] Guid Id,
     [property: JsonPropertyName("transaction_date")] string? TransactionDate,
