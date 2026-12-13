@@ -131,4 +131,83 @@ public sealed class SePayV2TransactionTests
         Assert.Equal(50000, (await db.Wallets.SingleAsync()).BalanceVnd);
         Assert.Single(await db.WalletTransactions.ToListAsync());
     }
+
+    [Fact]
+    public void DpapiLocalConfigStore_EncryptsTokenWithoutPlaintextAndFailsClosedOnCorruption()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var tempFile = Path.Combine(Path.GetTempPath(), $"sepay-test-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new SePayLocalConfigStore(tempFile);
+            var accountId = Guid.NewGuid();
+            var secret = "live_token_super_secret_12345";
+            store.Save(new SePayRuntimeSettings(
+                Enabled: true,
+                ApiToken: secret,
+                BankAccountId: accountId,
+                ExpectedAccountNumber: "10188889999",
+                BankBin: "970415",
+                BankName: "VietinBank",
+                AccountHolder: "NGUYEN VAN A",
+                StartFrom: DateTimeOffset.UtcNow.AddMinutes(-5),
+                TokenDecryptionFailed: false,
+                UpdatedAt: DateTimeOffset.UtcNow));
+
+            var raw = File.ReadAllText(tempFile);
+            Assert.DoesNotContain(secret, raw, StringComparison.Ordinal);
+
+            var loaded = store.Load();
+            Assert.True(loaded.Enabled);
+            Assert.False(loaded.TokenDecryptionFailed);
+            Assert.Equal(secret, loaded.ApiToken);
+            Assert.Equal(accountId, loaded.BankAccountId);
+            Assert.Equal("10188889999", loaded.ExpectedAccountNumber);
+
+            File.WriteAllText(tempFile, raw.Replace(secret[..4], "XXXX", StringComparison.Ordinal)
+                .Replace("\"EncryptedApiToken\": \"", "\"EncryptedApiToken\": \"corrupted_"));
+            var corrupted = store.Load();
+            Assert.True(corrupted.TokenDecryptionFailed);
+            Assert.False(corrupted.Enabled);
+            Assert.Null(corrupted.ApiToken);
+        }
+        finally
+        {
+            if (File.Exists(tempFile)) File.Delete(tempFile);
+        }
+    }
+
+    [Fact]
+    public void ParseBankAccounts_ExtractsVietinBankAccountAndIgnoresInvalidRows()
+    {
+        var id = Guid.NewGuid();
+        var json = $$"""
+            {
+              "status": "success",
+              "data": [
+                {
+                  "id": "{{id}}",
+                  "account_holder_name": "HOANG THUY NGAN",
+                  "account_number": "101800001234",
+                  "active": 1,
+                  "bank_short_name": "VietinBank",
+                  "bank_full_name": "VietinBank",
+                  "bank_bin": "970415"
+                },
+                {
+                  "id": "not-a-guid",
+                  "account_number": "999"
+                }
+              ]
+            }
+            """;
+
+        var accounts = SePayV2Client.ParseBankAccounts(json);
+        var account = Assert.Single(accounts);
+        Assert.Equal(id, account.Id);
+        Assert.Equal("101800001234", account.AccountNumber);
+        Assert.Equal("HOANG THUY NGAN", account.AccountHolderName);
+        Assert.Equal("970415", account.BankBin);
+        Assert.True(account.Active);
+    }
 }

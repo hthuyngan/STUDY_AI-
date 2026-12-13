@@ -10,20 +10,13 @@ The public SePay webhook route and webhook-specific authentication/settlement co
 
 Targeted SQL acceptance: the owned, guarded `StudyAIDb_Clean_{GUID}` test checks a failed second page after the first page already credited a wallet, then restarts from page one and verifies one wallet ledger entry and confirmed order. No API call to SePay LIVE or real transfer was made. `StudyAIDb` was not used.
 
-## Local LIVE setup
+## Local LIVE setup (Admin UI + Windows DPAPI)
 
-Create a LIVE API token in SePay under **Cấu hình Công ty → API Access → Thêm API**. Treat it as a full-access credential. Keep it out of source, appsettings, SQL, screenshots, and chat. In a PowerShell window, store it only for the current session using hidden input, then run the API from that same window:
-
-```powershell
-$secureToken = Read-Host 'SePay LIVE API Token' -AsSecureString
-$tokenPtr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureToken)
-try { $env:PaymentProviders__SePay__Polling__ApiToken = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($tokenPtr) }
-finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($tokenPtr) }
-$env:PaymentProviders__SePay__Polling__Enabled = 'true'
-dotnet run --project D:\TN\backend\src\StudyAI.Api\StudyAI.Api.csproj
-```
-
-Set these non-secret settings in the local process environment or ignored local configuration: `PaymentProviders__SePay__ExpectedAccountNumber`, `PaymentProviders__SePay__Polling__BankAccountId` (SePay bank account UUID), and `PaymentProviders__SePay__Polling__StartFrom` (ISO-8601 offset timestamp before the earliest order to reconcile). Verify the Admin payment page reports a successful sync and the masked destination account matches the bank before accepting a real transfer. On first run, the API checks connectivity even if no orders are pending. Thereafter, failed sweeps keep retrying; normal idle polling stops until an eligible order appears.
+1. Log in to SePay → **Cấu hình Công ty → API Access → Thêm API** and create a LIVE API token. Never paste or commit this token into chat, source, `appsettings*.json`, or SQL.
+2. Log in to AITutor as **Admin** (`http://localhost:5173`) → **Tài chính → Tổng quan → Kết nối SePay**.
+3. Paste the **API Token LIVE**, click **Kiểm tra kết nối**, select the linked **VietinBank** account (verify/complete account holder, account number, and bank BIN if needed), and click **Lưu và kích hoạt thanh toán**.
+4. The backend validates the token against SePay `GET /v2/bank-accounts`, encrypts the token with **Windows DPAPI (`DataProtectionScope.CurrentUser`)** into `%LocalAppData%\StudyAI\sepay-live-config.json` (with current-user file ACLs), updates `bank_account_configs`, and wakes `SePayPollingWorker` immediately. Subsequent restarts automatically load and decrypt the saved config without PowerShell environment variables.
+5. Verify **Trạng thái kết nối & Đồng bộ** shows **Thanh toán đang hoạt động** and a recent **Lần đồng bộ thành công** before accepting a real VietQR transfer. Demo payment mode is disabled in Student UI (`Dịch vụ nạp tiền chưa được kích hoạt. Vui lòng liên hệ quản trị viên.` when SePay is not ready).
 
 ## Limits
 

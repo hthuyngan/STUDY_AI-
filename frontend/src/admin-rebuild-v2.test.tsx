@@ -21,6 +21,7 @@ import SubscriptionsManagement from './SubscriptionsManagement'
 import PaymentsManagement from './PaymentsManagement'
 import AdminCoursesManagement from './AdminCoursesManagement'
 import StudentSubscriptionPage from './student/StudentSubscriptionPage'
+import StudentWalletPage from './student/StudentWalletPage'
 import StatisticsManagement from './StatisticsManagement'
 import { saveAiProvider } from './api'
 
@@ -222,5 +223,69 @@ describe('Admin V2 frontend API workflows', () => {
     await saveAiProvider('p1', { name: 'Gemini', provider: 'gemini', model: 'model-v1', enabled: true, version: 'v1' })
     const init = authMocks.authenticatedFetch.mock.calls.at(-1)?.[2] as RequestInit
     expect(JSON.parse(String(init.body))).not.toHaveProperty('apiKey')
+  })
+
+  it('allows Admin to test SePay token, select VietinBank account, and save LIVE config', async () => {
+    const accountId = '11111111-1111-1111-1111-111111111111'
+    const calls: { url: string; method: string; body?: string }[] = []
+    authMocks.authenticatedFetch.mockImplementation(async (url: string, _signal: AbortSignal, init?: RequestInit) => {
+      const method = init?.method ?? 'GET'
+      calls.push({ url, method, body: init?.body ? String(init.body) : undefined })
+      if (url.includes('sepay/test-connection')) {
+        return new Response(JSON.stringify({
+          ok: true,
+          accounts: [{ id: accountId, accountNumber: '101800001234', accountHolderName: 'HOANG THUY NGAN', bankShortName: 'VietinBank', bankFullName: 'VietinBank', bankBin: '970415', active: true }],
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      if (url.includes('sepay/config')) {
+        return new Response(JSON.stringify({
+          connected: true, pollingEnabled: true, tokenConfigured: true, liveTopUpConfirmation: true,
+          bankName: 'VietinBank', bankBin: '970415', accountHolder: 'HOANG THUY NGAN', expectedAccountMasked: '********1234',
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      const body = url.includes('admin/orders?') ? { items: [], total: 0, page: 1, pageSize: 25 }
+        : url.includes('late-transfers') || url.includes('/audit') ? []
+          : url.includes('bank-account') ? null
+            : url.includes('reconciliation') ? { count: 0, discrepancies: [] }
+              : { connected: false, pollingEnabled: false, tokenConfigured: false, liveTopUpConfirmation: false }
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    })
+
+    render(<PaymentsManagement />)
+    const tokenInput = await screen.findByLabelText(/API Token LIVE/i)
+    fireEvent.change(tokenInput, { target: { value: 'live-secret-token' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Kiểm tra kết nối' }))
+    expect(await screen.findByDisplayValue('HOANG THUY NGAN')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu và kích hoạt thanh toán' }))
+    await waitFor(() => expect(calls.some(c => c.method === 'PUT' && c.url.includes('sepay/config'))).toBe(true))
+    expect(await screen.findByText(/Thanh toán đang hoạt động/i)).toBeTruthy()
+  })
+
+  it('locks Student top-up when SePay is inactive and renders LIVE VietQR when active', async () => {
+    authMocks.authenticatedFetch.mockImplementation(async (url: string) => {
+      if (url.endsWith('/wallet')) return new Response(JSON.stringify({ id: 'w1', balanceVnd: 100000, totalDepositedVnd: 100000, totalSpentVnd: 0, currency: 'VND' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.includes('wallet/transactions')) return new Response(JSON.stringify({ items: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.endsWith('payments/orders')) return new Response(JSON.stringify([]), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.endsWith('payments/mode')) return new Response(JSON.stringify({ mode: 'live', topUpsEnabled: false, liveTopUpConfirmation: false }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      return new Response('{}', { status: 200 })
+    })
+    render(<StudentWalletPage />)
+    expect(await screen.findByText('Dịch vụ nạp tiền chưa được kích hoạt. Vui lòng liên hệ quản trị viên.')).toBeTruthy()
+    expect(screen.queryByText(/Chế độ Demo/i)).toBeNull()
+
+    cleanup()
+    authMocks.authenticatedFetch.mockImplementation(async (url: string, _signal: AbortSignal, init?: RequestInit) => {
+      if (url.endsWith('/wallet')) return new Response(JSON.stringify({ id: 'w1', balanceVnd: 100000, totalDepositedVnd: 100000, totalSpentVnd: 0, currency: 'VND' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.includes('wallet/transactions')) return new Response(JSON.stringify({ items: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.endsWith('payments/orders') && (!init?.method || init.method === 'GET')) return new Response(JSON.stringify([]), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.endsWith('payments/mode')) return new Response(JSON.stringify({ mode: 'live', topUpsEnabled: true, liveTopUpConfirmation: true }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.endsWith('payments/orders') && init?.method === 'POST') return new Response(JSON.stringify({ id: 'ord_live_1', amountVnd: 50000, status: 'pending_payment', expiresAt: '2026-12-15T00:00:00Z', transferReference: 'SEVQRST1234567890' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      if (url.includes('/vietqr')) return new Response(JSON.stringify({ orderId: 'ord_live_1', amountVnd: 50000, transferReference: 'SEVQRST1234567890', expiresAt: '2026-12-15T00:00:00Z', bankBin: '970415', accountNumber: '101800001234', accountHolder: 'HOANG THUY NGAN', qrImageUrl: 'https://img.vietqr.io/image/970415-101800001234-compact2.png', mode: 'live' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      return new Response('{}', { status: 200 })
+    })
+    render(<StudentWalletPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Tạo mã VietQR nạp tiền' }))
+    expect(await screen.findByText('Thông tin chuyển khoản VietQR')).toBeTruthy()
+    expect(screen.getAllByText('SEVQRST1234567890').length).toBeGreaterThan(0)
   })
 })

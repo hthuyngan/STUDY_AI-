@@ -57,6 +57,7 @@ builder.Services.AddScoped<FinancialService>();
 builder.Services.AddScoped<CourseFinanceService>();
 builder.Services.AddScoped<RefundService>();
 builder.Services.AddHostedService<PaymentExpiryWorker>();
+builder.Services.AddSingleton<SePayRuntimeConfigProvider>();
 builder.Services.AddHostedService<SePayPollingWorker>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
