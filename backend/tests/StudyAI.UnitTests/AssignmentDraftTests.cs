@@ -185,12 +185,16 @@ public class AssignmentDraftTests
 
         var submissionList = Assert.Single(await service.GetTeacherSubmissionsAsync("teacher", "teacher"));
         Assert.Equal("assignment", submissionList.AssignmentId);
+        Assert.Equal("course", submissionList.ClassId);
         Assert.Equal("Toán 12", submissionList.ClassName);
         var grade = Assert.Single(await service.GetGradesAsync("teacher", "teacher"));
         Assert.Equal("assignment", grade.AssignmentId);
         Assert.Equal(8, grade.Score);
-        Assert.Equal(string.Empty, grade.ClassId);
+        Assert.Equal("course", grade.ClassId);
         Assert.Equal("Toán 12", grade.ClassName);
+
+        Assert.Single(await service.GetTeacherSubmissionsAsync("teacher", "teacher", classId: "course"));
+        Assert.Single(await service.GetGradesAsync("teacher", "teacher", classId: "course"));
     }
 
     [Fact]

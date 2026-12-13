@@ -437,7 +437,7 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             .ToDictionaryAsync(c => c.Id, c => new { c.Title, c.Subject }, cancellationToken);
         if (!string.IsNullOrWhiteSpace(classId) && classId != "all")
         {
-            if (!IsAdminRole(userRole) && !classroomIds.Contains(classId))
+            if (!IsAdminRole(userRole) && !classroomIds.Contains(classId) && !courseIds.Contains(classId))
             {
                 throw new ForbiddenException("Bạn không có quyền xem bài nộp của lớp học này.");
             }
@@ -455,7 +455,9 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(classId) && classId != "all")
-            query = query.Where(s => s.Assignment!.ClassroomId == classId);
+            query = query.Where(s =>
+                (s.Assignment!.CourseId != null && s.Assignment.CourseId == classId) ||
+                (s.Assignment.CourseId == null && s.Assignment.ClassroomId == classId));
 
         if (!string.IsNullOrWhiteSpace(assignmentId) && assignmentId != "all")
         {
@@ -480,6 +482,7 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             StudentId = s.StudentId,
             StudentName = s.Student?.DisplayName ?? "Học sinh",
             StudentEmail = s.Student?.Email ?? "",
+            ClassId = s.Assignment?.CourseId ?? s.Assignment?.ClassroomId ?? "",
             ClassName = s.Assignment?.CourseId is { } courseId
                 ? (courseContexts.TryGetValue(courseId, out var course) ? course.Title : "")
                 : s.Assignment?.Classroom?.Name ?? "",
@@ -513,7 +516,7 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             .ToDictionaryAsync(c => c.Id, c => new { c.Title, c.Subject }, cancellationToken);
         if (!string.IsNullOrWhiteSpace(classId) && classId != "all")
         {
-            if (!IsAdminRole(userRole) && !classroomIds.Contains(classId))
+            if (!IsAdminRole(userRole) && !classroomIds.Contains(classId) && !courseIds.Contains(classId))
             {
                 throw new ForbiddenException("Bạn không có quyền xem bảng điểm của lớp học này.");
             }
@@ -531,7 +534,9 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(classId) && classId != "all")
-            query = query.Where(s => s.Assignment!.ClassroomId == classId);
+            query = query.Where(s =>
+                (s.Assignment!.CourseId != null && s.Assignment.CourseId == classId) ||
+                (s.Assignment.CourseId == null && s.Assignment.ClassroomId == classId));
 
         if (!string.IsNullOrWhiteSpace(assignmentId) && assignmentId != "all")
         {
@@ -551,7 +556,7 @@ public class TeacherSubmissionsService : ITeacherSubmissionsService
             StudentId = sub.StudentId,
             StudentName = sub.Student?.DisplayName ?? "Học sinh",
             StudentCode = sub.StudentId,
-            ClassId = sub.Assignment?.ClassroomId ?? "",
+            ClassId = sub.Assignment?.CourseId ?? sub.Assignment?.ClassroomId ?? "",
             ClassName = sub.Assignment?.CourseId is { } courseId
                 ? (courseContexts.TryGetValue(courseId, out var courseForName) ? courseForName.Title : "")
                 : sub.Assignment?.Classroom?.Name ?? "",

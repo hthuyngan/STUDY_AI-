@@ -9,6 +9,7 @@ public class TeacherSubmissionListItemDto
     public string StudentId { get; set; } = string.Empty;
     public string StudentName { get; set; } = string.Empty;
     public string StudentEmail { get; set; } = string.Empty;
+    public string ClassId { get; set; } = string.Empty;
     public string ClassName { get; set; } = string.Empty;
     public string SubmittedAt { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
