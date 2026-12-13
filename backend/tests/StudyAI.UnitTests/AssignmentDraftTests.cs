@@ -209,10 +209,40 @@ public class AssignmentDraftTests
 
         var service = new TeacherSubmissionsService(db, new UnusedAuditWriter(), new SystemClock(), new IdGenerator());
 
+        Assert.Empty(await new TeacherAssignmentsService(db, new UnusedAuditWriter(), new SystemClock(), new IdGenerator()).ListAssignmentsAsync("teacher", "teacher"));
         await Assert.ThrowsAsync<ForbiddenException>(() => service.GetAssignmentSubmissionsAsync("teacher", "teacher", "cross-owner-assignment"));
         await Assert.ThrowsAsync<ForbiddenException>(() => service.GradeSubmissionAsync("teacher", "teacher", "cross-owner-assignment", "submission",
             new GradeSubmissionRequestDto { Score = 8 }));
         Assert.Equal("submitted", (await db.AssignmentSubmissions.SingleAsync()).Status);
+    }
+
+    [Fact]
+    public async Task TeacherCourseListsAndMaterialManagementUsePersistedCourseOwner()
+    {
+        var options = new DbContextOptionsBuilder<StudyAIDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        await using var db = new StudyAIDbContext(options);
+        db.Users.AddRange(
+            new User { Id = "course-owner", Role = "teacher", Email = "owner@example.test" },
+            new User { Id = "stale-owner", Role = "teacher", Email = "stale@example.test" });
+        db.TeacherCourses.Add(new TeacherCourse { Id = "course", TeacherId = "course-owner", Title = "Khóa", Status = "approved" });
+        db.Assignments.Add(new Assignment { Id = "assignment", CourseId = "course", CreatedByTeacherId = "stale-owner", Title = "Bài", DueDate = DateTimeOffset.UtcNow.AddDays(1) });
+        db.TeacherExams.Add(new TeacherExam { Id = "exam", CourseId = "course", TeacherId = "stale-owner", Title = "Đề" });
+        db.ClassroomMaterials.Add(new ClassroomMaterial { Id = "material", CourseId = "course", TeacherId = "stale-owner", Title = "Tài liệu", FileName = "lesson.pdf", StoragePathOrUrl = "/internal" });
+        db.ClassroomAnnouncements.Add(new ClassroomAnnouncement { Id = "notice", CourseId = "course", TeacherId = "stale-owner", Title = "Thông báo", Body = "Nội dung" });
+        await db.SaveChangesAsync();
+
+        var assignments = new TeacherAssignmentsService(db, new UnusedAuditWriter(), new SystemClock(), new IdGenerator());
+        var workspace = new TeacherWorkspaceService(db, null!);
+        Assert.Contains(await assignments.ListAssignmentsAsync("course-owner", "teacher"), item => item.Id == "assignment");
+        Assert.Empty(await assignments.ListAssignmentsAsync("stale-owner", "teacher"));
+        Assert.Contains(await workspace.GetExamsAsync("course-owner", isAdmin: false), item => item.Id == "exam");
+        Assert.Empty(await workspace.GetExamsAsync("stale-owner", isAdmin: false));
+        Assert.Single(await workspace.GetMaterialsAsync("course-owner", isAdmin: false));
+        Assert.Empty(await workspace.GetMaterialsAsync("stale-owner", isAdmin: false));
+        Assert.Single(await workspace.GetAnnouncementsAsync("course-owner", isAdmin: false));
+        Assert.Empty(await workspace.GetAnnouncementsAsync("stale-owner", isAdmin: false));
+        await Assert.ThrowsAsync<ForbiddenException>(() => workspace.RevokeMaterialAsync("material", "stale-owner", isAdmin: false));
     }
 
     [Fact]

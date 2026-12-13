@@ -107,7 +107,9 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
     {
         var query = _db.TeacherExams.AsNoTracking().AsQueryable();
         if (!isAdmin)
-            query = query.Where(e => e.TeacherId == teacherUserId);
+            query = query.Where(e =>
+                (e.CourseId != null && _db.TeacherCourses.Any(c => c.Id == e.CourseId && c.TeacherId == teacherUserId)) ||
+                (e.CourseId == null && e.TeacherId == teacherUserId));
         if (!string.IsNullOrWhiteSpace(classroomId))
         {
             var scopeId = classroomId.Trim();
@@ -136,7 +138,9 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
 
         var query = _db.TeacherExams.AsNoTracking().AsQueryable();
         if (!isAdmin)
-            query = query.Where(e => e.TeacherId == teacherUserId);
+            query = query.Where(e =>
+                (e.CourseId != null && _db.TeacherCourses.Any(c => c.Id == e.CourseId && c.TeacherId == teacherUserId)) ||
+                (e.CourseId == null && e.TeacherId == teacherUserId));
         if (!string.IsNullOrWhiteSpace(classroomId) && classroomId != "all")
         {
             var scopeId = classroomId.Trim();
@@ -322,7 +326,9 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
     {
         var query = _db.ClassroomMaterials.AsNoTracking().AsQueryable();
         if (!isAdmin)
-            query = query.Where(m => m.TeacherId == teacherUserId);
+            query = query.Where(m =>
+                (m.CourseId != null && _db.TeacherCourses.Any(c => c.Id == m.CourseId && c.TeacherId == teacherUserId)) ||
+                (m.CourseId == null && m.TeacherId == teacherUserId));
         if (!string.IsNullOrWhiteSpace(classroomId))
             query = query.Where(m => m.ClassroomId == classroomId.Trim());
         if (!string.IsNullOrWhiteSpace(courseId))
@@ -455,10 +461,14 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         var entity = await _db.ClassroomMaterials.AsNoTracking().FirstOrDefaultAsync(m => m.Id == materialId, ct)
             ?? throw new NotFoundException("Không tìm thấy tài liệu lớp học.");
 
-        if (entity.IsRevoked && !isAdmin && entity.TeacherId != userId)
+        var isCourseOwner = entity.CourseId != null && await _db.TeacherCourses.AsNoTracking()
+            .AnyAsync(c => c.Id == entity.CourseId && c.TeacherId == userId, ct);
+        var isOwner = isAdmin || (entity.CourseId != null ? isCourseOwner : entity.TeacherId == userId);
+
+        if (entity.IsRevoked && !isOwner)
             throw new ForbiddenException("Tài liệu đã bị thu hồi.");
 
-        if (!isAdmin && entity.TeacherId != userId)
+        if (!isOwner)
         {
             var isEnrolled = entity.CourseId != null
                 ? await _db.CourseEnrollments.AsNoTracking().AnyAsync(e => e.CourseId == entity.CourseId && e.StudentId == userId && (e.Status == "active" || e.Status == "settled"), ct)
@@ -491,7 +501,10 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
     {
         var entity = await _db.ClassroomMaterials.FirstOrDefaultAsync(m => m.Id == materialId, ct)
             ?? throw new NotFoundException("Không tìm thấy tài liệu lớp học.");
-        if (!isAdmin && entity.TeacherId != teacherUserId)
+        var canManage = isAdmin || (entity.CourseId != null
+            ? await _db.TeacherCourses.AnyAsync(c => c.Id == entity.CourseId && c.TeacherId == teacherUserId, ct)
+            : entity.TeacherId == teacherUserId);
+        if (!canManage)
             throw new ForbiddenException("Bạn không có quyền thu hồi tài liệu của lớp khác.");
 
         entity.IsRevoked = true;
@@ -503,7 +516,9 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
     {
         var query = _db.ClassroomAnnouncements.AsNoTracking().AsQueryable();
         if (!isAdmin)
-            query = query.Where(a => a.TeacherId == teacherUserId);
+            query = query.Where(a =>
+                (a.CourseId != null && _db.TeacherCourses.Any(c => c.Id == a.CourseId && c.TeacherId == teacherUserId)) ||
+                (a.CourseId == null && a.TeacherId == teacherUserId));
         if (!string.IsNullOrWhiteSpace(classroomId))
             query = query.Where(a => a.ClassroomId == classroomId.Trim());
         if (!string.IsNullOrWhiteSpace(courseId))

@@ -28,12 +28,13 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
         string.Equals(userRole, "teacher", StringComparison.OrdinalIgnoreCase) ||
         string.Equals(userRole, "admin", StringComparison.OrdinalIgnoreCase);
 
-    private IQueryable<Assignment> BuildAssignmentsQuery(
+    private async Task<IQueryable<Assignment>> BuildAssignmentsQuery(
         string userId,
         string userRole,
         string? classroomId,
         string? status,
-        string? search)
+        string? search,
+        CancellationToken cancellationToken)
     {
         var query = _db.Assignments.AsNoTracking().AsQueryable();
 
@@ -65,9 +66,11 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
         }
         else if (IsTeacherRole(userRole))
         {
-            query = query.Where(a => a.CreatedByTeacherId == userId ||
-                (a.Classroom != null && a.Classroom.TeacherId == userId) ||
-                (a.CourseId != null && _db.TeacherCourses.Any(c => c.Id == a.CourseId && c.TeacherId == userId)));
+            var ownedCourseIds = await _db.TeacherCourses.AsNoTracking()
+                .Where(c => c.TeacherId == userId).Select(c => c.Id).ToListAsync(cancellationToken);
+            query = query.Where(a =>
+                (a.CourseId != null && ownedCourseIds.Contains(a.CourseId)) ||
+                (a.CourseId == null && (a.CreatedByTeacherId == userId || (a.Classroom != null && a.Classroom.TeacherId == userId))));
         }
         else
         {
@@ -136,7 +139,7 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
     {
         if (string.IsNullOrEmpty(userId)) throw new UnauthorizedException();
 
-        var query = BuildAssignmentsQuery(userId, userRole, classroomId, null, null)
+        var query = (await BuildAssignmentsQuery(userId, userRole, classroomId, null, null, cancellationToken))
             .OrderByDescending(a => a.CreatedAt)
             .ThenBy(a => a.Id);
 
@@ -159,7 +162,7 @@ public class TeacherAssignmentsService : ITeacherAssignmentsService
         var safePage = Math.Max(1, page);
         var safePageSize = Math.Clamp(pageSize, 1, 100);
 
-        var baseQuery = BuildAssignmentsQuery(userId, userRole, classroomId, status, search);
+        var baseQuery = await BuildAssignmentsQuery(userId, userRole, classroomId, status, search, cancellationToken);
         var total = await baseQuery.CountAsync(cancellationToken);
         var pagedQuery = baseQuery
             .OrderByDescending(a => a.CreatedAt)

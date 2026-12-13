@@ -328,6 +328,8 @@ public class AssessmentTemplateSeparationTests
             SourceAssessmentId = tCur.Id, Title = "Đề có owner cũ", Status = "draft"
         });
         await db.SaveChangesAsync();
+        Assert.Contains(await teacherSvc.GetExamsAsync("t_1", isAdmin: false), e => e.Id == "stale-owner-exam");
+        Assert.Empty(await teacherSvc.GetExamsAsync("t_other", isAdmin: false));
         await Assert.ThrowsAsync<ForbiddenException>(() => teacherSvc.UpdateExamStatusAsync(
             "stale-owner-exam", new UpdateTeacherExamStatusRequestDto { Status = "published" }, "t_other", isAdmin: false));
         await Assert.ThrowsAsync<ForbiddenException>(() => teacherSvc.CreateExamAsync(new CreateTeacherExamRequestDto
