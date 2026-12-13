@@ -127,6 +127,28 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(screen.getByText('Hình học không gian')).toBeTruthy()
   })
 
+  it('Student can retry a failed Course grade request without reloading course enrollment', async () => {
+    let gradeRequests = 0
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/student/courses') return { items: [] }
+      if (url === '/api/v1/wallet') return { balanceVnd: 0 }
+      if (url === '/api/v1/student/courses/enrolled') return { items: [{ enrollmentId: 'enr-1', courseId: 'course-1', title: 'Toán nâng cao', description: '', subject: 'Toán', grade: '12', tuitionVnd: 0, status: 'active', enrolledAt: '2026-12-01T00:00:00Z' }] }
+      if (url === '/api/v1/student/courses/course-1/grades') {
+        gradeRequests++
+        if (gradeRequests === 1) throw new Error('Tạm thời chưa tải được bảng điểm')
+        return { items: [{ assignmentId: 'assignment-1', assignmentTitle: 'Bài tập chương 1', score: 8, maxScore: 10 }] }
+      }
+      return {}
+    })
+    render(<StudentCoursesPage initialTab="mine" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Bảng điểm' }))
+    await screen.findByText('Tạm thời chưa tải được bảng điểm')
+    fireEvent.click(screen.getByRole('button', { name: 'Tải lại bảng điểm' }))
+    await screen.findByText('Bài tập chương 1:')
+    expect(gradeRequests).toBe(2)
+    expect(contentMocks.contentRequest).toHaveBeenCalledTimes(5)
+  })
+
   it('Student course workspace opens the selected exam with its Course context', async () => {
     const openExams = vi.fn()
     contentMocks.contentRequest.mockImplementation(async (url: string) => {

@@ -342,3 +342,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 
 - Added accessible client-side Course catalog search over API-returned title, description, subject and teacher fields, with a match count and a clear recovery action when nothing matches. Search adapts to narrow screens and does not alter enrollment or API filtering.
 - Verification: relevant Course/teacher `pagination.test.tsx` regression PASS (14/14), frontend typecheck and targeted ESLint PASS. No API or database behavior changed.
+
+## Student Course grade retry state — 2026-12-13
+
+- Course grade failures now stay within the affected course card and offer a retry for the grade request itself. Retrying no longer reports a course-list reload as the recovery action and does not re-fetch the enrollment list.
+- Verification: relevant Course/teacher `pagination.test.tsx` regression PASS (15/15), frontend typecheck and targeted ESLint PASS. No API or database behavior changed.
