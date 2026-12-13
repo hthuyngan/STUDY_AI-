@@ -6,7 +6,7 @@ import { StudentLearnPage } from './StudentLearnPage'
 import { StudentPracticePage } from './StudentPracticePage'
 import { StudentLearningProgressPage } from './StudentLearningProgressPage'
 import { StudentAiTutorPage } from './StudentAiTutorPage'
-import { Assignments, Classrooms, Mistakes, Support } from './StudentSelfServicePages'
+import { Assignments, Mistakes, Support } from './StudentSelfServicePages'
 import StudentSubscriptionPage from './StudentSubscriptionPage'
 import StudentWalletPage from './StudentWalletPage'
 import StudentExamWorkspace from './StudentExamWorkspace'
@@ -64,7 +64,7 @@ export default function StudentWorkspace({ view, tab, onTabChange, user, navigat
     return <StudentOverviewPage user={user} navigate={navigate} openLesson={openLesson} openPractice={() => navigate('practice')} openPath={() => navigate('path')} onAi={() => navigate('ai-tutor')} />
   }
   if (view === 'learn') return <StudentLearnPage navigate={navigate} lessonId={lessonId} setLessonId={id => { setLessonId(id); navigate('learn', undefined, { lessonId: id ?? '' }) }} />
-  if (view === 'courses') return <StudentCoursesPage />
+  if (view === 'courses') return <StudentCoursesPage initialTab={tab === 'mine' ? 'mine' : 'discover'} />
   if (view === 'practice') {
     const selected = tab ?? defaultTab
     return <div className="student-page"><WorkspaceTabs label="Luyện tập" tabs={[{ id: 'practice', label: 'Luyện tập' }, { id: 'review', label: 'Ôn lỗi sai' }]} selected={selected} onChange={onTabChange} />{selected === 'review' ? <Mistakes navigate={navigate} /> : <StudentPracticePage initialSessionId={practiceSessionId} setSessionId={id => { setPracticeSessionId(id); if (id) navigate('practice', undefined, { sessionId: id }); else navigate('practice', undefined, { sessionId: '' }) }} initialMode={practiceMode} initialLessonId={practiceLessonId} initialSkillId={practiceSkillId} initialCount={practiceCount} />}</div>
@@ -78,7 +78,6 @@ export default function StudentWorkspace({ view, tab, onTabChange, user, navigat
     return <div className="student-page"><WorkspaceTabs label="Lộ trình và kết quả" tabs={[{ id: 'path', label: 'Lộ trình' }, { id: 'results', label: 'Kết quả' }]} selected={selected} onChange={onTabChange} /><StudentLearningProgressPage view={selected === 'results' ? 'progress' : 'path'} navigate={navigate} openLesson={openLesson} setPracticeMode={setPracticeMode} setPracticeTarget={(id, skill, count) => { setPracticeLessonId(id); setPracticeSkillId(skill); setPracticeCount(count) }} /></div>
   }
   if (view === 'ai-tutor') return <StudentAiTutorPage user={user} activeId={aiConversationId} setActiveId={setAiConversationId} contextTopic={aiContextTopic} />
-  if (view === 'classrooms') return <Classrooms />
   if (view === 'profile') {
     const selected = tab ?? defaultTab
     return <div className="student-page"><WorkspaceTabs label="Tài khoản" tabs={[{ id: 'profile', label: 'Hồ sơ' }, { id: 'settings', label: 'Bảo mật và cài đặt' }]} selected={selected} onChange={onTabChange} />{selected === 'settings' ? <StudentSettingsPage navigate={navigate} /> : <StudentProfilePage user={user} navigate={navigate} />}</div>

@@ -34,7 +34,7 @@ const fmtDate = (value?: string | null) =>
 const enrollmentClosed = (course: Course) => Boolean(course.endDate && Date.parse(course.endDate) <= Date.now())
 const courseIsFull = (course: Course) => course.maxStudents != null && (course.enrolledCount ?? 0) >= course.maxStudents
 
-export default function StudentCoursesPage() {
+export default function StudentCoursesPage({ initialTab = 'discover' }: { initialTab?: 'discover' | 'mine' }) {
   const [items, setItems] = useState<Course[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -43,7 +43,7 @@ export default function StudentCoursesPage() {
   const [enrolling, setEnrolling] = useState(false)
   const [notice, setNotice] = useState('')
   const [walletBalance, setWalletBalance] = useState<number | null>(null)
-  const [tab, setTab] = useState<'discover' | 'mine'>('discover')
+  const [tab, setTab] = useState<'discover' | 'mine'>(initialTab)
   const [enrollments, setEnrollments] = useState<Enrollment[]>([])
   const [enrollmentsLoading, setEnrollmentsLoading] = useState(false)
 
@@ -65,8 +65,7 @@ export default function StudentCoursesPage() {
   }, [])
 
   useEffect(() => { void load() }, [load])
-
-  const loadEnrollments = async () => {
+  const loadEnrollments = useCallback(async () => {
     setEnrollmentsLoading(true)
     setError('')
     try {
@@ -77,7 +76,9 @@ export default function StudentCoursesPage() {
     } finally {
       setEnrollmentsLoading(false)
     }
-  }
+  }, [])
+
+  useEffect(() => { if (initialTab === 'mine') void loadEnrollments() }, [initialTab, loadEnrollments])
 
   const openDetail = async (id: string) => {
     setDetailLoading(true)

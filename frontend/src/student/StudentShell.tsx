@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Activity, BookOpen, Bot, ChevronDown, ChevronRight, ClipboardCheck, CreditCard, GraduationCap, LayoutDashboard, LifeBuoy, LogOut, Menu, School, Settings2, Target, UserRound, X, type LucideIcon } from 'lucide-react'
+import { Activity, BookOpen, Bot, ChevronDown, ChevronRight, ClipboardCheck, CreditCard, GraduationCap, LayoutDashboard, LifeBuoy, LogOut, Menu, Settings2, Target, UserRound, X, type LucideIcon } from 'lucide-react'
 import type { AuthUser } from '../auth'
 import StudentWorkspace from './StudentWorkspace'
 import { ContextAwareAiPopup } from './ContextAwareAiPopup'
@@ -11,10 +11,11 @@ type StudentRoute = { view: StudentView; tab?: string; query?: Record<string, st
 export const STUDENT_LABELS: Record<StudentView, string> = { overview: 'Tổng quan', learn: 'Học Toán 12', courses: 'Khóa học', practice: 'Luyện tập', assessments: 'Bài tập và kiểm tra', assignments: 'Bài tập và kiểm tra', path: 'Lộ trình và kết quả', 'ai-tutor': 'Gia sư AI', classrooms: 'Lớp học', progress: 'Lộ trình và kết quả', review: 'Luyện tập', support: 'Hỗ trợ', profile: 'Tài khoản', subscription: 'Gói học tập và ví', wallet: 'Gói học tập và ví', settings: 'Tài khoản' }
 const groups: { label: string; items: { view: StudentView; icon: LucideIcon }[] }[] = [
   { label: 'HỌC TẬP', items: [{ view: 'overview', icon: LayoutDashboard }, { view: 'learn', icon: BookOpen }, { view: 'practice', icon: Activity }, { view: 'assignments', icon: ClipboardCheck }, { view: 'path', icon: Target }, { view: 'ai-tutor', icon: Bot }] },
-  { label: 'KHÔNG GIAN CỦA TÔI', items: [{ view: 'courses', icon: BookOpen }, { view: 'classrooms', icon: School }] },
+  { label: 'KHÔNG GIAN CỦA TÔI', items: [{ view: 'courses', icon: BookOpen }] },
   { label: 'TÀI KHOẢN', items: [{ view: 'subscription', icon: CreditCard }, { view: 'profile', icon: UserRound }, { view: 'support', icon: LifeBuoy }] },
 ]
 function normalizeRoute(view: StudentView, tab?: string): StudentRoute {
+  if (view === 'classrooms') return { view: 'courses', tab: 'mine' }
   if (view === 'review') return { view: 'practice', tab: tab ?? 'review' }
   if (view === 'assessments') return { view: 'assignments', tab: tab ?? 'assessments' }
   if (view === 'progress') return { view: 'path', tab: tab ?? 'results' }
@@ -64,6 +65,7 @@ export default function StudentShell({ user, onLogout }: { user: AuthUser; onLog
   }
   useEffect(() => {
     if (location.pathname === '/student/notes' || location.pathname.startsWith('/student/notes/') || location.pathname === '/notes') { history.replaceState({}, '', '/student/learn'); setRouteKey('/student/learn') }
+    else if (location.pathname === '/student/classrooms') { history.replaceState({}, '', '/student/courses?tab=mine'); setRouteKey('/student/courses?tab=mine') }
     else if (initialRouteQuery) { const params = new URLSearchParams(location.search); Object.entries(initialRouteQuery).forEach(([key, value]) => params.set(key, value)); history.replaceState({}, '', `${location.pathname}?${params.toString()}`); setRouteKey(`${location.pathname}?${params.toString()}`) }
     const pop = () => { const route = routeView(); if (route.query) { const params = new URLSearchParams(location.search); Object.entries(route.query).forEach(([key, value]) => params.set(key, value)); history.replaceState({}, '', `${location.pathname}?${params.toString()}`) }; setActive(route.view); setActiveTab(route.tab); setRouteKey(`${location.pathname}${location.search}`) }
     window.addEventListener('popstate', pop)
