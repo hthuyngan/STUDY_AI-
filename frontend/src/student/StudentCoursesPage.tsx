@@ -147,7 +147,6 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
   const openDetail = async (id: string, enrollment?: Enrollment) => {
     setDetailLoading(true)
     setError('')
-    setNotice('')
     setWorkspace(null)
     setWorkspaceLoading(!!enrollment)
     try {
@@ -159,6 +158,7 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
         contentRequest<{ balanceVnd: number }>('/api/v1/wallet').catch(() => null),
         enrollment ? contentRequest<CourseWorkspace>(`/api/v1/student/courses/${encodeURIComponent(id)}/workspace`) : Promise.resolve(null),
       ])
+      setNotice('')
       setSelected(detail)
       setWorkspace(courseWorkspace)
       if (wallet) setWalletBalance(wallet.balanceVnd)
@@ -315,6 +315,7 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
             )}
             {!workspace && !notice && (enrollmentClosed(selected) || courseIsFull(selected)) && <p role="status" className="student-muted">{enrollmentClosed(selected) ? 'Khóa học đã kết thúc và không nhận đăng ký mới.' : 'Khóa học đã đạt sĩ số tối đa.'}</p>}
             {notice && <p role="status" className="cm-alert cm-alert-success">{notice}</p>}
+            {notice && <button type="button" className="cm-btn cm-btn-primary" disabled={enrolling || detailLoading} onClick={() => void openDiscoveryCourse(selected.id)}>Vào không gian khóa học</button>}
             {error && <p role="alert" className="cm-alert cm-alert-error">{error}</p>}
             {!workspace && <button type="button" className="cm-btn cm-btn-primary" disabled={enrolling || !!notice || enrollmentClosed(selected) || courseIsFull(selected) || (walletBalance !== null && selected.priceVnd > walletBalance)} onClick={() => void enroll()}>
               {enrolling ? 'Đang đăng ký…' : selected.priceVnd > 0 ? 'Đăng ký và thanh toán bằng ví' : 'Đăng ký miễn phí'}
