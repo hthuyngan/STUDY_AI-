@@ -1,12 +1,17 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { LoaderCircle, LogOut, ShieldCheck } from 'lucide-react'
-import Dashboard from './App'
-import ContentShell from './content/ContentShell'
-import TeacherShell from './teacher/TeacherShell'
-import StudentShell from './student/StudentShell'
 import { logout, refreshSession, restoreSession, useSession } from './auth'
 import AuthPage from './AuthPage'
 import './auth.css'
+
+const Dashboard = lazy(() => import('./App'))
+const ContentShell = lazy(() => import('./content/ContentShell'))
+const TeacherShell = lazy(() => import('./teacher/TeacherShell'))
+const StudentShell = lazy(() => import('./student/StudentShell'))
+
+function RoleShellLoading() {
+  return <div className="auth-page"><div className="session-check" role="status"><LoaderCircle size={24} className="spin" /><p>Đang mở không gian học tập…</p></div></div>
+}
 
 function replacePath(path: string, syncStudentRoute = false) {
   if (location.pathname !== path) {
@@ -76,13 +81,13 @@ export default function AuthGate() {
     }
   }, [session])
   if (session.kind === 'checking') return <div className="auth-page"><div className="session-check" role="status"><LoaderCircle size={24} className="spin" /><p>Đang xác minh phiên đăng nhập…</p></div></div>
-  if (session.kind === 'authenticated' && session.user.role === 'content') return <ContentShell user={session.user} onLogout={logout} />
-  if (session.kind === 'authenticated' && session.user.role === 'teacher') return <TeacherShell user={session.user} onLogout={logout} />
-  if (session.kind === 'authenticated' && session.user.role === 'learner') return <StudentShell user={session.user} onLogout={logout} />
+  if (session.kind === 'authenticated' && session.user.role === 'content') return <Suspense fallback={<RoleShellLoading />}><ContentShell user={session.user} onLogout={logout} /></Suspense>
+  if (session.kind === 'authenticated' && session.user.role === 'teacher') return <Suspense fallback={<RoleShellLoading />}><TeacherShell user={session.user} onLogout={logout} /></Suspense>
+  if (session.kind === 'authenticated' && session.user.role === 'learner') return <Suspense fallback={<RoleShellLoading />}><StudentShell user={session.user} onLogout={logout} /></Suspense>
   if (session.kind === 'authenticated' && session.user.role === 'admin') {
-    if (location.pathname.startsWith('/content')) return <ContentShell user={session.user} onLogout={logout} />
-    if (location.pathname.startsWith('/teacher')) return <TeacherShell user={session.user} onLogout={logout} />
-    return <Dashboard user={session.user} onLogout={logout} />
+    if (location.pathname.startsWith('/content')) return <Suspense fallback={<RoleShellLoading />}><ContentShell user={session.user} onLogout={logout} /></Suspense>
+    if (location.pathname.startsWith('/teacher')) return <Suspense fallback={<RoleShellLoading />}><TeacherShell user={session.user} onLogout={logout} /></Suspense>
+    return <Suspense fallback={<RoleShellLoading />}><Dashboard user={session.user} onLogout={logout} /></Suspense>
   }
   if (session.kind === 'authenticated') return <div className="auth-page"><section className="auth-card denied-card"><ShieldCheck className="denied-icon" size={32} /><h1>Không có quyền truy cập</h1><p className="auth-description">Tài khoản này đã đăng nhập, nhưng không có quyền truy cập không gian quản trị.</p><button className="login-submit" onClick={() => void logout()}><LogOut size={18} />Đăng xuất để đổi tài khoản</button></section></div>
   return <AuthPage registration={location.pathname === '/register'} notice={session.message} onRetry={session.kind === 'error' ? refreshSession : undefined} />

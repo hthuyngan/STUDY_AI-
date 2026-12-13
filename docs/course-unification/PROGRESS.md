@@ -362,3 +362,8 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 
 - Completing or cancelling an approved Course now first loads its owner-scoped roster and opens a confirmation dialog with the exact number of active enrollments and the sum of their held tuition. Settled/refunded records are excluded. The dialog explains whether funds will be settled or refunded; the financial API is called only after the teacher confirms.
 - Verification: relevant teacher/student `pagination.test.tsx` regression PASS (19/19), frontend typecheck, targeted ESLint and `git diff --check` PASS. The UI test validates the displayed total against mixed active, settled and refunded records; it does not execute a real financial transaction.
+
+## Frontend role-shell loading split — 2026-12-13
+
+- `AuthGate` now lazy-loads the authenticated Admin, Content Manager, Teacher and Student shells, showing a role-shell loading state while the requested code loads. This reduces the built primary JS chunk from about 798 kB to 229 kB (gzip 206 kB to 72 kB); role bundles are now separate.
+- Verification: production build PASS; full frontend Vitest regression PASS (41/41); targeted ESLint on `AuthGate.tsx` PASS. Vite still reports its existing 819 kB MathLive chunk warning; no warning was suppressed.
