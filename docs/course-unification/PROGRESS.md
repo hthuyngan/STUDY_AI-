@@ -166,3 +166,10 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Removed outdated teacher-facing text that said Courses link to Classrooms or are reviewed by administrators. The workspace now states the independent Course and Content Manager approval flow.
 - Removed editable subject/grade selectors from the Course form for the fixed Toán 12 product scope; saves persist the canonical subject and grade. Course rows now surface teaching start/end and capacity instead of redundant subject/grade metadata.
 - Verification: frontend `npm run typecheck`, targeted ESLint for `TeacherCoursesPage.tsx`, and `git diff --check` PASS. No backend or database behavior changed. Browser QA and M02 remain open.
+
+## Financial SQL integration fixture alignment — 2026-12-13
+
+- Removed obsolete per-test connection-string guards from the end-to-end financial lifecycle and financial concurrency suites. Those checks incorrectly required callers to preconfigure `ConnectionStrings__DefaultConnection` and blocked the supported fixture-owned database flow before tests could start.
+- The shared `StudyAIApiFixture` remains fail-closed: it validates caller-provided `StudyAIDb_Clean_{GUID}` databases, or creates a fresh ownership-manifest/token tracked `StudyAIDb_Clean_{GUID}`, validates the resolved configuration and DbContext connection, and only then migrates. Its owned-database cleanup remains unchanged.
+- Verification: targeted SQL Server integration filter for `FinancialLifecycleIntegrationTests` and `FinancialConcurrencyIntegrationTests` PASS (6/6, 0 skipped), including webhook/lifecycle and concurrent financial transaction cases. No `StudyAIDb`, legacy/unknown database, live payment, or real-money transaction was used. Existing NU1903 package advisory and unrelated CS8602 warning remain.
+- This is a test harness alignment fix; it does not close M03. Full financial/security regression and SePay provider sandbox verification remain outstanding.

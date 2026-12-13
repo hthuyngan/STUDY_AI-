@@ -11,8 +11,6 @@ public sealed class FinancialConcurrencyIntegrationTests(StudyAIApiFixture fixtu
     [Fact]
     public async Task ConcurrentWalletDebitsCannotSpendTheSameBalanceTwice()
     {
-        var connection = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
-        DatabaseSafetyGuard.EnsureSafeTestDatabase(connection, nameof(FinancialConcurrencyIntegrationTests));
         using (var seedScope = fixture.Services.CreateScope())
         {
             var db = seedScope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
@@ -35,8 +33,6 @@ public sealed class FinancialConcurrencyIntegrationTests(StudyAIApiFixture fixtu
     [Fact]
     public async Task ConcurrentTopUpConfirmationCreditsWalletExactlyOnce()
     {
-        var connection = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
-        DatabaseSafetyGuard.EnsureSafeTestDatabase(connection, nameof(FinancialConcurrencyIntegrationTests));
         var userId = $"paytest_{Guid.NewGuid():N}";
         var orderId = $"pay_{Guid.NewGuid():N}";
         using (var seedScope = fixture.Services.CreateScope())
@@ -68,8 +64,6 @@ public sealed class FinancialConcurrencyIntegrationTests(StudyAIApiFixture fixtu
     [Fact]
     public async Task ConcurrentSubscriptionConfirmationActivatesOnePurchase()
     {
-        var connection = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
-        DatabaseSafetyGuard.EnsureSafeTestDatabase(connection, nameof(FinancialConcurrencyIntegrationTests));
         var userId = $"paytest_{Guid.NewGuid():N}";
         var planId = $"plan_{Guid.NewGuid():N}"[..24];
         var orderId = $"pay_{Guid.NewGuid():N}";
@@ -103,8 +97,6 @@ public sealed class FinancialConcurrencyIntegrationTests(StudyAIApiFixture fixtu
     [Fact]
     public async Task ConcurrentOrdersCannotConfirmWithSameBankReference()
     {
-        var connection = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
-        DatabaseSafetyGuard.EnsureSafeTestDatabase(connection, nameof(FinancialConcurrencyIntegrationTests));
         var userA = $"paytest_{Guid.NewGuid():N}"; var userB = $"paytest_{Guid.NewGuid():N}";
         var orderA = $"pay_{Guid.NewGuid():N}"; var orderB = $"pay_{Guid.NewGuid():N}";
         using (var seedScope = fixture.Services.CreateScope())
@@ -131,8 +123,6 @@ public sealed class FinancialConcurrencyIntegrationTests(StudyAIApiFixture fixtu
     [Fact]
     public async Task FailedSubscriptionConfirmationRollsBackOrderAndAuditChanges()
     {
-        var connection = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
-        DatabaseSafetyGuard.EnsureSafeTestDatabase(connection, nameof(FinancialConcurrencyIntegrationTests));
         var userId = $"paytest_{Guid.NewGuid():N}";
         var orderId = $"pay_{Guid.NewGuid():N}";
         using (var seedScope = fixture.Services.CreateScope())

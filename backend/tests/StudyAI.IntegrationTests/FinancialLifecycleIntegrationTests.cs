@@ -15,8 +15,6 @@ public sealed class FinancialLifecycleIntegrationTests(StudyAIApiFixture fixture
     [Fact]
     public async Task FullDemoFinancialLifecycle_UnifiedCourse_ContentManagerApproval_SePayWebhook_And_Reconcile()
     {
-        var connection = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection");
-        DatabaseSafetyGuard.EnsureSafeTestDatabase(connection, nameof(FinancialLifecycleIntegrationTests));
 
         var client = fixture.CreateClient();
         var learnerToken = await LoginAsync(client, "learner@studyai.internal", "Learner@123456");
