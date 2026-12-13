@@ -79,7 +79,7 @@ public class LessonResourcesController : ControllerBase
     [HttpPost("resources/{resourceId}/publish")]
     public async Task<IActionResult> PublishLessonResource(string resourceId, [FromBody] LessonResourceActionRequestDto req, CancellationToken ct = default)
     {
-        var result = await _resourcesService.PublishLessonResourceAsync(resourceId, req, CurrentUserId, CanManageContent, ct);
+        var result = await _resourcesService.PublishLessonResourceAsync(resourceId, req, CurrentUserId, IsAuthorizedReviewer, ct);
         return Ok(result);
     }
 

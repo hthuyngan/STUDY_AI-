@@ -6,7 +6,7 @@ Cloud handoff: `703534b24d3cef0a1db6bfe66eb3a3c6302f810e`
 
 ## Verdict
 
-**PARTIAL ACCEPTANCE — final P00–P14 acceptance is not granted.** M01 targeted SQL/backend regression and M02 frontend/responsive role-rendering checks passed. The exercised M03 financial/security paths passed, but provider Sandbox verification is blocked by missing SePay Sandbox configuration. M04 remains unaccepted because the complete cross-role business E2E and PERF01–PERF05 measurements were not demonstrated.
+**PARTIAL ACCEPTANCE — final P00–P14 acceptance is not granted.** M01 targeted SQL/backend regression and M02 frontend/responsive role-rendering checks passed. The exercised M03 financial/security paths passed, but unmodified SePay CLI delivery is blocked by masked authentication. M04 remains unaccepted because the complete cross-role business E2E and PERF01–PERF05 measurements were not demonstrated.
 
 ## Environment and safety
 
@@ -38,7 +38,7 @@ Cloud handoff: `703534b24d3cef0a1db6bfe66eb3a3c6302f810e`
 
 - The 26 SQL cases include internal payment lifecycle, reconciliation/idempotency, enrollment/date/capacity and wallet-entitlement coverage; 8 additional API/RBAC/payment-boundary checks passed.
 - `dotnet list ... --vulnerable --include-transitive` found no vulnerable packages for the IntegrationTests project.
-- SePay Sandbox credentials/configuration were not present, so provider Sandbox delivery and configuration acceptance could not be run. No production/live payment was attempted.
+- SePay Sandbox is configured; unmodified CLI forwarding sent a masked authorization value and received 401. A modified loopback proxy enabled payload and replay testing, but did not establish direct provider authentication. No production/live payment was attempted.
 
 ### M04 — P13–P14: NOT ACCEPTED
 
@@ -57,3 +57,15 @@ Cloud handoff: `703534b24d3cef0a1db6bfe66eb3a3c6302f810e`
 ## Repository records
 
 Detailed dated evidence and the remaining acceptance gates are recorded in [`PROGRESS.md`](PROGRESS.md). Do not represent this partial result as full P00–P14 completion.
+
+## Follow-up after d37acfa0 — 2026-12-13
+
+**Verdict remains PARTIAL / NOT ACCEPTED.** The full SQL IntegrationTests run produced 304 passed and 24 failed out of 328; individual fixes and targeted retests do not replace a passing final suite. A focused G03 wallet/subscription case now passes using the supported simulated Demo flow; additional resource, question-bank and AI-provider focused retests passed. Answer-order changes are being reverified, including preservation of true/false statement order and results.
+
+SePay Test mode and CLI are configured. Simulated events reached the backend, but the CLI forwarded a masked Authorization value and the backend returned 401; unmodified provider-to-backend authenticated delivery is **BLOCKED**, not passed. The attempted CLI order remained pending with no credit. An independent authenticated negative/duplicate HTTP test on an ownership-verified isolated database produced one simulated ledger credit for its 60,000 VND test order. There was no real payment. The complete cross-role workflow and measured PERF01–PERF05 remain outstanding.
+
+Using an explicitly modified loopback proxy that injected the locally entered test key, the Sandbox-generated 50,000 VND payload returned 200 and settled the test order. Replaying the same SePay event returned 200 without a second credit; SQL showed 110,000 VND and two ledger entries total for the separate 50,000 and 60,000 VND test orders. This is payload/idempotency evidence only; direct unmodified CLI authentication remains blocked.
+
+The user clarified that the requested multiple-choice questions have exactly one correct answer. Single-answer grading now resolves legacy letter keys against canonical options without confusing an option whose text happens to be a letter; shuffled session display order is preserved for resume and results. The focused assessment/scoring unit selection passed 11/11 (`local-assessment-answer-final.trx`), and the SQL practice/assessment selection passed 15/15 (`local-assessment-answer-sql-final.trx`). Full acceptance remains open pending the other gates above.
+
+The continuous API test for one approved paid Course now covers enrollment, material upload and download, assignment submission and grading, completion and settlement, with enrollment and wallet/ledger checks. It passed 1/1 on an owned isolated SQL database (`local-course-material-financial.trx`); exam submission, result release and browser execution are still outstanding. The Math12 package import remains failing because multiple assessments refer to the same lesson despite a unique lesson-assessment constraint; historical content has not been altered on speculation.

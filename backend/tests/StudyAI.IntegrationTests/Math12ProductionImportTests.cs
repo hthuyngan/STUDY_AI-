@@ -19,7 +19,6 @@ public sealed class Math12ProductionImportTests : IClassFixture<StudyAIApiFixtur
 {
     private readonly StudyAIApiFixture _factory;
     private readonly HttpClient _client;
-    private const string RestoredIsolatedDbName = "StudyAIDb_Clean_84717d73b12747c9ac85363ad1466c6c";
 
     public Math12ProductionImportTests(StudyAIApiFixture factory)
     {
@@ -116,10 +115,14 @@ public sealed class Math12ProductionImportTests : IClassFixture<StudyAIApiFixtur
     [Fact]
     public async Task ProductionImportService_OnRestoredIsolatedDb_VerifiesDryRun_Rollback_Lock_Idempotency_And_Preservation()
     {
-        var baseConn = Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
-            ?? "Server=DESKTOP-CFII6FK\\SQLEXPRESS;Database=StudyAIDb_Clean_84717d73b12747c9ac85363ad1466c6c;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=True";
-        var builder = new SqlConnectionStringBuilder(baseConn) { InitialCatalog = RestoredIsolatedDbName };
-        var isolatedConnStr = builder.ConnectionString;
+        string isolatedConnStr;
+        await using (var fixtureScope = _factory.Services.CreateAsyncScope())
+        {
+            var fixtureDb = fixtureScope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+            isolatedConnStr = fixtureDb.Database.GetConnectionString()
+                ?? throw new InvalidOperationException("Integration fixture has no isolated database connection.");
+            DatabaseSafetyGuard.EnsureSafeTestDatabase(isolatedConnStr, nameof(ProductionImportService_OnRestoredIsolatedDb_VerifiesDryRun_Rollback_Lock_Idempotency_And_Preservation));
+        }
 
         var services = new ServiceCollection();
         services.AddHttpContextAccessor();
@@ -147,14 +150,45 @@ public sealed class Math12ProductionImportTests : IClassFixture<StudyAIApiFixtur
             await using (var scope = sp.CreateAsyncScope())
             {
                 var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
-                // Ensure repeatable clean baseline on this isolated DB before dry-run/rollback/lock assertions
-                await db.ContentRevisions.Where(r => r.Reason == revisionReason).ExecuteDeleteAsync();
-                await db.StaffAuditLogs.Where(a => a.Action == "math12_production_import").ExecuteDeleteAsync();
-
                 authorId = await db.Users.AsNoTracking()
                     .Where(u => u.EmailNormalized == "CONTENT@STUDYAI.INTERNAL")
                     .Select(u => u.Id)
                     .SingleAsync();
+
+                // This is a fresh fixture database. Production-mode import intentionally
+                // requires target lessons to exist, so create only the package's lesson
+                // identities as test setup instead of depending on a restored DB snapshot.
+                var curriculum = JsonNode.Parse(File.ReadAllText(Path.Combine(stagingDir, "curriculum.json")))!;
+                var chapters = curriculum["chapters"]!.AsArray();
+                foreach (var chapter in chapters)
+                {
+                    var chapterId = chapter!["id"]!.GetValue<string>();
+                    var subjectId = curriculum["subjectId"]!.GetValue<string>();
+                    if (!await db.ContentChapters.AnyAsync(c => c.Id == chapterId))
+                    {
+                        db.ContentChapters.Add(new StudyAI.Models.ContentChapter
+                        {
+                            Id = chapterId, SubjectId = subjectId, Title = chapter["title"]!.GetValue<string>(),
+                            Code = chapter["code"]!.GetValue<string>(), OrderIndex = chapter["orderIndex"]!.GetValue<int>(),
+                            Status = "published", IsActive = true
+                        });
+                    }
+                }
+                var lessons = curriculum["lessons"]!.AsArray();
+                foreach (var lesson in lessons)
+                {
+                    var lessonId = lesson!["id"]!.GetValue<string>();
+                    if (!await db.ContentLessons.AnyAsync(l => l.Id == lessonId))
+                    {
+                        db.ContentLessons.Add(new StudyAI.Models.ContentLesson
+                        {
+                            Id = lessonId, ChapterId = lesson["chapterId"]!.GetValue<string>(),
+                            Title = lesson["title"]!.GetValue<string>(), Slug = lessonId,
+                            OrderIndex = lesson["orderIndex"]!.GetValue<int>(), Status = "published", AuthorId = authorId
+                        });
+                    }
+                }
+                await db.SaveChangesAsync();
 
                 usersBefore = await db.Users.CountAsync();
                 walletsBefore = await db.Wallets.CountAsync();
@@ -170,8 +204,8 @@ public sealed class Math12ProductionImportTests : IClassFixture<StudyAIApiFixtur
                 questionsBefore = await db.ContentQuestions.CountAsync();
                 publishedBlocksBefore = await db.LessonContentBlocks.CountAsync(b => b.Status == "published");
 
-                Assert.Equal(3746, questionsBefore);
-                Assert.Equal(190, publishedBlocksBefore);
+                // The fixture owns a fresh Clean GUID database, so verify preservation
+                // against its actual pre-import state instead of a restored DB snapshot.
             }
 
             // 1. Dry-run: no revisions or audit logs written

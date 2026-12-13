@@ -197,13 +197,14 @@ public class ContentAuthorizationAndOwnershipTests
     }
 
     [Fact]
-    public async Task ApproveLesson_ByAuthorThemselves_IsAllowedForLegacyCompatibility()
+    public async Task ApproveLesson_ByAuthorThemselves_Returns403()
     {
         var (_, lessonsController, _) = CreateControllers("content", "usr_author_1");
 
         var result = await lessonsController.ApproveLesson("les_author1");
 
-        Assert.IsType<OkObjectResult>(result);
+        var statusResult = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(StatusCodes.Status403Forbidden, statusResult.StatusCode);
     }
 
     [Fact]
@@ -270,13 +271,14 @@ public class ContentAuthorizationAndOwnershipTests
     }
 
     [Fact]
-    public async Task ApproveQuestion_ByAuthorThemselves_IsAllowedForLegacyCompatibility()
+    public async Task ApproveQuestion_ByAuthorThemselves_Returns403()
     {
         var (_, _, questionsController) = CreateControllers("content", "usr_author_1");
 
         var result = await questionsController.ApproveQuestion("qst_author1");
 
-        Assert.IsType<OkObjectResult>(result);
+        var statusResult = Assert.IsType<ObjectResult>(result);
+        Assert.Equal(StatusCodes.Status403Forbidden, statusResult.StatusCode);
     }
 
     [Fact]

@@ -73,3 +73,11 @@
 - 2026-12-13: Course-first teacher grading and exam-result filters now avoid the teacher Classroom catalog API; grading supports returned historical labels, while exam results use Course scope names. Targeted Vitest 1/1 for each consumer, frontend typecheck, targeted ESLint, and diff check passed. M02 Browser QA and remaining P00–P14 work remain open.
 
 - 2026-12-13: Teacher Courses now support an editable optional schedule description persisted through ScheduleJson and shown in the teacher list; the student catalog/detail already surfaces it. Backend validation caps it at 2,000 characters. Targeted TeacherCourseSelfPublishTests 4/4, frontend typecheck, targeted ESLint, and diff check passed; no DB/migration used. This is not recurring-calendar/reminder support.
+
+## Local follow-up checkpoint — 2026-12-13
+
+Full SQL IntegrationTests: 304 passed, 24 failed, 328 total; final regression remains open. Subsequent targeted retests passed resource authorization, question-bank RBAC, disabled AI provider, provider configuration routing, and G03 demo wallet/subscription flow. Randomized-answer remediation and remaining failing cases require retesting. SePay CLI Sandbox events reached the API with a masked Authorization value and received 401; the CLI order remained pending with no wallet credit. No real-money transaction occurred. Continuous cross-role E2E and PERF01–PERF05 measurements remain open. See `docs/course-unification/PROGRESS.md` for the checkpoint.
+# Local acceptance continuation — 2026-12-13
+
+Single-answer shuffle and grading fixes passed targeted tests and were committed as `ede5e312`. The approved paid Course API flow through material, assignment, grading and settlement passed isolated SQL test 1/1 and was committed as `f4d7274f`; exam release, full regression and performance remain outstanding. SePay direct CLI authentication remains blocked by masked authorization; proxy-based payload/idempotency checks passed. See `docs/course-unification/PROGRESS.md` and `docs/course-unification/FINAL_IMPLEMENTATION_REPORT.md` for evidence and limitations.
+

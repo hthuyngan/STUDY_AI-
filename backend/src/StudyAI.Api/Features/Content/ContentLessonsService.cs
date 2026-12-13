@@ -578,6 +578,9 @@ public class ContentLessonsService : IContentLessonsService
         if (les.Status != "in-review")
             throw new ValidationException("Status", $"Chỉ có bài học đang chờ duyệt ('in-review') mới có thể phê duyệt. Trạng thái hiện tại: {les.Status}");
 
+        if (string.Equals(les.AuthorId, currentUserId, StringComparison.Ordinal))
+            throw new ForbiddenException("Tác giả không thể tự phê duyệt bài học của mình.");
+
         if (les.Title.Contains("VNHSGE", StringComparison.OrdinalIgnoreCase) ||
             les.Introduction?.Contains("VNHSGE", StringComparison.OrdinalIgnoreCase) == true)
         {
@@ -660,6 +663,8 @@ public class ContentLessonsService : IContentLessonsService
         var les = await _db.ContentLessons.Include(l => l.Author).Include(l => l.Chapter).FirstOrDefaultAsync(l => l.Id == lessonId, ct);
         if (les == null)
             throw new NotFoundException("Bài học không tồn tại.");
+        if (string.Equals(les.AuthorId, currentUserId, StringComparison.Ordinal))
+            throw new ForbiddenException("Tác giả không thể tự yêu cầu chỉnh sửa bài học của mình trong quy trình duyệt.");
         var rowVersion = body?["rowVersion"]?.ToString() ?? body?["RowVersion"]?.ToString();
         ApplyExpectedRowVersion(les, rowVersion);
 

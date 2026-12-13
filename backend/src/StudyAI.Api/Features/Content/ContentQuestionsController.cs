@@ -32,7 +32,9 @@ public class ContentQuestionsController : ControllerBase
          User.HasClaim("reviewer", "true"));
 
     private bool CanApprove => User.IsInRole("content") || User.IsInRole("content_admin") || User.HasClaim("permission", "content.approve");
-    private bool CanPublish => User.IsInRole("content") || User.IsInRole("content_admin") || User.IsInRole("admin") || User.HasClaim("permission", "content.publish");
+    // Educational question publication stays with the content editorial role;
+    // system administrators may manage infrastructure but cannot publish questions.
+    private bool CanPublish => User.IsInRole("content") || User.IsInRole("content_admin") || User.HasClaim("permission", "content.publish");
 
     [HttpGet]
     public async Task<IActionResult> ListQuestions(

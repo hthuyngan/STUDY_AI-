@@ -65,7 +65,7 @@ public class ContentVideosController : ControllerBase
     [HttpPost("videos/{videoId}/publish")]
     public async Task<IActionResult> PublishLessonVideo(string videoId, CancellationToken ct = default)
     {
-        var result = await _videosService.PublishLessonVideoAsync(videoId, CurrentUserId, CanManageContent, ct);
+        var result = await _videosService.PublishLessonVideoAsync(videoId, CurrentUserId, IsAuthorizedReviewer, ct);
         return Ok(result);
     }
 

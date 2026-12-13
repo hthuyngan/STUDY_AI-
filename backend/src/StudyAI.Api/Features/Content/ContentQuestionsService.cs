@@ -856,6 +856,9 @@ public class ContentQuestionsService : IContentQuestionsService
         if (question == null)
             throw new NotFoundException("Câu hỏi không tồn tại.");
 
+        if (string.Equals(question.AuthorId, currentUserId, StringComparison.Ordinal))
+            throw new ForbiddenException("QUY TẮC BỐN MẮT: tác giả không thể tự phê duyệt câu hỏi của mình.");
+
         question.Status = "approved";
         question.ReviewedBy = currentUserId;
         question.RejectionReason = null;

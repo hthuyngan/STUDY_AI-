@@ -73,15 +73,18 @@ public sealed class AdminAiProviderRoutingIntegrationTests : IClassFixture<Runti
         Assert.Contains(_fixture.Handler.RequestUris, uri => uri.EndsWith("/models", StringComparison.Ordinal));
         Assert.Contains(_fixture.Handler.RequestUris, uri => uri.EndsWith("/chat/completions", StringComparison.Ordinal));
 
-        // Editing the active configuration creates a new verified configuration; test and activate it.
+        // Editing retains the provider identity; verify and activate the updated configuration.
         configuration = await SendAsync(HttpMethod.Get, "/api/v1/admin/ai/providers", admin);
         version = JsonDocument.Parse(await configuration.Content.ReadAsStringAsync()).RootElement.GetProperty("configurationVersion").GetString();
         var changed = await SendAsync(HttpMethod.Put, $"/api/v1/admin/ai/providers/{providerId}", admin, new
         { name = "Mock OpenAI v2", provider = "openai", model = "mock-model-b", apiKey = "", enabled = true, version });
         Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
         var changedId = JsonDocument.Parse(await changed.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString()!;
-        Assert.NotEqual(providerId, changedId);
+        Assert.Equal(providerId, changedId);
         Assert.DoesNotContain(secret, await changed.Content.ReadAsStringAsync());
+        // The same provider is subject to a 30-second test cooldown even after editing.
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await SendAsync(HttpMethod.Post, $"/api/v1/admin/ai/providers/{changedId}/test", admin, new { verifyGeneration = true })).StatusCode);
+        await Task.Delay(TimeSpan.FromSeconds(31));
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Post, $"/api/v1/admin/ai/providers/{changedId}/test", admin, new { verifyGeneration = true })).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Post, $"/api/v1/admin/ai/providers/{changedId}/activate", admin)).StatusCode);
 

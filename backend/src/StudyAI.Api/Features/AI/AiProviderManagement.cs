@@ -187,15 +187,17 @@ public sealed class AiProviderManagementService(IApplicationDbContext db, IDataP
         var displayName = string.IsNullOrWhiteSpace(request.Name) ? $"{ProviderDisplay(provider)} · {model}" : request.Name.Trim();
         var sameRuntimeConfiguration = current is not null && current.Provider == provider && current.Model == model &&
             string.IsNullOrWhiteSpace(request.ApiKey);
-        var item = new AiProviderStoredProvider(id, displayName, provider, model, Protect(key), true,
+        var item = new AiProviderStoredProvider(id, displayName, provider, model, Protect(key), request.Enabled,
             current?.CreatedAt ?? now, now, sameRuntimeConfiguration && current!.Verified,
             sameRuntimeConfiguration ? current!.VerifiedModel : null, sameRuntimeConfiguration ? current!.VerifiedAt : null);
         if (current is null) state.Providers.Add(item);
         else state.Providers[state.Providers.IndexOf(current)] = item;
-        state.ActiveId = item.Id;
+        if (item.Enabled) state.ActiveId = item.Id;
+        else if (state.ActiveId == item.Id) state.ActiveId = null;
         state.History.Insert(0, History("configuration_saved", item, actor, now, null));
         await WriteAsync(setting, state, actor, ct);
-        catalog.SetActive(ToRuntime(item));
+        if (item.Enabled) catalog.SetActive(ToRuntime(item));
+        else if (state.ActiveId is null) catalog.SetActive(null);
         return ToDto(item, state.ActiveId);
     }
 
@@ -265,8 +267,7 @@ public sealed class AiProviderManagementService(IApplicationDbContext db, IDataP
         var (setting, state) = await ReadAsync(ct);
         var item = RequireProvider(state, id);
         var previous = state.Providers.FirstOrDefault(x => x.Id == state.ActiveId);
-        item = item with { Enabled = true };
-        state.Providers[state.Providers.FindIndex(x => x.Id == id)] = item;
+        if (!item.Enabled) throw new InvalidOperationException("Không thể kích hoạt cấu hình đã tắt.");
         state.ActiveId = id;
         state.History.Insert(0, History("provider_activated", item, actor, clock.UtcNow,
             previous is null ? null : $"Switched from {previous.Provider}/{previous.Model}"));

@@ -2124,7 +2124,7 @@ public class AdminUserManagementIntegrationTests : IClassFixture<StudyAIApiFixtu
                 {
                     WalletId = wallet.Id,
                     UserId = studentId,
-                    Type = "deposit",
+                    Type = "credit",
                     AmountVnd = 200000m,
                     BalanceAfterVnd = 200000m,
                     Reference = "DEP-001",
@@ -2135,7 +2135,7 @@ public class AdminUserManagementIntegrationTests : IClassFixture<StudyAIApiFixtu
                 {
                     WalletId = wallet.Id,
                     UserId = studentId,
-                    Type = "purchase",
+                    Type = "debit",
                     AmountVnd = 50000m,
                     BalanceAfterVnd = 150000m,
                     Reference = "SUB-001",
@@ -2162,7 +2162,7 @@ public class AdminUserManagementIntegrationTests : IClassFixture<StudyAIApiFixtu
         Assert.Equal(1, tx.GetProperty("page").GetInt32());
         Assert.Equal(1, tx.GetProperty("pageSize").GetInt32());
         Assert.Equal(1, tx.GetProperty("items").GetArrayLength());
-        Assert.Equal("purchase", tx.GetProperty("items")[0].GetProperty("type").GetString());
+        Assert.Equal("debit", tx.GetProperty("items")[0].GetProperty("type").GetString());
     }
 
     [Fact]

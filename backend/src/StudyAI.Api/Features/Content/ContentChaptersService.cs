@@ -109,6 +109,16 @@ public class ContentChaptersService(IApplicationDbContext db, IAuditWriter audit
     {
         var e = await Query().FirstOrDefaultAsync(x => x.Id == id, ct) ?? throw new NotFoundException("Chương học không tồn tại."); CheckVersion(e, a?.RowVersion);
         if (!from.Contains(e.Status)) throw new ValidationException("Status", $"Không thể chuyển từ '{e.Status}' sang '{to}'.");
+        if (to == "approved" && reviewer)
+        {
+            var createdBy = await db.StaffAuditLogs.AsNoTracking()
+                .Where(x => x.TargetType == "content_chapter" && x.TargetId == e.Id && x.Action == "chapter_created")
+                .OrderBy(x => x.CreatedAt)
+                .Select(x => x.ActorUserId)
+                .FirstOrDefaultAsync(ct);
+            if (string.Equals(createdBy, actor, StringComparison.Ordinal))
+                throw new ForbiddenException("Người tạo chương không thể tự phê duyệt chương của mình.");
+        }
         if (to == "published" && string.IsNullOrWhiteSpace(e.Title)) throw new ValidationException("Title", "Chương cần có tiêu đề trước khi xuất bản.");
         if (to == "published" && e.CurriculumEditionId != null && (e.CurriculumEdition?.Status != "published" || e.CurriculumEdition.Curriculum?.Status != "published")) throw new ValidationException("CurriculumEditionId", "Giáo trình và phiên bản phải được xuất bản trước chương.");
         if (to == "draft" && e.CurriculumEditionId != null && !string.IsNullOrWhiteSpace(e.Code) && await db.ContentChapters.AnyAsync(x => x.Id != e.Id && x.CurriculumEditionId == e.CurriculumEditionId && x.Code == e.Code && x.Status != "archived", ct)) throw new ConflictException("Mã chương đã tồn tại trong cùng phiên bản giáo trình.");

@@ -239,28 +239,17 @@ public sealed class G03VerificationIntegrationTests : IClassFixture<StudyAIApiFi
             ord.ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(-10);
             await db.SaveChangesAsync();
         }
-        var expConfirm = await SendAsync(HttpMethod.Post, $"/api/v1/payments/admin/orders/{expOrderId}/review", adminToken, new
-        {
-            confirm = true,
-            bankTransactionReference = $"EXP{Guid.NewGuid():N}"[..16],
-            receivedAmountVnd = 50000
-        });
+        var expConfirm = await SendAsync(HttpMethod.Post, $"/api/v1/payments/orders/{expOrderId}/demo-confirm", learnerA.Token);
         Assert.NotEqual(HttpStatusCode.OK, expConfirm.StatusCode);
 
-        // Real top-up -> confirm -> buy subscription with wallet -> verify DB & entitlement
+        // Simulated top-up -> confirm -> buy subscription with wallet -> verify DB & entitlement
         var topupResp = await SendAsync(HttpMethod.Post, "/api/v1/payments/orders", learnerA.Token,
             new { purpose = "wallet_topup", amountVnd = 200000 },
             new Dictionary<string, string> { ["Idempotency-Key"] = Guid.NewGuid().ToString("N") });
         Assert.Equal(HttpStatusCode.OK, topupResp.StatusCode);
         var topupId = JsonDocument.Parse(await topupResp.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString()!;
 
-        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Post, $"/api/v1/payments/orders/{topupId}/report-transfer", learnerA.Token)).StatusCode);
-        var confirmTopup = await SendAsync(HttpMethod.Post, $"/api/v1/payments/admin/orders/{topupId}/review", adminToken, new
-        {
-            confirm = true,
-            bankTransactionReference = $"G03TOP{Guid.NewGuid():N}"[..16],
-            receivedAmountVnd = 200000
-        });
+        var confirmTopup = await SendAsync(HttpMethod.Post, $"/api/v1/payments/orders/{topupId}/demo-confirm", learnerA.Token);
         Assert.Equal(HttpStatusCode.OK, confirmTopup.StatusCode);
 
         var buyResp = await SendAsync(HttpMethod.Post, "/api/v1/subscriptions/purchases/wallet", learnerA.Token,
@@ -292,21 +281,17 @@ public sealed class G03VerificationIntegrationTests : IClassFixture<StudyAIApiFi
         var refundExec = await SendAsync(HttpMethod.Post, $"/api/v1/admin/refunds/{refundId}/execute", adminToken);
         Assert.NotEqual(HttpStatusCode.OK, refundExec.StatusCode);
 
-        // VietQR subscription checkout for Learner B
+        // Demo mode requires subscription purchases to use the wallet.
         var subOrderResp = await SendAsync(HttpMethod.Post, "/api/v1/payments/orders", learnerB.Token,
-            new { purpose = "subscription", planId },
+            new { purpose = "wallet_topup", amountVnd = 150000 },
             new Dictionary<string, string> { ["Idempotency-Key"] = Guid.NewGuid().ToString("N") });
         Assert.Equal(HttpStatusCode.OK, subOrderResp.StatusCode);
         var subOrderId = JsonDocument.Parse(await subOrderResp.Content.ReadAsStringAsync()).RootElement.GetProperty("id").GetString()!;
-        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Get, $"/api/v1/payments/orders/{subOrderId}/vietqr", learnerB.Token)).StatusCode);
-        Assert.Equal(HttpStatusCode.OK, (await SendAsync(HttpMethod.Post, $"/api/v1/payments/orders/{subOrderId}/report-transfer", learnerB.Token)).StatusCode);
-        var confirmSub = await SendAsync(HttpMethod.Post, $"/api/v1/payments/admin/orders/{subOrderId}/review", adminToken, new
-        {
-            confirm = true,
-            bankTransactionReference = $"G03SUB{Guid.NewGuid():N}"[..16],
-            receivedAmountVnd = 150000
-        });
+        var confirmSub = await SendAsync(HttpMethod.Post, $"/api/v1/payments/orders/{subOrderId}/demo-confirm", learnerB.Token);
         Assert.Equal(HttpStatusCode.OK, confirmSub.StatusCode);
+        var buyB = await SendAsync(HttpMethod.Post, "/api/v1/subscriptions/purchases/wallet", learnerB.Token,
+            new { planId }, new Dictionary<string, string> { ["Idempotency-Key"] = Guid.NewGuid().ToString("N") });
+        Assert.Equal(HttpStatusCode.OK, buyB.StatusCode);
 
         var entB = await SendAsync(HttpMethod.Get, "/api/v1/subscriptions/entitlement", learnerB.Token);
         Assert.Equal(HttpStatusCode.OK, entB.StatusCode);
