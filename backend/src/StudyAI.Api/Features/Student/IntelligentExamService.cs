@@ -205,6 +205,15 @@ public class IntelligentExamService : IIntelligentExamService
         var now = DateTimeOffset.UtcNow;
         var expiresAt = now.AddMinutes(durationMinutes);
         var questionIds = selectedQuestions.Select(q => q.Id).ToList();
+        var displayedOptions = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var questionSnapshots = new JsonObject();
+        foreach (var question in selectedQuestions)
+        {
+            var options = SafeDeserializeStringList(question.OptionsJson);
+            if ((question.Type ?? string.Empty).Trim().ToLowerInvariant().Replace('_', '-') is "multiple-choice" or "multiple-select" or "single-choice" or "mcq") ShuffleOptions(options);
+            displayedOptions[question.Id] = options;
+            questionSnapshots[question.Id] = new JsonObject { ["optionsJson"] = JsonSerializer.Serialize(options) };
+        }
 
         var suspendData = new JsonObject
         {
@@ -215,6 +224,7 @@ public class IntelligentExamService : IIntelligentExamService
             ["regulationSource"] = blueprint?.RegulationSource ?? string.Empty,
             ["isOfficialStandard"] = blueprint?.IsOfficialStandard ?? false,
             ["questionIds"] = JsonSerializer.SerializeToNode(questionIds),
+            ["questionSnapshots"] = questionSnapshots,
             ["timeLimitMinutes"] = durationMinutes,
             ["expiresAt"] = expiresAt.ToString("o"),
             ["answers"] = new JsonObject()
@@ -243,7 +253,7 @@ public class IntelligentExamService : IIntelligentExamService
         {
             Id = q.Id,
             Prompt = q.Prompt,
-            Options = SafeDeserializeStringList(q.OptionsJson),
+            Options = displayedOptions[q.Id],
             ImageUrl = q.ImageUrl,
             Difficulty = q.Difficulty,
             Type = q.Type,
@@ -427,6 +437,15 @@ public class IntelligentExamService : IIntelligentExamService
             "very-hard" or "very_hard" or "van_dung_cao" => "van_dung_cao",
             _ => "thong_hieu"
         };
+    }
+
+    private static void ShuffleOptions(List<string> options)
+    {
+        for (var i = options.Count - 1; i > 0; i--)
+        {
+            var j = Random.Shared.Next(i + 1);
+            (options[i], options[j]) = (options[j], options[i]);
+        }
     }
 
     private static List<string> SafeDeserializeStringList(string? json)

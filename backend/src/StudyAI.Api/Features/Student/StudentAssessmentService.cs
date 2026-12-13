@@ -420,13 +420,19 @@ public class StudentAssessmentService : ILearnerAssessmentService
                         try { selected = JsonSerializer.Deserialize<List<string>>(resp.SelectedOptionIdsJson) ?? new List<string>(); }
                         catch { selected = new List<string>(); }
 
-                        var graded = EvaluateAnswerServerSide(q, selected);
+                        var displaySnapshot = (JsonNode.Parse(attempt.SuspendDataJson ?? "{}") as JsonObject)?["questionSnapshots"]?[q.Id] as JsonObject;
+                        var canonicalOptionsJson = displaySnapshot?["canonicalOptionsJson"]?.GetValue<string>();
+                        var gradingQuestion = string.IsNullOrWhiteSpace(canonicalOptionsJson)
+                            ? q
+                            : new Models.ContentQuestion { Id = q.Id, Type = q.Type, CorrectAnswer = q.CorrectAnswer, OptionsJson = canonicalOptionsJson };
+                        var graded = EvaluateAnswerServerSide(gradingQuestion, selected);
                         resp.IsCorrect = graded;
                         if (graded) correctCount++;
 
                         snapshotDict[q.Id] = new
                         {
                             prompt = q.Prompt,
+                            options = JsonSerializer.Deserialize<List<string>>(q.OptionsJson ?? "[]") ?? new List<string>(),
                             correctAnswer = q.CorrectAnswer,
                             explanation = q.Explanation
                         };
@@ -486,6 +492,15 @@ public class StudentAssessmentService : ILearnerAssessmentService
         if (selectedOptions.Count == 0 || string.IsNullOrWhiteSpace(rawCorrect)) return false;
         var correct = rawCorrect.Trim();
         var qType = (overrideType ?? question.Type ?? string.Empty).Trim().ToLowerInvariant();
+
+        if (qType is "multiple-choice" or "multiple_choice" or "single-choice" or "single_choice")
+        {
+            List<string> answerOptions;
+            try { answerOptions = JsonSerializer.Deserialize<List<string>>(question.OptionsJson ?? "[]") ?? new List<string>(); }
+            catch { answerOptions = new List<string>(); }
+            var answerIndex = correct.Length == 1 && char.IsLetter(correct[0]) ? char.ToUpperInvariant(correct[0]) - 'A' : -1;
+            if (answerIndex >= 0 && answerIndex < answerOptions.Count) correct = answerOptions[answerIndex];
+        }
 
         if (qType == "true-false" || qType == "true_false")
         {
@@ -549,27 +564,10 @@ public class StudentAssessmentService : ILearnerAssessmentService
             return false;
         }
 
-        List<string> options;
-        try { options = JsonSerializer.Deserialize<List<string>>(question.OptionsJson) ?? new List<string>(); }
-        catch { options = new List<string>(); }
-
         if (selectedOptions.Count == 1)
         {
             var sel = selectedOptions[0].Trim();
-            if (string.Equals(sel, correct, StringComparison.OrdinalIgnoreCase)) return true;
-
-            int correctIdx = options.FindIndex(o => string.Equals(o.Trim(), correct, StringComparison.OrdinalIgnoreCase));
-            if (correctIdx >= 0)
-            {
-                string letter = ((char)('A' + correctIdx)).ToString();
-                if (string.Equals(sel, letter, StringComparison.OrdinalIgnoreCase)) return true;
-                if (sel.StartsWith("opt_", StringComparison.OrdinalIgnoreCase))
-                {
-                    var parts = sel.Split('_');
-                    if (parts.Length >= 3 && string.Equals(parts[2], letter, StringComparison.OrdinalIgnoreCase)) return true;
-                }
-            }
-            return false;
+            return string.Equals(sel, correct, StringComparison.OrdinalIgnoreCase);
         }
 
         var expectedSet = correct.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -825,13 +823,20 @@ public class StudentAssessmentService : ILearnerAssessmentService
         var now = _clock.UtcNow;
         double earned = 0;
         double totalPoints = gradingItems.Sum(x => x.Points);
+        var attemptSnapshots = JsonNode.Parse(attempt.SuspendDataJson ?? "{}") as JsonObject;
+        var displaySnapshots = attemptSnapshots?["questionSnapshots"] as JsonObject;
 
         foreach (var (q, qType, correctAns, pts) in gradingItems)
         {
             var selected = (dto.Answers != null && dto.Answers.TryGetValue(q.Id, out var ansList))
                 ? (ansList ?? new List<string>())
                 : new List<string>();
-            var isCorrect = EvaluateAnswerServerSide(q, selected, qType, correctAns);
+            var displaySnapshot = displaySnapshots?[q.Id] as JsonObject;
+            var canonicalOptionsJson = displaySnapshot?["canonicalOptionsJson"]?.GetValue<string>();
+            var gradingQuestion = string.IsNullOrWhiteSpace(canonicalOptionsJson)
+                ? q
+                : new Models.ContentQuestion { Id = q.Id, Type = q.Type, CorrectAnswer = correctAns, OptionsJson = canonicalOptionsJson };
+            var isCorrect = EvaluateAnswerServerSide(gradingQuestion, selected, qType, correctAns);
 
             if (isCorrect)
             {

@@ -297,13 +297,18 @@ public class StudentPracticeService : ILearnerPracticeService
         var ids = selected.Select(x => x.Question.Id).ToList();
         var snapshot = new JsonObject();
         foreach (var item in selected)
+        {
+            var options = SafeDeserializeStringList(item.Question.OptionsJson);
+            if (NormalizeQuestionType(item.Question.Type) is "multiple-choice" or "multiple-select" or "single-choice" or "mcq") ShuffleOptions(options);
             snapshot[item.Question.Id] = new JsonObject
             {
                 ["correctAnswer"] = item.Question.CorrectAnswer, ["type"] = item.Question.Type,
-                ["optionsJson"] = item.Question.OptionsJson, ["explanation"] = item.Question.Explanation,
+                ["optionsJson"] = JsonSerializer.Serialize(options), ["canonicalOptionsJson"] = item.Question.OptionsJson,
+                ["explanation"] = item.Question.Explanation,
                 ["prompt"] = item.Question.Prompt, ["imageUrl"] = item.Question.ImageUrl,
                 ["points"] = item.Points, ["questionType"] = item.QuestionType
             };
+        }
         var data = new JsonObject
         {
             ["mode"] = "exam", ["questionIds"] = JsonSerializer.SerializeToNode(ids), ["timeLimitMinutes"] = duration,
@@ -325,13 +330,13 @@ public class StudentPracticeService : ILearnerPracticeService
         {
             SessionId = sessionId, SubjectId = subjectId, LessonId = lessonId, Mode = "exam", Title = title,
             SourceLabel = sourceLabel, QuestionCount = selected.Count, TimeLimitMinutes = duration, StartedAt = now,
-            ExpiresAt = expiresAt, Status = "in_progress", Questions = selected.Select(x => ToPracticeQuestion(x.Question)).ToList()
+            ExpiresAt = expiresAt, Status = "in_progress", Questions = selected.Select(x => ToPracticeQuestion(x.Question, snapshot[x.Question.Id]!["optionsJson"]!.GetValue<string>())).ToList()
         };
     }
 
-    private static PracticeQuestionDto ToPracticeQuestion(ContentQuestion q) => new()
+    private static PracticeQuestionDto ToPracticeQuestion(ContentQuestion q, string? optionsJson = null) => new()
     {
-        Id = q.Id, Prompt = q.Prompt, Options = SafeDeserializeStringList(q.OptionsJson), ImageUrl = q.ImageUrl,
+        Id = q.Id, Prompt = q.Prompt, Options = SafeDeserializeStringList(optionsJson ?? q.OptionsJson), ImageUrl = q.ImageUrl,
         Difficulty = q.Difficulty, Type = q.Type, Topic = q.Topic, SubjectId = q.SubjectId
     };
 
@@ -722,6 +727,19 @@ public class StudentPracticeService : ILearnerPracticeService
         }
 
         var questionIds = selectedQuestions.Select(q => q.Id).ToList();
+        var displayedOptions = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        var questionSnapshots = new JsonObject();
+        foreach (var question in selectedQuestions)
+        {
+            var options = SafeDeserializeStringList(question.OptionsJson);
+            if (NormalizeQuestionType(question.Type) is "multiple-choice" or "multiple-select" or "single-choice" or "mcq") ShuffleOptions(options);
+            displayedOptions[question.Id] = options;
+            questionSnapshots[question.Id] = new JsonObject
+            {
+                ["optionsJson"] = JsonSerializer.Serialize(options),
+                ["canonicalOptionsJson"] = question.OptionsJson
+            };
+        }
 
         var suspendData = new JsonObject
         {
@@ -732,6 +750,7 @@ public class StudentPracticeService : ILearnerPracticeService
             ["blueprintId"] = request.BlueprintId,
             ["chapterId"] = request.ChapterId,
             ["lessonId"] = request.LessonId,
+            ["questionSnapshots"] = questionSnapshots,
             ["answers"] = new JsonObject()
         };
 
@@ -759,7 +778,7 @@ public class StudentPracticeService : ILearnerPracticeService
         {
             Id = q.Id,
             Prompt = q.Prompt,
-            Options = SafeDeserializeStringList(q.OptionsJson),
+            Options = displayedOptions[q.Id],
             ImageUrl = q.ImageUrl,
             Difficulty = q.Difficulty,
             Type = q.Type,
@@ -992,13 +1011,18 @@ public class StudentPracticeService : ILearnerPracticeService
             throw new NotFoundException($"Không tìm thấy câu hỏi published '{request.QuestionId}'.");
         }
 
-        bool isCorrect = EvaluateAnswer(question, request.Answer);
+        var questionSnapshot = (suspendNode["questionSnapshots"] as JsonObject)?[question.Id] as JsonObject;
+        var canonicalOptionsJson = questionSnapshot?["canonicalOptionsJson"]?.GetValue<string>();
+        var gradingQuestion = string.IsNullOrWhiteSpace(canonicalOptionsJson)
+            ? question
+            : new ContentQuestion { Id = question.Id, Type = question.Type, CorrectAnswer = question.CorrectAnswer, OptionsJson = canonicalOptionsJson };
+        bool isCorrect = EvaluateAnswer(gradingQuestion, request.Answer);
 
         return new CheckQuestionResponse
         {
             QuestionId = question.Id,
             IsCorrect = isCorrect,
-            CorrectAnswer = question.CorrectAnswer,
+            CorrectAnswer = ResolveCorrectAnswer(gradingQuestion),
             Explanation = question.Explanation
         };
     }
@@ -1067,6 +1091,7 @@ public class StudentPracticeService : ILearnerPracticeService
         var snapshotQuestions = suspendNode["questionSnapshots"] as JsonObject;
         var blueprintId = suspendNode["blueprintId"]?.GetValue<string>();
 
+        var resolvedQuestionSnapshots = snapshotQuestions;
         int correctCount = 0;
         int incorrectCount = 0;
         int unansweredCount = 0;
@@ -1085,7 +1110,8 @@ public class StudentPracticeService : ILearnerPracticeService
             {
                 gradingQuestion = new ContentQuestion
                 {
-                    Id = q.Id, SubjectId = q.SubjectId, Prompt = questionSnapshot["prompt"]?.GetValue<string>() ?? q.Prompt, OptionsJson = questionSnapshot["optionsJson"]?.GetValue<string>() ?? q.OptionsJson,
+                    Id = q.Id, SubjectId = q.SubjectId, Prompt = questionSnapshot["prompt"]?.GetValue<string>() ?? q.Prompt,
+                    OptionsJson = questionSnapshot["canonicalOptionsJson"]?.GetValue<string>() ?? q.OptionsJson,
                     CorrectAnswer = questionSnapshot["correctAnswer"]?.GetValue<string>() ?? q.CorrectAnswer,
                     Type = questionSnapshot["type"]?.GetValue<string>() ?? q.Type,
                     Explanation = questionSnapshot["explanation"]?.GetValue<string>() ?? q.Explanation,
@@ -1133,9 +1159,9 @@ public class StudentPracticeService : ILearnerPracticeService
             {
                 QuestionId = q.Id,
                 Prompt = gradingQuestion.Prompt,
-                Options = SafeDeserializeStringList(gradingQuestion.OptionsJson),
+                Options = SafeDeserializeStringList(questionSnapshot?["optionsJson"]?.GetValue<string>() ?? gradingQuestion.OptionsJson),
                 StudentAnswer = studentAns,
-                CorrectAnswer = gradingQuestion.CorrectAnswer,
+                CorrectAnswer = ResolveCorrectAnswer(gradingQuestion),
                 IsCorrect = isCorrect,
                 Explanation = gradingQuestion.Explanation,
                 Difficulty = gradingQuestion.Difficulty,
@@ -1701,6 +1727,13 @@ public class StudentPracticeService : ILearnerPracticeService
         var cleanStudent = studentAnswer.Trim().ToLowerInvariant();
         var cleanCorrect = question.CorrectAnswer.Trim().ToLowerInvariant();
 
+        if (NormalizeQuestionType(question.Type) is "multiple-choice" or "single-choice" or "mcq")
+        {
+            var options = SafeDeserializeStringList(question.OptionsJson);
+            var answerIndex = ParseOptionIndex(cleanCorrect, options.Count);
+            if (answerIndex >= 0) return string.Equals(studentAnswer.Trim(), options[answerIndex].Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
         if (cleanStudent == cleanCorrect) return true;
 
         if (NormalizeQuestionType(question.Type) == "true-false")
@@ -1740,6 +1773,35 @@ public class StudentPracticeService : ILearnerPracticeService
         }
 
         return false;
+    }
+
+    private static string ResolveCorrectAnswer(ContentQuestion question)
+    {
+        if (NormalizeQuestionType(question.Type) is not ("multiple-choice" or "single-choice" or "mcq"))
+            return question.CorrectAnswer ?? string.Empty;
+
+        var options = SafeDeserializeStringList(question.OptionsJson);
+        var index = ParseOptionIndex(question.CorrectAnswer?.Trim() ?? string.Empty, options.Count);
+        return index >= 0 ? options[index] : question.CorrectAnswer ?? string.Empty;
+    }
+
+    private static int ParseOptionIndex(string answer, int optionCount)
+    {
+        if (answer.Length == 1 && char.ToUpperInvariant(answer[0]) is >= 'A' and <= 'Z')
+        {
+            var index = char.ToUpperInvariant(answer[0]) - 'A';
+            return index < optionCount ? index : -1;
+        }
+        return -1;
+    }
+
+    private static void ShuffleOptions(List<string> options)
+    {
+        for (var i = options.Count - 1; i > 0; i--)
+        {
+            var j = Random.Shared.Next(i + 1);
+            (options[i], options[j]) = (options[j], options[i]);
+        }
     }
 
     private static bool? NormalizeBoolean(string value) => value.Trim().ToLowerInvariant() switch

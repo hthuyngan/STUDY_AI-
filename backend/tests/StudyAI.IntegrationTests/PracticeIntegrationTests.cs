@@ -264,6 +264,60 @@ public class PracticeIntegrationTests : IClassFixture<StudyAIApiFixture>
     }
 
     [Fact]
+    public async Task PracticeFlow_ShuffledOptions_AreRestoredAndLegacyLetterScoresCorrectly()
+    {
+        var fix = await SeedIsolatedPracticeFixtureAsync(mcQuestionCount: 1);
+        var token = await GetLearnerTokenAsync();
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+            var question = await db.ContentQuestions.SingleAsync(q => q.Id == fix.QuestionIds[0]);
+            question.CorrectAnswer = "A";
+            question.OptionsJson = "[\"correct choice\",\"wrong one\",\"wrong two\",\"wrong three\"]";
+            await db.SaveChangesAsync();
+        }
+
+        PracticeSessionResponseDto created = null!;
+        for (var trial = 0; trial < 8; trial++)
+        {
+            var create = new HttpRequestMessage(HttpMethod.Post, "/api/v1/practice/sessions")
+            {
+                Content = new StringContent(JsonSerializer.Serialize(new CreatePracticeSessionRequest
+                {
+                    SubjectId = fix.SubjectId, ChapterId = fix.ChapterId, QuestionCount = 1, Mode = "practice"
+                }), Encoding.UTF8, "application/json")
+            };
+            create.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            created = JsonSerializer.Deserialize<PracticeSessionResponseDto>(await (await _client.SendAsync(create)).Content.ReadAsStringAsync(), _jsonOptions)!;
+            if (created.Questions.Single().Options[0] != "correct choice") break;
+        }
+        var questionDto = created.Questions.Single();
+        Assert.NotEqual("correct choice", questionDto.Options[0]);
+
+        var save = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/practice/sessions/{created.SessionId}/answer")
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new SaveAnswerRequest { QuestionId = questionDto.Id, Answer = "correct choice" }), Encoding.UTF8, "application/json")
+        };
+        save.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        Assert.Equal(HttpStatusCode.OK, (await _client.SendAsync(save)).StatusCode);
+
+        var resume = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/practice/sessions/{created.SessionId}");
+        resume.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var resumed = JsonSerializer.Deserialize<PracticeSessionResponseDto>(await (await _client.SendAsync(resume)).Content.ReadAsStringAsync(), _jsonOptions)!;
+        Assert.Equal(questionDto.Options, resumed.Questions.Single().Options);
+        Assert.Equal("correct choice", resumed.SavedAnswers[questionDto.Id]);
+
+        var submit = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/practice/sessions/{created.SessionId}/submit")
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new SubmitPracticeSessionRequest { Answers = new Dictionary<string, string> { [questionDto.Id] = "correct choice" } }), Encoding.UTF8, "application/json")
+        };
+        submit.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var result = JsonSerializer.Deserialize<PracticeResultDto>(await (await _client.SendAsync(submit)).Content.ReadAsStringAsync(), _jsonOptions)!;
+        Assert.Equal(1, result.CorrectCount);
+        Assert.Equal("correct choice", result.Questions.Single().CorrectAnswer);
+    }
+
+    [Fact]
     public async Task Practice_Unauthenticated_ReturnsUnauthorized()
     {
         var createReq = new CreatePracticeSessionRequest

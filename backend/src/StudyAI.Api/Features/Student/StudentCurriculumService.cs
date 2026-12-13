@@ -45,6 +45,26 @@ public class StudentCurriculumService : ILearnerCurriculumService
         }
     }
 
+    private static int ParseOptionIndex(string answer, int optionCount)
+    {
+        if (answer.Length == 1 && char.ToUpperInvariant(answer[0]) is >= 'A' and <= 'Z')
+        {
+            var index = char.ToUpperInvariant(answer[0]) - 'A';
+            return index < optionCount ? index : -1;
+        }
+        return -1;
+    }
+
+    private static List<string> ShuffleOptions(List<string> options)
+    {
+        for (var i = options.Count - 1; i > 0; i--)
+        {
+            var j = Random.Shared.Next(i + 1);
+            (options[i], options[j]) = (options[j], options[i]);
+        }
+        return options;
+    }
+
     public async Task<List<LearnerSubjectDto>> GetSubjectsAsync(string? grade = null, string? search = null, CancellationToken ct = default)
     {
         if (!ProductScope.IsSupportedGrade(grade))
@@ -712,7 +732,8 @@ public class StudentCurriculumService : ILearnerCurriculumService
             Id = q.Id,
             LessonId = q.LessonId ?? lessonId,
             Prompt = q.Prompt,
-            Options = SafeDeserializeStringList(q.OptionsJson),
+            Options = (q.Type ?? string.Empty).Trim().ToLowerInvariant().Replace('_', '-') is "multiple-choice" or "multiple-select" or "single-choice" or "mcq"
+                ? ShuffleOptions(SafeDeserializeStringList(q.OptionsJson)) : SafeDeserializeStringList(q.OptionsJson),
             Topic = q.Topic,
             Difficulty = q.Difficulty,
             Type = q.Type,
@@ -754,31 +775,11 @@ public class StudentCurriculumService : ILearnerCurriculumService
 
         var selected = req.SelectedOption.Trim();
         var correct = question.CorrectAnswer.Trim();
+        var options = SafeDeserializeStringList(question.OptionsJson);
+        var correctIndex = ParseOptionIndex(correct, options.Count);
+        var correctText = correctIndex >= 0 ? options[correctIndex] : correct;
 
-        bool isCorrect = string.Equals(selected, correct, StringComparison.OrdinalIgnoreCase);
-
-        if (!isCorrect)
-        {
-            var options = SafeDeserializeStringList(question.OptionsJson);
-            int correctIdx = options.FindIndex(o => string.Equals(o.Trim(), correct, StringComparison.OrdinalIgnoreCase));
-            if (correctIdx >= 0)
-            {
-                string correctLetter = ((char)('A' + correctIdx)).ToString();
-                if (string.Equals(selected, correctLetter, StringComparison.OrdinalIgnoreCase))
-                {
-                    isCorrect = true;
-                }
-            }
-
-            if (!isCorrect && selected.StartsWith("opt_"))
-            {
-                var parts = selected.Split('_');
-                if (parts.Length >= 3 && correctIdx >= 0 && parts[2].Equals(((char)('A' + correctIdx)).ToString(), StringComparison.OrdinalIgnoreCase))
-                {
-                    isCorrect = true;
-                }
-            }
-        }
+        bool isCorrect = string.Equals(selected, correctText, StringComparison.OrdinalIgnoreCase);
 
         if (_cache != null)
         {
@@ -816,7 +817,7 @@ public class StudentCurriculumService : ILearnerCurriculumService
         {
             QuestionId = question.Id,
             IsCorrect = isCorrect,
-            CorrectAnswer = question.CorrectAnswer,
+            CorrectAnswer = correctText,
             Explanation = question.Explanation,
             ScoreEarned = scoreEarned,
             Feedback = isCorrect ? "Chính xác! Làm rất tốt." : "Chưa chính xác. Hãy xem kỹ lời giải chi tiết bên dưới."
