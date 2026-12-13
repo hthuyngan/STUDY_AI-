@@ -27,6 +27,7 @@ Owner: Codex Cloud as the single writer per repository `AGENTS.md`.
 
 - Teachers can now open an approved Course's announcement panel, see its existing notices, publish and pin a notice, and receive inline loading/error/success states. Published notices use the existing Course endpoint consumed by the enrolled learner workspace.
 - Verification: frontend typecheck PASS, targeted Vitest PASS (10/10) including Course-scoped publication, and changed-file ESLint PASS. No DB was accessed; authenticated browser and SQL verification remain open.
+- Learner discovery now checks actual enrollment before opening a Course; existing learners enter the workspace without seeing a second enrollment/payment action. Failed enrollment lookup is surfaced and does not assume the learner is unenrolled. Typecheck, changed-file ESLint and targeted Vitest PASS (11/11).
 Starting checkpoint for this continuation: `53c342e` (pushed; SePay readiness and advisory fix recorded, not completion of P00–P14).
 
 ## Continue — retire remaining Classroom assignment writes — 2026-12-13

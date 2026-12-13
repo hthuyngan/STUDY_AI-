@@ -170,6 +170,19 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
     }
   }
 
+  const openDiscoveryCourse = async (id: string) => {
+    setDetailLoading(true)
+    setError('')
+    try {
+      const result = await contentRequest<{ items: Enrollment[] }>('/api/v1/student/courses/enrolled')
+      setEnrollments(result.items)
+      const enrollment = result.items.find(item => item.courseId === id && (item.status === 'active' || item.status === 'settled'))
+      await openDetail(id, enrollment)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Không kiểm tra được tình trạng đăng ký. Vui lòng thử lại.')
+    } finally { setDetailLoading(false) }
+  }
+
   const enroll = async () => {
     if (!selected || enrolling) return
     setEnrolling(true)
@@ -255,7 +268,7 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
                 type="button"
                 className="cm-btn cm-btn-sm"
                 disabled={detailLoading}
-                onClick={() => void openDetail(course.id)}
+                onClick={() => void openDiscoveryCourse(course.id)}
               >
                 Xem chi tiết
               </button>

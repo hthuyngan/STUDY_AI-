@@ -133,6 +133,22 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     expect(document.activeElement).toBe(openCourse)
   })
 
+  it('Opening an enrolled Course from discovery opens learning content without offering enrollment', async () => {
+    contentMocks.contentRequest.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/student/courses') return { items: [{ id: 'course-1', title: 'Khóa đã học', description: '', subject: 'Toán', grade: '12', priceVnd: 200000 }] }
+      if (url === '/api/v1/student/courses/enrolled') return { items: [{ enrollmentId: 'enr-1', courseId: 'course-1', title: 'Khóa đã học', description: '', subject: 'Toán', grade: '12', tuitionVnd: 200000, status: 'active', enrolledAt: '2026-12-01T00:00:00Z' }] }
+      if (url === '/api/v1/student/courses/course-1') return { id: 'course-1', title: 'Khóa đã học', description: '', subject: 'Toán', grade: '12', priceVnd: 200000 }
+      if (url === '/api/v1/student/courses/course-1/workspace') return { courseId: 'course-1', title: 'Khóa đã học', enrollmentStatus: 'active', notices: [], materials: [], assignments: [], exams: [], examResults: [] }
+      if (url === '/api/v1/wallet') return { balanceVnd: 0 }
+      return {}
+    })
+    render(<StudentCoursesPage />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Xem chi tiết' }))
+    await screen.findByLabelText('Không gian học tập khóa học')
+    expect(screen.queryByRole('button', { name: /Đăng ký và thanh toán/ })).toBeNull()
+    expect(screen.queryByText(/Số dư ví còn thiếu/)).toBeNull()
+  })
+
   it('Teacher grading filters include owned courses even before any assignment has submissions', async () => {
     contentMocks.contentRequest.mockImplementation(async (url: string) => {
       if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12 nâng cao' }] }
