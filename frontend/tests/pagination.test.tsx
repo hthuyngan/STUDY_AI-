@@ -60,19 +60,19 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
 
   it('Teacher grading filters include owned courses even before any assignment has submissions', async () => {
     contentMocks.contentRequest.mockImplementation(async (url: string) => {
-      if (url === '/api/v1/teacher/classrooms') return []
       if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12 nâng cao' }] }
       if (url.startsWith('/api/v1/teacher/submissions') || url.startsWith('/api/v1/teacher/grades')) return []
       return []
     })
     render(<TeacherGradingPage />)
-    const filter = await screen.findByLabelText('Lọc theo lớp hoặc khóa học')
+    const filter = await screen.findByLabelText('Lọc theo khóa học')
     expect(screen.getByRole('option', { name: 'Toán 12 nâng cao' })).toBeTruthy()
     fireEvent.change(filter, { target: { value: 'course-1' } })
     await waitFor(() => {
       expect(contentMocks.contentRequest).toHaveBeenCalledWith('/api/v1/teacher/submissions?classId=course-1', expect.anything())
       expect(contentMocks.contentRequest).toHaveBeenCalledWith('/api/v1/teacher/grades?classId=course-1', expect.anything())
     })
+    expect(contentMocks.contentRequest).not.toHaveBeenCalledWith('/api/v1/teacher/classrooms', expect.anything())
   })
 
   it('Teacher exam results can reach exams beyond the first 100', async () => {
