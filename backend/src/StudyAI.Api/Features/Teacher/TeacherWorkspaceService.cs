@@ -63,6 +63,27 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         return cls;
     }
 
+    private async Task<(string? ClassroomId, string? CourseId, string TeacherId)> ResolveTeachingScopeAsync(
+        string? classroomId, string? courseId, string teacherUserId, bool isAdmin, CancellationToken ct)
+    {
+        var hasClassroom = !string.IsNullOrWhiteSpace(classroomId);
+        var hasCourse = !string.IsNullOrWhiteSpace(courseId);
+        if (hasClassroom == hasCourse)
+            throw new ValidationException("TeachingScope", "Chọn chính xác một lớp học hoặc khóa học.");
+        if (hasCourse)
+        {
+            var course = await _db.TeacherCourses.AsNoTracking().FirstOrDefaultAsync(c => c.Id == courseId!.Trim(), ct)
+                ?? throw new NotFoundException("Không tìm thấy khóa học.");
+            if (!isAdmin && course.TeacherId != teacherUserId)
+                throw new ForbiddenException("Bạn không có quyền truy cập khóa học của giáo viên khác.");
+            if (!isAdmin && !string.Equals(course.Status, "approved", StringComparison.OrdinalIgnoreCase))
+                throw new ForbiddenException("Khóa học chưa được duyệt để đăng học liệu.");
+            return (null, course.Id, course.TeacherId);
+        }
+        var cls = await VerifyOwnedClassroomAsync(classroomId!.Trim(), teacherUserId, isAdmin, ct);
+        return (cls.Id, null, cls.TeacherId);
+    }
+
     private IQueryable<ContentAssessment> QueryAssessmentsWithFullGraph() =>
         _db.ContentAssessments.AsNoTracking()
             .AsSplitQuery()
@@ -315,13 +336,15 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         return ToDto(entity);
     }
 
-    public async Task<List<ClassroomMaterialDto>> GetMaterialsAsync(string teacherUserId, bool isAdmin, string? classroomId = null, CancellationToken ct = default)
+    public async Task<List<ClassroomMaterialDto>> GetMaterialsAsync(string teacherUserId, bool isAdmin, string? classroomId = null, CancellationToken ct = default, string? courseId = null)
     {
         var query = _db.ClassroomMaterials.AsNoTracking().AsQueryable();
         if (!isAdmin)
             query = query.Where(m => m.TeacherId == teacherUserId);
         if (!string.IsNullOrWhiteSpace(classroomId))
             query = query.Where(m => m.ClassroomId == classroomId.Trim());
+        if (!string.IsNullOrWhiteSpace(courseId))
+            query = query.Where(m => m.CourseId == courseId.Trim());
 
         return await query.OrderByDescending(m => m.CreatedAt).ThenBy(m => m.Id)
             .Select(m => ToDto(m))
@@ -348,13 +371,14 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         if (!IsSafeStorageUrl(req.StoragePathOrUrl))
             throw new ValidationException("StoragePathOrUrl", "Đường dẫn tài liệu phải dùng HTTPS hoặc đường dẫn nội bộ hợp lệ.");
 
-        var cls = await VerifyOwnedClassroomAsync(req.ClassroomId, teacherUserId, isAdmin, ct);
+        var scope = await ResolveTeachingScopeAsync(req.ClassroomId, req.CourseId, teacherUserId, isAdmin, ct);
 
         var entity = new ClassroomMaterial
         {
             Id = $"cmat-{Guid.NewGuid():N}",
-            ClassroomId = cls.Id,
-            TeacherId = cls.TeacherId,
+            ClassroomId = scope.ClassroomId,
+            CourseId = scope.CourseId,
+            TeacherId = scope.TeacherId,
             Title = req.Title.Trim(),
             Category = string.IsNullOrWhiteSpace(req.Category) ? "lecture_note" : req.Category.Trim().ToLowerInvariant(),
             FileName = req.FileName.Trim(),
@@ -371,7 +395,7 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
     }
 
     public async Task<ClassroomMaterialDto> UploadMaterialAsync(
-        IFormFile file, string classroomId, string title, string category, string teacherUserId, bool isAdmin, CancellationToken ct = default)
+        IFormFile file, string? classroomId, string title, string category, string teacherUserId, bool isAdmin, CancellationToken ct = default, string? courseId = null)
     {
         if (file == null || file.Length <= 0)
             throw new ValidationException("File", "Vui lòng chọn tệp để tải lên.");
@@ -394,7 +418,7 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         if (!AllowedMaterialMimes.Contains(mime))
             throw new ValidationException("MimeType", "Định dạng MIME không được hỗ trợ.");
 
-        var cls = await VerifyOwnedClassroomAsync(classroomId, teacherUserId, isAdmin, ct);
+        var scope = await ResolveTeachingScopeAsync(classroomId, courseId, teacherUserId, isAdmin, ct);
 
         using var ms = new MemoryStream();
         await file.CopyToAsync(ms, ct);
@@ -415,8 +439,9 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
             var entity = new ClassroomMaterial
             {
                 Id = id,
-                ClassroomId = cls.Id,
-                TeacherId = cls.TeacherId,
+                ClassroomId = scope.ClassroomId,
+                CourseId = scope.CourseId,
+                TeacherId = scope.TeacherId,
                 Title = title.Trim(),
                 Category = normalizedCategory,
                 FileName = safeFileName,
@@ -453,8 +478,9 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
 
         if (!isAdmin && entity.TeacherId != userId)
         {
-            var isEnrolled = await _db.ClassroomStudents.AsNoTracking()
-                .AnyAsync(cs => cs.ClassroomId == entity.ClassroomId && cs.StudentId == userId, ct);
+            var isEnrolled = entity.CourseId != null
+                ? await _db.CourseEnrollments.AsNoTracking().AnyAsync(e => e.CourseId == entity.CourseId && e.StudentId == userId && (e.Status == "active" || e.Status == "settled"), ct)
+                : await _db.ClassroomStudents.AsNoTracking().AnyAsync(cs => cs.ClassroomId == entity.ClassroomId && cs.StudentId == userId, ct);
             if (!isEnrolled)
                 throw new ForbiddenException("Bạn không thuộc lớp học này.");
         }
@@ -491,13 +517,15 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         return ToDto(entity);
     }
 
-    public async Task<List<ClassroomAnnouncementDto>> GetAnnouncementsAsync(string teacherUserId, bool isAdmin, string? classroomId = null, CancellationToken ct = default)
+    public async Task<List<ClassroomAnnouncementDto>> GetAnnouncementsAsync(string teacherUserId, bool isAdmin, string? classroomId = null, CancellationToken ct = default, string? courseId = null)
     {
         var query = _db.ClassroomAnnouncements.AsNoTracking().AsQueryable();
         if (!isAdmin)
             query = query.Where(a => a.TeacherId == teacherUserId);
         if (!string.IsNullOrWhiteSpace(classroomId))
             query = query.Where(a => a.ClassroomId == classroomId.Trim());
+        if (!string.IsNullOrWhiteSpace(courseId))
+            query = query.Where(a => a.CourseId == courseId.Trim());
 
         return await query.OrderByDescending(a => a.IsPinned).ThenByDescending(a => a.CreatedAt)
             .Select(a => ToDto(a))
@@ -517,14 +545,15 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
         if (!string.IsNullOrWhiteSpace(req.AttachmentUrl) && !IsSafeStorageUrl(req.AttachmentUrl))
             throw new ValidationException("AttachmentUrl", "Đường dẫn đính kèm không hợp lệ.");
 
-        var cls = await VerifyOwnedClassroomAsync(req.ClassroomId, teacherUserId, isAdmin, ct);
+        var scope = await ResolveTeachingScopeAsync(req.ClassroomId, req.CourseId, teacherUserId, isAdmin, ct);
 
         var now = DateTimeOffset.UtcNow;
         var entity = new ClassroomAnnouncement
         {
             Id = $"cann-{Guid.NewGuid():N}",
-            ClassroomId = cls.Id,
-            TeacherId = cls.TeacherId,
+            ClassroomId = scope.ClassroomId,
+            CourseId = scope.CourseId,
+            TeacherId = scope.TeacherId,
             Title = req.Title.Trim(),
             Body = req.Body.Trim(),
             IsPinned = req.IsPinned,
@@ -760,6 +789,7 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
     {
         Id = m.Id,
         ClassroomId = m.ClassroomId,
+        CourseId = m.CourseId,
         Title = m.Title,
         Category = m.Category,
         FileName = m.FileName,
@@ -775,6 +805,7 @@ public class TeacherWorkspaceService : ITeacherWorkspaceService
     {
         Id = a.Id,
         ClassroomId = a.ClassroomId,
+        CourseId = a.CourseId,
         Title = a.Title,
         Body = a.Body,
         IsPinned = a.IsPinned,

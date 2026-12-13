@@ -6,7 +6,8 @@ import { teacherStatusClass, teacherStatusLabel } from './teacherStatus'
 
 interface MaterialItem {
   id: string
-  classroomId: string
+  classroomId?: string | null
+  courseId?: string | null
   title: string
   category: string
   fileName: string
@@ -16,7 +17,7 @@ interface MaterialItem {
   isRevoked: boolean
   createdAt: string
 }
-interface ClassroomRef { classroomId?: string; id?: string; name: string }
+interface CourseRef { id: string; title: string; status: string }
 interface AssessmentSourceItem {
   id: string
   title: string
@@ -33,10 +34,10 @@ const categoryLabel = (value: string) => ({ lecture_note: 'Bài giảng', worksh
 
 export default function TeacherMaterialsPage() {
   const [materials, setMaterials] = useState<MaterialItem[]>([])
-  const [classrooms, setClassrooms] = useState<ClassroomRef[]>([])
+  const [courses, setCourses] = useState<CourseRef[]>([])
   const [systemSources, setSystemSources] = useState<AssessmentSourceItem[]>([])
-  const [uploadClassroomId, setUploadClassroomId] = useState('')
-  const [filterClassroomId, setFilterClassroomId] = useState('')
+  const [uploadCourseId, setUploadCourseId] = useState('')
+  const [filterCourseId, setFilterCourseId] = useState('')
   const [loading, setLoading] = useState(true)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -45,7 +46,7 @@ export default function TeacherMaterialsPage() {
   const [title, setTitle] = useState('')
   const [category, setCategory] = useState('lecture_note')
   const [confirmRevoke, setConfirmRevoke] = useState<string | null>(null)
-  const classroomInitialized = useRef(false)
+  const courseInitialized = useRef(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -53,7 +54,7 @@ export default function TeacherMaterialsPage() {
     setError(null)
     try {
       const [classRes, materialRes, sourcesRes] = await Promise.allSettled([
-        contentRequest<unknown>('/api/v1/teacher/classrooms', { signal }),
+        contentRequest<{ items: CourseRef[] }>('/api/v1/teacher/courses', { signal }),
         contentRequest<unknown>('/api/v1/teacher/workspace/materials', { signal }),
         contentRequest<unknown>('/api/v1/teacher/workspace/assessment-sources', { signal }),
       ])
@@ -61,13 +62,13 @@ export default function TeacherMaterialsPage() {
 
       const errors: string[] = []
       if (classRes.status === 'fulfilled') {
-        const list = expectArray<ClassroomRef>(classRes.value, 'lớp giảng dạy')
-        setClassrooms(list)
-        if (!classroomInitialized.current && list[0]) {
-          const firstId = list[0].id ?? list[0].classroomId ?? ''
-          setUploadClassroomId(firstId)
-          setFilterClassroomId(firstId)
-          classroomInitialized.current = true
+        const list = Array.isArray(classRes.value?.items) ? classRes.value.items : []
+        setCourses(list)
+        const firstApproved = list.find(course => course.status.toLowerCase() === 'approved')
+        if (!courseInitialized.current && firstApproved) {
+          setUploadCourseId(firstApproved.id)
+          setFilterCourseId('')
+          courseInitialized.current = true
         }
       } else if (!(classRes.reason instanceof DOMException && classRes.reason.name === 'AbortError')) {
         errors.push('lớp giảng dạy')
@@ -101,12 +102,12 @@ export default function TeacherMaterialsPage() {
   }, [load])
 
   const visibleMaterials = useMemo(
-    () => materials.filter(item => !filterClassroomId || item.classroomId === filterClassroomId),
-    [materials, filterClassroomId]
+    () => materials.filter(item => !filterCourseId || item.courseId === filterCourseId),
+    [materials, filterCourseId]
   )
 
   const uploadFile = async () => {
-    if (!file || !uploadClassroomId || !title.trim() || pending) return
+    if (!file || !uploadCourseId || !title.trim() || pending) return
     if (title.trim().length > 200) {
       setError('Tên học liệu tối đa 200 ký tự.')
       return
@@ -128,15 +129,15 @@ export default function TeacherMaterialsPage() {
       const formData = new FormData()
       const normalizedFile = inferredMime === file.type ? file : new File([file], file.name, { type: inferredMime })
       formData.append('file', normalizedFile)
-      formData.append('classroomId', uploadClassroomId)
+      formData.append('courseId', uploadCourseId)
       formData.append('title', title.trim())
       formData.append('category', category)
       await contentRequest('/api/v1/teacher/workspace/materials/upload', { method: 'POST', body: formData })
       setFile(null)
       setTitle('')
       if (fileInputRef.current) fileInputRef.current.value = ''
-      setFilterClassroomId(uploadClassroomId)
-      setNotice('Đã tải học liệu lên lớp.')
+      setFilterCourseId(uploadCourseId)
+      setNotice('Đã tải học liệu lên khóa học.')
       await load()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Không thể tải lên học liệu.')
@@ -189,14 +190,14 @@ export default function TeacherMaterialsPage() {
     }
   }
 
-  const selectedClassName = classrooms.find(cls => (cls.id ?? cls.classroomId) === filterClassroomId)?.name
+  const selectedCourseName = courses.find(course => course.id === filterCourseId)?.title
 
   return (
     <div className="teacher-page teacher-materials">
       <header className="cm-header">
         <div>
           <h1>Học liệu</h1>
-          <p>Quản lý tài liệu riêng của lớp học và tra cứu học liệu Toán 12 hệ thống đã xuất bản.</p>
+          <p>Quản lý tài liệu gắn trực tiếp với khóa học và tra cứu học liệu Toán 12 hệ thống đã xuất bản.</p>
         </div>
         <button type="button" className="cm-btn" onClick={() => void load()} disabled={loading}>
           <RefreshCw size={16} className={loading ? 'spin' : ''} /> Làm mới
@@ -220,21 +221,18 @@ export default function TeacherMaterialsPage() {
       )}
 
       <section className="cm-card teacher-material-upload">
-        <div className="cm-card-title">Tải học liệu riêng lên lớp</div>
+        <div className="cm-card-title">Tải học liệu lên khóa học</div>
         <div className="cm-grid-2">
           <div className="cm-form-group">
-            <label htmlFor="material-class">Lớp học <span aria-hidden="true">*</span></label>
+            <label htmlFor="material-class">Khóa học <span aria-hidden="true">*</span></label>
             <select
               id="material-class"
               className="cm-select"
-              value={uploadClassroomId}
-              onChange={event => setUploadClassroomId(event.target.value)}
+              value={uploadCourseId}
+              onChange={event => setUploadCourseId(event.target.value)}
             >
-              <option value="">Chọn lớp</option>
-              {classrooms.map(cls => {
-                const id = cls.id ?? cls.classroomId ?? ''
-                return <option value={id} key={id}>{cls.name}</option>
-              })}
+              <option value="">Chọn khóa học</option>
+              {courses.filter(course => course.status.toLowerCase() === 'approved').map(course => <option value={course.id} key={course.id}>{course.title}</option>)}
             </select>
           </div>
           <div className="cm-form-group">
@@ -272,7 +270,7 @@ export default function TeacherMaterialsPage() {
                 type="file"
                 aria-label="Chọn tệp học liệu. PDF, PNG, JPEG, WebP, Markdown hoặc văn bản thuần; tối đa 15 MB."
                 accept=".pdf,.png,.jpg,.jpeg,.webp,.md,.txt,application/pdf,image/png,image/jpeg,image/webp,text/markdown,text/plain"
-                disabled={!uploadClassroomId || pending}
+                disabled={!uploadCourseId || pending}
                 onChange={event => {
                   setFile(event.target.files?.[0] ?? null)
                   setError(null)
@@ -286,7 +284,7 @@ export default function TeacherMaterialsPage() {
           <button
             type="button"
             className="cm-btn cm-btn-primary"
-            disabled={!uploadClassroomId || !title.trim() || !file || pending}
+            disabled={!uploadCourseId || !title.trim() || !file || pending}
             onClick={() => void uploadFile()}
           >
             <UploadCloud size={16} />{pending ? 'Đang tải lên…' : 'Tải lên học liệu'}
@@ -296,24 +294,21 @@ export default function TeacherMaterialsPage() {
 
       <section className="teacher-section">
         <div className="teacher-section-title">
-          <h2>Thư viện học liệu lớp học</h2>
+          <h2>Thư viện học liệu khóa học</h2>
           <div className="cm-actions">
             <select
               className="cm-select"
-              aria-label="Lọc học liệu theo lớp"
-              value={filterClassroomId}
-              onChange={event => setFilterClassroomId(event.target.value)}
+              aria-label="Lọc học liệu theo khóa học"
+              value={filterCourseId}
+              onChange={event => setFilterCourseId(event.target.value)}
             >
-              <option value="">Tất cả lớp</option>
-              {classrooms.map(cls => {
-                const id = cls.id ?? cls.classroomId ?? ''
-                return <option value={id} key={id}>{cls.name}</option>
-              })}
+              <option value="">Tất cả khóa học</option>
+              {courses.map(course => <option value={course.id} key={course.id}>{course.title}</option>)}
             </select>
             <span className="teacher-result-count">{loading ? 'Đang tải…' : `${visibleMaterials.length} tài liệu`}</span>
           </div>
         </div>
-        {selectedClassName && <p className="teacher-muted">Đang xem tài liệu riêng của lớp {selectedClassName}.</p>}
+        {selectedCourseName && <p className="teacher-muted">Đang xem học liệu của khóa học {selectedCourseName}.</p>}
         <div className="cm-table-wrap">
           <table className="cm-table teacher-material-table">
             <thead>
@@ -331,7 +326,7 @@ export default function TeacherMaterialsPage() {
               {loading ? (
                 <tr><td colSpan={7}>Đang tải học liệu…</td></tr>
               ) : visibleMaterials.length === 0 ? (
-                <tr><td colSpan={7}>{materials.length ? 'Lớp này chưa có học liệu.' : 'Chưa có học liệu. Chọn lớp và tải tài liệu đầu tiên lên.'}</td></tr>
+                <tr><td colSpan={7}>{materials.length ? 'Khóa học này chưa có học liệu.' : 'Chưa có học liệu. Chọn khóa học và tải tài liệu đầu tiên lên.'}</td></tr>
               ) : (
                 visibleMaterials.map(item => (
                   <tr key={item.id}>

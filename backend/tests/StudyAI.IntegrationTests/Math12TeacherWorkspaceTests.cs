@@ -91,6 +91,72 @@ public class Math12TeacherWorkspaceTests : IClassFixture<StudyAIApiFixture>
     }
 
     [Fact]
+    public async Task CourseMaterialsAndAnnouncementsUseCourseOwnershipAndEnrollment()
+    {
+        var suffix = Guid.NewGuid().ToString("N");
+        var teacherId = $"course-material-teacher-{suffix}";
+        var learnerId = $"course-material-learner-{suffix}";
+        var foreignTeacherId = $"course-material-other-{suffix}";
+        var courseId = $"course-material-{suffix}";
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+            DatabaseSafetyGuard.EnsureSafeTestDatabase(db.Database.GetConnectionString(), nameof(CourseMaterialsAndAnnouncementsUseCourseOwnershipAndEnrollment));
+            Assert.Matches("^StudyAIDb_Clean_(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$", db.Database.GetDbConnection().Database);
+            db.Users.AddRange(
+                new User { Id = teacherId, Role = "teacher", Email = $"{teacherId}@studyai.test" },
+                new User { Id = learnerId, Role = "learner", Email = $"{learnerId}@studyai.test" },
+                new User { Id = foreignTeacherId, Role = "teacher", Email = $"{foreignTeacherId}@studyai.test" });
+            db.TeacherCourses.Add(new TeacherCourse { Id = courseId, TeacherId = teacherId, Title = "Course materials", Status = "approved" });
+            await db.SaveChangesAsync();
+        }
+
+        using var serviceScope = _factory.Services.CreateScope();
+        var workspace = serviceScope.ServiceProvider.GetRequiredService<ITeacherWorkspaceService>();
+        var material = await workspace.CreateMaterialAsync(new CreateClassroomMaterialRequestDto
+        {
+            CourseId = courseId, Title = "Lecture notes", Category = "lecture_note", FileName = "notes.txt",
+            MimeType = "text/plain", FileSizeBytes = 5, StoragePathOrUrl = "/uploads/course-test.txt"
+        }, teacherId, false);
+        Assert.Equal(courseId, material.CourseId);
+        Assert.Null(material.ClassroomId);
+        Assert.Single(await workspace.GetMaterialsAsync(teacherId, false, courseId: courseId));
+        await Assert.ThrowsAsync<StudyAI.Common.Exceptions.ForbiddenException>(() => workspace.CreateMaterialAsync(
+            new CreateClassroomMaterialRequestDto { CourseId = courseId, Title = "Foreign", FileName = "x.txt", FileSizeBytes = 1, StoragePathOrUrl = "/uploads/foreign.txt" },
+            foreignTeacherId, false));
+
+        var announcement = await workspace.CreateAnnouncementAsync(new CreateClassroomAnnouncementRequestDto
+        {
+            CourseId = courseId, Title = "Welcome", Body = "Welcome to the course"
+        }, teacherId, false);
+        Assert.Equal(courseId, announcement.CourseId);
+        Assert.Single(await workspace.GetAnnouncementsAsync(teacherId, false, courseId: courseId));
+
+        await Assert.ThrowsAsync<StudyAI.Common.Exceptions.ForbiddenException>(() => workspace.DownloadMaterialAsync(material.Id, learnerId, false));
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+            DatabaseSafetyGuard.EnsureSafeTestDatabase(db.Database.GetConnectionString(), nameof(CourseMaterialsAndAnnouncementsUseCourseOwnershipAndEnrollment));
+            db.CourseEnrollments.Add(new CourseEnrollment { CourseId = courseId, StudentId = learnerId, TeacherId = teacherId, Status = "settled" });
+            await db.SaveChangesAsync();
+        }
+        var root = Path.Combine(AppContext.BaseDirectory, "App_Data", "uploads", "classroom-materials");
+        Directory.CreateDirectory(root);
+        var storedFile = Path.Combine(root, $"{material.Id}.txt");
+        await File.WriteAllTextAsync(storedFile, "notes");
+        try
+        {
+            var downloaded = await workspace.DownloadMaterialAsync(material.Id, learnerId, false);
+            using var reader = new StreamReader(downloaded.Stream);
+            Assert.Equal("notes", await reader.ReadToEndAsync());
+        }
+        finally
+        {
+            if (File.Exists(storedFile)) File.Delete(storedFile);
+        }
+    }
+
+    [Fact]
     public async Task TeacherWorkspace_Ownership_Exams_Materials_Announcements_And_AiAssistant_Work()
     {
         var (teacher1Id, teacher1Token) = await CreateUserWithRoleAsync("tch1", "teacher");

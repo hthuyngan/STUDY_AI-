@@ -53,7 +53,8 @@ public class UpdateTeacherExamStatusRequestDto
 public class ClassroomMaterialDto
 {
     public string Id { get; set; } = string.Empty;
-    public string ClassroomId { get; set; } = string.Empty;
+    public string? ClassroomId { get; set; }
+    public string? CourseId { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Category { get; set; } = string.Empty;
     public string FileName { get; set; } = string.Empty;
@@ -67,7 +68,8 @@ public class ClassroomMaterialDto
 
 public class CreateClassroomMaterialRequestDto
 {
-    public string ClassroomId { get; set; } = string.Empty;
+    public string? ClassroomId { get; set; }
+    public string? CourseId { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Category { get; set; } = "lecture_note";
     public string FileName { get; set; } = string.Empty;
@@ -80,7 +82,8 @@ public class CreateClassroomMaterialRequestDto
 public class ClassroomAnnouncementDto
 {
     public string Id { get; set; } = string.Empty;
-    public string ClassroomId { get; set; } = string.Empty;
+    public string? ClassroomId { get; set; }
+    public string? CourseId { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Body { get; set; } = string.Empty;
     public bool IsPinned { get; set; }
@@ -90,7 +93,8 @@ public class ClassroomAnnouncementDto
 
 public class CreateClassroomAnnouncementRequestDto
 {
-    public string ClassroomId { get; set; } = string.Empty;
+    public string? ClassroomId { get; set; }
+    public string? CourseId { get; set; }
     public string Title { get; set; } = string.Empty;
     public string Body { get; set; } = string.Empty;
     public bool IsPinned { get; set; }

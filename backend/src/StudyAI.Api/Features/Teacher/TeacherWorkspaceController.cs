@@ -58,8 +58,8 @@ public class TeacherWorkspaceController : ControllerBase
 
     [HttpGet("materials")]
     [Authorize(Roles = "teacher,admin")]
-    public async Task<ActionResult<List<ClassroomMaterialDto>>> GetMaterials([FromQuery] string? classroomId = null, CancellationToken ct = default)
-        => Ok(await _service.GetMaterialsAsync(CurrentUserId, IsAdmin, classroomId, ct));
+    public async Task<ActionResult<List<ClassroomMaterialDto>>> GetMaterials([FromQuery] string? classroomId = null, [FromQuery] string? courseId = null, CancellationToken ct = default)
+        => Ok(await _service.GetMaterialsAsync(CurrentUserId, IsAdmin, classroomId, ct, courseId));
 
     [HttpPost("materials")]
     [Authorize(Roles = "teacher,admin")]
@@ -75,12 +75,13 @@ public class TeacherWorkspaceController : ControllerBase
     [RequestSizeLimit(16 * 1024 * 1024)]
     public async Task<ActionResult<ClassroomMaterialDto>> UploadMaterial(
         [FromForm] IFormFile file,
-        [FromForm] string classroomId,
+        [FromForm] string? classroomId,
         [FromForm] string title,
         [FromForm] string? category = "lecture_note",
+        [FromForm] string? courseId = null,
         CancellationToken ct = default)
     {
-        var created = await _service.UploadMaterialAsync(file, classroomId, title, category ?? "lecture_note", CurrentUserId, IsAdmin, ct);
+        var created = await _service.UploadMaterialAsync(file, classroomId, title, category ?? "lecture_note", CurrentUserId, IsAdmin, ct, courseId);
         return StatusCode(StatusCodes.Status201Created, created);
     }
 
@@ -99,8 +100,8 @@ public class TeacherWorkspaceController : ControllerBase
 
     [HttpGet("announcements")]
     [Authorize(Roles = "teacher,admin")]
-    public async Task<ActionResult<List<ClassroomAnnouncementDto>>> GetAnnouncements([FromQuery] string? classroomId = null, CancellationToken ct = default)
-        => Ok(await _service.GetAnnouncementsAsync(CurrentUserId, IsAdmin, classroomId, ct));
+    public async Task<ActionResult<List<ClassroomAnnouncementDto>>> GetAnnouncements([FromQuery] string? classroomId = null, [FromQuery] string? courseId = null, CancellationToken ct = default)
+        => Ok(await _service.GetAnnouncementsAsync(CurrentUserId, IsAdmin, classroomId, ct, courseId));
 
     [HttpPost("announcements")]
     [Authorize(Roles = "teacher,admin")]
