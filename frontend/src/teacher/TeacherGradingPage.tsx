@@ -14,6 +14,7 @@ interface GradeRow {
   subjectName: string; activityTitle: string; activityType: string; score: number; maxScore: number; passed: boolean; date: string; feedback?: string; status: string
 }
 interface ClassroomRef { classroomId?: string; id?: string; name: string }
+interface CourseRef { id: string; title: string }
 type Tab = 'submissions' | 'grades'
 const dateTime = (value: string) => Number.isFinite(Date.parse(value)) ? new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—'
 
@@ -22,6 +23,7 @@ export default function TeacherGradingPage({ initialTab = 'submissions', showTab
   const [submissions, setSubmissions] = useState<SubmissionItem[]>([])
   const [grades, setGrades] = useState<GradeRow[]>([])
   const [classrooms, setClassrooms] = useState<ClassroomRef[]>([])
+  const [courses, setCourses] = useState<CourseRef[]>([])
   const [loading, setLoading] = useState(true)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -47,12 +49,14 @@ export default function TeacherGradingPage({ initialTab = 'submissions', showTab
     if (assignmentFilter !== 'all') gradeQuery.set('assignmentId', assignmentFilter)
     const gradeSuffix = gradeQuery.size ? `?${gradeQuery.toString()}` : ''
     try {
-      const [classRes, submissionsRes, gradesRes] = await Promise.all([
+      const [classRes, courseRes, submissionsRes, gradesRes] = await Promise.all([
         contentRequest<unknown>('/api/v1/teacher/classrooms', { signal }),
+        contentRequest<unknown>('/api/v1/teacher/courses', { signal }),
         contentRequest<unknown>(`/api/v1/teacher/submissions${submissionSuffix}`, { signal }),
         contentRequest<unknown>(`/api/v1/teacher/grades${gradeSuffix}`, { signal }),
       ])
       setClassrooms(expectArray<ClassroomRef>(classRes, 'lớp giảng dạy'))
+      setCourses(expectArray<CourseRef>(courseRes, 'khóa học'))
       setSubmissions(expectArray<SubmissionItem>(submissionsRes, 'bài nộp'))
       setGrades(expectArray<GradeRow>(gradesRes, 'bảng điểm'))
     } catch (err) {
@@ -106,10 +110,11 @@ export default function TeacherGradingPage({ initialTab = 'submissions', showTab
       const id = item.id ?? item.classroomId
       if (id) scopes.set(id, item.name)
     })
+    courses.forEach(course => scopes.set(course.id, course.title))
     submissions.forEach(item => { if (item.classId) scopes.set(item.classId, item.className) })
     grades.forEach(item => { if (item.classId) scopes.set(item.classId, item.className) })
     return Array.from(scopes, ([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'vi'))
-  }, [classrooms, submissions, grades])
+  }, [classrooms, courses, submissions, grades])
   const filteredSubmissions = submissions.filter(item => `${item.studentName} ${item.assignmentTitle} ${item.className} ${item.studentEmail}`.toLowerCase().includes(search.toLowerCase().trim()))
   const filteredGrades = grades.filter(item => `${item.studentName} ${item.activityTitle} ${item.className}`.toLowerCase().includes(search.toLowerCase().trim()))
 
