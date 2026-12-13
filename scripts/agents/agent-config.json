@@ -3,7 +3,7 @@
   "project": "STUDY_AI-",
   "workflowModel": "codex-fullstack-single-writer",
   "owner": {
-    "name": "Codex Local",
+    "name": "User-assigned Codex Cloud or Local",
     "roles": [
       "Product and Business Analysis",
       "Architecture and Planning",
@@ -18,10 +18,20 @@
     ],
     "singleWriterOnly": true
   },
-  "nonParticipants": ["Antigravity"],
-  "workflow": ["ANALYZE", "PLAN", "IMPLEMENT", "TEST", "FIX", "REVIEW", "VERIFY", "COMMIT", "PUSH"],
+  "nonParticipants": [],
+  "workflow": [
+    "ANALYZE",
+    "PLAN",
+    "IMPLEMENT",
+    "TEST",
+    "FIX",
+    "REVIEW",
+    "VERIFY",
+    "COMMIT",
+    "PUSH"
+  ],
   "policies": {
-    "localFirst": true,
+    "localFirst": false,
     "preserveUserChanges": true,
     "autoFetch": false,
     "autoPull": false,
@@ -29,7 +39,10 @@
     "autoMerge": false,
     "autoPr": false,
     "databaseWritesRequireIsolatedCleanGuid": true,
-    "protectedDatabases": ["StudyAIDb", "StudyAIDb_E2E"],
+    "protectedDatabases": [
+      "StudyAIDb",
+      "StudyAIDb_E2E"
+    ],
     "allowedTestDatabasePrefix": "StudyAIDb_Clean_",
     "priorRunDatabaseCleanupRequiresApproval": true,
     "protectedBranches": [
@@ -41,13 +54,26 @@
   "architecture": {
     "frontend": "React + TypeScript + static imports",
     "backend": "ASP.NET Core + REST + EF Core + SQL Server",
-    "prohibited": ["React Lazy Loading", "EF Core Lazy Loading", "Redis", "Microservices", "Distributed Cache"],
-    "preservePerformanceOptimizations": ["PERF01", "PERF02", "PERF03", "PERF04", "PERF05"]
+    "prohibited": [
+      "React Lazy Loading",
+      "EF Core Lazy Loading",
+      "Redis",
+      "Microservices",
+      "Distributed Cache"
+    ],
+    "preservePerformanceOptimizations": [
+      "PERF01",
+      "PERF02",
+      "PERF03",
+      "PERF04",
+      "PERF05"
+    ]
   },
   "retiredWorkflow": {
     "model": "Dual-Agent V5.2",
     "handoffToAntigravity": false,
     "codexReadOnlyPlannerOrReviewer": false,
     "adaptiveLevels": false
-  }
+  },
+  "ownershipNote": "Antigravity participates only when explicitly assigned; one application-source writer at a time."
 }

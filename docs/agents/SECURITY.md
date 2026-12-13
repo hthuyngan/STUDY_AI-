@@ -1,6 +1,6 @@
 # AITutor Security and Data Boundaries
 
-This current summary supplements root [`AGENTS.md`](../../AGENTS.md), which is authoritative. Codex Local is the sole implementation owner; the legacy Dual-Agent bridge is retired and must not be used to hand off work.
+This current summary supplements root [`AGENTS.md`](../../AGENTS.md), which is authoritative. The user assigns the implementation owner; the legacy Dual-Agent bridge is retired and must not be used for mandatory handoffs.
 
 - Never expose API keys, tokens, passwords, connection strings, private student data or financial records in source, logs, prompts, reports or Git.
 - `StudyAIDb` is protected. Automated tests, fixtures, Playwright/Browser QA, test seeds, migration rehearsal, reset/truncate/drop and test writes must use only a strictly validated `StudyAIDb_Clean_{GUID}` database.

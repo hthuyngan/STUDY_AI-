@@ -1,21 +1,17 @@
-# AGENTS.md — STUDY_AI Contract
+# AGENTS.md — STUDY_AI
 
-## 1. Quy trình phát triển (Single-Writer)
-- **Codex Cloud**: Full-stack Implementation Owner duy nhất của AITutor trong giai đoạn tiếp quản đã được người dùng ủy quyền; chịu trách nhiệm Product/Business Analysis, Architecture, Planning, UI/UX, Frontend, Backend, SQL Server, EF Core migrations, API, Auth/RBAC, payments, AI, performance, security, tests, Browser QA, E2E, review, remediation, documentation, Git commit/push và Final Acceptance.
-- **Codex Local / Antigravity**: Không tham gia giai đoạn triển khai Cloud này; không có nhiệm vụ bắt buộc handoff, implementation hoặc review.
-- **Quy trình**: `ANALYZE → PLAN → IMPLEMENT → TEST → FIX → REVIEW → VERIFY → COMMIT → PUSH`. Codex là single writer. Chỉ thực hiện trong phạm vi người dùng đã giao; không cần phê duyệt từng quyết định kỹ thuật thông thường. Các giới hạn runtime vẫn do môi trường thực tế quyết định.
-- **Nguyên tắc**: Phát triển theo từng luồng end-to-end; kiểm thử chức năng thực sự bị ảnh hưởng và tuân thủ toàn bộ Database Guard, bảo mật và Git discipline bên dưới.
-- **Bỏ quy trình cũ**: Không dùng Dual-Agent V5.2, Agent Guard, Worker Lock, `TASK.json`, Master Agent cũ, MCP Bridge auto-call, `gpt-5.6-sol`, hay phân loại `LEVEL 0–3` cho FE.
+## Ownership và thực thi
+- Codex Cloud hoặc Local là full-stack implementation owner theo nhiệm vụ người dùng giao; chỉ một owner sửa application source tại một thời điểm. Trong giai đoạn Cloud hiện tại, Cloud giữ quyền triển khai source; Local chỉ làm nhiệm vụ riêng được giao. Antigravity chỉ tham gia khi người dùng giao; không bắt buộc handoff hay Dual-Agent.
+- Owner chịu trách nhiệm phân tích, thiết kế, frontend/UI/UX, backend, SQL/EF, API, auth/RBAC, thanh toán, AI, hiệu năng, bảo mật, kiểm thử, review và bàn giao trong phạm vi được giao. Hoàn thành nhóm nghiệp vụ end-to-end; tự quyết định kỹ thuật thông thường.
+- Với mỗi nhóm: IMPLEMENT → TARGETED TEST → FIX → VERIFY → COMMIT → CONTINUE khi commit phù hợp và được phép. Checkpoint không kết thúc nhiệm vụ; tiếp tục phần độc lập khi gặp blocker. Chỉ hỏi khi cần quyền, thông tin, chi phí hoặc quyết định nghiệp vụ chưa được xác nhận. Runtime và usage limit vẫn do môi trường quyết định.
 
-## 2. Lazy Context
-- Không đọc lại toàn bộ repo/tài liệu sau Auto Compact; không tự nạp lịch sử dự án.
-- Chỉ đọc `PROGRESS.md`, `FE_CONTEXT.md`, `COMPONENTS.md`, `DESIGN.md`, contract liên quan trong `docs/api-contracts/` và symbol trực tiếp cần sửa.
-- Ghi kết quả từng phần xuống file; sau Compact tiếp tục từ checkpoint gần nhất, không lặp lại bước đã xong, không tạo thêm hạ tầng Agent.
+## Context và chất lượng
+- Đọc có chọn lọc symbol, contract và tài liệu liên quan; dùng `PROGRESS.md` khi cần khôi phục hoặc ghi checkpoint. Sau compaction tiếp tục từ checkpoint gần nhất, không đọc lại toàn bộ repo hay lặp việc đã xong. Chỉ mở `FE_CONTEXT.md`, `COMPONENTS.md`, `DESIGN.md`, `docs/api-contracts/` và các tiêu chuẩn chuyên biệt khi liên quan.
+- TARGETED TESTING — MILESTONE REGRESSION: kiểm thử hành vi và dependency thực sự bị ảnh hưởng, tái sử dụng kết quả còn hợp lệ; full regression tại milestone lớn, không sau mọi sửa đổi nhỏ. Dùng SQL thực tế trên DB cô lập cho tài chính, migration, concurrency và rủi ro dữ liệu. Không bỏ qua kiểm thử cần thiết hoặc báo cáo test chưa chạy là đạt; Browser QA/E2E khi phù hợp.
+- Giữ tiêu chuẩn sáng tạo frontend và UI/UX đã duyệt, kiểm tra các trạng thái và luồng bị ảnh hưởng. Không dùng mock/fallback như dữ liệu thật. Bảo toàn PERF01–PERF05; không React/EF Lazy Loading, Redis, microservices hoặc distributed cache.
 
-## 3. Database Guard & Bảo mật (Ưu tiên cao nhất)
-- `StudyAIDb` là DB duy nhất cho Development/Production: **cấm** chạy test tự động, fixture, Playwright, auto-migration, seed mẫu, reset, truncate hoặc drop trên `StudyAIDb`.
-- Test tự động/E2E chỉ được dùng DB cô lập `StudyAIDb_Clean_{GUID}`. Startup phải fail closed nếu thiếu `ConnectionStrings:DefaultConnection`.
-- Không xóa database test cũ nếu chưa được người dùng phê duyệt danh sách chính xác; lượt test chỉ được tự xóa DB do chính lượt đó tạo và có ownership manifest/token hợp lệ.
-- Không làm mất dữ liệu lịch sử; không migrate database chính khi chưa được phép; không phát sinh giao dịch tiền thật/chi phí hoặc merge `main` khi chưa được phê duyệt.
-- Không dùng React/EF Lazy Loading, Redis, Microservices hoặc distributed cache; bảo toàn PERF01–PERF05.
-- Không dùng dữ liệu giả/mock fallback trình bày như dữ liệu thật; không lộ secret/dữ liệu học sinh; bảo toàn Git và thay đổi chưa commit của người dùng (`.playwright-cli/`, `output/`, `docs/implementation/PHASE-P00.md`, `.playwright-mcp/`).
+## Database, bảo mật và Git
+- Giữ `DatabaseSafetyGuard`; startup fail closed nếu thiếu `ConnectionStrings:DefaultConnection`. `StudyAIDb` là DB development/production được bảo vệ: cấm test tự động, fixture, Playwright, test writes, auto-migration, seed mẫu, reset, truncate hoặc drop. Automated/E2E chỉ dùng `StudyAIDb_Clean_{GUID}` cô lập; tham khảo `docs/environment-audit/DATABASE_LIFECYCLE_RULES.md` khi làm việc với vòng đời DB.
+- Chỉ xóa DB do chính lượt chạy tạo khi xác minh ownership manifest/token hợp lệ; không xóa DB test cũ nếu chưa được duyệt danh sách chính xác. Bảo toàn dữ liệu lịch sử, RBAC và tính toàn vẹn tài chính. Không migrate DB chính, thực hiện giao dịch tiền thật hoặc phát sinh chi phí khi chưa được phép.
+- Không lộ API key, secret, connection string, dữ liệu học sinh hay tài chính. Không force push, merge `main`, hoặc ghi đè thay đổi người dùng khi chưa được phép; bảo toàn các tệp chưa commit, kể cả `.playwright-cli/`, `.playwright-mcp/`, `output/` và `docs/implementation/PHASE-P00.md`. Chỉ commit thay đổi trong phạm vi nhiệm vụ và push theo quyền đã giao.
+- Các tài liệu, scripts và handoff Dual-Agent cũ là lịch sử, không điều phối công việc hiện tại. Không tạo thêm hệ thống lock, routing, TASK.json hay MCP handoff bắt buộc.

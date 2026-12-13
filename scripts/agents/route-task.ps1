@@ -18,7 +18,7 @@ param(
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
-throw "RETIRED_WORKFLOW: Dual-Agent task routing is retired. Follow AGENTS.md; Codex Local owns implementation and acceptance."
+throw "RETIRED_WORKFLOW: Dual-Agent task routing is retired. Follow AGENTS.md; The user assigns the implementation owner."
 . (Join-Path $PSScriptRoot "agent-guard.ps1")
 
 if (-not (Test-Path $TaskPacketPath)) { throw "ROUTING_ERROR: Task packet not found: $TaskPacketPath" }

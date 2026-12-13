@@ -8,9 +8,8 @@ $config = Get-Content -LiteralPath $configPath -Raw -Encoding UTF8 | ConvertFrom
 $branch = (& git -C $RepoPath branch --show-current 2>$null | Out-String).Trim()
 $head = (& git -C $RepoPath rev-parse HEAD 2>$null | Out-String).Trim()
 $valid = $config.workflowModel -eq 'codex-fullstack-single-writer' -and
-    $config.owner.name -eq 'Codex Local' -and
-    $config.owner.singleWriterOnly -eq $true -and
-    @($config.nonParticipants) -contains 'Antigravity'
+    $config.owner.name -eq 'User-assigned Codex Cloud or Local' -and
+    $config.owner.singleWriterOnly -eq $true
 [ordered]@{
     project = $config.project
     workflow_model = $config.workflowModel
