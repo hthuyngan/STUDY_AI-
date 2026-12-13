@@ -23,6 +23,7 @@ Starting checkpoint for this continuation: `53c342e` (pushed; SePay readiness an
 - Added the consolidated [teacher Course workspace API contract](../api-contracts/teacher-course-workspace.md) covering Course filters, legacy compatibility alias, 410 behavior and authorization source.
 - Verification after this authorization group: `AssessmentTemplateSeparationTests` PASS (4/4); backend unit suite PASS (503/503; EF InMemory only). No database/SQL Server access.
 - NuGet vulnerability audit: API, UnitTests and IntegrationTests report no vulnerable packages, including transitive dependencies.
+- `StudyAI.IntegrationTests` project build PASS (0 errors; existing nullable warnings); this was compile-only and did not connect to or mutate any database.
 
 ## Course workflows, Content Manager, and payment hardening — 2026-12-13
 
