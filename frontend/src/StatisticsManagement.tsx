@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Activity, BarChart3, BookOpen, CheckCircle2, CircleAlert, GraduationCap, LifeBuoy, Mail, RefreshCw, TrendingUp, Users } from 'lucide-react'
-import { ApiError, getAnalytics, getReports, getSupportStats, type Analytics, type LearningReportsResponse, type Range, type SupportStats } from './api'
+import { ApiError, getAiUsageStats, getAnalytics, getReports, getSupportStats, type Analytics, type LearningReportsResponse, type Range, type SupportStats } from './api'
 
 type Resource<T> = { kind: 'loading' } | { kind: 'error'; error: ApiError } | { kind: 'ready'; data: T }
+type FeaturePeriods = { day: Record<string, number>; week: Record<string, number>; month: Record<string, number> }
 
 const num = (v: number | null | undefined) =>
   typeof v === 'number' && Number.isFinite(v) ? new Intl.NumberFormat('vi-VN').format(v) : '—'
@@ -32,12 +33,14 @@ export default function StatisticsManagement() {
   const [reports, setReports] = useState<Resource<LearningReportsResponse>>({ kind: 'loading' })
   const [analytics, setAnalytics] = useState<Resource<Analytics>>({ kind: 'loading' })
   const [supportStats, setSupportStats] = useState<Resource<SupportStats>>({ kind: 'loading' })
+  const [featurePeriods, setFeaturePeriods] = useState<Resource<FeaturePeriods>>({ kind: 'loading' })
 
   useEffect(() => {
     const controller = new AbortController()
     const timeout = window.setTimeout(() => controller.abort('timeout'), 10000)
     setReports({ kind: 'loading' })
     setAnalytics({ kind: 'loading' })
+    setFeaturePeriods({ kind: 'loading' })
     const toErr = (e: unknown) =>
       e instanceof ApiError ? e : new ApiError(0, 'Kết nối quá thời gian chờ. Vui lòng thử lại.')
 
@@ -49,11 +52,24 @@ export default function StatisticsManagement() {
       .then(data => { if (!controller.signal.aborted) setAnalytics({ kind: 'ready', data }) })
       .catch(e => { if (!controller.signal.aborted || controller.signal.reason === 'timeout') setAnalytics({ kind: 'error', error: toErr(e) }) })
 
+    const now = new Date()
+    const utcDayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString()
+    const fromDaysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString()
+    const rUsage = Promise.all([
+      getAiUsageStats(utcDayStart, now.toISOString(), controller.signal),
+      getAiUsageStats(fromDaysAgo(7), now.toISOString(), controller.signal),
+      getAiUsageStats(fromDaysAgo(30), now.toISOString(), controller.signal),
+    ]).then(([day, week, month]) => {
+      if (!controller.signal.aborted) setFeaturePeriods({ kind: 'ready', data: { day: day.featureBreakdown, week: week.featureBreakdown, month: month.featureBreakdown } })
+    }).catch(e => {
+      if (!controller.signal.aborted || controller.signal.reason === 'timeout') setFeaturePeriods({ kind: 'error', error: toErr(e) })
+    })
+
     const r3 = getSupportStats(controller.signal)
       .then(data => { if (!controller.signal.aborted) setSupportStats({ kind: 'ready', data }) })
       .catch(e => { if (!controller.signal.aborted || controller.signal.reason === 'timeout') setSupportStats({ kind: 'error', error: toErr(e) }) })
 
-    void Promise.allSettled([r1, r2, r3]).finally(() => window.clearTimeout(timeout))
+    void Promise.allSettled([r1, r2, r3, rUsage]).finally(() => window.clearTimeout(timeout))
     return () => { controller.abort(); window.clearTimeout(timeout) }
   }, [range, reload])
 
@@ -69,11 +85,11 @@ export default function StatisticsManagement() {
   })
 
   const maxTrend = Math.max(1, ...trendPoints.map(p => p.value))
-  const scoreDist = data?.scoreDistribution ?? []
-  const maxScoreCount = Math.max(1, ...scoreDist.map(s => (Number.isFinite(s.count) ? s.count : 0)))
   const subjects = data?.subjectProgress ?? []
-  const roles = anData?.roleDistribution ?? []
-  const maxRoleCount = Math.max(1, ...roles.map(r => (Number.isFinite(r.count) ? r.count : 0)))
+  const featureLabels: Record<string, string> = { tutor: 'Trợ lý AI', hints: 'Gợi ý học tập', error_analysis: 'Phân tích lỗi', learning_path: 'Lộ trình học tập' }
+  const featureKeys = featurePeriods.kind === 'ready'
+    ? [...new Set([...Object.keys(featurePeriods.data.day), ...Object.keys(featurePeriods.data.week), ...Object.keys(featurePeriods.data.month)])].sort((a, b) => ((featurePeriods.data.month[b] ?? 0) - (featurePeriods.data.month[a] ?? 0)))
+    : []
 
   return (
     <div className="admin-page">
@@ -81,7 +97,7 @@ export default function StatisticsManagement() {
         <div>
           <div className="eyebrow">TỔNG QUAN HỆ THỐNG</div>
           <h1>Thống kê</h1>
-          <p>Theo dõi tiến độ học tập, phân bổ vai trò và kết quả theo môn học.</p>
+          <p>Theo dõi tiến độ học tập, mức sử dụng các chức năng và kết quả theo môn học.</p>
         </div>
         <div className="page-actions">
           <select
@@ -153,7 +169,7 @@ export default function StatisticsManagement() {
         ))}
       </section>
 
-      <div className="dashboard-grid">
+      <div className="dashboard-grid statistics-usage-grid">
         <section className="panel analytics-panel">
           <header className="panel-header">
             <div>
@@ -204,45 +220,40 @@ export default function StatisticsManagement() {
 
 
 
-        <section className="panel attention-panel">
+        <section className="panel feature-usage-panel">
           <header className="panel-header">
             <div>
-              <h2><BarChart3 size={18} aria-hidden="true" />Phân bổ vai trò &amp; Điểm số</h2>
-              <p>Cơ cấu người dùng và khoảng điểm kiểm tra</p>
+              <h2><BarChart3 size={18} aria-hidden="true" />Mức sử dụng API theo chức năng</h2>
+              <p>Số lượt gọi AI được ghi nhận trong hôm nay, 7 ngày và 30 ngày gần nhất (UTC).</p>
             </div>
           </header>
-          {isLoading ? (
-            <div className="loading-lines"><i className="skeleton" /><i className="skeleton" /><i className="skeleton" /></div>
-          ) : !roles.length && !scoreDist.length ? (
+          {featurePeriods.kind === 'loading' ? (
+            <div className="loading-lines" aria-label="Đang tải mức sử dụng API"><i className="skeleton" /><i className="skeleton" /><i className="skeleton" /></div>
+          ) : featurePeriods.kind === 'error' ? (
+            <div className="empty" role="alert">
+              <span className="empty-icon"><CircleAlert size={24} aria-hidden="true" /></span>
+              <h3>Chưa tải được mức sử dụng API</h3>
+              <p>{featurePeriods.error.message}</p>
+            </div>
+          ) : !featureKeys.length ? (
             <div className="empty">
               <span className="empty-icon"><BarChart3 size={24} aria-hidden="true" /></span>
-              <h3>Chưa có dữ liệu phân bổ</h3>
-              <p>Chưa có dữ liệu vai trò hoặc điểm kiểm tra trong kỳ này.</p>
+              <h3>Chưa có lượt sử dụng</h3>
+              <p>Các chức năng sẽ xuất hiện khi API ghi nhận lượt gọi.</p>
             </div>
           ) : (
-            <div className="stat-bars">
-              {roles.map(r => (
-                <div className="stat-bar-row" key={`role-${r.key}`}>
-                  <div className="stat-bar-meta">
-                    <span>Vai trò: {r.name}</span>
-                    <strong>{num(r.count)}</strong>
-                  </div>
-                  <div className="stat-bar-track">
-                    <div className="stat-bar-fill" style={{ width: `${(r.count / maxRoleCount) * 100}%`, backgroundColor: r.color || undefined }} />
-                  </div>
-                </div>
-              ))}
-              {scoreDist.map(item => (
-                <div className="stat-bar-row" key={`score-${item.range}`}>
-                  <div className="stat-bar-meta">
-                    <span>Điểm {item.range}</span>
-                    <strong>{num(item.count)}</strong>
-                  </div>
-                  <div className="stat-bar-track">
-                    <div className="stat-bar-fill" style={{ width: `${(item.count / maxScoreCount) * 100}%` }} />
-                  </div>
-                </div>
-              ))}
+            <div className="feature-usage-table-wrap">
+              <table className="feature-usage-table">
+                <thead><tr><th>Chức năng</th><th>Hôm nay</th><th>7 ngày</th><th>30 ngày</th></tr></thead>
+                <tbody>{featureKeys.map(key => (
+                  <tr key={key}>
+                    <th scope="row">{featureLabels[key] ?? key.replace(/[_-]+/g, ' ')}</th>
+                    <td>{num(featurePeriods.data.day[key] ?? 0)}</td>
+                    <td>{num(featurePeriods.data.week[key] ?? 0)}</td>
+                    <td>{num(featurePeriods.data.month[key] ?? 0)}</td>
+                  </tr>
+                ))}</tbody>
+              </table>
             </div>
           )}
         </section>
