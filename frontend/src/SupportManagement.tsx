@@ -116,7 +116,7 @@ export default function SupportManagement() {
   const totalPages = data ? Math.max(1, Math.ceil(data.total / Math.max(1, data.pageSize))) : 1
 
   return (
-    <div className="admin-page">
+    <div className="admin-page admin-support-page">
       {toast && (
         <div className={`um-toast ${toast.kind}`} role="status">
           {toast.kind === 'success' ? <CheckCircle2 size={16} /> : <CircleAlert size={16} />}
@@ -183,14 +183,11 @@ export default function SupportManagement() {
             <div><strong>Không tải được danh sách yêu cầu</strong><p>{list.error.message}</p></div>
             <button onClick={() => setReload(n => n + 1)}>Thử lại</button>
           </div>
-        ) : !data?.items.length ? (
-          <div className="empty">
-            <span className="empty-icon"><LifeBuoy size={24} aria-hidden="true" /></span>
-            <h3>Không có yêu cầu hỗ trợ</h3>
-            <p>Chưa có yêu cầu nào khớp bộ lọc hiện tại.</p>
-          </div>
         ) : (
           <>
+            <div className="support-table-heading">
+              <div><h2>Danh sách yêu cầu</h2><p>{data?.total ?? 0} yêu cầu phù hợp với bộ lọc</p></div>
+            </div>
             <div className="um-table-wrap">
               <table className="um-table">
                 <thead>
@@ -200,26 +197,30 @@ export default function SupportManagement() {
                     <th>Người gửi</th>
                     <th>Trạng thái</th>
                     <th>Cập nhật</th>
+                    <th><span className="sr-only">Thao tác</span></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {data.items.map(t => (
-                    <tr key={t.id} onClick={() => setSelectedId(t.id)} style={{ cursor: 'pointer' }}>
+                  {!data?.items.length ? (
+                    <tr><td colSpan={6}><div className="support-table-empty"><span className="empty-icon"><LifeBuoy size={22} aria-hidden="true" /></span><div><strong>Chưa có yêu cầu hỗ trợ</strong><p>Yêu cầu mới sẽ xuất hiện tại đây.</p></div></div></td></tr>
+                  ) : (data?.items ?? []).map(t => (
+                    <tr key={t.id} className="support-data-row" onClick={() => setSelectedId(t.id)}>
                       <td><span className="mono">{t.ticketCode || t.id.slice(0, 8)}</span></td>
-                      <td><strong>{t.subject}</strong></td>
+                      <td className="support-subject-cell"><strong>{t.subject}</strong></td>
                       <td>
                         <div>{t.userName || '—'}</div>
                         <div className="muted-note">{t.userEmail || '—'}</div>
                       </td>
                       <td><span className={`badge ${statusTone(t.status)}`}>{statusLabel(t.status)}</span></td>
-                      <td>{fmtDate(t.updatedAt)}</td>
+                      <td className="support-date-cell">{fmtDate(t.updatedAt)}</td>
+                      <td><button className="um-btn-secondary support-open-button" onClick={e => { e.stopPropagation(); setSelectedId(t.id) }}>Chi tiết</button></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
             <div className="um-pagination">
-              <span>Trang {page}/{totalPages} ({data.total} yêu cầu)</span>
+              <span>Trang {page}/{totalPages} ({data?.total ?? 0} yêu cầu)</span>
               <div>
                 <button className="um-btn-secondary" disabled={page <= 1} onClick={() => setPage(p => Math.max(1, p - 1))}>Trước</button>
                 <button className="um-btn-secondary" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>Sau</button>
