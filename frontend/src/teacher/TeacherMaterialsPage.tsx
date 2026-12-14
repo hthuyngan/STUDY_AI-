@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle, BookOpen, Check, ChevronLeft, ChevronRight, Download, Edit3,
-  ExternalLink, FileText, PenLine, Plus, RefreshCw, Search, Send, Trash2, UploadCloud, X,
+  ExternalLink, FileText, PenLine, RefreshCw, Search, Send, Trash2, UploadCloud, X,
 } from 'lucide-react'
 import { authenticatedFetch } from '../auth'
 import { contentRequest, expectArray, expectPaged } from '../content/contentApi'
@@ -273,14 +273,6 @@ export default function TeacherMaterialsPage({
           <button type="button" className="cm-btn" onClick={() => void load()} disabled={loading}>
             <RefreshCw size={16} /> Làm mới
           </button>
-          <button
-            type="button"
-            className="cm-btn cm-btn-primary"
-            disabled={approvedCourses.length === 0}
-            onClick={() => onCreateLecture?.(filterCourseId !== 'all' ? filterCourseId : approvedCourses[0]?.id)}
-          >
-            <Plus size={16} /> Tạo bài giảng
-          </button>
         </div>
       </header>
 
@@ -316,16 +308,18 @@ export default function TeacherMaterialsPage({
       </div>
 
       <div className="cm-panel">
+        <div className="teacher-panel-head"><div><h2>Học liệu của tôi</h2><p>Quản lý bài giảng và tài liệu theo khóa học.</p></div></div>
         <div className="cm-filters studio-filters-row">
           <label className="cm-search">
             <Search size={16} />
             <input
               value={search}
               onChange={e => { setSearch(e.target.value); setPage(1) }}
+              aria-label="Tìm kiếm học liệu"
               placeholder="Tìm kiếm học liệu…"
             />
           </label>
-          <select className="cm-select" value={filterCourseId} onChange={e => { setFilterCourseId(e.target.value); setPage(1) }}>
+          <select aria-label="Lọc học liệu theo khóa học" className="cm-select" value={filterCourseId} onChange={e => { setFilterCourseId(e.target.value); setPage(1) }}>
             <option value="all">Tất cả khóa học</option>
             {courses.map(course => <option key={course.id} value={course.id}>{course.title}</option>)}
           </select>
@@ -472,6 +466,7 @@ export default function TeacherMaterialsPage({
               </button>
             </div>
             <div className="cm-form">
+              {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={16} />{error}</div>}
               <label className="cm-field">
                 <span>Khóa học *</span>
                 <select className="cm-select" value={uploadCourseId} onChange={e => setUploadCourseId(e.target.value)}>
@@ -491,17 +486,17 @@ export default function TeacherMaterialsPage({
                   <option value="reference">Tài liệu tham khảo</option>
                 </select>
               </label>
-              <label className="cm-field">
-                <span>Chọn tệp (PDF, PNG, JPEG, WebP, Markdown, TXT · tối đa 15 MB) *</span>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".pdf,.png,.jpg,.jpeg,.webp,.md,.txt"
-                  onChange={e => setFile(e.target.files?.[0] ?? null)}
-                />
-              </label>
+              <div className="cm-field">
+                <span>Tệp học liệu *</span>
+                <label className="studio-upload-zone" onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); setFile(e.dataTransfer.files?.[0] ?? null); setError(null) }}>
+                  <UploadCloud size={22} aria-hidden="true" />
+                  <strong>{file ? file.name : 'Chọn tệp hoặc kéo thả vào đây'}</strong>
+                  <small>{file ? sizeLabel(file.size) : 'PDF, PNG, JPEG, WebP, Markdown, TXT · tối đa 15 MB'}</small>
+                  <input ref={fileInputRef} type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.md,.txt" onChange={e => { setFile(e.target.files?.[0] ?? null); setError(null) }} />
+                </label>
+              </div>
             </div>
-            <div className="cm-actions" style={{ justifyContent: 'flex-end', marginTop: 16 }}>
+            <div className="cm-modal-footer">
               <button type="button" className="cm-btn" disabled={pending} onClick={() => setUploadOpen(false)}>Hủy</button>
               <button type="button" className="cm-btn cm-btn-primary" disabled={pending || !file || !uploadCourseId || !title.trim()} onClick={() => void uploadFile()}>
                 <UploadCloud size={16} /> {pending ? 'Đang tải lên…' : 'Tải lên'}

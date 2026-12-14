@@ -463,7 +463,7 @@ export default function TeacherAssignmentsPage({
             <button type="button" className="cm-btn cm-btn-sm" onClick={() => setResultsExam(null)}>Đóng</button>
           </div>
           {resultsError ? (
-            <div className="cm-alert cm-alert-error" role="alert">{resultsError}</div>
+            <div className="cm-alert cm-alert-error" role="alert">{resultsError} <button type="button" className="cm-btn cm-btn-sm" onClick={() => void viewResults(resultsExam)}>Thử lại</button></div>
           ) : resultsLoading ? (
             <p role="status">Đang tải kết quả…</p>
           ) : !examResults.length ? (

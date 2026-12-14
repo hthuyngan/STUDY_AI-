@@ -1062,3 +1062,113 @@
   padding: 8px 0;
   font-size: 13px;
 }
+
+/* Shared fields used by the teacher authoring workspaces. */
+.teacher-shell .cm-form { display:grid; gap:16px; }
+.teacher-shell .cm-field { display:flex; flex-direction:column; align-items:stretch; gap:7px; min-width:0; color:var(--foreground); font-size:13px; font-weight:600; }
+.teacher-shell .cm-field .cm-input,
+.teacher-shell .cm-field .cm-select,
+.teacher-shell .cm-field .cm-textarea { box-sizing:border-box; width:100%; min-width:0; font-weight:400; }
+.teacher-shell .cm-field textarea { min-height:88px; resize:vertical; }
+.teacher-shell .studio-filters-row { align-items:center; }
+.teacher-shell .studio-filters-row .cm-select { flex:1 1 160px; min-width:0; }
+.teacher-shell .cm-search { display:flex; align-items:center; gap:8px; flex:2 1 240px; min-width:0; height:40px; padding:0 11px; border:1px solid #d7dcd1; border-radius:7px; color:var(--muted); background:var(--surface); }
+.teacher-shell .cm-search:focus-within { outline:2px solid #bfcdb7; outline-offset:1px; }
+.teacher-shell .cm-search input { width:100%; min-width:0; border:0; outline:0; background:transparent; color:var(--foreground); font:inherit; }
+.studio-upload-zone { position:relative; display:flex; flex-direction:column; align-items:center; gap:7px; padding:24px 16px; border:1px dashed #9baa92; border-radius:9px; background:#f8faf6; color:#52634b; text-align:center; cursor:pointer; overflow-wrap:anywhere; }
+.studio-upload-zone small { color:var(--muted); font-weight:400; }
+.studio-upload-zone input { position:absolute; width:1px; height:1px; opacity:0; }
+.studio-upload-zone:focus-within { outline:2px solid #bfcdb7; outline-offset:2px; }
+.studio-material-main > div { min-width:0; overflow-wrap:anywhere; }
+.teacher-page > .cm-panel + .cm-panel { margin-top:20px; }
+@media (max-width:600px) {
+  .teacher-shell .studio-filters-row .cm-search { flex-basis:100%; }
+  .teacher-shell .studio-filters-row .cm-select { flex-basis:calc(50% - 10px); }
+  .studio-material-right { flex-wrap:wrap; }
+}
+
+.studio-preview-body { padding:28px clamp(20px, 5vw, 52px); border:1px solid #e2e6dc; border-radius:8px; background:#fff; overflow-wrap:anywhere; }
+.studio-preview-body .rich-math-html { max-width:760px; margin:0 auto; }
+.studio-preview-title, .studio-preview-desc { max-width:760px; margin-left:auto; margin-right:auto; }
+.studio-pane-head { gap:12px; flex-wrap:wrap; }
+.studio-q-editor-head { flex-wrap:wrap; }
+.studio-exam-layout > *, .studio-lecture-grid > * { min-width:0; }
+.studio-tfg-row { flex-wrap:wrap; }
+@media (max-width:768px) {
+  .studio-topbar-left { align-items:flex-start; }
+  .studio-topbar-actions, .studio-view-switch { max-width:100%; }
+  .studio-view-switch { flex-wrap:wrap; }
+  .studio-q-image-controls { flex-wrap:wrap; }
+  .studio-preview-body { padding:20px; }
+}
+
+/* Keep row actions aligned as a compact horizontal group in assessment tables. */
+.teacher-shell .teacher-assignment-table th:last-child,
+.teacher-shell .teacher-assignment-table td:last-child { width:220px; min-width:220px; }
+.teacher-shell .teacher-exam-table th:last-child,
+.teacher-shell .teacher-exam-table td:last-child { width:300px; min-width:300px; }
+.teacher-shell .teacher-assignment-table td:last-child .cm-actions,
+.teacher-shell .teacher-exam-table td:last-child .cm-actions { display:flex; flex-flow:row nowrap; align-items:center; justify-content:flex-start; gap:6px; white-space:nowrap; }
+.teacher-shell .teacher-assignment-table td:last-child .cm-btn,
+.teacher-shell .teacher-exam-table td:last-child .cm-btn { flex:0 0 auto; white-space:nowrap; }
+
+/* Materials library layout */
+.teacher-page .studio-filters-row { display:grid; grid-template-columns:minmax(220px, 1.6fr) repeat(4, minmax(145px, 1fr)); gap:10px; margin:0 0 16px; }
+.teacher-page .studio-filters-row .cm-search,
+.teacher-page .studio-filters-row .cm-select { width:100%; min-width:0; height:40px; box-sizing:border-box; }
+.teacher-page .studio-material-list { border-top:1px solid #ecefe8; }
+.teacher-page .studio-material-row { min-height:68px; padding:14px 4px; }
+.teacher-page .studio-material-main { flex:1 1 auto; }
+.teacher-page .studio-material-right .cm-actions { gap:7px; }
+.teacher-page .cm-pagination { display:flex; justify-content:space-between; align-items:center; gap:16px; margin-top:18px; padding-top:14px; border-top:1px solid #ecefe8; }
+.teacher-page .teacher-panel-head { margin-bottom:14px; }
+.teacher-shell .cm-modal .cm-form { gap:16px; }
+.teacher-shell .cm-modal .cm-modal-footer { margin-top:20px; }
+@media (max-width:1100px) {
+ .teacher-page .studio-filters-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .teacher-page .studio-filters-row .cm-search { grid-column:1 / -1; }
+}
+@media (max-width:600px) {
+ .teacher-page .studio-filters-row { grid-template-columns:minmax(0,1fr); }
+ .teacher-page .studio-filters-row .cm-search { grid-column:auto; }
+ .teacher-page .cm-pagination { align-items:flex-start; flex-direction:column; }
+ .teacher-page .cm-pagination .cm-actions { width:100%; justify-content:space-between; }
+ .teacher-shell .cm-modal-footer { flex-direction:row; }
+}
+
+/* Exam authoring workspace: stable three-column proportions and compact controls. */
+.studio-exam-layout {
+  grid-template-columns: minmax(210px, 0.78fr) minmax(480px, 2.2fr) minmax(280px, 0.95fr);
+  gap: 12px;
+}
+.studio-exam-layout .cm-panel { min-width: 0; }
+.studio-q-sidebar,
+.studio-q-editor,
+.studio-settings-sidebar { padding: 16px; }
+.studio-q-sidebar-head { gap: 8px; flex-wrap: wrap; }
+.studio-q-list { max-height: min(58vh, 620px); }
+.studio-q-nav-item { width:100%; }
+.studio-q-editor-head { align-items:flex-start; }
+.studio-q-editor-head .cm-actions { flex-wrap:wrap; justify-content:flex-end; }
+.studio-q-row-2 { grid-template-columns:minmax(0, 1fr) minmax(100px, 120px); }
+.studio-q-editor .cm-field,
+.studio-settings-sidebar .cm-field { width:100%; }
+.studio-settings-sidebar .cm-form { gap:14px; }
+.studio-settings-sidebar .studio-q-row-2 { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.studio-q-image-controls { align-items:flex-end; }
+.studio-q-image-controls .cm-field { flex:1 1 220px; }
+.studio-q-editor .studio-options-box > .cm-field { margin-top:0 !important; }
+@media (max-width:1280px) {
+  .studio-exam-layout { grid-template-columns:minmax(190px, 0.72fr) minmax(420px, 1.8fr); }
+  .studio-settings-sidebar { grid-column:1 / -1; }
+  .studio-settings-sidebar .cm-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; }
+}
+@media (max-width:768px) {
+  .studio-exam-layout { grid-template-columns:minmax(0,1fr); }
+  .studio-settings-sidebar { grid-column:auto; }
+  .studio-settings-sidebar .cm-form { grid-template-columns:minmax(0,1fr); }
+  .studio-q-editor-head { flex-direction:column; }
+  .studio-q-editor-head .cm-actions { justify-content:flex-start; }
+  .studio-q-row-2 { grid-template-columns:minmax(0,1fr); }
+  .studio-q-list { max-height:260px; }
+}

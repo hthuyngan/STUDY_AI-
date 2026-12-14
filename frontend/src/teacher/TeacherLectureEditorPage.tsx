@@ -314,7 +314,7 @@ export default function TeacherLectureEditorPage({
             <ArrowLeft size={16} /> Học liệu
           </button>
           <div>
-            <h1>{isEdit ? 'Chỉnh sửa bài giảng' : 'Soạn bài giảng mới'}</h1>
+            <h1>{title.trim() || (isEdit ? 'Chỉnh sửa bài giảng' : 'Soạn bài giảng mới')}</h1>
             <div className="studio-meta-badges">
               <span className={`cm-badge ${teacherStatusClass(status)}`}>{teacherStatusLabel(status)}</span>
               {dirty && <span className="studio-unsaved-tag">Chưa lưu thay đổi</span>}
@@ -367,8 +367,9 @@ export default function TeacherLectureEditorPage({
         </div>
         <label className="cm-field" style={{ marginTop: 10 }}>
           <span>Mô tả ngắn</span>
-          <input
-            className="cm-input"
+          <textarea
+            className="cm-textarea"
+            rows={3}
             maxLength={1000}
             value={description}
             onChange={e => { setDescription(e.target.value); setDirty(true) }}
