@@ -15,10 +15,13 @@ public sealed class SePayV2Page
         var result = JsonSerializer.Deserialize<SePayV2Page>(json)
             ?? throw new InvalidDataException("Empty SePay response.");
         var pagination = result.Meta?.Pagination;
+        var emptyFirstPage = requestedPage == 1 && result.Data is { Count: 0 } &&
+            pagination is { CurrentPage: 1, LastPage: 0, HasMore: false };
         if (result.Status != "success" || result.Data is null || pagination is null ||
-            pagination.CurrentPage != requestedPage || pagination.LastPage < requestedPage ||
-            pagination.HasMore != (requestedPage < pagination.LastPage) ||
-            (pagination.HasMore == true && result.Data.Count == 0) ||
+            (!emptyFirstPage && (
+                pagination.CurrentPage != requestedPage || pagination.LastPage < requestedPage ||
+                pagination.HasMore != (requestedPage < pagination.LastPage) ||
+                (pagination.HasMore == true && result.Data.Count == 0))) ||
             result.Data.Any(x => x is null || x.Id == Guid.Empty))
             throw new InvalidDataException("Incomplete or inconsistent SePay pagination.");
         return result;
