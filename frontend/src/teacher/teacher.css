@@ -1172,3 +1172,17 @@
   .studio-q-row-2 { grid-template-columns:minmax(0,1fr); }
   .studio-q-list { max-height:260px; }
 }
+
+/* Give each materials collection a distinct white surface against the ivory page. */
+.teacher-page > .cm-panel {
+  padding:20px;
+  border:1px solid #dfe4da;
+  border-radius:12px;
+  background:#fff;
+}
+.teacher-page > .cm-panel .studio-material-list { border-top:1px solid #e8ece5; }
+.teacher-page > .cm-panel .studio-material-row { padding:16px 8px; }
+.teacher-page > .cm-panel .cm-pagination { border-top-color:#e8ece5; }
+@media (max-width:600px) {
+  .teacher-page > .cm-panel { padding:16px; }
+}
