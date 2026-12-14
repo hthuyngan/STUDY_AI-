@@ -561,7 +561,7 @@ export default function PaymentsManagement() {
 
                 {discrepancies.length > 0 && (
                   <div className="cm-table-wrap">
-                    <table className="cm-table">
+                    <table className="cm-table finance-reconcile-table">
                       <thead>
                         <tr><th>Ví</th><th>Người dùng</th><th>Số dư</th><th>Sổ cái</th></tr>
                       </thead>
@@ -625,7 +625,7 @@ export default function PaymentsManagement() {
               <p role="status">Đang tải lịch sử thanh toán…</p>
             ) : (
               <div className="cm-table-wrap">
-                <table className="cm-table">
+                <table className="cm-table finance-orders-table">
                   <thead>
                     <tr>
                       <th>Đơn / Người dùng</th>
@@ -703,7 +703,7 @@ export default function PaymentsManagement() {
             </div>
           </div>
           <div className="cm-table-wrap">
-            <table className="cm-table">
+            <table className="cm-table finance-late-table">
               <thead>
                 <tr><th>Đơn</th><th>Người dùng</th><th>Đơn dự kiến</th><th>Trạng thái</th><th>Chứng từ đã ghi nhận</th></tr>
               </thead>
@@ -737,7 +737,7 @@ export default function PaymentsManagement() {
             </div>
           </div>
           <div className="cm-table-wrap">
-            <table className="cm-table">
+            <table className="cm-table finance-audit-table">
               <thead>
                 <tr><th>Thời gian</th><th>Actor</th><th>Thao tác</th><th>Đối tượng</th><th>Chi tiết</th></tr>
               </thead>
