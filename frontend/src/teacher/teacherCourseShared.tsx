@@ -17,6 +17,7 @@ export type TeacherCourse = {
   startDate?: string | null
   endDate?: string | null
   scheduleJson?: string | null
+  onlineCourseUrl?: string | null
   submittedAt?: string | null
   publishedAt?: string | null
   updatedAt: string
@@ -40,6 +41,7 @@ export type CourseForm = {
   endDate: string
   scheduleSlots: ScheduleSlot[]
   scheduleNotes: string
+  onlineCourseUrl: string
 }
 
 export type CourseEnrollment = {
@@ -69,6 +71,7 @@ export const blankCourseForm: CourseForm = {
   endDate: '',
   scheduleSlots: [],
   scheduleNotes: '',
+  onlineCourseUrl: '',
 }
 
 export const weekdays = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật']
@@ -125,6 +128,7 @@ export function courseToForm(course: TeacherCourse): CourseForm {
     startDate: toLocalDateTimeInput(course.startDate),
     endDate: toLocalDateTimeInput(course.endDate),
     ...readSchedule(course.scheduleJson),
+    onlineCourseUrl: course.onlineCourseUrl ?? '',
   }
 }
 
@@ -307,6 +311,11 @@ export function TeacherCourseFormModal({
       setError('Kiểm tra giờ bắt đầu, giờ kết thúc và địa điểm của từng buổi học.')
       return
     }
+    const onlineCourseUrl = form.onlineCourseUrl.trim()
+    if (onlineCourseUrl && (!/^https:\/\//i.test(onlineCourseUrl) || !URL.canParse(onlineCourseUrl))) {
+      setError('Liên kết khóa học phải là URL HTTPS hợp lệ.')
+      return
+    }
 
     const body = {
       title: trimmedTitle,
@@ -321,6 +330,7 @@ export function TeacherCourseFormModal({
       scheduleJson: form.scheduleSlots.length || form.scheduleNotes.trim()
         ? JSON.stringify({ version: 1, recurringSlots: form.scheduleSlots, legacyNote: form.scheduleNotes.trim() || null })
         : null,
+      onlineCourseUrl: onlineCourseUrl || null,
     }
 
     onBusyChange(true)
@@ -413,6 +423,11 @@ export function TeacherCourseFormModal({
                 disabled={busy}
               />
             </div>
+          </div>
+          <div className="cm-form-group">
+            <label htmlFor="course-online-url">Liên kết khóa học online</label>
+            <input id="course-online-url" className="cm-input" type="url" inputMode="url" maxLength={2048} placeholder="https://..." value={form.onlineCourseUrl} onChange={event => setForm(c => ({ ...c, onlineCourseUrl: event.target.value }))} disabled={busy} />
+            <small>Học viên đã đăng ký sẽ dùng liên kết này để vào lớp học trực tuyến.</small>
           </div>
           <div className="cm-grid-2">
             <div className="cm-form-group">

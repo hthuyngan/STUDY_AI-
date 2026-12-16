@@ -47,6 +47,7 @@ public sealed class StudentCourseWorkspaceDto
     public string CourseId { get; set; } = string.Empty;
     public string Title { get; set; } = string.Empty;
     public string EnrollmentStatus { get; set; } = string.Empty;
+    public string? OnlineCourseUrl { get; set; }
     public List<StudentCourseNoticeDto> Notices { get; set; } = new();
     public List<StudentCourseMaterialDto> Materials { get; set; } = new();
     public List<StudentCourseAssignmentDto> Assignments { get; set; } = new();

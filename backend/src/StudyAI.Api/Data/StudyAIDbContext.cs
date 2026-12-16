@@ -1184,6 +1184,7 @@ public class StudyAIDbContext : DbContext, IApplicationDbContext
             entity.HasIndex(e => e.ClassroomId);
             entity.HasIndex(e => e.LegacyClassroomId);
             entity.Property(e => e.ScheduleJson).HasColumnType("nvarchar(max)");
+            entity.Property(e => e.OnlineCourseUrl).HasMaxLength(2048);
             entity.Property(e => e.RowVersion).IsRowVersion();
             entity.HasOne<Classroom>().WithMany().HasForeignKey(e => e.ClassroomId).OnDelete(DeleteBehavior.Restrict);
         });

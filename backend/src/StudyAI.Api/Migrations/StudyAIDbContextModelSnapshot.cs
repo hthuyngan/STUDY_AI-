@@ -3676,6 +3676,10 @@ namespace StudyAI.Migrations
                     b.Property<string>("ScheduleJson")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("OnlineCourseUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
                     b.Property<DateTimeOffset?>("StartDate")
                         .HasColumnType("datetimeoffset");
 

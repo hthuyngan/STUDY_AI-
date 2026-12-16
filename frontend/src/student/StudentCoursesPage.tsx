@@ -19,9 +19,10 @@ type Course = {
   startDate?: string | null
   endDate?: string | null
   scheduleJson?: string | null
+  onlineCourseUrl?: string | null
   teacherName?: string
 }
-type Enrollment = Pick<Course, 'title' | 'description' | 'subject' | 'grade' | 'startDate' | 'endDate' | 'scheduleJson' | 'teacherName' | 'learningObjectives' | 'maxStudents'> & {
+type Enrollment = Pick<Course, 'title' | 'description' | 'subject' | 'grade' | 'startDate' | 'endDate' | 'scheduleJson' | 'onlineCourseUrl' | 'teacherName' | 'learningObjectives' | 'maxStudents'> & {
   enrollmentId: string
   courseId: string
   status: string
@@ -31,6 +32,7 @@ type Enrollment = Pick<Course, 'title' | 'description' | 'subject' | 'grade' | '
 type CourseGrade = { assignmentId: string; assignmentTitle: string; score: number; maxScore: number; feedback?: string | null; gradedAt?: string | null }
 type CourseWorkspace = {
   courseId: string; title: string; enrollmentStatus: string
+  onlineCourseUrl?: string | null
   notices: { id: string; title: string; body: string; isPinned: boolean; createdAt: string }[]
   materials: { id: string; title: string; category: string; materialType?: string; description?: string | null; fileName: string; storagePathOrUrl: string }[]
   assignments: { id: string; title: string; description?: string | null; dueDate: string; maxScore: number; status: string; submissionStatus?: string | null; score?: number | null; feedback?: string | null }[]
@@ -226,7 +228,7 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
       const [detail, wallet] = await Promise.all([
         contentRequest<Course>(`/api/v1/student/courses/${encodeURIComponent(id)}`).catch(error => {
           if (!enrollment) throw error
-          return { id, title: enrollment.title, description: enrollment.description, subject: enrollment.subject, grade: enrollment.grade, priceVnd: enrollment.tuitionVnd, startDate: enrollment.startDate, endDate: enrollment.endDate, scheduleJson: enrollment.scheduleJson, learningObjectives: enrollment.learningObjectives, maxStudents: enrollment.maxStudents, teacherName: enrollment.teacherName } as Course
+          return { id, title: enrollment.title, description: enrollment.description, subject: enrollment.subject, grade: enrollment.grade, priceVnd: enrollment.tuitionVnd, startDate: enrollment.startDate, endDate: enrollment.endDate, scheduleJson: enrollment.scheduleJson, onlineCourseUrl: enrollment.onlineCourseUrl, learningObjectives: enrollment.learningObjectives, maxStudents: enrollment.maxStudents, teacherName: enrollment.teacherName } as Course
         }),
         contentRequest<{ balanceVnd: number }>('/api/v1/wallet').catch(() => null),
       ])
@@ -437,6 +439,7 @@ export default function StudentCoursesPage({ initialTab = 'discover', openAssign
             {workspaceError && <p role="alert" className="cm-alert cm-alert-error">{workspaceError} <button type="button" className="cm-btn cm-btn-sm" disabled={workspaceLoading} onClick={() => void loadCourseWorkspace(selected.id)}>Tải lại nội dung khóa học</button></p>}
             {workspace && <div aria-label="Không gian học tập khóa học">
               <p className="student-muted">Trạng thái đăng ký: {workspace.enrollmentStatus === 'settled' ? 'Đã hoàn tất' : 'Đã đăng ký'}</p>
+              {workspace.onlineCourseUrl && <a className="cm-btn cm-btn-primary cm-btn-sm" href={workspace.onlineCourseUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Vào lớp học online</a>}
               <nav aria-label="Đi đến nội dung khóa học" className="student-course-jump">{[['notices', 'Thông báo', workspace.notices.length], ['materials', 'Học liệu', workspace.materials.length], ['assignments', 'Bài tập', workspace.assignments.length], ['exams', 'Kiểm tra', workspace.exams.length]].map(([id, label, count]) => <button key={id} type="button" className="cm-btn cm-btn-sm" onClick={() => courseDialogRef.current?.querySelector<HTMLElement>(`[data-course-section="${id}"]`)?.focus()}>{label} <span aria-hidden="true">{count}</span></button>)}</nav>
               <section data-course-section="notices" tabIndex={-1}><h3>Thông báo ({workspace.notices.length})</h3>{workspace.notices.length ? workspace.notices.map(item => <article key={item.id}><h4>{item.isPinned ? '📌 ' : ''}{item.title}</h4><p style={{ whiteSpace: 'pre-wrap' }}>{item.body}</p><small>{fmtDate(item.createdAt)}</small></article>) : <p className="student-muted">Chưa có thông báo.</p>}</section>
               <section data-course-section="materials" tabIndex={-1} className="student-course-materials"><h3>Học liệu ({workspace.materials.length})</h3><p className="student-muted">Bài giảng trực tuyến, tài liệu và liên kết được giáo viên chia sẻ trong khóa học này.</p>{materialDownloadError?.courseId === selected.id && <p role="alert" className="cm-alert cm-alert-error">{materialDownloadError.message}</p>}{(downloadingMaterialId || lectureLoading) && <p role="status">Đang tải học liệu…</p>}{workspace.materials.length ? <ul className="student-course-material-list">{workspace.materials.map(item => <li key={item.id}><span className="student-course-material-icon"><FileText size={18} aria-hidden="true" /></span><div><strong>{item.title}</strong><small>{item.materialType === 'lecture' ? (item.description || 'Bài giảng trực tuyến') : item.category === 'external_link' ? 'Liên kết ngoài' : item.fileName || 'Tài liệu khóa học'}</small></div>{item.materialType === 'lecture' ? <button type="button" className="cm-btn cm-btn-primary cm-btn-sm" disabled={lectureLoading} onClick={() => void openLectureReader(item)}><BookOpen size={14} /> Đọc bài giảng</button> : item.category === 'external_link' ? item.storagePathOrUrl.startsWith('https://') ? <a className="cm-btn cm-btn-sm" href={item.storagePathOrUrl} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} /> Mở liên kết</a> : <span className="student-muted">Liên kết không khả dụng</span> : <button type="button" className="cm-btn cm-btn-sm" disabled={downloadingMaterialId !== null} aria-busy={downloadingMaterialId === item.id} onClick={() => void downloadMaterial(item)}><Download size={14} /> {downloadingMaterialId === item.id ? 'Đang tải…' : 'Tải xuống'}</button>}</li>)}</ul> : <p className="student-muted">Giáo viên chưa chia sẻ học liệu.</p>}</section>

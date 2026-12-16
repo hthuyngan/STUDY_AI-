@@ -165,7 +165,7 @@ public class StudentWorkspaceService : IStudentWorkspaceService
             ?? throw new NotFoundException("Không tìm thấy khóa học hoặc bạn chưa đăng ký.");
         var course = await _db.TeacherCourses.AsNoTracking()
             .Where(c => c.Id == courseId)
-            .Select(c => new { c.Id, c.Title })
+            .Select(c => new { c.Id, c.Title, c.OnlineCourseUrl })
             .SingleOrDefaultAsync(ct)
             ?? throw new NotFoundException("Không tìm thấy khóa học.");
 
@@ -237,6 +237,7 @@ public class StudentWorkspaceService : IStudentWorkspaceService
         return new StudentCourseWorkspaceDto
         {
             CourseId = course.Id, Title = course.Title, EnrollmentStatus = enrollment.Status,
+            OnlineCourseUrl = Uri.TryCreate(course.OnlineCourseUrl, UriKind.Absolute, out var courseUri) && courseUri.Scheme == Uri.UriSchemeHttps ? courseUri.AbsoluteUri : null,
             Notices = notices, Materials = materials, Assignments = assignments, Exams = exams, ExamResults = examResults
         };
     }

@@ -41,6 +41,9 @@ public class TeacherCourse
 
     public string? ScheduleJson { get; set; }
 
+    [MaxLength(2048)]
+    public string? OnlineCourseUrl { get; set; }
+
     [MaxLength(64)]
     public string? LegacyClassroomId { get; set; }
 

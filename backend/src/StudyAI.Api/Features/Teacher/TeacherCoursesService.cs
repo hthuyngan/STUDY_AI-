@@ -34,11 +34,12 @@ public sealed record SaveCourseRequest(
     int? MaxStudents = null,
     DateTimeOffset? StartDate = null,
     DateTimeOffset? EndDate = null,
-    string? ScheduleJson = null);
+    string? ScheduleJson = null,
+    string? OnlineCourseUrl = null);
 public sealed record StudentCourseCatalogDto(
     string Id, string Title, string Description, string Subject, string Grade, decimal PriceVnd,
     string? LearningObjectives, int? MaxStudents, int EnrolledCount, DateTimeOffset? StartDate,
-    DateTimeOffset? EndDate, string? ScheduleJson, DateTime? PublishedAt, string TeacherName);
+    DateTimeOffset? EndDate, string? ScheduleJson, DateTime? PublishedAt, string TeacherName, string? OnlineCourseUrl);
 public sealed record RejectCourseRequest(string Reason);
 public sealed record AdminCourseDetail(TeacherCourse Course, object? Teacher, int EnrolledCount);
 public sealed record AdminCourseListItem(
@@ -112,6 +113,7 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
             StartDate = request.StartDate,
             EndDate = request.EndDate,
             ScheduleJson = string.IsNullOrWhiteSpace(request.ScheduleJson) ? null : request.ScheduleJson.Trim(),
+            OnlineCourseUrl = string.IsNullOrWhiteSpace(request.OnlineCourseUrl) ? null : request.OnlineCourseUrl.Trim(),
             ClassroomId = null,
             Status = "draft", CreatedAt = now, UpdatedAt = now
         };
@@ -155,7 +157,7 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
         if (course.TeacherId != teacherId) return CourseWorkflowResult<TeacherCourse>.Forbidden();
         if (course.Status is not ("draft" or "rejected"))
             return CourseWorkflowResult<TeacherCourse>.Conflict("Chỉ có thể xuất bản khóa học ở trạng thái nháp hoặc bị từ chối.");
-        var validation = Validate(new SaveCourseRequest(course.Title, course.Description, course.Subject, course.Grade, course.PriceVnd, null, course.LearningObjectives, course.MaxStudents, course.StartDate, course.EndDate, course.ScheduleJson));
+        var validation = Validate(new SaveCourseRequest(course.Title, course.Description, course.Subject, course.Grade, course.PriceVnd, null, course.LearningObjectives, course.MaxStudents, course.StartDate, course.EndDate, course.ScheduleJson, course.OnlineCourseUrl));
         if (validation is not null) return CourseWorkflowResult<TeacherCourse>.Invalid(validation);
 
         return CourseWorkflowResult<TeacherCourse>.Conflict("Khóa học phải được gửi duyệt và phê duyệt bởi Content Manager.");
@@ -172,7 +174,7 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
                    c.MaxStudents,
                    db.CourseEnrollments.Count(e => e.CourseId == c.Id && (e.Status == "active" || e.Status == "settled")),
                    c.StartDate, c.EndDate, c.ScheduleJson, c.PublishedAt,
-                   teacher == null ? "Giáo viên" : teacher.DisplayName ?? "Giáo viên")).ToListAsync(cancellationToken);
+                   teacher == null ? "Giáo viên" : teacher.DisplayName ?? "Giáo viên", c.OnlineCourseUrl)).ToListAsync(cancellationToken);
 
     public async Task<StudentCourseCatalogDto?> GetPublishedByIdAsync(string id, CancellationToken cancellationToken) =>
         await (from c in db.TeacherCourses.AsNoTracking()
@@ -184,7 +186,7 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
                    c.MaxStudents,
                    db.CourseEnrollments.Count(e => e.CourseId == c.Id && (e.Status == "active" || e.Status == "settled")),
                    c.StartDate, c.EndDate, c.ScheduleJson, c.PublishedAt,
-                   teacher == null ? "Giáo viên" : teacher.DisplayName ?? "Giáo viên")).FirstOrDefaultAsync(cancellationToken);
+                   teacher == null ? "Giáo viên" : teacher.DisplayName ?? "Giáo viên", c.OnlineCourseUrl)).FirstOrDefaultAsync(cancellationToken);
 
     public async Task<(IReadOnlyList<AdminCourseListItem> Items, int TotalCount)> ListForAdminAsync(string? status, int page, int pageSize, CancellationToken cancellationToken)
     {
@@ -254,6 +256,9 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
             return "Tên khối lớp tối đa 32 ký tự.";
         if ((request.ScheduleJson?.Trim().Length ?? 0) > 2000)
             return "Mô tả lịch học tối đa 2.000 ký tự.";
+        if ((request.OnlineCourseUrl?.Trim().Length ?? 0) > 2048 || (!string.IsNullOrWhiteSpace(request.OnlineCourseUrl) &&
+            (!Uri.TryCreate(request.OnlineCourseUrl.Trim(), UriKind.Absolute, out var onlineUri) || onlineUri.Scheme != Uri.UriSchemeHttps)))
+            return "Liên kết khóa học phải là URL HTTPS hợp lệ, tối đa 2.048 ký tự.";
         if (!IsValidStructuredSchedule(request.ScheduleJson))
             return "Lịch học phải có tối đa 14 buổi hợp lệ, giờ kết thúc sau giờ bắt đầu và hình thức học được hỗ trợ.";
         if (request.PriceVnd < 0 || request.PriceVnd > 100_000_000m || decimal.Truncate(request.PriceVnd) != request.PriceVnd)
@@ -309,5 +314,6 @@ public sealed class TeacherCoursesService(IApplicationDbContext db, IAuditWriter
         course.StartDate = request.StartDate;
         course.EndDate = request.EndDate;
         course.ScheduleJson = string.IsNullOrWhiteSpace(request.ScheduleJson) ? null : request.ScheduleJson.Trim();
+        course.OnlineCourseUrl = string.IsNullOrWhiteSpace(request.OnlineCourseUrl) ? null : request.OnlineCourseUrl.Trim();
     }
 }
