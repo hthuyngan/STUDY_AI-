@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AlertTriangle, Check, Edit3, Flag, Plus, RefreshCw } from 'lucide-react'
+import { AlertTriangle, Check, Edit3, Flag, Plus, RefreshCw, UploadCloud } from 'lucide-react'
 import { contentRequest, expectObject, expectPaged } from './contentApi'
 import MathEditor from './MathEditor'
 import MathRenderer from './MathRenderer'
+import { downloadCsvTemplate, parseImportFile, type ImportRow } from './contentImportUtils'
 
 type QuestionType = 'multiple-choice' | 'true-false' | 'short-answer' | 'essay'
 
@@ -18,6 +19,17 @@ interface QuestionItem {
   correctAnswer?: string
   metadataJson?: string | null
   rowVersion?: string | null
+}
+
+interface ImportedQuestion {
+  prompt: string
+  type: QuestionType
+  difficulty: string
+  options: string[]
+  correctAnswer: string
+  explanation: string
+  lessonId: string
+  rowNumber: number
 }
 
 function questionTypeLabel(value?: string) {
@@ -44,6 +56,11 @@ export default function ContentQuestionsPage() {
   const [search, setSearch] = useState(() => new URLSearchParams(window.location.search).get('search') ?? '')
   const [difficulty, setDifficulty] = useState('')
   const [status, setStatus] = useState('')
+  const [importFile, setImportFile] = useState<File | null>(null)
+  const [importRows, setImportRows] = useState<ImportedQuestion[]>([])
+  const [importBusy, setImportBusy] = useState(false)
+  const [importErrors, setImportErrors] = useState<string[]>([])
+  const [importBlocked, setImportBlocked] = useState(false)
 
   // Editor state
   const [editing, setEditing] = useState<QuestionItem | null>(null)
@@ -192,6 +209,65 @@ export default function ContentQuestionsPage() {
     }
   }
 
+  const previewImport = async () => {
+    if (!importFile || importBusy) return
+    setImportBusy(true); setError(null); setNotice(null); setImportErrors([]); setImportBlocked(false)
+    try {
+      const rows = await parseImportFile(importFile)
+      if (!rows.length) throw new Error('Tệp không có dòng dữ liệu.')
+      if (rows.length > 500) throw new Error('Mỗi lần chỉ nhập tối đa 500 câu hỏi.')
+      const issues: string[] = []
+      const normalized = rows.map((row: ImportRow, index) => {
+        const line = index + 2
+        const promptValue = row.prompt || row.question || row.content || ''
+        const rawType = (row.type || 'multiple-choice').toLowerCase().replaceAll('_', '-')
+        const type: QuestionType = rawType === 'single-choice' ? 'multiple-choice' : rawType as QuestionType
+        const difficultyValue = (row.difficulty || 'medium').toLowerCase()
+        let options = [row.optiona || row.a || '', row.optionb || row.b || '', row.optionc || row.c || '', row.optiond || row.d || ''].filter(value => value.trim())
+        if (!options.length && row.options) options = row.options.split(/[|;]/).map(value => value.trim()).filter(Boolean)
+        let answer = row.correctanswer || row.answer || ''
+        if (/^[A-D]$/i.test(answer.trim())) answer = options[answer.trim().toUpperCase().charCodeAt(0) - 65] || answer
+        if (!promptValue.trim()) issues.push(`Dòng ${line}: thiếu prompt.`)
+        if (!['multiple-choice', 'true-false', 'short-answer', 'essay'].includes(type)) issues.push(`Dòng ${line}: type không được hỗ trợ.`)
+        if (!['easy', 'medium', 'hard'].includes(difficultyValue)) issues.push(`Dòng ${line}: difficulty chỉ nhận easy, medium hoặc hard.`)
+        if (type === 'multiple-choice' && (options.length < 2 || !answer || !options.includes(answer))) issues.push(`Dòng ${line}: câu trắc nghiệm cần ít nhất 2 lựa chọn và correctAnswer khớp nội dung một lựa chọn hoặc A/B/C/D.`)
+        if (type === 'true-false' && !['đúng', 'sai', 'true', 'false'].includes(answer.trim().toLowerCase())) issues.push(`Dòng ${line}: câu đúng/sai cần correctAnswer là Đúng hoặc Sai.`)
+        if (type === 'short-answer' && !answer.trim()) issues.push(`Dòng ${line}: câu trả lời ngắn cần correctAnswer.`)
+        return { prompt: promptValue.trim(), type, difficulty: difficultyValue, options: type === 'true-false' ? ['Đúng', 'Sai'] : type === 'multiple-choice' ? options : [], correctAnswer: type === 'true-false' ? (answer.trim().toLowerCase() === 'sai' || answer.trim().toLowerCase() === 'false' ? 'Sai' : 'Đúng') : answer.trim(), explanation: row.explanation || '', lessonId: row.lessonid || '', rowNumber: line }
+      })
+      setImportRows(normalized)
+      setImportErrors(issues)
+      setImportBlocked(issues.length > 0)
+      setNotice(issues.length ? `Đã đọc ${rows.length} dòng; sửa lỗi trước khi nhập.` : `Đã kiểm tra ${rows.length} câu hỏi. Công thức LaTeX trong prompt, lựa chọn và lời giải được giữ nguyên.`)
+    } catch (err) { setImportRows([]); setError(err instanceof Error ? err.message : 'Không thể đọc tệp import.') }
+    finally { setImportBusy(false) }
+  }
+
+  const confirmImport = async () => {
+    if (!importRows.length || importBlocked || importBusy) return
+    setImportBusy(true); setError(null); setNotice(null)
+    let imported = 0
+    const failures: string[] = []
+    const retryRows: ImportedQuestion[] = []
+    const sourceType = importFile?.name.toLowerCase().endsWith('.xlsx') ? 'xlsx' : 'csv'
+    for (const row of importRows) {
+      try {
+        await contentRequest('/api/v1/content/questions', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ prompt: row.prompt, type: row.type, difficulty: row.difficulty, options: row.options, correctAnswer: row.correctAnswer, explanation: row.explanation || null, lessonId: row.lessonId || null, status: 'draft', sourceType }),
+        })
+        imported++
+      } catch (err) { retryRows.push(row); failures.push(`Dòng ${row.rowNumber}: ${err instanceof Error ? err.message : 'Lỗi máy chủ.'}`) }
+    }
+    setImportRows(retryRows)
+    setImportErrors(failures)
+    setImportBlocked(false)
+    if (imported) await load()
+    setNotice(failures.length ? `Đã tạo ${imported}/${importRows.length} câu hỏi nháp. Các dòng lỗi có thể thử lại sau khi rà soát.` : `Đã tạo ${imported} câu hỏi ở trạng thái nháp.`)
+    if (!failures.length) { setImportRows([]); setImportFile(null) }
+    setImportBusy(false)
+  }
+
   if (editing) {
     return (
       <div className="content-question-editor">
@@ -316,6 +392,24 @@ export default function ContentQuestionsPage() {
 
       {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={18} /><div>{error}</div></div>}
       {notice && <div className="cm-alert cm-alert-success" role="status"><Check size={18} /><div>{notice}</div></div>}
+
+      <section className="cm-card content-import-panel" aria-label="Nhập câu hỏi">
+        <header className="content-section-heading"><h2>Nhập câu hỏi từ CSV hoặc Excel</h2><p>Tải mẫu, điền câu hỏi rồi xem trước. Viết công thức LaTeX giữa <code>$...$</code> (hoặc <code>$$...$$</code> cho công thức riêng dòng); công thức trong prompt, lựa chọn và lời giải sẽ được xem trước. Câu hỏi nhập vào ở trạng thái nháp; cột lessonId có thể để trống.</p></header>
+        <div className="content-import-body">
+          <div className="cm-actions" style={{ marginBottom: 12 }}>
+            <input aria-label="Chọn tệp CSV hoặc Excel câu hỏi" type="file" accept=".csv,.xlsx" className="cm-input" disabled={importBusy} onChange={event => { setImportFile(event.target.files?.[0] ?? null); setImportRows([]); setImportErrors([]); setImportBlocked(false) }} />
+            <button type="button" className="cm-btn" onClick={() => downloadCsvTemplate('mau-kho-cau-hoi.csv', ['prompt','optionA','optionB','optionC','optionD','correctAnswer','explanation','type','difficulty','lessonId'], ['Giải phương trình $x^2-5x+6=0$',' $x=2$','$x=3$','','','A','Phân tích thành $(x-2)(x-3)=0$.','multiple-choice','medium',''])}>Tải mẫu CSV</button>
+            <button type="button" className="cm-btn cm-btn-primary" disabled={!importFile || importBusy} onClick={() => void previewImport()}><UploadCloud size={15}/> Xem trước</button>
+          </div>
+          {importRows.length > 0 && <>
+            <p>{importRows.length} câu trong bản xem trước · chưa ghi lên máy chủ.</p>
+            {importErrors.length > 0 && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={18}/><div><strong>Cần sửa {importErrors.length} lỗi trước khi nhập.</strong><ul>{importErrors.slice(0, 12).map((message, index) => <li key={`${index}-${message}`}>{message}</li>)}</ul>{importErrors.length > 12 && <span>Còn {importErrors.length - 12} lỗi.</span>}</div></div>}
+            <div className="content-import-preview-list">{importRows.slice(0, 5).map(row => <div className="cm-card" key={row.rowNumber}><strong>Dòng {row.rowNumber} · {questionTypeLabel(row.type)}</strong><MathRenderer content={row.prompt} />{row.options.map((option, index) => <div key={index}><strong>{String.fromCharCode(65 + index)}. </strong><MathRenderer content={option} inline /></div>)}{row.explanation && <small><MathRenderer content={row.explanation} inline /></small>}</div>)}</div>
+            {importRows.length > 5 && <p>Còn {importRows.length - 5} câu trong bản xem trước.</p>}
+            <button type="button" className="cm-btn cm-btn-primary" disabled={importBusy || importBlocked} onClick={() => void confirmImport()}>{importBusy ? 'Đang nhập…' : `Tạo ${importRows.length} câu hỏi nháp`}</button>
+          </>}
+        </div>
+      </section>
 
       <div className="cm-toolbar content-question-filters" role="search">
         <input className="cm-input content-question-search" aria-label="Tìm câu hỏi" placeholder="Tìm theo nội dung câu hỏi…" value={search} onChange={e => { setPage(1); setSearch(e.target.value) }} />

@@ -576,6 +576,9 @@
 .content-import-panel, .content-assessment-list, .content-knowledge-add, .content-retrieve-panel, .content-source-list, .content-support-panel { padding: 0; overflow: hidden; margin-bottom: 18px; }
 .content-import-body, .content-assessment-form-body, .content-retrieve-body, .content-support-body { padding: 20px 22px; }
 .content-import-body > .cm-form-group { margin-bottom: 18px; }
+.content-import-preview-list { display: grid; gap: 10px; margin: 12px 0 16px; max-height: 460px; overflow: auto; }
+.content-import-preview-list > .cm-card { padding: 12px 14px; margin: 0; overflow-wrap: anywhere; }
+.content-import-preview-list > .cm-card > strong { display: block; margin-bottom: 8px; }
 .content-review-tabs { overflow-x: auto; flex-wrap: nowrap; }
 .content-assessment-list .cm-table-wrap, .content-source-list .cm-table-wrap { border: 0; border-radius: 0; }
 .content-assessment-table, .content-source-table { min-width: 680px; }

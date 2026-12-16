@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AlertTriangle, Check, RefreshCw, UploadCloud } from 'lucide-react'
-import { contentRequest, expectArray, expectObject, expectPaged } from './contentApi'
+import { AlertTriangle, Check, RefreshCw } from 'lucide-react'
+import { contentRequest, expectArray, expectPaged } from './contentApi'
 import MathRenderer from './MathRenderer'
 import { contentStatusClass, contentStatusLabel } from './contentStatus'
 
@@ -22,16 +22,6 @@ interface ReviewItem {
   contentPreview?: { introduction?: string; prompt?: string; formulas?: string; summary?: string; definitions?: string }
 }
 
-interface PreviewSummary {
-  previewToken: string
-  expiresAt?: string
-  totalItems?: number
-  validCount?: number
-  errorCount?: number
-  errors?: string[]
-  items?: { title?: string; type?: string; status?: string }[]
-}
-
 export default function ContentImportReviewPage({
   canReview,
   canPublish,
@@ -41,11 +31,7 @@ export default function ContentImportReviewPage({
   canPublish: boolean
   canPublishQuestions: boolean
 }) {
-  const [tab, setTab] = useState<'import' | 'review' | 'errors'>('import')
-  const [selectedFile, setSelectedFile] = useState<File | null>(null)
-  const [previewResult, setPreviewResult] = useState<PreviewSummary | null>(null)
-  const [auditNote, setAuditNote] = useState('')
-  const [dryRun, setDryRun] = useState(false)
+  const [tab, setTab] = useState<'review' | 'errors'>('review')
   const [approvals, setApprovals] = useState<ReviewItem[]>([])
   const [publications, setPublications] = useState<ReviewItem[]>([])
   const [errorsList, setErrorsList] = useState<ErrorReportItem[]>([])
@@ -55,7 +41,6 @@ export default function ContentImportReviewPage({
   const [notice, setNotice] = useState<string | null>(null)
 
   const loadTab = useCallback(async (signal?: AbortSignal) => {
-    if (tab === 'import') return
     setLoading(true)
     setError(null)
     try {
@@ -111,63 +96,6 @@ export default function ContentImportReviewPage({
     return () => controller.abort()
   }, [loadTab])
 
-  const handlePreview = async () => {
-    if (!selectedFile || pending) return
-    setPending(true)
-    setError(null)
-    setNotice(null)
-    try {
-      const formData = new FormData()
-      formData.append('file', selectedFile)
-      const res = expectObject(
-        await contentRequest<unknown>('/api/v1/content/import/preview', {
-          method: 'POST',
-          body: formData,
-        }),
-        'import preview'
-      ) as unknown as PreviewSummary
-      if (!res.previewToken) {
-        throw new Error('Phản hồi preview thiếu previewToken hợp lệ.')
-      }
-      setPreviewResult(res)
-      setNotice('Đã kiểm tra tệp (Preview). Vui lòng xác nhận để ghi vào hệ thống.')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể preview tệp import.')
-    } finally {
-      setPending(false)
-    }
-  }
-
-  const handleConfirm = async () => {
-    if (!previewResult?.previewToken || pending) return
-    if (previewResult.expiresAt && Date.parse(previewResult.expiresAt) < Date.now()) {
-      setError('Phiên preview đã hết hạn. Vui lòng preview lại tệp.')
-      return
-    }
-    setPending(true)
-    setError(null)
-    setNotice(null)
-    try {
-      await contentRequest('/api/v1/content/import/confirm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          previewToken: previewResult.previewToken,
-          auditNote: auditNote.trim() || null,
-          dryRun,
-        }),
-      })
-      setPreviewResult(null)
-      setSelectedFile(null)
-      setAuditNote('')
-      setNotice(dryRun ? 'Đã chạy thử (Dry Run) thành công.' : 'Đã xác nhận import dữ liệu thành công.')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể xác nhận import.')
-    } finally {
-      setPending(false)
-    }
-  }
-
   const resolveErrorReport = async (id: string) => {
     if (pending) return
     setPending(true)
@@ -192,20 +120,15 @@ export default function ContentImportReviewPage({
     <div className="content-import-review">
       <div className="cm-header">
         <div>
-          <h1>Import & Kiểm duyệt</h1>
-          <p>Nhập dữ liệu theo quy trình Preview → Confirm, kiểm duyệt xuất bản và xử lý báo lỗi.</p>
+          <h1>Kiểm duyệt nội dung</h1>
+          <p>Kiểm duyệt, xuất bản nội dung và xử lý báo lỗi.</p>
         </div>
-        {tab !== 'import' && (
-          <button type="button" className="cm-btn" onClick={() => void loadTab()} disabled={loading}>
-            <RefreshCw size={16} className={loading ? 'spin' : ''} /> Làm mới
-          </button>
-        )}
+        <button type="button" className="cm-btn" onClick={() => void loadTab()} disabled={loading}>
+          <RefreshCw size={16} className={loading ? 'spin' : ''} /> Làm mới
+        </button>
       </div>
 
       <div className="cm-tabs content-review-tabs" role="tablist" aria-label="Quy trình nội dung">
-        <button type="button" className={`cm-tab ${tab === 'import' ? 'active' : ''}`} onClick={() => setTab('import')}>
-          Nhập dữ liệu
-        </button>
         <button type="button" className={`cm-tab ${tab === 'review' ? 'active' : ''}`} onClick={() => setTab('review')}>
           Kiểm duyệt & Xuất bản
         </button>
@@ -216,54 +139,6 @@ export default function ContentImportReviewPage({
 
       {error && <div className="cm-alert cm-alert-error" role="alert"><AlertTriangle size={18} /><div>{error}</div></div>}
       {notice && <div className="cm-alert cm-alert-success" role="status"><Check size={18} /><div>{notice}</div></div>}
-
-      {tab === 'import' && (
-        <section className="cm-card content-import-panel">
-          <header className="content-section-heading"><h2>Nhập dữ liệu</h2><p>Xem trước, rà soát lỗi rồi mới xác nhận ghi dữ liệu.</p></header>
-          <div className="content-import-body"><div className="cm-form-group">
-            <label htmlFor="import-file">Chọn tệp dữ liệu (.json, .csv, .xlsx)</label>
-            <input
-              id="import-file"
-              type="file"
-              accept=".json,.csv,.xlsx"
-              className="cm-input"
-              onChange={e => {
-                setSelectedFile(e.target.files?.[0] ?? null)
-                setPreviewResult(null)
-              }}
-            />
-          </div>
-          {previewResult && (
-            <div style={{ marginBottom: 14 }}>
-              <div className="cm-grid-4" style={{ marginBottom: 12 }}>
-                <div className="cm-kpi"><div className="cm-kpi-label">Tổng mục</div><div className="cm-kpi-value">{previewResult.totalItems ?? previewResult.items?.length ?? '—'}</div></div>
-                <div className="cm-kpi"><div className="cm-kpi-label">Hợp lệ</div><div className="cm-kpi-value">{previewResult.validCount ?? '—'}</div></div>
-                <div className="cm-kpi"><div className="cm-kpi-label">Lỗi</div><div className="cm-kpi-value">{previewResult.errorCount ?? previewResult.errors?.length ?? 0}</div></div>
-                <div className="cm-kpi"><div className="cm-kpi-label">Hết hạn</div><div className="cm-kpi-value" style={{ fontSize: '0.95rem' }}>{previewResult.expiresAt ? new Date(previewResult.expiresAt).toLocaleTimeString('vi-VN') : '—'}</div></div>
-              </div>
-              <div className="cm-form-group">
-                <label>Ghi chú kiểm toán (auditNote)</label>
-                <input className="cm-input" value={auditNote} onChange={e => setAuditNote(e.target.value)} placeholder="Ghi chú lý do import…" />
-              </div>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: '0.875rem', marginBottom: 10 }}>
-                <input type="checkbox" checked={dryRun} onChange={e => setDryRun(e.target.checked)} />
-                Chạy thử (Dry Run — không ghi vào DB)
-              </label>
-            </div>
-          )}
-          <div className="cm-actions">
-            <button type="button" className="cm-btn cm-btn-primary" onClick={() => void handlePreview()} disabled={!selectedFile || pending}>
-              <UploadCloud size={16} /> 1. Kiểm tra (Preview)
-            </button>
-            {previewResult && (
-              <button type="button" className="cm-btn cm-btn-primary" onClick={() => void handleConfirm()} disabled={pending}>
-                <Check size={16} /> 2. Xác nhận (Confirm)
-              </button>
-            )}
-          </div>
-          </div>
-        </section>
-      )}
 
       {tab === 'review' && (
         <div className="cm-grid-2">

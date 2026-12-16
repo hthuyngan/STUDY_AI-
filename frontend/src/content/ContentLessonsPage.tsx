@@ -11,12 +11,14 @@ import {
   RefreshCw,
   Save,
   Trash2,
+  UploadCloud,
 } from 'lucide-react'
 import { contentRequest, expectArray, expectObject, expectPaged, listContentChapters } from './contentApi'
 import MathEditor from './MathEditor'
 import MathRenderer from './MathRenderer'
 import ContentMarkdownPreview from './ContentMarkdownPreview'
 import { contentStatusClass, contentStatusLabel } from './contentStatus'
+import { downloadCsvTemplate, parseImportFile } from './contentImportUtils'
 
 interface LessonItem {
   id: string
@@ -114,6 +116,10 @@ export default function ContentLessonsPage() {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [lessonImportFile, setLessonImportFile] = useState<File | null>(null)
+  const [lessonImportRows, setLessonImportRows] = useState<Record<string, string>[]>([])
+  const [lessonImportTargetId, setLessonImportTargetId] = useState('')
+  const [lessonImportBusy, setLessonImportBusy] = useState(false)
 
   // Chapters & topics for CreateLessonRequestDto
   const [chapters, setChapters] = useState<ChapterOrTopic[]>([])
@@ -284,6 +290,46 @@ export default function ContentLessonsPage() {
     } finally {
       setSaving(false)
     }
+  }
+
+  const previewLessonImport = async () => {
+    if (!lessonImportFile || lessonImportBusy) return
+    if (!selected) { setError('Hãy chọn và mở bài học đích trước khi nhập.'); return }
+    setLessonImportBusy(true); setError(null); setNotice(null)
+    try {
+      const rows = await parseImportFile(lessonImportFile)
+      if (rows.length > 200) throw new Error('Mỗi lần chỉ nhập tối đa 200 block nội dung.')
+      const invalid = rows.findIndex(row => !row.blocktype || !row.content)
+      if (invalid >= 0) throw new Error(`Dòng ${invalid + 2}: cần có blockType và content.`)
+      const unsupported = rows.findIndex(row => !['text', 'formula', 'example'].includes((row.blocktype || '').toLowerCase()))
+      if (unsupported >= 0) throw new Error(`Dòng ${unsupported + 2}: blockType chỉ nhận text, formula hoặc example.`)
+      if (!rows.length) throw new Error('Tệp không có dòng dữ liệu.')
+      setLessonImportRows(rows)
+      setLessonImportTargetId(selected.id)
+      setNotice(`Đã đọc ${rows.length} block. Xem trước nội dung và công thức trước khi thêm vào bài học.`)
+    } catch (err) { setLessonImportRows([]); setError(err instanceof Error ? err.message : 'Không thể đọc tệp học liệu.') }
+    finally { setLessonImportBusy(false) }
+  }
+
+  const confirmLessonImport = async () => {
+    if (!selected || !lessonImportRows.length || lessonImportBusy) return
+    if (selected.id !== lessonImportTargetId) { setError('Bài học đích đã thay đổi. Hãy xem trước tệp lại cho bài học đang chọn.'); return }
+    if (selected.status === 'published' || selected.status === 'archived') { setError('Bài học đã xuất bản/lưu trữ không thể nhập trực tiếp. Hãy mở bản nháp.'); return }
+    if (blocks.length + lessonImportRows.length > 50) { setError('Tổng số block vượt giới hạn 50 block mỗi bài học.'); return }
+    setLessonImportBusy(true); setError(null); setNotice(null)
+    try {
+      const imported: CompositionBlock[] = lessonImportRows.map((row, index) => {
+        const type = row.blocktype.toLowerCase()
+        const content = row.content
+        return { blockType: type, schemaVersion: 1, payload: type === 'formula'
+          ? { latex: content, displayMode: (row.displaymode || 'true').toLowerCase() !== 'false', ...(row.title ? { caption: row.title } : {}) }
+          : type === 'example' ? { prompt: content, ...(row.title ? { title: row.title } : {}) } : { content }, orderIndex: blocks.length + index }
+      })
+      setBlocks(current => [...current, ...imported])
+      setLessonImportRows([]); setLessonImportFile(null); setLessonImportTargetId('')
+      setNotice(`Đã thêm ${imported.length} block vào bản soạn. Nhấn “Lưu composition” để lưu thay đổi.`)
+    } catch (err) { setError(err instanceof Error ? err.message : 'Không thể thêm nội dung đã nhập.') }
+    finally { setLessonImportBusy(false) }
   }
 
   const handleLessonLifecycle = async (action: 'submit-review' | 'approve' | 'publish' | 'unpublish') => {
@@ -478,6 +524,25 @@ export default function ContentLessonsPage() {
             <History size={14} /> Phiên bản ({revisions.length})
           </button>
         </div>
+
+        {editorTab === 'composition' && (
+          <section className="cm-card content-import-panel" aria-label="Nhập học liệu vào bài học">
+            <header className="content-section-heading"><h2>Nhập nội dung bài học</h2><p>CSV hoặc Excel với cột blockType, content, title, displayMode. Công thức nhập bằng LaTeX dạng văn bản, không dùng công thức tính của Excel.</p></header>
+            <div className="content-import-body">
+              <div className="cm-actions" style={{ marginBottom: 12 }}>
+                <input aria-label="Chọn tệp CSV hoặc Excel học liệu" type="file" accept=".csv,.xlsx" className="cm-input" onChange={event => { setLessonImportFile(event.target.files?.[0] ?? null); setLessonImportRows([]); setLessonImportTargetId('') }} />
+                <button type="button" className="cm-btn" onClick={() => downloadCsvTemplate('mau-hoc-lieu.csv', ['blockType','content','title','displayMode'], ['formula','\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}','Công thức nghiệm','true'])}>Tải mẫu CSV</button>
+                <button type="button" className="cm-btn cm-btn-primary" disabled={!lessonImportFile || lessonImportBusy} onClick={() => void previewLessonImport()}><UploadCloud size={15}/> Xem trước</button>
+              </div>
+              {lessonImportRows.length > 0 && <>
+                <p>Đích: <strong>{selected.id === lessonImportTargetId ? selected.title : 'Bài học đã đổi — cần xem trước lại'}</strong> · {lessonImportRows.length} block · chưa ghi vào máy chủ.</p>
+                <div className="content-import-preview-list">{lessonImportRows.slice(0, 8).map((row, index) => <div className="cm-card" key={`${index}-${row.content}`}><strong>{index + 1}. {row.title || row.blocktype}</strong>{row.blocktype.toLowerCase() === 'formula' ? <MathRenderer content={(row.displaymode || 'true').toLowerCase() === 'false' ? `\\(${row.content}\\)` : `\\[${row.content}\\]`} /> : <MathRenderer content={row.content} />}</div>)}</div>
+                {lessonImportRows.length > 8 && <p>Còn {lessonImportRows.length - 8} block.</p>}
+                <button type="button" className="cm-btn cm-btn-primary" disabled={lessonImportBusy || selected.id !== lessonImportTargetId} onClick={() => void confirmLessonImport()}>Thêm vào bản soạn</button>
+              </>}
+            </div>
+          </section>
+        )}
 
         {editorTab === 'composition' && (
           <div className="cm-lessons-composition">
