@@ -43,6 +43,7 @@ public class PracticeSessionResponseDto
     public string? SourceLabel { get; set; }
     public int QuestionCount { get; set; }
     public int? TimeLimitMinutes { get; set; }
+    public Dictionary<string, int> QuestionTimeSpentMs { get; set; } = new();
     public DateTimeOffset StartedAt { get; set; }
     public DateTimeOffset? ExpiresAt { get; set; }
     public string Status { get; set; } = "in_progress"; // in_progress, completed, expired, abandoned
@@ -71,6 +72,7 @@ public class SaveAnswerRequest
     public string QuestionId { get; set; } = string.Empty;
     public string Answer { get; set; } = string.Empty;
     public int TimeSpentMs { get; set; } = 0;
+    public int? TotalTimeSpentMs { get; set; }
     public bool? IsMarkedForReview { get; set; }
 }
 
@@ -129,6 +131,7 @@ public class QuestionResultItemDto
     public string? CognitiveLevel { get; set; }
     public double PointsEarned { get; set; }
     public double MaxPoints { get; set; }
+    public int TimeSpentMs { get; set; }
 }
 
 public class PracticeResultDto

@@ -264,6 +264,103 @@ public class PracticeIntegrationTests : IClassFixture<StudyAIApiFixture>
     }
 
     [Fact]
+    public async Task PracticeTiming_ConcurrentCumulativeUpdatesRemainIdempotentAndReachResult()
+    {
+        var fixture = await SeedIsolatedPracticeFixtureAsync(mcQuestionCount: 1);
+        var token = await GetLearnerTokenAsync();
+        var create = new HttpRequestMessage(HttpMethod.Post, "/api/v1/practice/sessions")
+        {
+            Content = new StringContent(JsonSerializer.Serialize(new CreatePracticeSessionRequest
+            {
+                SubjectId = fixture.SubjectId,
+                ChapterId = fixture.ChapterId,
+                QuestionCount = 1,
+                Mode = "practice"
+            }), Encoding.UTF8, "application/json")
+        };
+        create.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var createResponse = await _client.SendAsync(create);
+        Assert.Equal(HttpStatusCode.OK, createResponse.StatusCode);
+        var session = JsonSerializer.Deserialize<PracticeSessionResponseDto>(
+            await createResponse.Content.ReadAsStringAsync(), _jsonOptions)!;
+        var questionId = session.Questions.Single().Id;
+
+        async Task<HttpResponseMessage> SaveTimeAsync(int totalMs)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/practice/sessions/{session.SessionId}/answer")
+            {
+                Content = new StringContent(JsonSerializer.Serialize(new SaveAnswerRequest
+                {
+                    QuestionId = questionId,
+                    Answer = "A",
+                    TotalTimeSpentMs = totalMs
+                }), Encoding.UTF8, "application/json")
+            };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            return await _client.SendAsync(request);
+        }
+
+        var concurrentResponses = await Task.WhenAll(SaveTimeAsync(5_000), SaveTimeAsync(10_000));
+        foreach (var response in concurrentResponses)
+        {
+            Assert.True(response.StatusCode == HttpStatusCode.OK,
+                $"Concurrent timing update failed with {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+        }
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+            var attempt = await db.AssessmentAttempts.SingleAsync(x => x.Id == session.SessionId);
+            var resumed = await GetPracticeSessionAsync(session.SessionId, token);
+            Assert.Equal(10_000, attempt.SessionTimeMs);
+            Assert.Equal(10_000, resumed.QuestionTimeSpentMs[questionId]);
+        }
+
+        var retryResponse = await SaveTimeAsync(10_000);
+        Assert.Equal(HttpStatusCode.OK, retryResponse.StatusCode);
+
+        async Task<HttpResponseMessage> SubmitAsync()
+        {
+            var submit = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/practice/sessions/{session.SessionId}/submit")
+            {
+                Content = new StringContent(JsonSerializer.Serialize(new SubmitPracticeSessionRequest
+                {
+                Answers = new Dictionary<string, string> { [questionId] = "A" },
+                SessionTimeMs = 99_000
+                }), Encoding.UTF8, "application/json")
+            };
+            submit.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            return await _client.SendAsync(submit);
+        }
+
+        var submitResponses = await Task.WhenAll(SubmitAsync(), SubmitAsync());
+        foreach (var response in submitResponses)
+        {
+            Assert.True(response.StatusCode == HttpStatusCode.OK,
+                $"Concurrent submission failed with {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()}");
+        }
+        var result = JsonSerializer.Deserialize<PracticeResultDto>(await submitResponses[0].Content.ReadAsStringAsync(), _jsonOptions)!;
+        Assert.Equal(10_000, result.Questions.Single().TimeSpentMs);
+        Assert.Equal(10, result.TimeSpentSeconds);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<StudyAIDbContext>();
+            var attempt = await db.AssessmentAttempts.Include(x => x.Responses).SingleAsync(x => x.Id == session.SessionId);
+            Assert.True(attempt.IsFinalized);
+            Assert.Equal(10_000, attempt.SessionTimeMs);
+            Assert.Single(attempt.Responses);
+        }
+    }
+
+    private async Task<PracticeSessionResponseDto> GetPracticeSessionAsync(string sessionId, string token)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/practice/sessions/{sessionId}");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return JsonSerializer.Deserialize<PracticeSessionResponseDto>(await response.Content.ReadAsStringAsync(), _jsonOptions)!;
+    }
+
+    [Fact]
     public async Task PracticeFlow_ShuffledOptions_AreRestoredAndLegacyLetterScoresCorrectly()
     {
         var fix = await SeedIsolatedPracticeFixtureAsync(mcQuestionCount: 1);

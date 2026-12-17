@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace StudyAI.Features.Student;
 
@@ -904,6 +905,15 @@ public class StudentPracticeService : ILearnerPracticeService
         var markedQuestionIds = suspendNode["markedQuestionIds"] is JsonArray markedArray
             ? markedArray.Select(x => x?.GetValue<string>()).Where(x => !string.IsNullOrEmpty(x)).Select(x => x!).ToList()
             : new List<string>();
+        var questionTimeSpentMs = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (suspendNode["questionTimeSpentMs"] is JsonObject questionTimes)
+        {
+            foreach (var (questionId, value) in questionTimes)
+            {
+                if (value is JsonValue jsonValue && jsonValue.TryGetValue<int>(out var milliseconds) && milliseconds > 0)
+                    questionTimeSpentMs[questionId] = milliseconds;
+            }
+        }
 
         DateTimeOffset? expiresAt = null;
         if (DateTimeOffset.TryParse(suspendNode["expiresAt"]?.GetValue<string>(), out var parsedExp))
@@ -929,7 +939,10 @@ public class StudentPracticeService : ILearnerPracticeService
             Status = attempt.CompletionStatus,
             Questions = orderedQuestions,
             SavedAnswers = savedAnswers,
-            MarkedQuestionIds = markedQuestionIds
+            MarkedQuestionIds = markedQuestionIds,
+            QuestionTimeSpentMs = attempt.UserId == userId
+                ? questionTimeSpentMs
+                : new Dictionary<string, int>(StringComparer.Ordinal)
         };
     }
 
@@ -939,6 +952,47 @@ public class StudentPracticeService : ILearnerPracticeService
         string sessionId,
         SaveAnswerRequest request,
         CancellationToken cancellationToken = default)
+    {
+        if (!_db.Database.IsSqlServer())
+        {
+            await SaveAnswerCoreAsync(userId, userRole, sessionId, request, cancellationToken);
+            return;
+        }
+
+        var strategy = _db.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+            await AcquireAttemptWriteLockAsync(sessionId, transaction, cancellationToken);
+            await SaveAnswerCoreAsync(userId, userRole, sessionId, request, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+        });
+    }
+
+    private async Task AcquireAttemptWriteLockAsync(
+        string sessionId,
+        IDbContextTransaction transaction,
+        CancellationToken cancellationToken)
+    {
+        await using var command = _db.Database.GetDbConnection().CreateCommand();
+        command.Transaction = transaction.GetDbTransaction();
+        command.CommandText = "DECLARE @result int; EXEC @result = sys.sp_getapplock @Resource = @resource, @LockMode = N'Exclusive', @LockOwner = N'Transaction', @LockTimeout = 15000; SELECT @result;";
+        var resource = command.CreateParameter();
+        resource.ParameterName = "@resource";
+        resource.Value = $"practice-attempt:{sessionId}";
+        command.Parameters.Add(resource);
+
+        var result = Convert.ToInt32(await command.ExecuteScalarAsync(cancellationToken));
+        if (result < 0)
+            throw new ConflictException("Phiên đang được cập nhật; vui lòng thử lại.");
+    }
+
+    private async Task SaveAnswerCoreAsync(
+        string userId,
+        string userRole,
+        string sessionId,
+        SaveAnswerRequest request,
+        CancellationToken cancellationToken)
     {
         var attempt = await _db.AssessmentAttempts
             .FirstOrDefaultAsync(a => a.Id == sessionId, cancellationToken);
@@ -958,9 +1012,14 @@ public class StudentPracticeService : ILearnerPracticeService
             throw new ForbiddenException("Chỉ học sinh sở hữu phiên làm bài mới có quyền lưu câu trả lời.");
         }
 
-        if (attempt.CompletionStatus == "completed")
+        if (!string.Equals(attempt.CompletionStatus, "in_progress", StringComparison.OrdinalIgnoreCase))
         {
-            throw new ValidationException("Phiên luyện tập đã kết thúc, không thể lưu câu trả lời.");
+            throw new ValidationException("Phiên luyện tập không còn hoạt động, không thể lưu câu trả lời.");
+        }
+
+        if (request.TimeSpentMs < 0 || request.TotalTimeSpentMs < 0)
+        {
+            throw new ValidationException("Thời gian làm câu không được âm.");
         }
 
         var suspendNode = string.IsNullOrEmpty(attempt.SuspendDataJson)
@@ -981,6 +1040,29 @@ public class StudentPracticeService : ILearnerPracticeService
         var answersObj = suspendNode["answers"]!.AsObject();
         if (request.IsMarkedForReview == null || !string.IsNullOrEmpty(request.Answer))
             answersObj[request.QuestionId] = request.Answer;
+        var questionTimes = suspendNode["questionTimeSpentMs"] as JsonObject ?? new JsonObject();
+        suspendNode["questionTimeSpentMs"] = questionTimes;
+        var previousTimeMs = Math.Max(0, questionTimes[request.QuestionId]?.GetValue<int>() ?? 0);
+        int acceptedTimeMs;
+        int cumulativeTimeMs;
+        if (request.TotalTimeSpentMs.HasValue)
+        {
+            var requestedTotalMs = Math.Max(0, request.TotalTimeSpentMs.Value);
+            var delta = requestedTotalMs - previousTimeMs;
+            if (delta > 300_000)
+                throw new ValidationException("Khoảng thời gian ghi nhận vượt giới hạn cho phép.");
+            acceptedTimeMs = Math.Max(0, delta);
+            cumulativeTimeMs = previousTimeMs + acceptedTimeMs;
+        }
+        else
+        {
+            acceptedTimeMs = Math.Clamp(request.TimeSpentMs, 0, 300_000);
+            cumulativeTimeMs = previousTimeMs + acceptedTimeMs;
+        }
+        if (cumulativeTimeMs > 0)
+        {
+            questionTimes[request.QuestionId] = cumulativeTimeMs;
+        }
         if (request.IsMarkedForReview.HasValue)
         {
             var markedIds = suspendNode["markedQuestionIds"] as JsonArray ?? new JsonArray();
@@ -997,7 +1079,7 @@ public class StudentPracticeService : ILearnerPracticeService
         var now = _clock.UtcNow;
         attempt.SuspendDataJson = suspendNode.ToJsonString();
         attempt.LastActivityAt = now;
-        attempt.SessionTimeMs += Math.Max(0, request.TimeSpentMs);
+        attempt.SessionTimeMs += acceptedTimeMs;
 
         await _db.SaveChangesAsync(cancellationToken);
     }
@@ -1072,6 +1154,27 @@ public class StudentPracticeService : ILearnerPracticeService
         SubmitPracticeSessionRequest request,
         CancellationToken cancellationToken = default)
     {
+        if (!_db.Database.IsSqlServer())
+            return await SubmitSessionCoreAsync(userId, userRole, sessionId, request, cancellationToken);
+
+        var strategy = _db.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
+        {
+            await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+            await AcquireAttemptWriteLockAsync(sessionId, transaction, cancellationToken);
+            var result = await SubmitSessionCoreAsync(userId, userRole, sessionId, request, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return result;
+        });
+    }
+
+    private async Task<PracticeResultDto> SubmitSessionCoreAsync(
+        string userId,
+        string userRole,
+        string sessionId,
+        SubmitPracticeSessionRequest request,
+        CancellationToken cancellationToken)
+    {
         var attempt = await _db.AssessmentAttempts
             .Include(a => a.Responses)
             .FirstOrDefaultAsync(a => a.Id == sessionId, cancellationToken);
@@ -1090,6 +1193,9 @@ public class StudentPracticeService : ILearnerPracticeService
         {
             throw new ForbiddenException("Chỉ học sinh sở hữu phiên làm bài mới có quyền nộp bài cho phiên luyện tập này.");
         }
+
+        if (request.SessionTimeMs < 0)
+            throw new ValidationException("Tổng thời gian làm bài không được âm.");
 
         var now = _clock.UtcNow;
 
@@ -1232,7 +1338,8 @@ public class StudentPracticeService : ILearnerPracticeService
                 SkillIds = sIds,
                 CognitiveLevel = cogLevel,
                 PointsEarned = pointsEarned,
-                MaxPoints = questionPoints
+                MaxPoints = questionPoints,
+                TimeSpentMs = suspendNode["questionTimeSpentMs"]?[q.Id]?.GetValue<int>() ?? 0
             });
 
             var resp = attempt.Responses.FirstOrDefault(r => r.QuestionId == q.Id);
@@ -1246,7 +1353,7 @@ public class StudentPracticeService : ILearnerPracticeService
                     FirstAnsweredAt = now,
                     LastAnsweredAt = now,
                     ChangeCount = isAnswered ? 1 : 0,
-                    TimeSpentMs = 0,
+                    TimeSpentMs = suspendNode["questionTimeSpentMs"]?[q.Id]?.GetValue<int>() ?? 0,
                     IsCorrect = isCorrectNullable,
                     PointsEarned = pointsEarnedNullable
                 };
@@ -1256,6 +1363,7 @@ public class StudentPracticeService : ILearnerPracticeService
             {
                 resp.SelectedOptionIdsJson = JsonSerializer.Serialize(new List<string> { studentAns });
                 resp.LastAnsweredAt = now;
+                resp.TimeSpentMs = suspendNode["questionTimeSpentMs"]?[q.Id]?.GetValue<int>() ?? resp.TimeSpentMs;
                 resp.IsCorrect = isCorrectNullable;
                 resp.PointsEarned = pointsEarnedNullable;
             }
@@ -1283,7 +1391,21 @@ public class StudentPracticeService : ILearnerPracticeService
         // Keep the persisted denominator aligned with the denominator used for ScoreScaled.
         // Legacy sessions without pinned question snapshots are scored per question.
         attempt.ScoreMax = effectiveMax > 0 ? effectiveMax : 10.0;
-        attempt.SessionTimeMs = request.SessionTimeMs > 0 ? request.SessionTimeMs : attempt.SessionTimeMs;
+        if (suspendNode["questionTimeSpentMs"] is JsonObject recordedQuestionTimes && recordedQuestionTimes.Count > 0)
+        {
+            long recordedTotalMs = 0;
+            foreach (var (_, value) in recordedQuestionTimes)
+            {
+                if (value is JsonValue jsonValue && jsonValue.TryGetValue<int>(out var milliseconds) && milliseconds > 0)
+                    recordedTotalMs += milliseconds;
+            }
+            attempt.SessionTimeMs = (int)Math.Min(int.MaxValue, recordedTotalMs);
+        }
+        else if (request.SessionTimeMs > 0)
+        {
+            // Keep legacy sessions compatible when they have no per-question timing data.
+            attempt.SessionTimeMs = request.SessionTimeMs;
+        }
         attempt.IsFinalized = true;
         attempt.FinalizedAt = now;
 
@@ -1458,6 +1580,13 @@ public class StudentPracticeService : ILearnerPracticeService
             }
         }
 
+        var isAttemptOwner = string.Equals(attempt.UserId, userId, StringComparison.Ordinal);
+        if (!isAttemptOwner)
+        {
+            foreach (var questionResult in questionResults)
+                questionResult.TimeSpentMs = 0;
+        }
+
         ExtractAttemptContext(attempt, out var chapterId, out var lessonId);
 
         int totalQ = questionResults.Count;
@@ -1481,7 +1610,7 @@ public class StudentPracticeService : ILearnerPracticeService
             ScoreScaled = attempt.ScoreScaled ?? (totalQ > 0 ? Math.Round((double)correctCount / totalQ * 10.0, 1) : 0.0),
             ScoreMax = attempt.ScoreMax > 0 ? attempt.ScoreMax : totalQ,
             Passed = (attempt.ScoreScaled ?? 0.0) >= 5.0,
-            TimeSpentSeconds = (int)(attempt.SessionTimeMs / 1000),
+            TimeSpentSeconds = isAttemptOwner ? (int)(attempt.SessionTimeMs / 1000) : 0,
             StartedAt = attempt.StartedAt,
             CompletedAt = attempt.CompletedAt ?? attempt.LastActivityAt,
             Questions = questionResults

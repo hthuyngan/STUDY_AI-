@@ -60,6 +60,58 @@ public sealed class StudentPracticeCourseAttemptAuthorizationTests
             service.GetResultByIdAsync("course-owner", "teacher", "self-study-attempt"));
     }
 
+    [Fact]
+    public async Task DetailedPracticeTimingIsVisibleOnlyToTheAttemptOwner()
+    {
+        var options = new DbContextOptionsBuilder<StudyAIDbContext>()
+            .UseInMemoryDatabase(Guid.NewGuid().ToString("N"))
+            .Options;
+        await using var db = new StudyAIDbContext(options);
+        db.TeacherCourses.Add(new TeacherCourse
+        {
+            Id = "course", TeacherId = "course-owner", Title = "Toán 12", Status = "approved"
+        });
+        db.TeacherExams.Add(new TeacherExam
+        {
+            Id = "course-exam", CourseId = "course", TeacherId = "course-owner",
+            Title = "Đề cuối kỳ", Status = "published", PublishResults = true
+        });
+        db.ContentQuestions.Add(new ContentQuestion
+        {
+            Id = "q1", SubjectId = "math12", Prompt = "Câu hỏi", OptionsJson = "[\"A\"]",
+            CorrectAnswer = "A", Type = "multiple-choice", Difficulty = "easy", Status = "published"
+        });
+        db.AssessmentAttempts.AddRange(
+            new AssessmentAttempt
+            {
+                Id = "active-course-attempt", UserId = "learner", AssessmentId = "course-exam",
+                LessonId = string.Empty, SubjectId = "math12", CompletionStatus = "in_progress",
+                SuspendDataJson = """{"mode":"exam","teacherExamId":"course-exam","questionIds":["q1"],"questionTimeSpentMs":{"q1":5000}}"""
+            },
+            new AssessmentAttempt
+            {
+                Id = "completed-course-attempt", UserId = "learner", AssessmentId = "course-exam",
+                LessonId = string.Empty, SubjectId = "math12", CompletionStatus = "completed",
+                SessionTimeMs = 12_000, ScoreMax = 1, ScoreRaw = 1, ScoreScaled = 10,
+                SuspendDataJson = """{"mode":"exam","teacherExamId":"course-exam","questionIds":["q1"],"questionTimeSpentMs":{"q1":5000},"resultBreakdown":[{"QuestionId":"q1","TimeSpentMs":5000,"IsCorrect":true}]}"""
+            });
+        await db.SaveChangesAsync();
+
+        var service = new StudentPracticeService(db, new FixedClock(), new TestIds());
+
+        var teacherSession = await service.GetSessionAsync("course-owner", "teacher", "active-course-attempt");
+        Assert.Empty(teacherSession.QuestionTimeSpentMs);
+        var learnerSession = await service.GetSessionAsync("learner", "learner", "active-course-attempt");
+        Assert.Equal(5_000, learnerSession.QuestionTimeSpentMs["q1"]);
+
+        var teacherResult = await service.GetResultByIdAsync("course-owner", "teacher", "completed-course-attempt");
+        Assert.Equal(0, teacherResult.TimeSpentSeconds);
+        Assert.Equal(0, teacherResult.Questions.Single().TimeSpentMs);
+        var learnerResult = await service.GetResultByIdAsync("learner", "learner", "completed-course-attempt");
+        Assert.Equal(12, learnerResult.TimeSpentSeconds);
+        Assert.Equal(5_000, learnerResult.Questions.Single().TimeSpentMs);
+    }
+
     private static AssessmentAttempt CompletedAttempt(string id, string suspendDataJson) => new()
     {
         Id = id,
