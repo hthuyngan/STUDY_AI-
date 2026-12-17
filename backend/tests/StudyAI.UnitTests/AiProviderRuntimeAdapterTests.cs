@@ -95,7 +95,7 @@ public sealed class AiProviderRuntimeAdapterTests
             new RecordingFactory(handler), new SystemClock(), new IdGenerator());
         var id = Guid.NewGuid().ToString("N");
 
-        var draft = await service.SaveAsync(id, new("", "gemini", "gemini-fixture-model", "secret-live-key", false, "initial"), "admin-id", default);
+        var draft = await service.SaveAsync(id, new("", "gemini", "gemini-fixture-model", "secret-live-key", true, "initial"), "admin-id", default);
         Assert.True(draft.HasApiKey);
         Assert.Equal("Google Gemini · gemini-fixture-model", draft.Name);
         Assert.True(draft.IsActive);

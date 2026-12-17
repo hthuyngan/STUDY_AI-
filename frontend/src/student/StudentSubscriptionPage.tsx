@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { authenticatedFetch } from '../auth'
 import { planBenefits, subscriptionRequest, subscriptionStatus, type Plan, type StudentSubscription, type SubscriptionPurchase, type Page } from '../subscriptionApi'
 import { ErrorState, PageHeader, errorText, fmt, fmtDate, useResource } from './studentShared'

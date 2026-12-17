@@ -129,18 +129,20 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
   it('Teacher material workspace opens filtered to its selected approved Course', async () => {
     contentMocks.contentRequest.mockImplementation(async (url: string) => {
       if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12 A1', status: 'approved' }, { id: 'course-2', title: 'Toán 12 B1', status: 'approved' }] }
-      if (url === '/api/v1/teacher/workspace/materials') return [
+      if (url.startsWith('/api/v1/teacher/workspace/materials?')) return { items: [
         { id: 'm-1', courseId: 'course-1', title: 'Đạo hàm', category: 'lecture_note', fileName: 'dao-ham.pdf', mimeType: 'application/pdf', fileSizeBytes: 1024, isRevoked: false, createdAt: '2026-12-13T10:00:00Z' },
-        { id: 'm-2', courseId: 'course-2', title: 'Tích phân', category: 'lecture_note', fileName: 'tich-phan.pdf', mimeType: 'application/pdf', fileSizeBytes: 1024, isRevoked: false, createdAt: '2026-12-13T10:00:00Z' },
-      ]
+        ...(url.includes('courseId=course-1') ? [] : [{ id: 'm-2', courseId: 'course-2', title: 'Tích phân', category: 'lecture_note', fileName: 'tich-phan.pdf', mimeType: 'application/pdf', fileSizeBytes: 1024, isRevoked: false, createdAt: '2026-12-13T10:00:00Z' }]),
+      ], totalCount: url.includes('courseId=course-1') ? 1 : 2, page: 1, pageSize: 15 }
       if (url === '/api/v1/teacher/workspace/assessment-sources') return []
       return []
     })
-    render(<TeacherMaterialsPage initialCourseId="course-1" />)
+    const onCreateLecture = vi.fn()
+    render(<TeacherMaterialsPage initialCourseId="course-1" onCreateLecture={onCreateLecture} />)
     await screen.findByText('Đạo hàm')
     expect(screen.queryByText('Tích phân')).toBeNull()
     expect((screen.getByLabelText('Lọc học liệu theo khóa học') as HTMLSelectElement).value).toBe('course-1')
-    expect((screen.getByLabelText('Khóa học *') as HTMLSelectElement).value).toBe('course-1')
+    fireEvent.click(screen.getByRole('button', { name: /Soạn bài giảng/ }))
+    expect(onCreateLecture).toHaveBeenCalledWith('course-1')
   })
 
   it('Teacher Course analytics links to published grades when there is no work awaiting review', async () => {
@@ -204,9 +206,9 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     const closeConfirmation = screen.getByRole('button', { name: 'Đóng xác nhận' })
     const confirmCompletion = screen.getByRole('button', { name: 'Xác nhận hoàn thành' })
     closeConfirmation.focus()
-    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
+    fireEvent.keyDown(closeConfirmation, { key: 'Tab', shiftKey: true })
     expect(document.activeElement).toBe(confirmCompletion)
-    fireEvent.keyDown(document, { key: 'Tab' })
+    fireEvent.keyDown(confirmCompletion, { key: 'Tab' })
     expect(document.activeElement).toBe(closeConfirmation)
     fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -730,7 +732,7 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
     })
   })
 
-  it('Teacher assignment form focuses, traps keyboard navigation, closes on Escape, and restores its opener', async () => {
+  it('Teacher assignment creation action opens the routed editor with its selected course', async () => {
     contentMocks.contentRequest.mockImplementation(async (url: string) => {
       if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12A1', status: 'approved' }] }
       if (url === '/api/v1/teacher/workspace/assessment-sources') return []
@@ -738,22 +740,13 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
       if (url.startsWith('/api/v1/teacher/workspace/exams')) return { items: [], totalCount: 0, page: 1, pageSize: 20 }
       return []
     })
-    render(<TeacherAssignmentsPage />)
-    const opener = await screen.findByRole('button', { name: 'Bài tập mới' })
-    opener.focus()
-    fireEvent.click(opener)
-    const dialog = await screen.findByRole('dialog', { name: 'Giao bài tập' })
-    const focusables = [...dialog.querySelectorAll<HTMLElement>('button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled])')]
-    await waitFor(() => expect(document.activeElement).toBe(focusables[0]))
-    focusables.at(-1)?.focus()
-    fireEvent.keyDown(window, { key: 'Tab' })
-    expect(document.activeElement).toBe(focusables[0])
-    fireEvent.keyDown(window, { key: 'Escape' })
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(document.activeElement).toBe(opener)
+    const onCreateItem = vi.fn()
+    render(<TeacherAssignmentsPage initialCourseId="course-1" onCreateItem={onCreateItem} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Tạo bài tập' }))
+    expect(onCreateItem).toHaveBeenCalledWith('assignment', 'course-1')
   })
 
-  it('Teacher assignment form uses required controls and shows validation inside the dialog', async () => {
+  it('Teacher exam creation action opens the routed editor with its selected course', async () => {
     contentMocks.contentRequest.mockImplementation(async (url: string) => {
       if (url === '/api/v1/teacher/courses') return { items: [{ id: 'course-1', title: 'Toán 12A1', status: 'approved' }] }
       if (url === '/api/v1/teacher/workspace/assessment-sources') return []
@@ -761,18 +754,10 @@ describe('PERF04 Server-side Pagination & Empty Page Handling', () => {
       if (url.startsWith('/api/v1/teacher/workspace/exams')) return { items: [], totalCount: 0, page: 1, pageSize: 20 }
       return []
     })
-    render(<TeacherAssignmentsPage />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Bài tập mới' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Giao bài tập' })
-    const form = dialog.querySelector('form')
-    expect(form).toBeTruthy()
-    const title = screen.getByRole('textbox', { name: /Tiêu đề/ })
-    expect(title).toHaveProperty('required', true)
-    expect(dialog.querySelector<HTMLInputElement>('#teacher-assignment-deadline')).toHaveProperty('required', true)
-    fireEvent.change(title, { target: { value: 'Bài tập chương 1' } })
-    fireEvent.submit(form!)
-    expect((await screen.findByRole('alert')).textContent).toContain('Chọn thời hạn nộp hợp lệ')
-    expect(dialog.textContent).toContain('Chọn thời hạn nộp hợp lệ')
+    const onCreateItem = vi.fn()
+    render(<TeacherAssignmentsPage initialCourseId="course-1" onCreateItem={onCreateItem} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Tạo bài kiểm tra' }))
+    expect(onCreateItem).toHaveBeenCalledWith('exam', 'course-1')
   })
 
   it('TeacherAssignmentsPage renders identified, localized Course exam scores on a ten-point scale', async () => {

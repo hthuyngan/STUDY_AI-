@@ -477,9 +477,12 @@ export default function TeacherAssignmentsPage({
                     <tr key={result.id}>
                       <td>{result.studentName || 'Học sinh'}</td>
                       <td>
-                        <span className={`cm-badge ${result.gradingStatus === 'pending_review' ? 'cm-badge-warning' : 'cm-badge-success'}`}>
+                        <span>
+                          {result.completionStatus === 'completed' && <span className="cm-badge cm-badge-success">Hoàn thành</span>}{' '}
+                          <span className={`cm-badge ${result.gradingStatus === 'pending_review' ? 'cm-badge-warning' : 'cm-badge-success'}`}>
                           {gradingLabel(result.gradingStatus)}
                           {result.pendingEssayCount ? ` (${result.pendingEssayCount} câu)` : ''}
+                          </span>
                         </span>
                       </td>
                       <td>{examScore(result.scoreOutOfTen)}</td>
