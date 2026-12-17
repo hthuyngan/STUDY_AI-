@@ -2,7 +2,7 @@
 
 Updated: 2026-12-14 (Asia/Bangkok).
 Branch: `feature/unified-course-content-management` (existing branch; no new worktree).
-Owner: Codex Local as the single writer per repository `AGENTS.md`.
+Owner: Codex as the single writer per repository `AGENTS.md`.
 
 ## SePay Local Polling — 2026-12-14
 
@@ -333,7 +333,7 @@ This was the prior pause instruction and is superseded by `CODEX_FULLSTACK_EXECU
 - Verification: targeted `TeacherCourseSelfPublishTests` PASS (4/4), including schedule persistence in the published catalog and oversized input rejection; frontend typecheck and ESLint on `TeacherCoursesPage.tsx` PASS; `git diff --check` PASS. No migration or database access.
 - Scope is a schedule description only; it does not provide recurring calendar events/reminders. Actual teaching dates, assignment due dates and exam windows continue to populate the teacher calendar. Browser QA and M02 remain open.
 
-## Codex Cloud takeover and Course exam attempt access — 2026-12-13
+## Historical ownership transition and Course exam attempt access — 2026-12-13
 
 - The user explicitly transferred full-stack implementation ownership from Codex Local to Codex Cloud. Updated `AGENTS.md` and `02_IMPLEMENTATION_PLAN.md` to reflect Cloud single-writer ownership; DatabaseSafetyGuard, security, quality and production-action gates remain unchanged. Continued on the existing `feature/unified-course-content-management` branch at the fetched remote tip `7c437c1e`; the pasted task file is retained locally under `attachments/` and excluded from Git.
 - Course exam result access in `StudentPracticeService` now resolves teacher authorization through the exact `teacherExamId` persisted in the attempt and the persisted owner of its Course. A learner's self-study attempt remains inaccessible to Course teachers even if the learner is enrolled in that Course. Existing legacy Classroom authorization remains unchanged.

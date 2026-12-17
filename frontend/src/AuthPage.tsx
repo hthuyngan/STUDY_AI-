@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { ArrowRight, CircleAlert, Eye, EyeOff, GraduationCap, LoaderCircle, ShieldCheck } from 'lucide-react'
+import { ArrowRight, BookOpenCheck, BrainCircuit, CircleAlert, Eye, EyeOff, GraduationCap, LoaderCircle, ShieldCheck, Sparkles, Target } from 'lucide-react'
 import { AuthError, login, register } from './auth'
 
 export default function AuthPage({ registration, notice, onRetry }: { registration: boolean; notice?: string; onRetry?: () => Promise<unknown> }) {
@@ -48,8 +48,14 @@ export default function AuthPage({ registration, notice, onRetry }: { registrati
   }
 
   return <main className="auth-page">
-    <section className="auth-card" aria-labelledby="auth-title">
+    <div className="auth-layout">
+    <section className="auth-story" aria-label="Giới thiệu AI Tutor">
       <a className="auth-brand" href="/login" aria-label="AI Tutor, đăng nhập"><span className="brand-mark"><GraduationCap size={24} strokeWidth={1.8} /></span><span>AI TUTOR<small>Không gian học tập thông minh</small></span></a>
+      <div className="auth-story-copy"><span className="auth-story-kicker"><Sparkles size={14}/> HỌC TẬP CÓ ĐỊNH HƯỚNG</span><h2>Hiểu bài hôm nay.<br/><em>Tiến bộ mỗi ngày.</em></h2><p>Không gian học Toán 12 giúp bạn học theo từng chủ đề, luyện tập đúng trọng tâm và theo dõi tiến độ của mình.</p></div>
+      <div className="auth-feature-list"><div><span><BookOpenCheck size={18}/></span><p><strong>Bài học có hệ thống</strong><small>Nội dung bám sát chương trình GDPT 2018</small></p></div><div><span><Target size={18}/></span><p><strong>Luyện tập đúng trọng tâm</strong><small>Chọn chương, chủ đề và mức độ phù hợp</small></p></div><div><span><BrainCircuit size={18}/></span><p><strong>Gia sư AI đồng hành</strong><small>Gợi ý và giải thích khi bạn cần</small></p></div></div>
+      <div className="auth-story-footer"><span>TOÁN HỌC · LỚP 12</span><span>HỌC THEO NHỊP ĐỘ CỦA BẠN</span></div>
+    </section>
+    <section className="auth-card" aria-labelledby="auth-title">
       <div className="auth-heading"><span className="auth-eyebrow">{registration ? 'BẮT ĐẦU HỌC TẬP' : 'KHÔNG GIAN HỌC TẬP'}</span><h1 id="auth-title">{registration ? 'Tạo tài khoản học sinh' : 'Đăng nhập AI Tutor'}</h1><p className="auth-description">{registration ? 'Tạo tài khoản để lưu tiến độ và tiếp tục học Toán 12.' : 'Đăng nhập để tiếp tục bài học và xem tiến độ của bạn.'}</p></div>
       {notice && <div className="auth-notice" role="status"><CircleAlert size={18} /><div><p>{notice}</p>{onRetry && <button type="button" disabled={retrying} onClick={async () => { setRetrying(true); try { await onRetry() } catch { /* The session store displays the connection error. */ } finally { setRetrying(false) } }}>{retrying ? 'Đang kiểm tra…' : 'Kiểm tra lại kết nối'}</button>}</div></div>}
       <form onSubmit={submit} noValidate aria-busy={busy}>
@@ -65,6 +71,7 @@ export default function AuthPage({ registration, notice, onRetry }: { registrati
       {registration && <p className="auth-role-note"><ShieldCheck size={15} />Đăng ký công khai chỉ tạo tài khoản học sinh. Quyền khác do quản trị viên cấp.</p>}
       {!registration && <div className="auth-security"><ShieldCheck size={16} /><span>Quyền truy cập được xác minh bởi hệ thống.</span></div>}
     </section>
+    </div>
     <footer className="auth-footer">AI Tutor · Nền tảng học tập thông minh</footer>
   </main>
 }

@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using System.Globalization;
+using System.Text;
 
 namespace StudyAI.Features.Student;
 
@@ -72,8 +74,15 @@ public class LearningRecommendationService : ILearningRecommendationService
         // 3. Fetch mastery items
         var masteryResult = await _masteryService.GetStudentMasteryAsync(userId, effectiveSubjectId, cancellationToken);
         var weakSkills = masteryResult.Skills
-            .Where(s => s.Status == "needs_reinforcement" || (s.Status == "developing" && s.MasteryScore < 60))
+            // StudentMasteryService persists "progressing" for the 50–69 band;
+            // accept the older "developing" label too for existing records.
+            .Where(s => s.Status == "needs_reinforcement" ||
+                ((s.Status == "progressing" || s.Status == "developing") && s.MasteryScore < 60))
+            // Prefer skills with recent, repeated evidence when scores are similar.
             .OrderBy(s => s.MasteryScore)
+            .ThenByDescending(s => s.TotalAttempted)
+            .ThenByDescending(s => s.LastAttemptAt)
+            .Take(2)
             .ToList();
 
         var recommendations = new List<AiLearningRecommendationDto>();
@@ -81,9 +90,35 @@ public class LearningRecommendationService : ILearningRecommendationService
         // High priority: review lessons matching weak skills
         foreach (var weak in weakSkills)
         {
-            var matchingLesson = allLessons.FirstOrDefault(l =>
-                l.Title.Contains(weak.SkillName, StringComparison.OrdinalIgnoreCase) ||
-                (l.Topic != null && l.Topic.Title.Contains(weak.SkillName, StringComparison.OrdinalIgnoreCase)));
+            var skillName = NormalizeMatchText(weak.SkillName);
+            if (skillName.Length < 3) continue;
+
+            // Exact topic/title matches are stronger evidence than a substring match.
+            // Among equivalent matches, prefer an uncompleted lesson and retain
+            // curriculum order as the final deterministic tie breaker.
+            var matchingLesson = allLessons
+                .Select((lesson, index) => new
+                {
+                    Lesson = lesson,
+                    Index = index,
+                    Topic = NormalizeMatchText(lesson.Topic?.Title),
+                    Title = NormalizeMatchText(lesson.Title)
+                })
+                .Select(candidate => new
+                {
+                    candidate.Lesson,
+                    candidate.Index,
+                    MatchRank = candidate.Topic == skillName || candidate.Title == skillName ? 0
+                        : candidate.Topic.Contains(skillName, StringComparison.Ordinal) ? 1
+                        : candidate.Title.Contains(skillName, StringComparison.Ordinal) ? 2
+                        : 99
+                })
+                .Where(candidate => candidate.MatchRank < 99)
+                .OrderBy(candidate => candidate.MatchRank)
+                .ThenBy(candidate => completedLessonIds.Contains(candidate.Lesson.Id))
+                .ThenBy(candidate => candidate.Index)
+                .Select(candidate => candidate.Lesson)
+                .FirstOrDefault();
 
             if (matchingLesson != null && !recommendations.Any(r => r.LessonId == matchingLesson.Id))
             {
@@ -95,7 +130,7 @@ public class LearningRecommendationService : ILearningRecommendationService
                     LessonTitle = matchingLesson.Title,
                     ChapterTitle = matchingLesson.Chapter?.Title,
                     TopicName = matchingLesson.Topic?.Title ?? weak.SkillName,
-                    Reason = $"Ôn tập ưu tiên vì độ chính xác dạng bài \"{weak.SkillName}\" hiện đạt {weak.MasteryScore}%, cần củng cố lại phương pháp giải.",
+                    Reason = $"Nên ôn lại chủ đề \"{weak.SkillName}\": điểm năng lực hiện là {weak.MasteryScore:0.#}% sau {weak.TotalAttempted} câu, trong đó đúng {weak.TotalCorrect} câu.",
                     Priority = "high",
                     Status = "pending",
                     CreatedAt = DateTimeOffset.UtcNow
@@ -148,6 +183,21 @@ public class LearningRecommendationService : ILearningRecommendationService
         }
 
         return recommendations;
+    }
+
+    private static string NormalizeMatchText(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return string.Empty;
+
+        var decomposed = value.Trim().ToLowerInvariant().Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(decomposed.Length);
+        foreach (var character in decomposed)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)
+                builder.Append(character);
+        }
+
+        return builder.ToString().Normalize(NormalizationForm.FormC);
     }
 
     public async Task<AdaptiveLearningPathDto> GetLearningPathAsync(
@@ -219,31 +269,44 @@ public class LearningRecommendationService : ILearningRecommendationService
             });
         }
 
-        // Add exam challenge step
-        steps.Add(new AdaptiveStepDto
+        // Keep the first diagnostic short for learners with no reliable mastery data.
+        if (recommendations.Count > 0)
         {
-            StepNumber = stepNum++,
-            Title = "Thi thử THPT Quốc Gia định kỳ",
-            Objective = "Làm đề thi thử 50 câu chuẩn cấu trúc để đánh giá toàn diện các kỹ năng.",
-            ActionType = "diagnostic_practice",
-            TargetRoute = $"/practice/hub?subjectId={effectiveSubjectId}&mode=exam",
-            Priority = "standard",
-            IsCompleted = false
-        });
+            steps.Add(new AdaptiveStepDto
+            {
+                StepNumber = stepNum++,
+                Title = hasInsufficientData ? "Đánh giá nhanh năng lực ban đầu" : "Thi thử để rà soát kiến thức",
+                Objective = hasInsufficientData
+                    ? "Làm 10 câu luyện tập để hệ thống bắt đầu nhận diện chủ đề bạn đã vững và chủ đề cần ôn."
+                    : "Làm một đề có tính giờ để kiểm tra khả năng vận dụng kiến thức tổng hợp.",
+                ActionType = "diagnostic_practice",
+                TargetRoute = hasInsufficientData
+                    ? $"/practice/hub?subjectId={effectiveSubjectId}&limit=10"
+                    : $"/practice/hub?subjectId={effectiveSubjectId}&mode=exam",
+                Priority = "standard",
+                IsCompleted = false
+            });
+        }
 
         // Short term learning goals
         var shortTermGoals = new List<string>();
         if (highPriority.Count > 0)
         {
-            shortTermGoals.Add($"Khắc phục dứt điểm {highPriority.Count} chủ đề yếu: {string.Join(", ", highPriority.Take(2).Select(h => h.TopicName ?? h.LessonTitle))}.");
-            shortTermGoals.Add("Nâng tỷ lệ làm đúng dạng bài nhận biết & thông hiểu lên trên 80%.");
-            shortTermGoals.Add("Hoàn thành bài đánh giá thu hoạch để cập nhật trạng thái thành Đạt yêu cầu.");
+            shortTermGoals.Add($"Ôn lại {string.Join(", ", highPriority.Select(h => h.TopicName ?? h.LessonTitle))} bằng bài học và lượt luyện tập ngắn.");
+            shortTermGoals.Add("Làm thêm câu cùng chủ đề để hệ thống đo lại kết quả sau khi ôn.");
+            shortTermGoals.Add("Tiếp tục bài học theo chương trình sau khi củng cố xong chủ đề ưu tiên.");
+        }
+        else if (hasInsufficientData)
+        {
+            shortTermGoals.Add("Hoàn thành bài học đầu tiên trong lộ trình.");
+            shortTermGoals.Add("Làm bài đánh giá nhanh để bắt đầu ghi nhận kết quả theo chủ đề.");
+            shortTermGoals.Add("Luyện ít nhất 3 câu trong một chủ đề để hệ thống có đủ căn cứ đánh giá.");
         }
         else
         {
-            shortTermGoals.Add("Nắm vững lý thuyết và các bài toán mẫu của bài học tiếp theo.");
-            shortTermGoals.Add("Chinh phục các câu hỏi vận dụng và vận dụng cao để nâng band điểm lên 8.5+.");
-            shortTermGoals.Add("Duy trì tốc độ làm bài trung bình dưới 1.5 phút/câu trắc nghiệm.");
+            shortTermGoals.Add("Tiếp tục bài học kế tiếp và hoàn thành phần luyện tập đi kèm.");
+            shortTermGoals.Add("Duy trì luyện tập ở các chủ đề đã đạt kết quả tốt.");
+            shortTermGoals.Add("Làm bài đánh giá tổng hợp khi muốn kiểm tra mức độ sẵn sàng.");
         }
 
         return new AdaptiveLearningPathDto

@@ -6,7 +6,10 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
-    proxy: { '/api': { target: process.env.AI_TUTOR_API_ORIGIN || 'http://127.0.0.1:8000', changeOrigin: true } },
+    proxy: {
+      '/api': { target: process.env.AI_TUTOR_API_ORIGIN || 'http://127.0.0.1:8000', changeOrigin: true },
+      '/uploads': { target: process.env.AI_TUTOR_API_ORIGIN || 'http://127.0.0.1:8000', changeOrigin: true },
+    },
   },
   build: {
     rollupOptions: {

@@ -2,7 +2,7 @@
 
 ## Active control files reviewed
 
-- `AGENTS.md`: Codex Local owns audit, planning, implementation, review, test, remediation and acceptance. Antigravity is excluded. DB, security, Git and quality boundaries retained and reinforced.
+- `AGENTS.md`: Codex owns audit, planning, implementation, review, test, remediation and acceptance as the sole implementation owner. No Cloud/Local split or external-agent handoff is required. DB, security, Git and quality boundaries remain in force.
 - `.agents/rules/ai-tutor-master-agent.md`: aligned to single-writer Codex ownership; legacy split and handoff retired.
 - `scripts/agents/agent-config.json`: schema v3 identifies Codex full-stack owner and Antigravity nonparticipant; preserves database, architecture and Git policies.
 - `scripts/agents/invoke-dual-agent.ps1`, `route-task.ps1`, `codex-plan.ps1`, `codex-review.ps1`: fail with a clear retired workflow message.

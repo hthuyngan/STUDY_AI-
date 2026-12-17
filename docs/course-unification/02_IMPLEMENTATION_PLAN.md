@@ -1,6 +1,6 @@
 # Implementation plan
 
-Implementation owner: Codex Cloud (single writer), per the user's explicit handoff from Codex Local. Continue from this plan and existing `PROGRESS.md`; do not restart planning or hand off implementation to Antigravity. The prior PRE00 pause was superseded by the complete execution order committed as `5abaf37e5066736f9d90da1647dde14bdfbfac59`; PRE00 failures remain in the regression backlog but do not block independent product work. All database-safety, security, quality and release gates remain in force.
+Implementation owner: Codex (single writer), per the current repository `AGENTS.md`. Continue from this plan and existing `PROGRESS.md`; do not restart planning or hand off implementation to another agent. The prior PRE00 pause was superseded by the complete execution order committed as `5abaf37e5066736f9d90da1647dde14bdfbfac59`; PRE00 failures remain in the regression backlog but do not block independent product work. All database-safety, security, quality and release gates remain in force.
 
 1. Complete and maintain the audit in `00_CURRENT_STATE_AUDIT.md`, identify current repository state and dirty/untracked user data. Preserve prior changes; do not reset or clean them. Work on the already checked out branch `feature/unified-course-content-management`; do not create a branch or worktree.
 2. Freeze state/role/access/payment rules and source-to-target mapping. Identify authorization owners and every route/UI affected. Resolve open decisions in writing before destructive schema/API changes.

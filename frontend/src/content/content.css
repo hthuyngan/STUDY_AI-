@@ -63,13 +63,13 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 38px;
-  padding: 0 14px;
-  border-radius: 7px;
+  min-height: var(--action-height);
+  padding: 0 var(--action-padding-x);
+  border-radius: var(--action-radius);
   border: 1px solid #d7dcd1;
   background: var(--surface);
   color: var(--foreground);
-  font-size: 12px;
+  font-size: var(--action-font-size);
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;

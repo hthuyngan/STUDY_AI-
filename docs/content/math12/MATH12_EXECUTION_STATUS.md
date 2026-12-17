@@ -2,7 +2,7 @@
 
 - Updated: 2026-12-08 (Asia/Bangkok)
 - Branch: `feature/content-manager-v3`
-- Policy: Single writer; preserve pre-existing local changes. `StudyAIDb` used only for read-only inventory queries. Import rehearsal uses only disposable `StudyAIDb_Clean_{GUID}` databases.
+- Owner: Codex is the single implementation owner under the current repository `AGENTS.md`; no external-agent handoff is required. Preserve pre-existing local changes. `StudyAIDb` is restricted to read-only inventory queries. Import rehearsal uses only disposable `StudyAIDb_Clean_{GUID}` databases.
 
 ## Current scope override (2026-12-08)
 
